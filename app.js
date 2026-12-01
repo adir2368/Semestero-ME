@@ -27216,11 +27216,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.02-v3.2.19",
-    version: "3.2.19",
+    code: "REV-2026.12.02-v3.2.20",
+    version: "3.2.20",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.19: תיקון חתימת APK רשמית ב-GitHub Releases לעדכון ישיר ללא התנגשות חבילה, ביטול קפיצת גלילה מיותרת בפתיחת מקלדת וחיסול השטח האפור באנדרואיד"
+    description: "v3.2.20: עדכון כרטיס הודעות המערכת וחלון מה חדש במגירת ההתראות, ותיקון חיתוך כפתורי העזרה והסגירה במובייל"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -27253,6 +27253,16 @@ function syncApplicationVersionDOM() {
     const updateModalVer = document.getElementById("update-modal-version-text");
     if (updateModalVer && updateModalVer.textContent.includes("העדכנית ביותר")) {
         updateModalVer.textContent = `גרסה v${ver} (העדכנית ביותר) ✓`;
+    }
+
+    const notifUpdateBadge = document.getElementById("notif-system-update-badge");
+    if (notifUpdateBadge) {
+        notifUpdateBadge.textContent = `v${ver} • חדש`;
+    }
+
+    const apkBtn = document.getElementById("btn-download-apk-update");
+    if (apkBtn) {
+        apkBtn.href = `https://github.com/adir2368/Semestero-ME/releases/download/v${ver}/Semestero-ME.apk`;
     }
 }
 try { syncApplicationVersionDOM(); } catch (e) {}
@@ -29431,8 +29441,21 @@ window.forceAppUpdate = async function() {
 window.getFormattedChangelogHTML = function() {
     if (!window.__canonicalChangelogHtml && typeof document !== 'undefined') {
         const descEl = document.getElementById('update-modal-description');
-        if (descEl && descEl.innerHTML && descEl.innerHTML.trim()) {
-            window.__canonicalChangelogHtml = descEl.innerHTML.trim();
+        const baseHtml = descEl && descEl.innerHTML ? descEl.innerHTML.trim() : '';
+        const listItems = Array.from(document.querySelectorAll('.whats-new-list li')).slice(0, 3);
+        let latestListCard = '';
+        if (listItems.length > 0) {
+            const ver = (typeof APP_CURRENT_REVISION !== 'undefined' && APP_CURRENT_REVISION && APP_CURRENT_REVISION.version) || '3.2.20';
+            const itemsHtml = listItems.map(li => `<li>${li.innerHTML}</li>`).join('');
+            latestListCard = `<div style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px; padding: 12px;">
+                <div style="font-weight: 700; color: #34d399; display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                    <span>✨</span> <span>עדכונים אחרונים (<bdi dir="ltr">v${escapeHtml(ver)}</bdi>)</span>
+                </div>
+                <ul style="margin: 0; padding-right: 20px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.55;">${itemsHtml}</ul>
+            </div>`;
+        }
+        if (latestListCard || baseHtml) {
+            window.__canonicalChangelogHtml = `${latestListCard}${baseHtml}`;
         }
     }
     if (window.__canonicalChangelogHtml) {

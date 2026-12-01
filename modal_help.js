@@ -1050,7 +1050,7 @@
             } else if (modalId === 'privacy-policy-modal') {
                 targetContainer = modalEl.querySelector('.privacy-modal-header');
             } else if (modalId === 'notif-drawer-panel') {
-                targetContainer = modalEl.querySelector('.notif-drawer-actions') || modalEl.querySelector('.notif-drawer-header');
+                targetContainer = modalEl.querySelector('.notif-drawer-top-controls') || modalEl.querySelector('.notif-drawer-actions') || modalEl.querySelector('.notif-drawer-header');
             } else {
                 targetContainer = modalEl.querySelector('.day-modal-header-actions') ||
                                   modalEl.querySelector('.calendar-sync-header-actions') ||
@@ -1104,6 +1104,7 @@
                 targetContainer.classList.contains('attendance-header-actions') ||
                 targetContainer.classList.contains('panopto-header-actions') ||
                 targetContainer.classList.contains('modal-header-actions') ||
+                targetContainer.classList.contains('notif-drawer-top-controls') ||
                 targetContainer.classList.contains('notif-drawer-actions') ||
                 targetContainer.classList.contains('a11y-header') ||
                 targetContainer.classList.contains('privacy-modal-header')

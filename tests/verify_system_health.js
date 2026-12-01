@@ -2515,6 +2515,71 @@ async function run() {
             }
         });
 
+        await test('Test 40: v3.2.20 Notification Drawer System Update Card & Unclipped Mobile Header (390x844)', async () => {
+            await cdp.send('Emulation.setDeviceMetricsOverride', {
+                width: 390,
+                height: 844,
+                deviceScaleFactor: 2,
+                mobile: true
+            });
+            try {
+                const notifRes = await cdp.eval(`(async () => {
+                    if (typeof window.openNotificationDrawer === 'function') {
+                        window.openNotificationDrawer();
+                    } else {
+                        const ov = document.getElementById('notif-drawer-overlay');
+                        if (ov) { ov.style.display = 'flex'; ov.classList.add('active'); }
+                    }
+                    if (window.ModalHelpEngine && typeof window.ModalHelpEngine.injectButtons === 'function') {
+                        window.ModalHelpEngine.injectButtons();
+                    }
+                    await new Promise(r => setTimeout(r, 120));
+
+                    const overlay = document.getElementById('notif-drawer-overlay');
+                    const card = document.getElementById('notif-system-update-card');
+                    const badge = document.getElementById('notif-system-update-badge');
+                    const closeBtn = document.getElementById('btn-close-notif-drawer');
+                    const helpBtn = document.querySelector('#notif-drawer-panel .btn-modal-help');
+                    const titleEl = document.querySelector('#notif-drawer-panel .notif-drawer-title');
+
+                    const cardText = card ? card.innerText : '';
+                    const badgeText = badge ? badge.innerText : '';
+                    const closeRect = closeBtn ? closeBtn.getBoundingClientRect() : null;
+                    const helpRect = helpBtn ? helpBtn.getBoundingClientRect() : null;
+                    const titleRect = titleEl ? titleEl.getBoundingClientRect() : null;
+
+                    if (typeof window.closeNotificationDrawer === 'function') {
+                        window.closeNotificationDrawer();
+                    } else if (overlay) {
+                        overlay.style.display = 'none';
+                        overlay.classList.remove('active');
+                    }
+
+                    return {
+                        noLegacyCard: Boolean(card && !cardText.includes('פיזיקה, עתודאים ופורמולה')),
+                        badgeSynced: Boolean(badgeText && badgeText.includes(window.APP_VERSION || '')),
+                        closeRectOk: Boolean(closeRect && closeRect.left >= 0 && closeRect.right <= 390 && closeRect.width >= 24),
+                        helpRectOk: Boolean(helpRect && helpRect.left >= 0 && helpRect.right <= 390 && helpRect.width >= 24),
+                        titleNotCrushed: Boolean(titleRect && titleRect.height > 0 && titleRect.height <= 60),
+                        badgeText,
+                        titleHeight: titleRect ? Math.round(titleRect.height) : -1,
+                        closeRect: closeRect ? { l: Math.round(closeRect.left), r: Math.round(closeRect.right), w: Math.round(closeRect.width) } : null,
+                        helpRect: helpRect ? { l: Math.round(helpRect.left), r: Math.round(helpRect.right), w: Math.round(helpRect.width) } : null
+                    };
+                })()`);
+                assert(
+                    notifRes.noLegacyCard &&
+                    notifRes.badgeSynced &&
+                    notifRes.closeRectOk &&
+                    notifRes.helpRectOk &&
+                    notifRes.titleNotCrushed,
+                    'v3.2.20 notification drawer layout & update card check failed: ' + JSON.stringify(notifRes)
+                );
+            } finally {
+                await cdp.send('Emulation.clearDeviceMetricsOverride');
+            }
+        });
+
     } finally {
         console.log(`\n========================================================================`);
         console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);
