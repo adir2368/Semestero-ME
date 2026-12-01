@@ -2838,14 +2838,16 @@
         initUiMotionPromptsSuite();
         initMobileKeyboardLayoutGuard();
 
-        // Mobile Soft-Keyboard Layout Guard (v3.2.13 + v3.2.17): prevents fixed bottom nav/footer
-        // from jumping into mid-screen, syncs --vv-height, resets window scroll drift, and centers focused inputs.
+        // Mobile Soft-Keyboard Layout Guard (v3.2.13 + v3.2.18): prevents fixed bottom nav/footer
+        // from jumping into mid-screen, syncs --vv-height / --vv-offset-top, resets window scroll drift,
+        // and scrolls focused inputs directly inside their modal/workspace container without root panning.
         function initMobileKeyboardLayoutGuard() {
             if (window._mobileKeyboardGuardBound) return;
             window._mobileKeyboardGuardBound = true;
 
             const NON_TEXT_TYPES = new Set([
-                'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color', 'range', 'hidden', 'image'
+                'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color', 'range', 'hidden', 'image',
+                'date', 'time', 'datetime-local', 'month', 'week'
             ]);
 
             const isTextInputEl = (el) => {
@@ -2869,10 +2871,14 @@
             const syncVvHeight = (open) => {
                 const html = document.documentElement;
                 if (!html || !html.style) return;
-                if (open && window.visualViewport && window.visualViewport.height > 0) {
-                    html.style.setProperty('--vv-height', `${Math.round(window.visualViewport.height)}px`);
+                if (open && window.visualViewport) {
+                    if (window.visualViewport.height > 0) {
+                        html.style.setProperty('--vv-height', `${Math.round(window.visualViewport.height)}px`);
+                    }
+                    html.style.setProperty('--vv-offset-top', `${Math.max(0, Math.round(window.visualViewport.offsetTop || 0))}px`);
                 } else if (!open) {
                     html.style.removeProperty('--vv-height');
+                    html.style.removeProperty('--vv-offset-top');
                 }
             };
 
@@ -2887,32 +2893,39 @@
 
             let focusScrollTimerA = null;
             let focusScrollTimerB = null;
+            let focusScrollTimerC = null;
             const scrollFocusedInputIntoContainer = (el) => {
                 if (!el || !isMobileViewport() || !isTextInputEl(el)) return;
                 const host = typeof el.closest === 'function'
-                    ? el.closest('.day-modal-body, .modal-body, .peek-body, .modal-content, .hud-workspace')
+                    ? el.closest('#task-side-peek, .modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card, .hud-workspace')
                     : null;
-                if (!host || typeof el.scrollIntoView !== 'function') return;
+                if (!host) return;
                 try {
-                    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-                } catch (_) {
-                    try {
-                        el.scrollIntoView(false);
-                    } catch (_2) {}
-                }
+                    const elRect = el.getBoundingClientRect();
+                    const hostRect = host.getBoundingClientRect();
+                    if (hostRect.height > 0) {
+                        const desiredOffset = Math.max(8, Math.min(44, (hostRect.height - elRect.height) * 0.25));
+                        host.scrollTop = Math.max(0, Math.round(host.scrollTop + (elRect.top - hostRect.top) - desiredOffset));
+                    }
+                } catch (_) {}
             };
 
             const scheduleInputCentering = (el) => {
                 if (focusScrollTimerA) clearTimeout(focusScrollTimerA);
                 if (focusScrollTimerB) clearTimeout(focusScrollTimerB);
+                if (focusScrollTimerC) clearTimeout(focusScrollTimerC);
                 focusScrollTimerA = setTimeout(() => {
                     resetRootScrollDrift();
                     scrollFocusedInputIntoContainer(el);
-                }, 80);
+                }, 30);
                 focusScrollTimerB = setTimeout(() => {
                     resetRootScrollDrift();
                     scrollFocusedInputIntoContainer(el);
-                }, 240);
+                }, 120);
+                focusScrollTimerC = setTimeout(() => {
+                    resetRootScrollDrift();
+                    scrollFocusedInputIntoContainer(el);
+                }, 280);
             };
 
             let blurTimer = null;
@@ -2946,10 +2959,9 @@
 
             if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
                 let baselineHeight = Math.max(window.innerHeight || 0, window.visualViewport.height || 0);
-                let wasKeyboardLikelyOpen = false;
+                let vvResizeRaf = null;
                 window.visualViewport.addEventListener('resize', () => {
                     if (!isMobileViewport()) {
-                        wasKeyboardLikelyOpen = false;
                         setKeyboardOpen(false);
                         return;
                     }
@@ -2961,11 +2973,15 @@
                     setKeyboardOpen(nextOpen);
                     if (nextOpen) {
                         resetRootScrollDrift();
-                        if (keyboardLikelyOpen && !wasKeyboardLikelyOpen && focusedText) {
-                            scheduleInputCentering(document.activeElement);
+                        if (focusedText && !vvResizeRaf) {
+                            vvResizeRaf = requestAnimationFrame(() => {
+                                vvResizeRaf = null;
+                                syncVvHeight(true);
+                                resetRootScrollDrift();
+                                scrollFocusedInputIntoContainer(document.activeElement);
+                            });
                         }
                     }
-                    wasKeyboardLikelyOpen = keyboardLikelyOpen;
                 });
                 window.visualViewport.addEventListener('scroll', () => {
                     if (!isMobileViewport()) return;

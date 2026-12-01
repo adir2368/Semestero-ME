@@ -33,7 +33,8 @@
   },
   "plugins": {
     "SystemBars": {
-      "insetsHandling": "disable"
+      "insetsHandling": "disable",
+      "style": "DARK"
     },
     "CapacitorHttp": {
       "enabled": true

@@ -27215,11 +27215,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.01-v3.2.17",
-    version: "3.2.17",
+    code: "REV-2026.12.01-v3.2.18",
+    version: "3.2.18",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.17: תיקון קפיצת מסך והופעת שטח אפור בפתיחת מקלדת בנייד (ביטול הקטנה כפולה של SystemBars ב-Android והתאמת מודאלים לגובה המקלדת)"
+    description: "v3.2.18: תיקון מלא של חלוניות קופצות בעת פתיחת מקלדת במובייל (ביטול הצמדת כותרות/כפתורים שחסמו את שדה ההקלדה, גלילה פנימית אחידה ללא קפיצת מסך) והתראת עדכון APK מובנית להסרת המלבן האפור באנדרואיד"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -29192,6 +29192,7 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
             throw new Error("לא התקבלה תשובת גרסה מאף אחד משרתי GitHub");
         }
 
+        const MIN_REQUIRED_NATIVE_APK_VERSION = '3.2.18';
         const isNewer = compareSemver(remoteVer, currentVer) > 0;
 
         if (isNewer) {
@@ -29281,14 +29282,46 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                 }, 1000);
             }
         } else {
-            // Truly up to date
+            // Truly up to date on Web/PWA — on native Android, still verify installed APK binary version
             try {
                 Object.keys(localStorage).forEach(k => {
                     if (k.startsWith('semestero_auto_updated_to_')) localStorage.removeItem(k);
                 });
             } catch (e) {}
+            const hasNativeBridge = Boolean(window.SemesteroWidgetBridge);
+            let installedNativeVer = null;
+            if (hasNativeBridge) {
+                try {
+                    installedNativeVer = typeof window.SemesteroWidgetBridge.getNativeApkVersion === 'function'
+                        ? String(window.SemesteroWidgetBridge.getNativeApkVersion() || '0.0.0').trim()
+                        : '0.0.0';
+                } catch (e) {
+                    installedNativeVer = '0.0.0';
+                }
+            }
+            const needsNativeApkUpgrade = Boolean(
+                hasNativeBridge &&
+                installedNativeVer !== null &&
+                compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installedNativeVer) > 0 &&
+                compareSemver(remoteVer, MIN_REQUIRED_NATIVE_APK_VERSION) >= 0
+            );
             const existingPill = document.getElementById('mobile-apk-update-pill');
-            if (existingPill) existingPill.remove();
+            if (needsNativeApkUpgrade) {
+                const dismissedApkKey = `dismissed_apk_banner_${remoteVer}`;
+                if (!sessionStorage.getItem(dismissedApkKey) && !existingPill) {
+                    const pill = document.createElement('div');
+                    pill.id = 'mobile-apk-update-pill';
+                    pill.style.cssText = 'position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 99999; background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 10px 16px; border-radius: 9999px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; font-family: inherit; direction: rtl; border: 1px solid rgba(255,255,255,0.25); max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center;';
+                    pill.innerHTML = `
+                        <span>⬇️ נדרש עדכון APK לתיקון תצוגת המקלדת (v${remoteVer})</span>
+                        <a href="https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
+                        <button type="button" style="background: transparent; border: none; color: #fff; font-size: 1.1rem; cursor: pointer; padding: 0 4px;" onclick="sessionStorage.setItem('${dismissedApkKey}', 'true'); this.parentElement.remove();">✕</button>
+                    `;
+                    document.body.appendChild(pill);
+                }
+            } else if (existingPill) {
+                existingPill.remove();
+            }
 
             if (statusTextEl) {
                 statusTextEl.innerText = `המערכת מעודכנת (v${currentVer}) ✓`;

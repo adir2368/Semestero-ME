@@ -2366,31 +2366,43 @@ async function run() {
             );
         });
 
-        await test('Test 39: v3.2.17 Soft-Keyboard Modal Ergonomics & Zero Crush on Mobile (390x260)', async () => {
+        await test('Test 39: v3.2.18 Soft-Keyboard Modal Ergonomics, Unsticky Chrome & Hit-Test Visibility (390x184)', async () => {
             await cdp.send('Emulation.setDeviceMetricsOverride', {
                 width: 390,
-                height: 260,
+                height: 184,
                 deviceScaleFactor: 2,
                 mobile: true
             });
             try {
                 const kbRes = await cdp.eval(`(async () => {
                     if (typeof window.openCalendarDayModal === 'function') {
-                        window.openCalendarDayModal('2026-12-01');
+                        window.openCalendarDayModal('2026-12-08');
                     }
                     const modal = document.getElementById('calendar-day-modal');
                     const input = document.getElementById('day-modal-event-title');
-                    if (!modal || !input) return { ok: false, reason: 'missing modal or input' };
+                    const header = modal ? modal.querySelector('.day-modal-header') : null;
+                    const footer = modal ? modal.querySelector('.day-modal-footer') : null;
+                    const content = modal ? modal.querySelector('.modal-content') : null;
+                    if (!modal || !input || !header || !footer || !content) {
+                        return { ok: false, reason: 'missing modal elements' };
+                    }
 
                     input.focus();
                     input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
-                    await new Promise(r => setTimeout(r, 300));
+                    await new Promise(r => setTimeout(r, 320));
 
                     const kbActive = document.body.classList.contains('mobile-keyboard-open');
                     const modalStyle = getComputedStyle(modal);
+                    const headerPos = getComputedStyle(header).position;
+                    const footerPos = getComputedStyle(footer).position;
+                    const contentStyle = getComputedStyle(content);
+                    const contentDisplay = contentStyle.display;
+                    const contentOverflowY = contentStyle.overflowY;
                     const padBottom = parseFloat(modalStyle.paddingBottom || '999');
                     const alignItems = modalStyle.alignItems;
                     const rect = input.getBoundingClientRect();
+                    const hitEl = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+                    const hitMatchesInput = (hitEl === input);
 
                     input.blur();
                     input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
@@ -2399,12 +2411,19 @@ async function run() {
                     document.body.classList.remove('modal-open', 'mobile-keyboard-open');
                     document.documentElement.classList.remove('mobile-keyboard-open');
                     document.documentElement.style.removeProperty('--vv-height');
+                    document.documentElement.style.removeProperty('--vv-offset-top');
 
                     return {
                         ok: true,
                         kbActive,
                         padBottom,
                         alignItems,
+                        headerPos,
+                        footerPos,
+                        contentDisplay,
+                        contentOverflowY,
+                        hitMatchesInput,
+                        hitTag: hitEl ? (hitEl.id || hitEl.className || hitEl.tagName) : 'null',
                         rectHeight: Math.round(rect.height),
                         rectTop: Math.round(rect.top),
                         rectBottom: Math.round(rect.bottom)
@@ -2415,10 +2434,15 @@ async function run() {
                     kbRes.kbActive &&
                     kbRes.padBottom <= 10 &&
                     ['flex-start', 'flow-start', 'start'].includes(kbRes.alignItems) &&
+                    kbRes.headerPos === 'static' &&
+                    kbRes.footerPos === 'static' &&
+                    kbRes.contentDisplay === 'block' &&
+                    kbRes.contentOverflowY === 'auto' &&
+                    kbRes.hitMatchesInput &&
                     kbRes.rectHeight >= 28 &&
                     kbRes.rectTop >= 0 &&
-                    kbRes.rectBottom <= 260,
-                    'v3.2.17 mobile keyboard modal verification failed: ' + JSON.stringify(kbRes)
+                    kbRes.rectBottom <= 184,
+                    'v3.2.18 mobile keyboard modal verification failed: ' + JSON.stringify(kbRes)
                 );
             } finally {
                 await cdp.send('Emulation.clearDeviceMetricsOverride');

@@ -22440,8 +22440,8 @@ body.a11y-stop-animations .hud-container {
 }
 
 /* ==========================================================================
-   Mobile Soft-Keyboard Modal & Viewport Stabilization (v3.2.17)
-   Prevents modal crush, bottom-nav 104px dead-space, and visualViewport jump
+   Mobile Soft-Keyboard Modal & Viewport Stabilization (v3.2.18)
+   Prevents modal crush, sticky-chrome occlusion, and visualViewport jump
    ========================================================================== */
 @media (max-width: 900px) {
     html.mobile-keyboard-open .hud-header,
@@ -22455,105 +22455,55 @@ body.a11y-stop-animations .hud-container {
         max-height: var(--vv-height, 100dvh) !important;
     }
 
-    html.mobile-keyboard-open .modal-overlay,
-    body.mobile-keyboard-open .modal-overlay,
-    html.mobile-keyboard-open .modal-backdrop,
-    body.mobile-keyboard-open .modal-backdrop,
-    html.mobile-keyboard-open #calendar-day-modal,
-    body.mobile-keyboard-open #calendar-day-modal,
-    html.mobile-keyboard-open #calendar-sync-modal,
-    body.mobile-keyboard-open #calendar-sync-modal,
-    html.mobile-keyboard-open #modal-gcal-sync-manager,
-    body.mobile-keyboard-open #modal-gcal-sync-manager,
-    html.mobile-keyboard-open #modal-add-custom-task,
-    body.mobile-keyboard-open #modal-add-custom-task,
-    html.mobile-keyboard-open #moodle-sync-modal,
-    body.mobile-keyboard-open #moodle-sync-modal,
-    html.mobile-keyboard-open #notion-icon-picker-modal,
-    body.mobile-keyboard-open #notion-icon-picker-modal {
+    html.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]),
+    body.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) {
+        top: var(--vv-offset-top, 0px) !important;
+        height: var(--vv-height, 100dvh) !important;
+        max-height: var(--vv-height, 100dvh) !important;
+        bottom: auto !important;
         align-items: flex-start !important;
-        padding: 6px 8px !important;
+        padding: 4px 6px !important;
     }
 
-    html.mobile-keyboard-open .modal-overlay .modal-content,
-    body.mobile-keyboard-open .modal-overlay .modal-content,
-    html.mobile-keyboard-open .modal-backdrop .modal-content,
-    body.mobile-keyboard-open .modal-backdrop .modal-content,
-    html.mobile-keyboard-open .modal-card,
-    body.mobile-keyboard-open .modal-card,
-    html.mobile-keyboard-open .ttg-modal-content,
-    body.mobile-keyboard-open .ttg-modal-content,
-    html.mobile-keyboard-open .a11y-modal-card,
-    body.mobile-keyboard-open .a11y-modal-card,
-    html.mobile-keyboard-open .privacy-modal-card,
-    body.mobile-keyboard-open .privacy-modal-card,
-    html.mobile-keyboard-open #calendar-day-modal .modal-content,
-    body.mobile-keyboard-open #calendar-day-modal .modal-content,
-    html.mobile-keyboard-open #calendar-sync-modal .modal-content,
-    body.mobile-keyboard-open #calendar-sync-modal .modal-content,
-    html.mobile-keyboard-open #modal-gcal-sync-manager .modal-content,
-    body.mobile-keyboard-open #modal-gcal-sync-manager .modal-content,
-    html.mobile-keyboard-open #modal-add-custom-task .modal-content,
-    body.mobile-keyboard-open #modal-add-custom-task .modal-content,
-    html.mobile-keyboard-open #moodle-sync-modal .modal-content,
-    body.mobile-keyboard-open #moodle-sync-modal .modal-content,
-    html.mobile-keyboard-open .notion-icon-picker-card,
-    body.mobile-keyboard-open .notion-icon-picker-card,
-    html.mobile-keyboard-open #task-side-peek,
-    body.mobile-keyboard-open #task-side-peek {
-        max-height: calc(var(--vv-height, 100dvh) - 12px) !important;
+    html.mobile-keyboard-open:root #task-side-peek,
+    body.mobile-keyboard-open:root #task-side-peek {
+        top: var(--vv-offset-top, 0px) !important;
+        height: var(--vv-height, 100dvh) !important;
+        max-height: var(--vv-height, 100dvh) !important;
+        bottom: auto !important;
+        display: block !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        padding-bottom: 8px !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+
+    html.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card),
+    body.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card) {
+        display: block !important;
+        max-height: calc(var(--vv-height, 100dvh) - 10px) !important;
         margin-top: 0 !important;
         margin-bottom: 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        overscroll-behavior: contain !important;
+        -webkit-overflow-scrolling: touch !important;
     }
 
-    html.mobile-keyboard-open .modal-header,
-    body.mobile-keyboard-open .modal-header,
-    html.mobile-keyboard-open .day-modal-header,
-    body.mobile-keyboard-open .day-modal-header,
-    html.mobile-keyboard-open .modal-footer,
-    body.mobile-keyboard-open .modal-footer,
-    html.mobile-keyboard-open .day-modal-footer,
-    body.mobile-keyboard-open .day-modal-footer,
-    html.mobile-keyboard-open #task-side-peek .peek-actions-bar,
-    body.mobile-keyboard-open #task-side-peek .peek-actions-bar {
+    html.mobile-keyboard-open:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-header, .day-modal-header, .modal-footer, .day-modal-footer, .attendance-modal-header, .a11y-header, .privacy-modal-header, .sem-dialog-header, .sem-dialog-footer, .peek-actions-bar),
+    body.mobile-keyboard-open:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-header, .day-modal-header, .modal-footer, .day-modal-footer, .attendance-modal-header, .a11y-header, .privacy-modal-header, .sem-dialog-header, .sem-dialog-footer, .peek-actions-bar) {
+        position: static !important;
         padding-top: 6px !important;
         padding-bottom: 6px !important;
     }
 
-    html.mobile-keyboard-open #task-side-peek,
-    body.mobile-keyboard-open #task-side-peek {
-        padding-bottom: 8px !important;
+    html.mobile-keyboard-open:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-body, .day-modal-body, .peek-body, .attendance-modal-scroll, .a11y-body, .privacy-modal-body, #site-analytics-content),
+    body.mobile-keyboard-open:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-body, .day-modal-body, .peek-body, .attendance-modal-scroll, .a11y-body, .privacy-modal-body, #site-analytics-content) {
+        overflow: visible !important;
+        max-height: none !important;
+        height: auto !important;
     }
 }
 
-@media (max-width: 900px) and (max-height: 400px) {
-    html.mobile-keyboard-open .modal-header,
-    body.mobile-keyboard-open .modal-header,
-    html.mobile-keyboard-open .day-modal-header,
-    body.mobile-keyboard-open .day-modal-header,
-    html.mobile-keyboard-open .modal-footer,
-    body.mobile-keyboard-open .modal-footer,
-    html.mobile-keyboard-open .day-modal-footer,
-    body.mobile-keyboard-open .day-modal-footer {
-        position: static !important;
-    }
-
-    html.mobile-keyboard-open .modal-content,
-    body.mobile-keyboard-open .modal-content,
-    html.mobile-keyboard-open #calendar-day-modal .modal-content,
-    body.mobile-keyboard-open #calendar-day-modal .modal-content,
-    html.mobile-keyboard-open #calendar-sync-modal .modal-content,
-    body.mobile-keyboard-open #calendar-sync-modal .modal-content,
-    html.mobile-keyboard-open #modal-gcal-sync-manager .modal-content,
-    body.mobile-keyboard-open #modal-gcal-sync-manager .modal-content,
-    html.mobile-keyboard-open #modal-add-custom-task .modal-content,
-    body.mobile-keyboard-open #modal-add-custom-task .modal-content,
-    html.mobile-keyboard-open #moodle-sync-modal .modal-content,
-    body.mobile-keyboard-open #moodle-sync-modal .modal-content {
-        display: block !important;
-        overflow-y: auto !important;
-        -webkit-overflow-scrolling: touch !important;
-    }
-}
 
 

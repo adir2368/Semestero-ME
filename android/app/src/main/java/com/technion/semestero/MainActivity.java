@@ -257,7 +257,17 @@ public class MainActivity extends BridgeActivity {
             }
         }
 
-                @JavascriptInterface
+        @JavascriptInterface
+        public String getNativeApkVersion() {
+            try {
+                android.content.pm.PackageInfo pInfo = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+                return pInfo != null && pInfo.versionName != null ? pInfo.versionName : "0.0.0";
+            } catch (Exception e) {
+                return "0.0.0";
+            }
+        }
+
+        @JavascriptInterface
         public void syncAllToWatch() {
             WearSyncManager.syncAllToWatch(context);
         }
