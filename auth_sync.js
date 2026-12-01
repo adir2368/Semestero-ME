@@ -294,6 +294,10 @@
     let syncTimeout = null;
     let isApplyingRemoteUpdate = false;
     let lastUploadedStateJson = '';
+    let pendingSyncAfterRemoteApply = null;
+    let isSyncingToCloud = false;
+    let queuedSyncState = null;
+    let periodicSyncInterval = null;
 
     window.showHudToast = function(msg, type = 'info') {
         if (typeof showToastNotification === 'function') {
@@ -889,6 +893,43 @@
                 }
                 state.migrationsApplied.prune_stale_034056_thu1230_v319 = true;
             }
+        }
+        // v3.2.13: Purge untouched placeholder seed tasks & non-task lecture/Zoom links across all synced accounts
+        if (state && state.courses && typeof state.courses === 'object') {
+            const isPlaceholderTask = (t) => {
+                if (!t || typeof t !== 'object') return false;
+                if (t.completed === true || t.status === 'done' || t.status === 'completed' || t.status === 'submitted') return false;
+                if (t.statusUpdatedAt) return false;
+                if (t.moodleUid || t.moodleUrl) return false;
+                if (t.source === 'manual') return false;
+                if (t.dueDate && String(t.dueDate).trim()) return false;
+                if (t.notes && String(t.notes).trim()) return false;
+                if (t.grade !== undefined && t.grade !== null && t.grade !== '') return false;
+                return /^[0-9a-zA-Z]+_(h\d+|p\d+|ex)$/.test(String(t.id || ''));
+            };
+            const isLectureOrZoomLink = (t) => {
+                if (!t || typeof t !== 'object') return false;
+                const title = String(t.title || '').trim();
+                const url = String(t.moodleUrl || t.url || '').trim();
+                if (window.MoodleSync && typeof window.MoodleSync.isNonActionableTaskItem === 'function') {
+                    const flagged = window.MoodleSync.isNonActionableTaskItem(title, url);
+                    if (flagged && (t.source !== 'manual' || /(קישור\s+ל?(הרצא|זום)|זום|zoom|panopto|פנופטו)/i.test(title))) {
+                        return true;
+                    }
+                    return false;
+                }
+                if (/(זום|zoom|פנופטו|panopto|קישור\s+ל?(הרצא|זום|תרגול)|לינק\s+ל?(הרצא|זום|תרגול)|הרצא(ה|ות)\s+מוקלט|הקלט(ה|ות)\s+הרצא|lecture\s+link|zoom\s+link)/i.test(title)) {
+                    return true;
+                }
+                if (/(zoom\.us|technion\.zoom|panopto\.eu|panopto\.com|\/mod\/zoom\/|\/mod\/bigbluebuttonbn\/)/i.test(url)) {
+                    return true;
+                }
+                return false;
+            };
+            Object.values(state.courses).forEach(course => {
+                if (!course || !Array.isArray(course.tasks) || course.tasks.length === 0) return;
+                course.tasks = course.tasks.filter(t => !isPlaceholderTask(t) && !isLectureOrZoomLink(t));
+            });
         }
         return state;
     }
@@ -3297,28 +3338,64 @@
             }
         },
 
-        // Automatically re-pull from Supabase Cloud when app/tab returns from background (Android WebView suspends WebSockets)
+        // Automatically re-pull from Supabase Cloud when app/tab returns from background, reconnects, or periodically while visible
         setupResumeCloudPull() {
             if (typeof window === 'undefined' || window._authSyncResumeHooked) return;
             window._authSyncResumeHooked = true;
-            const triggerResumePull = () => {
+            const triggerResumePull = (forcePull = false) => {
                 if (!supabaseClient || !this.isLoggedIn()) return;
+                if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
                 const now = Date.now();
-                if (window._lastAuthResumePullAt && (now - window._lastAuthResumePullAt) < 12000) return;
+                if (!forcePull && window._lastAuthResumePullAt && (now - window._lastAuthResumePullAt) < 4000) return;
                 window._lastAuthResumePullAt = now;
+                // Re-establish realtime channel if it was dropped while device slept
+                try {
+                    if (realtimeChannel && realtimeChannel.state && realtimeChannel.state !== 'joined' && realtimeChannel.state !== 'joining') {
+                        this.setupRealtimeSubscription();
+                    }
+                } catch (e) {}
                 this.pullLatestStateFromCloud(false).then(() => {
                     if (typeof window.syncNativeAndroidWidgets === 'function') {
                         window.syncNativeAndroidWidgets();
                     }
                 }).catch(() => {});
             };
+            const flushPendingUpload = () => {
+                if (!supabaseClient || !this.isLoggedIn() || isApplyingRemoteUpdate) return;
+                if (syncTimeout) {
+                    clearTimeout(syncTimeout);
+                    syncTimeout = null;
+                    this.syncToCloud();
+                }
+            };
             if (typeof document !== 'undefined' && document.addEventListener) {
                 document.addEventListener('visibilitychange', () => {
-                    if (!document.hidden) triggerResumePull();
+                    if (document.hidden) {
+                        flushPendingUpload();
+                    } else {
+                        triggerResumePull(false);
+                    }
                 });
             }
             if (window.addEventListener) {
-                window.addEventListener('focus', triggerResumePull);
+                window.addEventListener('focus', () => triggerResumePull(false));
+                window.addEventListener('pagehide', flushPendingUpload);
+                window.addEventListener('online', () => {
+                    triggerResumePull(true);
+                    flushPendingUpload();
+                });
+            }
+            // Lightweight periodic background convergence when tab/app is visible & online (handles silent WebSocket drops on mobile/tablet/PC)
+            if (!periodicSyncInterval && typeof setInterval === 'function') {
+                periodicSyncInterval = setInterval(() => {
+                    if (typeof document !== 'undefined' && document.hidden) return;
+                    if (!supabaseClient || !this.isLoggedIn()) return;
+                    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+                    this.pullLatestStateFromCloud(false).catch(() => {});
+                }, 45000);
+                if (periodicSyncInterval && typeof periodicSyncInterval.unref === 'function') {
+                    periodicSyncInterval.unref();
+                }
             }
         },
 
@@ -3357,16 +3434,12 @@
                                     return;
                                 }
 
-
                                 const key = this.getUserStorageKey(user.id);
                                 const localRaw = localStorage.getItem(key);
                                 let localState = null;
                                 try {
                                     localState = localRaw ? JSON.parse(localRaw) : null;
                                 } catch (e) {}
-
-                                const localLastMod = (localState && localState.lastModified) || 0;
-                                const remoteLastMod = (remoteState && remoteState.lastModified) || (payload && payload.new && payload.new.updated_at ? new Date(payload.new.updated_at).getTime() : 0);
 
                                 // Preserve strictly user-scoped phone number if remote state lacks it
                                 const scopedPhone = localStorage.getItem(getScopedPhoneKey(user.id));
@@ -3389,7 +3462,8 @@
                                 }
 
                                 const mergedRemoteJson = JSON.stringify(remoteState);
-                                const localContributedNewerData = (mergedRemoteJson !== rawRemoteBeforeMerge) && (localLastMod > remoteLastMod);
+                                // Push merged result back whenever local CRDT data enriched the remote snapshot (even if device clocks differ!)
+                                const localContributedNewerData = (mergedRemoteJson !== rawRemoteBeforeMerge);
 
                                 if (localRaw !== mergedRemoteJson) {
                                     isApplyingRemoteUpdate = true;
@@ -3429,13 +3503,17 @@
                                             showHudToast('סונכרן בזמן אמת מענן Semestero ME ☁️', 'info');
                                         }
                                     } finally {
-                                        setTimeout(() => {
-                                            isApplyingRemoteUpdate = false;
-                                            if (localContributedNewerData) {
-                                                this.triggerDebouncedCloudSync(remoteState);
-                                            }
-                                        }, 1000);
+                                        isApplyingRemoteUpdate = false;
+                                        if (pendingSyncAfterRemoteApply) {
+                                            const queued = pendingSyncAfterRemoteApply;
+                                            pendingSyncAfterRemoteApply = null;
+                                            this.triggerDebouncedCloudSync(queued);
+                                        } else if (localContributedNewerData) {
+                                            this.triggerDebouncedCloudSync(remoteState);
+                                        }
                                     }
+                                } else if (localContributedNewerData) {
+                                    this.triggerDebouncedCloudSync(remoteState);
                                 }
                             }
                         }
@@ -3571,8 +3649,14 @@
                         console.log('[AuthSync] Pulled and merged remote state for:', user.name);
                     } finally {
                         isApplyingRemoteUpdate = false;
+                        if (pendingSyncAfterRemoteApply) {
+                            const queued = pendingSyncAfterRemoteApply;
+                            pendingSyncAfterRemoteApply = null;
+                            this.triggerDebouncedCloudSync(queued);
+                        }
                     }
-                    if (hasLocalMergeUpdates && localLastMod > remoteLastMod) {
+                    // Write back merged state whenever local contributed newer task/plan changes (avoiding boot echo-upload)
+                    if (hasLocalMergeUpdates && !window._isInitialBootLoading) {
                         this.triggerDebouncedCloudSync(finalState);
                     }
                     return finalState;
@@ -3638,23 +3722,37 @@
             }
         },
 
-        // Debounced sync to Supabase Cloud
+        // Debounced sync to Supabase Cloud (never silently drops edits during remote apply)
         triggerDebouncedCloudSync(state) {
-            if (!supabaseClient || !this.isLoggedIn() || isApplyingRemoteUpdate) return;
+            if (!supabaseClient || !this.isLoggedIn()) return;
+            if (isApplyingRemoteUpdate) {
+                pendingSyncAfterRemoteApply = state || (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
+                return;
+            }
             clearTimeout(syncTimeout);
             syncTimeout = setTimeout(() => {
+                syncTimeout = null;
                 this.syncToCloud(state);
-            }, 2500);
+            }, 1200);
         },
 
-        // Force immediate sync to cloud
+        // Force immediate sync to cloud with pull-before-push CRDT merge (eliminates PC/Tablet/Phone blind overwrites)
         async syncToCloud(stateToSync) {
-            if (!this.isLoggedIn() || isApplyingRemoteUpdate) return;
+            if (!this.isLoggedIn()) return;
+            if (isApplyingRemoteUpdate) {
+                pendingSyncAfterRemoteApply = stateToSync || (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
+                return;
+            }
             const user = this.getActiveUser();
             if (!user || !user.id || user.id === 'guest') return;
 
             let state = stateToSync || (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
             if (!state) return;
+
+            if (isSyncingToCloud) {
+                queuedSyncState = state;
+                return;
+            }
 
             if (user.id === 'adir_moshe') {
                 const isCorrupted = !state || !state.courses || !state.gpa || state.gpa === 0 || !state.courses['104041'] || !state.courses['104041'].grade;
@@ -3701,19 +3799,85 @@
             }
 
             if (!supabaseClient) return;
-            const stateJson = JSON.stringify(state);
-            if (stateJson === lastUploadedStateJson) {
+            const initialStateJson = JSON.stringify(state);
+            if (initialStateJson === lastUploadedStateJson) {
                 return; // State identical to cloud copy, skip upload
             }
 
+            isSyncingToCloud = true;
             try {
+                // Pull-before-push CRDT check: if another device (PC/Tablet/Phone) updated cloud since our last sync,
+                // merge its task statuses/deletions/edits non-destructively BEFORE upserting!
+                let stateForUpload = state;
+                try {
+                    const { data: remoteRow, error: preFetchErr } = await supabaseClient
+                        .from('user_states')
+                        .select('state_json, updated_at')
+                        .eq('user_id', user.id)
+                        .maybeSingle();
+
+                    if (!preFetchErr && remoteRow && remoteRow.state_json) {
+                        const remoteSanitized = sanitizeInboundState(remoteRow.state_json, user.id);
+                        const remoteJson = JSON.stringify(remoteSanitized);
+                        if (remoteJson && remoteJson !== lastUploadedStateJson && remoteJson !== initialStateJson) {
+                            const mergedLocal = JSON.parse(JSON.stringify(state));
+                            const rawDel = Array.from(new Set([...(mergedLocal.deletedTaskIds || []), ...(remoteSanitized.deletedTaskIds || [])]));
+                            const tsMeta = mergeTombstoneTimestamps(mergedLocal, remoteSanitized, rawDel);
+                            mergedLocal.courses = mergeCoursesPreservingTaskCompletion(
+                                mergedLocal.courses || {},
+                                remoteSanitized.courses || {},
+                                Object.assign({}, remoteSanitized.completedTaskRegistry || {}, mergedLocal.completedTaskRegistry || {}),
+                                Object.assign({}, remoteSanitized.dismissedTaskRegistry || {}, mergedLocal.dismissedTaskRegistry || {}),
+                                tsMeta.deletedTaskIds,
+                                tsMeta.deletedTaskTimestamps,
+                                tsMeta.revivedTaskTimestamps
+                            );
+                            mergedLocal.completedTaskRegistry = Object.assign({}, remoteSanitized.completedTaskRegistry || {}, mergedLocal.completedTaskRegistry || {});
+                            mergedLocal.dismissedTaskRegistry = Object.assign({}, remoteSanitized.dismissedTaskRegistry || {}, mergedLocal.dismissedTaskRegistry || {});
+                            mergedLocal.deletedTaskIds = tsMeta.deletedTaskIds;
+                            mergedLocal.deletedTaskTimestamps = tsMeta.deletedTaskTimestamps;
+                            mergedLocal.revivedTaskTimestamps = tsMeta.revivedTaskTimestamps;
+                            reconcileCompletedRegistryWithMergedCourses(mergedLocal.courses, mergedLocal.completedTaskRegistry);
+                            if (remoteSanitized.attendance && (!mergedLocal.attendance || (remoteSanitized.attendance.updatedAt || 0) > (mergedLocal.attendance.updatedAt || 0))) {
+                                mergedLocal.attendance = remoteSanitized.attendance;
+                            }
+                            if (remoteSanitized.examPrep && (!mergedLocal.examPrep || (remoteSanitized.examPrep.updatedAt || 0) > (mergedLocal.examPrep.updatedAt || 0))) {
+                                mergedLocal.examPrep = remoteSanitized.examPrep;
+                            }
+                            stateForUpload = mergedLocal;
+                            const mergedUploadJson = JSON.stringify(stateForUpload);
+                            if (mergedUploadJson !== initialStateJson) {
+                                isApplyingRemoteUpdate = true;
+                                try {
+                                    const key = this.getUserStorageKey(user.id);
+                                    localStorage.setItem(key, mergedUploadJson);
+                                    if (user.id === 'adir_moshe' && this.isAdirActive()) {
+                                        localStorage.setItem(LEGACY_SAVE_KEY, mergedUploadJson);
+                                    }
+                                    if (window.setGlobalGameState) window.setGlobalGameState(stateForUpload);
+                                    this.refreshAllAppViews();
+                                } finally {
+                                    isApplyingRemoteUpdate = false;
+                                }
+                            }
+                        }
+                    }
+                } catch (preErr) {
+                    // Proceed with upload if pre-fetch is unavailable in mock/offline test
+                }
+
+                const stateJson = JSON.stringify(stateForUpload);
+                if (stateJson === lastUploadedStateJson) {
+                    return;
+                }
+
                 const { data, error } = await supabaseClient
                     .from('user_states')
                     .upsert({
                         user_id: user.id,
                         user_email: user.email || '',
                         user_name: user.name,
-                        state_json: state,
+                        state_json: stateForUpload,
                         updated_at: new Date().toISOString()
                     }, { onConflict: 'user_id' });
 
@@ -3725,6 +3889,13 @@
                 }
             } catch (err) {
                 console.error('[AuthSync] Network error during cloud sync:', err);
+            } finally {
+                isSyncingToCloud = false;
+                if (queuedSyncState) {
+                    const nextState = queuedSyncState;
+                    queuedSyncState = null;
+                    this.triggerDebouncedCloudSync(nextState);
+                }
             }
         },
         escapeAuthHtml,

@@ -1470,8 +1470,15 @@
         saveCustomPlan(true);
     }
 
-    function saveCustomPlan(immediate = false) {
-        if (!customPlan) return;
+    function saveCustomPlan(immediate = false, options = {}) {
+        if (!customPlan) {
+            const fallback = getActivePlan();
+            if (Array.isArray(fallback) && fallback.length > 0) {
+                customPlan = JSON.parse(JSON.stringify(fallback));
+            } else {
+                return false;
+            }
+        }
 
         const performSave = () => {
             try {
@@ -1493,7 +1500,8 @@
                 const dataToSave = {
                     ownerUserId: getActiveUserId(),
                     semesters: customPlan,
-                    unassigned: unassignedCourses
+                    unassigned: unassignedCourses,
+                    savedAt: Date.now()
                 };
                 const jsonStr = JSON.stringify(dataToSave);
                 const v2Key = getPlannerStorageKeyV2();
@@ -1504,6 +1512,7 @@
                 if (global.gameState) {
                     global.gameState.degreePlan = customPlan;
                     global.gameState.degreePlanUnassigned = unassignedCourses;
+                    global.gameState.lastModified = Date.now();
                     if (typeof global.saveState === 'function') {
                         global.saveState(true);
                     }
@@ -1512,22 +1521,76 @@
                 // Synchronize all planned courses & semesters directly to the Skill Tree
                 syncPlannerToTree();
 
+                // Force immediate cloud upload on explicit manual Save button click
+                if (options && options.syncCloudNow && global.AuthSync && typeof global.AuthSync.isLoggedIn === 'function' && global.AuthSync.isLoggedIn() && typeof global.AuthSync.syncToCloud === 'function') {
+                    Promise.resolve(global.AuthSync.syncToCloud(global.gameState)).catch((err) => {
+                        console.warn('[Planner] Cloud sync after manual save notice:', err);
+                    });
+                }
+
                 // Notify other components (HUD, Timetable, Flowchart) of state change
                 if (typeof global.notifyStateChanged === 'function') {
                     global.notifyStateChanged({ source: 'planner' });
                 }
+                return true;
             } catch (e) {
                 console.error('[Planner] Failed to save plan:', e);
+                return false;
             }
         };
 
         if (immediate) {
             if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
-            performSave();
+            return performSave();
         } else {
             if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
             saveDebounceTimer = setTimeout(performSave, 200);
+            return true;
         }
+    }
+
+    function handleManualPlannerSave(triggerBtn) {
+        const savedOk = saveCustomPlan(true, { syncCloudNow: true });
+        const buttons = [
+            document.getElementById('btn-planner-save'),
+            document.getElementById('btn-planner-save-collapsed') || document.querySelector('.btn-collapsed-save')
+        ].filter(Boolean);
+        if (triggerBtn && !buttons.includes(triggerBtn)) buttons.push(triggerBtn);
+
+        buttons.forEach(btn => {
+            if (!btn.dataset.origSaveHtml) {
+                btn.dataset.origSaveHtml = btn.innerHTML;
+            }
+            if (btn._plannerSaveResetTimer) clearTimeout(btn._plannerSaveResetTimer);
+            if (savedOk) {
+                btn.innerHTML = '<span>✅ נשמר!</span>';
+                btn.style.background = '#059669';
+                btn.style.borderColor = '#10b981';
+                if (global.UiMotionPromptsSuite && typeof global.UiMotionPromptsSuite.triggerConfirmPulse === 'function') {
+                    global.UiMotionPromptsSuite.triggerConfirmPulse(btn);
+                }
+            } else {
+                btn.innerHTML = '<span>⚠️ שגיאת שמירה</span>';
+                btn.style.background = '#dc2626';
+            }
+            btn._plannerSaveResetTimer = setTimeout(() => {
+                btn.innerHTML = btn.dataset.origSaveHtml || '<span>שמור שינויים</span>';
+                btn.style.background = '';
+                btn.style.borderColor = '';
+                btn._plannerSaveResetTimer = null;
+            }, 1800);
+        });
+
+        const isCloudUser = !!(global.AuthSync && typeof global.AuthSync.isLoggedIn === 'function' && global.AuthSync.isLoggedIn());
+        const toastMsg = savedOk
+            ? (isCloudUser ? '✅ תוכנית התואר נשמרה וסונכרנה לענן בהצלחה!' : '✅ תוכנית התואר נשמרה במכשיר בהצלחה!')
+            : '⚠️ לא ניתן היה לשמור את תוכנית התואר. נסה שוב.';
+        if (typeof global.showToastNotification === 'function') {
+            global.showToastNotification(toastMsg, savedOk ? 'success' : 'error');
+        } else if (typeof global.showHudToast === 'function') {
+            global.showHudToast(toastMsg, savedOk ? 'success' : 'error');
+        }
+        return savedOk;
     }
 
     function getSuggestedCatalogForTrack(track) {
@@ -4485,14 +4548,7 @@
             // Manual Save Button
             const saveBtn = e.target.closest('#btn-planner-save');
             if (saveBtn) {
-                saveCustomPlan(true);
-                const oldHtml = saveBtn.innerHTML;
-                saveBtn.innerHTML = '<span>✅ נשמר בהצלחה!</span>';
-                saveBtn.style.background = '#059669';
-                setTimeout(() => {
-                    saveBtn.innerHTML = oldHtml;
-                    saveBtn.style.background = '#10b981';
-                }, 1500);
+                handleManualPlannerSave(saveBtn);
                 return;
             }
 
@@ -5926,6 +5982,7 @@
         openGraduationClearanceModal: openGraduationClearanceModal,
         openGraduationAuditModal: openGraduationClearanceModal,
         saveCustomPlan: saveCustomPlan,
+        saveNow: handleManualPlannerSave,
         openSportClubSelectorModal: openSportClubSelectorModal,
         init: initPlannerState,
         render: renderDegreePlanner,

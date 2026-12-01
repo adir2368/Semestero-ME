@@ -2800,6 +2800,78 @@
         CourseWishlist.renderWishlistPillCount();
         RecentlyViewed.renderRecentChips();
         initUiMotionPromptsSuite();
+        initMobileKeyboardLayoutGuard();
+
+        // Mobile Soft-Keyboard Layout Guard (v3.2.13): prevents fixed bottom nav/footer
+        // from jumping into the middle of the screen when Android/iOS keyboard opens.
+        function initMobileKeyboardLayoutGuard() {
+            if (window._mobileKeyboardGuardBound) return;
+            window._mobileKeyboardGuardBound = true;
+
+            const NON_TEXT_TYPES = new Set([
+                'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color', 'range', 'hidden', 'image'
+            ]);
+
+            const isTextInputEl = (el) => {
+                if (!el || el.nodeType !== 1) return false;
+                const tag = (el.tagName || '').toUpperCase();
+                if (tag === 'TEXTAREA') return !el.readOnly && !el.disabled;
+                if (tag === 'INPUT') {
+                    const type = String(el.type || 'text').toLowerCase();
+                    return !NON_TEXT_TYPES.has(type) && !el.readOnly && !el.disabled;
+                }
+                if (el.isContentEditable) return true;
+                return false;
+            };
+
+            const isMobileViewport = () => {
+                const html = document.documentElement;
+                if (html && (html.classList.contains('is-mobile-device') || html.classList.contains('is-iphone'))) return true;
+                return typeof window !== 'undefined' && window.innerWidth <= 900;
+            };
+
+            let blurTimer = null;
+            const setKeyboardOpen = (open) => {
+                const html = document.documentElement;
+                const body = document.body;
+                if (html) html.classList.toggle('mobile-keyboard-open', !!open);
+                if (body) body.classList.toggle('mobile-keyboard-open', !!open);
+            };
+
+            document.addEventListener('focusin', (e) => {
+                if (!isMobileViewport() || !isTextInputEl(e.target)) return;
+                if (blurTimer) {
+                    clearTimeout(blurTimer);
+                    blurTimer = null;
+                }
+                setKeyboardOpen(true);
+            }, true);
+
+            document.addEventListener('focusout', () => {
+                if (blurTimer) clearTimeout(blurTimer);
+                blurTimer = setTimeout(() => {
+                    const active = document.activeElement;
+                    if (!isMobileViewport() || !isTextInputEl(active)) {
+                        setKeyboardOpen(false);
+                    }
+                }, 120);
+            }, true);
+
+            if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+                let baselineHeight = Math.max(window.innerHeight || 0, window.visualViewport.height || 0);
+                window.visualViewport.addEventListener('resize', () => {
+                    if (!isMobileViewport()) {
+                        setKeyboardOpen(false);
+                        return;
+                    }
+                    const vvH = window.visualViewport.height || window.innerHeight;
+                    if (vvH > baselineHeight) baselineHeight = vvH;
+                    const keyboardLikelyOpen = (baselineHeight - vvH) > 130;
+                    const focusedText = isTextInputEl(document.activeElement);
+                    setKeyboardOpen(keyboardLikelyOpen || focusedText);
+                });
+            }
+        }
 
         // Monitor any opening modals to attach reading progress bar & FLIP shared-origin expand
         let modalObserverRaf = null;

@@ -302,16 +302,7 @@
     "114032": {
       "code": "114032",
       "name": "מעבדה לפיזיקה 1ח׳",
-      "tasks": [
-        {
-          "id": "114032_ex",
-          "xp": 150,
-          "type": "exam",
-          "title": "דו\"ח מעבדה סופי",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 1,
       "semester": 5,
@@ -380,15 +371,6 @@
           "status": "not_started",
           "completed": false,
           "source": "moodle"
-        },
-        {
-          "id": "114052_h1",
-          "xp": 50,
-          "type": "hw",
-          "title": "תרגיל בית 1: שדה חשמלי וחוק גאוס",
-          "status": "not_started",
-          "dueDate": "",
-          "completed": false
         },
         {
           "id": "114052_ex",
@@ -619,24 +601,7 @@
     "034010": {
       "code": "034010",
       "name": "דינמיקה",
-      "tasks": [
-        {
-          "id": "034010_h1",
-          "xp": 60,
-          "type": "hw",
-          "title": "תרגיל בית 1: קינמטיקה של גוף קשיח בדו-מימד",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034010_ex",
-          "xp": 550,
-          "type": "exam",
-          "title": "מועד א",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 5,
       "semester": 4,
@@ -697,24 +662,7 @@
     "034030": {
       "code": "034030",
       "name": "תהליכי ייצור",
-      "tasks": [
-        {
-          "id": "034030_h1",
-          "xp": 50,
-          "type": "hw",
-          "title": "תרגיל בית 1: עיבוד שבבי ויציקה",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034030_ex",
-          "xp": 500,
-          "type": "exam",
-          "title": "מועד א",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 3.5,
       "semester": 4,
@@ -728,24 +676,7 @@
     "034032": {
       "code": "034032",
       "name": "מערכות ליניאריות מ׳",
-      "tasks": [
-        {
-          "id": "034032_h1",
-          "xp": 50,
-          "type": "hw",
-          "title": "תרגיל בית 1: התמרות לפלס ותפקודי תמסורת",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034032_ex",
-          "xp": 500,
-          "type": "exam",
-          "title": "מועד א",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 4,
       "semester": 4,
@@ -813,24 +744,7 @@
     "034040": {
       "code": "034040",
       "name": "מבוא לבקרה",
-      "tasks": [
-        {
-          "id": "034040_h1",
-          "xp": 50,
-          "type": "hw",
-          "title": "תרגיל בית 1: יציבות מערכות דינמיות (הורוויץ)",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034040_ex",
-          "xp": 500,
-          "type": "exam",
-          "title": "מועד א",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 3,
       "semester": 5,
@@ -842,24 +756,7 @@
     "034041": {
       "code": "034041",
       "name": "מעבר חום",
-      "tasks": [
-        {
-          "id": "034041_h1",
-          "xp": 50,
-          "type": "hw",
-          "title": "תרגיל בית 1: הולכת חום במימד אחד",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034041_ex",
-          "xp": 500,
-          "type": "exam",
-          "title": "מועד א",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 4,
       "semester": 5,
@@ -872,24 +769,7 @@
     "034051": {
       "code": "034051",
       "name": "דינמיקה ומכניקה של תנודות",
-      "tasks": [
-        {
-          "id": "034051_h1",
-          "xp": 50,
-          "type": "hw",
-          "title": "תרגיל בית 1: תנודות חופשיות ומאולצות עם ריסון",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034051_ex",
-          "xp": 500,
-          "type": "exam",
-          "title": "מועד א",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 3,
       "semester": 5,
@@ -1013,32 +893,7 @@
     "034054": {
       "code": "034054",
       "name": "תכן מכני 1 מ׳",
-      "tasks": [
-        {
-          "id": "034054_h1",
-          "xp": 50,
-          "type": "hw",
-          "title": "תרגיל בית 1: חישובי עייפות חומרים (Fatigue)",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034054_p1",
-          "xp": 250,
-          "type": "project",
-          "title": "פרוייקט תכן: תכנון ציר ותמסורת גלגלי שיניים",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034054_ex",
-          "xp": 500,
-          "type": "exam",
-          "title": "מועד א",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 4,
       "semester": 5,
@@ -1053,24 +908,7 @@
     "034055": {
       "code": "034055",
       "name": "תורת הזרימה 1 מורחב",
-      "tasks": [
-        {
-          "id": "034055_h1",
-          "xp": 60,
-          "type": "hw",
-          "title": "תרגיל בית 1: הידרוסטטיקה ושימור מסה",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034055_ex",
-          "xp": 550,
-          "type": "exam",
-          "title": "מועד א",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 5,
       "semester": 4,
@@ -1110,15 +948,6 @@
           "status": "not_started",
           "completed": false,
           "source": "moodle"
-        },
-        {
-          "id": "034056_p1",
-          "xp": 150,
-          "type": "project",
-          "title": "פרוייקט חישובי: אנליזה נומרית של מערכת מכנית",
-          "status": "not_started",
-          "dueDate": "",
-          "completed": false
         },
         {
           "id": "034056_ex",
@@ -1172,32 +1001,7 @@
     "034057": {
       "code": "034057",
       "name": "מעבדה מתקדמת בהנדסת מכונות",
-      "tasks": [
-        {
-          "id": "034057_p1",
-          "xp": 150,
-          "type": "project",
-          "title": "ניסוי מעבדה 1: מעבר חום וזורמים",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034057_p2",
-          "xp": 150,
-          "type": "project",
-          "title": "ניסוי מעבדה 2: בקרה ומערכות דינמיות",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034057_ex",
-          "xp": 500,
-          "type": "exam",
-          "title": "דו\"ח מעבדה מסכם",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 4,
       "semester": 6,
@@ -1215,24 +1019,7 @@
     "034058": {
       "code": "034058",
       "name": "הסתברות וסטטיסטיקה להנדסת מכונות",
-      "tasks": [
-        {
-          "id": "034058_h1",
-          "xp": 50,
-          "type": "hw",
-          "title": "תרגיל בית 1: הסתברות מותנית ומשתנים בדידים",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034058_ex",
-          "xp": 500,
-          "type": "exam",
-          "title": "מועד א",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 3,
       "semester": 5,
@@ -1244,32 +1031,7 @@
     "034060": {
       "code": "034060",
       "name": "מבוא למכטרוניקה והנע חשמלי",
-      "tasks": [
-        {
-          "id": "034060_h1",
-          "xp": 50,
-          "type": "hw",
-          "title": "תרגיל בית 1: מנועי זרם ישר וצעד",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034060_p1",
-          "xp": 200,
-          "type": "project",
-          "title": "עבודת מעבדה: בקרת מיקום מנוע מבוססת ארדואינו",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034060_ex",
-          "xp": 500,
-          "type": "exam",
-          "title": "מועד א",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 4,
       "semester": 6,
@@ -1346,24 +1108,7 @@
     "034371": {
       "code": "034371",
       "name": "פרויקט תכן לייצור",
-      "tasks": [
-        {
-          "id": "034371_p1",
-          "xp": 200,
-          "type": "project",
-          "title": "תכנון חלקים לייצור ממוחשב ו-CNC",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034371_ex",
-          "xp": 500,
-          "type": "exam",
-          "title": "הגשה סופית של תיק ייצור",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 2.5,
       "semester": 6,
@@ -1377,24 +1122,7 @@
     "034379": {
       "code": "034379",
       "name": "פרויקט גמר הנדסי 1",
-      "tasks": [
-        {
-          "id": "034379_p1",
-          "xp": 250,
-          "type": "project",
-          "title": "הגשת ספר פרויקט - שלב תכנון רעיוני",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034379_ex",
-          "xp": 600,
-          "type": "exam",
-          "title": "פרזנטציה שלב א' בפני צוות הפקולטה",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 3,
       "semester": 7,
@@ -1411,24 +1139,7 @@
     "034380": {
       "code": "034380",
       "name": "פרויקט גמר הנדסי 2",
-      "tasks": [
-        {
-          "id": "034380_p1",
-          "xp": 350,
-          "type": "project",
-          "title": "בניית אב טיפוס, בדיקות שטח וביצועים",
-          "status": "not_started",
-          "completed": false
-        },
-        {
-          "id": "034380_ex",
-          "xp": 1000,
-          "type": "exam",
-          "title": "יריד פרויקטים סופי והגנה מול בוחנים חיצוניים",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 3,
       "semester": 8,
@@ -1440,16 +1151,7 @@
     "034382": {
       "code": "034382",
       "name": "מתודולוגיות פיתוח הנדסי 1",
-      "tasks": [
-        {
-          "id": "034382_ex",
-          "xp": 150,
-          "type": "exam",
-          "title": "הצגת כלי פיתוח הנדסיים מבוססי מערכת",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 0.5,
       "semester": 7,
@@ -1461,16 +1163,7 @@
     "034383": {
       "code": "034383",
       "name": "מתודולוגיות פיתוח הנדסי 2",
-      "tasks": [
-        {
-          "id": "034383_ex",
-          "xp": 150,
-          "type": "exam",
-          "title": "הגשת תהליך פיתוח הנדסי רפלקטיבי",
-          "status": "not_started",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "locked",
       "credits": 0.5,
       "semester": 8,
@@ -1485,17 +1178,7 @@
       "type": "sports",
       "moedA": null,
       "moedB": null,
-      "tasks": [
-        {
-          "id": "03940805_ex",
-          "xp": 200,
-          "type": "exam",
-          "title": "בחינת סוף",
-          "status": "not_started",
-          "dueDate": "",
-          "completed": false
-        }
-      ],
+      "tasks": [],
       "status": "available",
       "credits": 1,
       "faculty": "היחידה ללימודי ספורט",

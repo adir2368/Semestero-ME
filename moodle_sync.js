@@ -1152,6 +1152,70 @@
             return /(גיליון\s*בית|גיליון\s*שיעורי\s*בית|הגשת\s*גיליון)/i.test(t);
         },
 
+        isPlaceholderSeedTask(task) {
+            if (!task || typeof task !== 'object') return false;
+            if (task.completed === true || task.status === 'done' || task.status === 'completed' || task.status === 'submitted') return false;
+            if (task.statusUpdatedAt) return false;
+            if (task.moodleUid || task.moodleUrl) return false;
+            if (task.source === 'manual') return false;
+            if (task.dueDate && String(task.dueDate).trim()) return false;
+            if (task.notes && String(task.notes).trim()) return false;
+            if (task.grade !== undefined && task.grade !== null && task.grade !== '') return false;
+            return /^[0-9a-zA-Z]+_(h\d+|p\d+|ex)$/.test(String(task.id || ''));
+        },
+
+        isNonActionableTaskItem(title, url = '', rawBlock = '') {
+            const t = String(title || '').trim();
+            const u = String(url || '').trim();
+            const b = String(rawBlock || '');
+
+            // 1. Zoom, video meetings, live streams, Panopto & recordings (never tasks!)
+            if (
+                /(זום|zoom|פנופטו|panopto|webex|bigbluebutton|teams\.microsoft\.com|meet\.google\.com)/i.test(t) ||
+                /(zoom\.us|technion\.zoom|panopto\.eu|panopto\.com|teams\.microsoft\.com|meet\.google\.com|\/mod\/zoom\/|\/mod\/bigbluebuttonbn\/)/i.test(u) ||
+                /(zoom\.us|technion\.zoom|panopto\.eu|panopto\.com|teams\.microsoft\.com|meet\.google\.com|\/mod\/zoom\/|\/mod\/bigbluebuttonbn\/)/i.test(b)
+            ) {
+                return true;
+            }
+
+            // 2. Explicit lecture/recitation links & recording links (never tasks!)
+            const hasSubmissionKeyword = /(תרגיל\s*בית|מטל|הגש|בוחן|מבחן|בחינ|מועד|גיליון|פרויקט|מעבד|שאלון|homework|assignment|quiz|exam|lab|project|webwork|submission|due)/i.test(t);
+            if (
+                /(קישור\s+ל?(הרצא|זום|תרגול|שידור|מפגש|הקלט)|לינק\s+ל?(הרצא|זום|תרגול|שידור|מפגש|הקלט)|חדר\s+זום|מפגש\s+(זום|מקוון)|שידור\s+חי|הרצא(ה|ות)\s+מוקלט|תרגול(ים)?\s+מוקלט|הקלט(ה|ות)\s+(הרצא|תרגול|שיעור)|הקלטות\s+הקורס|lecture\s+link|zoom\s+link|meeting\s+link|recorded\s+lecture|lecture\s+recording|live\s+stream)/i.test(t)
+            ) {
+                return true;
+            }
+
+            // 3. Moodle URL resource modules (/mod/url/) or pure lecture/recitation schedule entries without submission keywords
+            if (!hasSubmissionKeyword) {
+                if (/\/mod\/url\//i.test(u) || /\/mod\/url\//i.test(b)) {
+                    return true;
+                }
+                if (/^(קישור|לינק|הרצאה|הרצאות|תרגול|הקלטה|הקלטות|lecture|recording)\b/i.test(t) && !/\b(hw|ex)\b/i.test(t)) {
+                    return true;
+                }
+            }
+
+            // 4. Attendance notices & Moodle opening date announcements
+            if (/(נוכחות|attendance)/i.test(t)) {
+                return true;
+            }
+            if (
+                t.endsWith('opens') ||
+                t.endsWith('opens)') ||
+                t.startsWith('נפתח ב') ||
+                t.startsWith('נפתח:') ||
+                t.startsWith('פתיחת') ||
+                t.includes('תאריך תחילת') ||
+                t.includes('מועד פתיחת') ||
+                t.includes('תחילת שאלון')
+            ) {
+                return true;
+            }
+
+            return false;
+        },
+
         deduplicateCourseTasks(course) {
             if (!course || !Array.isArray(course.tasks) || course.tasks.length === 0) {
                 return { tasks: course ? (course.tasks || []) : [], removedCount: 0 };
@@ -1164,24 +1228,21 @@
                 const candidate = course.tasks[i];
                 if (!candidate) continue;
 
-                // Purge non-task items (Zoom links, virtual sessions, opening notices, and optional 104228 written sheets)
-                const isManual = candidate.source === 'manual' || (candidate.id && String(candidate.id).startsWith('task-'));
-                if (!isManual) {
-                    const isNonTask = (
-                        /(זום|zoom)/i.test(candidate.title || '') ||
-                        (candidate.moodleUrl && /(זום|zoom)/i.test(candidate.moodleUrl)) ||
-                        this.isOptionalPdeWrittenSheet(course.code, candidate.title) ||
-                        (candidate.title && (
-                            candidate.title.startsWith('נפתח ב') ||
-                            candidate.title.startsWith('נפתח:') ||
-                            candidate.title.includes('תאריך תחילת') ||
-                            candidate.title.endsWith('opens')
-                        ))
-                    );
-                    if (isNonTask) {
-                        removedCount++;
-                        continue;
-                    }
+                // Purge uncompleted untouched placeholder seed tasks
+                if (this.isPlaceholderSeedTask(candidate)) {
+                    removedCount++;
+                    continue;
+                }
+
+                // Purge non-task items (Zoom links, lecture/recording links, virtual sessions, opening notices, and optional 104228 written sheets)
+                const isExplicitManual = candidate.source === 'manual';
+                const isNonTask = (
+                    this.isNonActionableTaskItem(candidate.title, candidate.moodleUrl || candidate.url || '') ||
+                    (!isExplicitManual && this.isOptionalPdeWrittenSheet(course.code, candidate.title))
+                );
+                if (isNonTask && (!isExplicitManual || /(קישור\s+ל?(הרצא|זום)|זום|zoom|panopto|פנופטו)/i.test(candidate.title || ''))) {
+                    removedCount++;
+                    continue;
                 }
 
                 let mergedIndex = -1;
@@ -1391,30 +1452,9 @@
                 const summaryMatch = block.match(/SUMMARY:([^\r\n]+)/);
                 let summary = summaryMatch ? summaryMatch[1].trim() : '';
 
-                // Filtering non-actionable events (skip opening notices, Zoom links/meetings, attendance)
+                // Filtering non-actionable events (Zoom, lecture/recording links, Panopto, Meet/Teams, attendance, opening notices)
                 if (!summary) continue;
-
-                // 1. Strict Zoom meetings & lecture links filter (Zoom links are NOT tasks):
-                if (/(זום|zoom)/i.test(summary) || /(zoom\.us|technion\.zoom)/i.test(block)) {
-                    continue;
-                }
-
-                // 2. Attendance / non-task notices:
-                if (/(נוכחות|attendance)/i.test(summary)) {
-                    continue;
-                }
-
-                // 3. Opening date announcements (Moodle generates opening AND closing events for every item)
-                if (
-                    summary.endsWith('opens') || 
-                    summary.endsWith('opens)') ||
-                    summary.startsWith('נפתח ב') ||
-                    summary.startsWith('נפתח:') ||
-                    summary.startsWith('פתיחת') ||
-                    summary.includes('תאריך תחילת') ||
-                    summary.includes('מועד פתיחת') ||
-                    summary.includes('תחילת שאלון')
-                ) {
+                if (this.isNonActionableTaskItem(summary, '', block)) {
                     continue;
                 }
 

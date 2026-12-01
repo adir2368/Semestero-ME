@@ -16460,21 +16460,56 @@ function decodeCheeseForkHexKey(k) {
     return k;
 }
 
+function getResolvedCheeseForkUrl(customUrl = null) {
+    if (customUrl && typeof customUrl === 'string' && customUrl.trim()) {
+        return customUrl.trim();
+    }
+    try {
+        const direct = localStorage.getItem('ast_cheesefork_url');
+        if (direct && direct.trim()) return direct.trim();
+    } catch (e) {}
+    try {
+        const activeUser = (window.AuthSync && typeof window.AuthSync.getActiveUser === 'function') ? window.AuthSync.getActiveUser() : null;
+        if (activeUser && activeUser.id && activeUser.id !== 'guest') {
+            const scoped = localStorage.getItem('ast_cheesefork_url_' + activeUser.id);
+            if (scoped && scoped.trim()) {
+                localStorage.setItem('ast_cheesefork_url', scoped.trim());
+                return scoped.trim();
+            }
+        }
+    } catch (e) {}
+    try {
+        const curState = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
+        const profileUrl = curState && curState.userProfile && curState.userProfile.cheeseforkUrl;
+        if (profileUrl && typeof profileUrl === 'string' && profileUrl.trim()) {
+            localStorage.setItem('ast_cheesefork_url', profileUrl.trim());
+            return profileUrl.trim();
+        }
+    } catch (e) {}
+    return null;
+}
+window.getResolvedCheeseForkUrl = getResolvedCheeseForkUrl;
+
 function parseCheeseForkUrl(url) {
     if (!url || typeof url !== 'string') return null;
     try {
+        // Extract embedded http(s) URL if user pasted surrounding text (e.g., from WhatsApp)
+        const trimmed = url.trim();
+        const embeddedMatch = trimmed.match(/https?:\/\/[^\s"'<>]+/i);
+        const candidateUrl = embeddedMatch ? embeddedMatch[0] : trimmed;
+
         let semester = null;
         let uid = null;
-        
-        // 1. Check URL search params
+
+        // 1. Check URL search params & hash params
         try {
-            const urlObj = new URL(url.trim());
+            const urlObj = new URL(candidateUrl);
             semester = urlObj.searchParams.get("semester");
             uid = urlObj.searchParams.get("uid");
-            
-            // If in hash (e.g. #/?semester=...&uid=...)
+
+            // If in hash (e.g. #/?semester=...&uid=... or #semester=...&uid=...)
             if ((!semester || !uid) && urlObj.hash) {
-                const hashQuery = urlObj.hash.includes('?') ? urlObj.hash.substring(urlObj.hash.indexOf('?') + 1) : urlObj.hash;
+                const hashQuery = urlObj.hash.includes('?') ? urlObj.hash.substring(urlObj.hash.indexOf('?') + 1) : urlObj.hash.replace(/^#\/?/, '');
                 const hashParams = new URLSearchParams(hashQuery);
                 if (!semester) semester = hashParams.get("semester");
                 if (!uid) uid = hashParams.get("uid");
@@ -16483,16 +16518,24 @@ function parseCheeseForkUrl(url) {
 
         // 2. Fallback regex extraction
         if (!semester) {
-            const semMatch = url.match(/[?&#]semester=(\d+)/i);
+            const semMatch = candidateUrl.match(/[?&#\/]semester=(\d{6})/i);
             if (semMatch) semester = semMatch[1];
         }
         if (!uid) {
-            const uidMatch = url.match(/[?&#]uid=([a-zA-Z0-9_-]+)/i);
+            const uidMatch = candidateUrl.match(/[?&#\/]uid=([a-zA-Z0-9_-]+)/i);
             if (uidMatch) uid = uidMatch[1];
         }
 
+        // 3. If uid is present without explicit semester, gracefully default to current active Technion semester
+        if (uid && !semester) {
+            const curSem = (typeof gameState !== 'undefined' && gameState && gameState.timetable && /^\d{6}$/.test(String(gameState.timetable.semester || '')))
+                ? String(gameState.timetable.semester)
+                : '202601';
+            semester = curSem;
+        }
+
         if (semester && uid) {
-            return { semester, uid };
+            return { semester, uid, normalizedUrl: candidateUrl };
         }
     } catch (e) {
         console.warn("[CheeseFork] URL parse error:", e);
@@ -16530,8 +16573,7 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
         statusDiv.innerText = "מתחבר לשרת CheeseFork...";
     }
 
-    const defaultUrl = null;
-    const targetUrl = customUrl || localStorage.getItem('ast_cheesefork_url') || defaultUrl;
+    const targetUrl = getResolvedCheeseForkUrl(customUrl);
 
     if (!targetUrl) {
         const errMsg = "כדי לסנכרן מערכת שעות, אנא הזן תחילה את קישור ה-CheeseFork האישי שלך (כולל uid וסמסטר).";
@@ -16567,12 +16609,13 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
         throw new Error(errMsg);
     }
 
-    const { semester, uid } = parsed;
+    const { semester, uid, normalizedUrl } = parsed;
+    const canonicalCfUrl = normalizedUrl || targetUrl;
     const firestoreUrl = `https://firestore.googleapis.com/v1/projects/cheesefork-de9af/databases/(default)/documents/users/${uid}/semesters/${semester}`;
 
     try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 9000);
+        const timeoutId = setTimeout(() => controller.abort(), 12000);
         
         const response = await fetch(firestoreUrl, {
             cache: 'no-cache',
@@ -16595,7 +16638,7 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
             throw new Error("לא נמצאו קורסים רשומים במערכת שעות זו.");
         }
 
-        const rawCourseCodes = coursesField.arrayValue.values.map(v => v.stringValue);
+        const rawCourseCodes = coursesField.arrayValue.values.map(v => v.stringValue).filter(Boolean);
         const dayMap = { 'ראשון': 0, 'שני': 1, 'שלישי': 2, 'רביעי': 3, 'חמישי': 4, 'שישי': 5, 'שבת': 6 };
         const dayNames = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
         
@@ -16614,13 +16657,83 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
         const seenClassSignatures = new Set();
         const syncedCourseSchedules = {};
 
+        const findCourseInCheeseForkDb = (rawCode, cleanCode) => {
+            if (typeof window === 'undefined' || !Array.isArray(window.CHEESEFORK_DB)) return null;
+            const normRaw = String(rawCode || '').replace(/^0+/, '');
+            const normClean = String(cleanCode || '').replace(/^0+/, '');
+            return window.CHEESEFORK_DB.find(c => {
+                if (!c) return false;
+                const c6 = String(c.code6 || c.code || '').replace(/^0+/, '');
+                const cRaw = String(c.rawNum || c.code || '').replace(/^0+/, '');
+                return (cRaw && (cRaw === normRaw || cRaw === normClean)) || (c6 && (c6 === normClean || c6 === normRaw));
+            }) || null;
+        };
+
+        const resolveExistingCourseKey = (coursesObj, rawCode, cleanCode) => {
+            if (!coursesObj || typeof coursesObj !== 'object') return cleanCode;
+            if (coursesObj[cleanCode]) return cleanCode;
+            if (coursesObj[rawCode]) return rawCode;
+            const normClean = String(cleanCode || '').replace(/^0+/, '');
+            const normRaw = String(rawCode || '').replace(/^0+/, '');
+            const found = Object.keys(coursesObj).find(k => {
+                const nk = String(k || '').replace(/^0+/, '');
+                return nk && (nk === normClean || nk === normRaw);
+            });
+            return found || cleanCode;
+        };
+
+        const pushScheduleSlot = (cleanCode, courseName, itemDay, itemTime, itemType, itemGroupNum, itemLecturer, itemBuilding, itemRoom) => {
+            const dayIdx = dayMap[itemDay];
+            if (dayIdx === undefined || dayIdx < 0 || dayIdx > 4 || !itemTime) return;
+            const parts = String(itemTime).split('-').map(s => s.trim());
+            const startTime = parts[0] || '08:30';
+            const endTime = parts[1] || '10:30';
+            const displayGroup = String(itemGroupNum || '').trim();
+            const roomCombined = [itemBuilding, itemRoom].filter(Boolean).join(' ');
+
+            const sig = `${dayIdx}_${cleanCode}_${startTime}_${endTime}_${itemType}_${displayGroup}`;
+            if (seenClassSignatures.has(sig)) return;
+            seenClassSignatures.add(sig);
+
+            let cardClass = 'timetable-card-default';
+            if (cleanCode.includes('114052') || cleanCode.includes('114051')) cardClass = 'timetable-card-physics';
+            else if (cleanCode.includes('034053') || cleanCode.includes('034028') || cleanCode.includes('34053')) cardClass = 'timetable-card-solids';
+            else if (cleanCode.includes('034035') || cleanCode.includes('034033') || cleanCode.includes('34035')) cardClass = 'timetable-card-thermo';
+            else if (cleanCode.includes('104228') || cleanCode.includes('104131')) cardClass = 'timetable-card-pde';
+            else if (cleanCode.includes('034056') || cleanCode.includes('34056')) cardClass = 'timetable-card-computing';
+            else if (cleanCode.includes('394') || cleanCode.includes('0394')) cardClass = 'timetable-card-yoga';
+
+            const durMeta = getClassDurationMetadata(startTime, endTime);
+            timetableDays[dayIdx].classes.push({
+                courseId: cleanCode,
+                courseName: courseName,
+                type: displayGroup ? `${itemType} ${displayGroup}` : itemType,
+                lecturer: itemLecturer,
+                room: roomCombined,
+                startTime: startTime,
+                endTime: endTime,
+                duration: durMeta.text,
+                cardClass: cardClass
+            });
+            syncedCourseSchedules[cleanCode].push({
+                day: dayNames[dayIdx] || itemDay,
+                room: itemRoom || '',
+                building: itemBuilding || '',
+                type: itemType,
+                group: displayGroup || '',
+                hours: `${startTime} - ${endTime}`,
+                lecturer: itemLecturer || ''
+            });
+            totalClassesCount++;
+        };
+
         rawCourseCodes.forEach(rawCode => {
             const cleanCode = cleanTechnionCourseCode(rawCode);
             syncedCourseSchedules[cleanCode] = [];
             const groupKey = `${semester}_${rawCode}`;
             const metaKey = `${semester}_metadata_${rawCode}`;
 
-                        // 1. Extract chosen groups mapped by decoded lesson type (הרצאה, תרגול, מעבדה, sport)
+            // 1. Extract chosen groups mapped by decoded lesson type (הרצאה, תרגול, מעבדה, sport)
             const chosenGroupsByType = {};
             const allChosenNumbers = new Set();
             if (fields[groupKey] && fields[groupKey].mapValue && fields[groupKey].mapValue.fields) {
@@ -16636,11 +16749,13 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
                 });
             }
 
-            // 2. Extract metadata
-            let courseName = `קורס ${cleanCode}`;
-            let moedA = '';
-            let moedB = '';
-            let credits = 3.0;
+            // 2. Extract metadata (with bundled CHEESEFORK_DB fallback if Firestore lacks cached metadata)
+            const dbFallback = findCourseInCheeseForkDb(rawCode, cleanCode);
+            let courseName = (dbFallback && dbFallback.name) ? dbFallback.name : `קורס ${cleanCode}`;
+            let moedA = (dbFallback && dbFallback.moedA) ? formatCheeseForkDateToIso(dbFallback.moedA) : '';
+            let moedB = (dbFallback && dbFallback.moedB) ? formatCheeseForkDateToIso(dbFallback.moedB) : '';
+            let credits = (dbFallback && parseFloat(dbFallback.credits) > 0) ? parseFloat(dbFallback.credits) : 3.0;
+            let parsedAnyFromFirestore = false;
 
             if (fields[metaKey] && fields[metaKey].mapValue && fields[metaKey].mapValue.fields) {
                 const meta = fields[metaKey].mapValue.fields;
@@ -16675,14 +16790,11 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
                         let itemRoom = String(f['חדר']?.stringValue || f['חדר']?.integerValue || f['כיתה']?.stringValue || '').trim();
                         if (itemRoom === '0' || itemRoom === 'None') itemRoom = '';
                         const itemBuilding = String(f['בניין']?.stringValue || '').trim();
-                        const roomCombined = [itemBuilding, itemRoom].filter(Boolean).join(' ');
 
                         // Precise matching logic by lesson type
                         let isMatch = false;
                         if (Object.keys(chosenGroupsByType).length > 0) {
-                            // 1. Match by specific type if type exists in chosenGroupsByType
                             let targetGroup = chosenGroupsByType[itemType] || chosenGroupsByType[itemType.toLowerCase()];
-                            // For sport courses, type might be 'יוגה' or 'ספורט' but key in CheeseFork is 'sport'
                             if (!targetGroup && (chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'])) {
                                 targetGroup = chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'];
                             }
@@ -16690,12 +16802,9 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
                             if (targetGroup) {
                                 isMatch = (itemNumber === targetGroup) || (itemGroup === targetGroup);
                             } else {
-                                // Type not explicitly recorded in selections, check if either itemNumber or itemGroup is in allChosenNumbers
                                 isMatch = allChosenNumbers.has(itemNumber) || allChosenNumbers.has(itemGroup);
                             }
                         } else {
-                            // No groups chosen in CheeseFork for this course:
-                            // Only match if there is a single group in the entire schedule (e.g. specialized workshop/seminar)
                             const uniqueGroups = new Set();
                             meta.schedule.arrayValue.values.forEach(sIt => {
                                 const sF = sIt.mapValue?.fields;
@@ -16708,59 +16817,39 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
                         }
 
                         if (isMatch && itemDay && itemTime) {
-                            let dayIdx = dayMap[itemDay];
-
-                            if (dayIdx !== undefined && dayIdx >= 0 && dayIdx <= 4) {
-                                const parts = itemTime.split('-').map(s => s.trim());
-                                const startTime = parts[0] || '08:30';
-                                const endTime = parts[1] || '10:30';
-                                const displayGroup = itemNumber || itemGroup;
-                                
-                                const sig = `${dayIdx}_${cleanCode}_${startTime}_${endTime}_${itemType}_${displayGroup}`;
-                                if (!seenClassSignatures.has(sig)) {
-                                    seenClassSignatures.add(sig);
-
-                                    // Pick aesthetic card class
-                                    let cardClass = 'timetable-card-default';
-                                    if (cleanCode.includes('114052') || cleanCode.includes('114051')) cardClass = 'timetable-card-physics';
-                                    else if (cleanCode.includes('034053') || cleanCode.includes('034028') || cleanCode.includes('34053')) cardClass = 'timetable-card-solids';
-                                    else if (cleanCode.includes('034035') || cleanCode.includes('034033') || cleanCode.includes('34035')) cardClass = 'timetable-card-thermo';
-                                    else if (cleanCode.includes('104228') || cleanCode.includes('104131')) cardClass = 'timetable-card-pde';
-                                    else if (cleanCode.includes('034056') || cleanCode.includes('34056')) cardClass = 'timetable-card-computing';
-                                    else if (cleanCode.includes('394') || cleanCode.includes('0394')) cardClass = 'timetable-card-yoga';
-
-                                    const durMeta = getClassDurationMetadata(startTime, endTime);
-                                    timetableDays[dayIdx].classes.push({
-                                        courseId: cleanCode,
-                                        courseName: courseName,
-                                        type: displayGroup ? `${itemType} ${displayGroup}` : itemType,
-                                        lecturer: itemLecturer,
-                                        room: roomCombined,
-                                        startTime: startTime,
-                                        endTime: endTime,
-                                        duration: durMeta.text,
-                                        cardClass: cardClass
-                                    });
-                                    syncedCourseSchedules[cleanCode].push({
-                                        day: dayNames[dayIdx] || itemDay,
-                                        room: itemRoom || '',
-                                        building: itemBuilding || '',
-                                        type: itemType,
-                                        group: displayGroup || '',
-                                        hours: `${startTime} - ${endTime}`,
-                                        lecturer: itemLecturer || ''
-                                    });
-                                    totalClassesCount++;
-                                }
-                            }
+                            parsedAnyFromFirestore = true;
+                            pushScheduleSlot(cleanCode, courseName, itemDay, itemTime, itemType, itemNumber || itemGroup, itemLecturer, itemBuilding, itemRoom);
                         }
                     });
                 }
             }
 
-// 3. Sync into gameState.courses
+            // 2b. Fallback to bundled CHEESEFORK_DB schedule if Firestore doc omitted metadata for this course
+            if (!parsedAnyFromFirestore && dbFallback && Array.isArray(dbFallback.schedule) && dbFallback.schedule.length > 0) {
+                dbFallback.schedule.forEach(s => {
+                    if (!s) return;
+                    const itemGroup = String(s.group || s.num || '').trim();
+                    const itemType = String(s.type || 'הרצאה').trim();
+                    let isMatch = false;
+                    if (Object.keys(chosenGroupsByType).length > 0) {
+                        let targetGroup = chosenGroupsByType[itemType] || chosenGroupsByType[itemType.toLowerCase()];
+                        if (!targetGroup && (chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'])) {
+                            targetGroup = chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'];
+                        }
+                        isMatch = targetGroup ? (itemGroup === targetGroup) : allChosenNumbers.has(itemGroup);
+                    } else if (dbFallback.schedule.length <= 2) {
+                        isMatch = true;
+                    }
+                    if (isMatch && s.day && (s.hours || s.time)) {
+                        pushScheduleSlot(cleanCode, courseName, s.day, s.hours || s.time, itemType, itemGroup, s.lecturer || '', s.building || '', s.room || '');
+                    }
+                });
+            }
+
+            // 3. Sync into gameState.courses (matching existing 6/8-digit key to avoid duplicates)
             if (!gameState.courses) gameState.courses = {};
-            let course = gameState.courses[cleanCode];
+            const resolvedCourseKey = resolveExistingCourseKey(gameState.courses, rawCode, cleanCode);
+            let course = gameState.courses[resolvedCourseKey];
             if (!course) {
                 // Dynamically create elective/sport course if not yet present
                 gameState.courses[cleanCode] = {
@@ -16882,19 +16971,31 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
             });
         }
 
-        // 6. Save State and Sync Timestamp
+        // 6. Save State, Scoped URL, Profile URL, and Propagate Immediately to Cloud
         const now = new Date();
         const dateStr = now.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' });
         const timeStr = now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
         localStorage.setItem('ast_cheesefork_last_daily_sync', `${dateStr} ${timeStr}`);
-        localStorage.setItem('ast_cheesefork_url', targetUrl);
+        localStorage.setItem('ast_cheesefork_url', canonicalCfUrl);
+        if (!gameState.userProfile) gameState.userProfile = {};
+        gameState.userProfile.cheeseforkUrl = canonicalCfUrl;
+        try {
+            const activeUser = (window.AuthSync && typeof window.AuthSync.getActiveUser === 'function') ? window.AuthSync.getActiveUser() : null;
+            if (activeUser && activeUser.id && activeUser.id !== 'guest') {
+                localStorage.setItem('ast_cheesefork_url_' + activeUser.id, canonicalCfUrl);
+            }
+        } catch (e) {}
 
         if (typeof recalculateCourseStates === 'function') recalculateCourseStates();
         if (typeof saveState === 'function') saveState();
+        if (window.AuthSync && typeof window.AuthSync.isLoggedIn === 'function' && window.AuthSync.isLoggedIn() && typeof window.AuthSync.syncToCloud === 'function') {
+            Promise.resolve(window.AuthSync.syncToCloud(gameState)).catch(() => {});
+        }
 
-        // 7. Refresh Active Views
+        // 7. Refresh Active Views (including Calendar!)
         if (typeof updateDailyTimetableFocus === 'function') updateDailyTimetableFocus();
         if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
+        if (typeof renderFinalsCalendar === 'function') renderFinalsCalendar();
         if (typeof renderNotionTasksTable === 'function') renderNotionTasksTable();
         if (typeof renderUI === 'function') renderUI();
 
@@ -17016,10 +17117,13 @@ function deleteCourse(code) {
 function completeAllTasks(course) {
     if (!course || !course.tasks || !Array.isArray(course.tasks)) return;
     let xpGained = 0;
+    const nowTs = Date.now();
     course.tasks.forEach(task => {
         if (task.status !== 'done' || !task.completed) {
             task.status = 'done';
             task.completed = true;
+            task.statusUpdatedAt = nowTs;
+            task.completedAt = nowTs;
             if (window.MoodleSync && typeof window.MoodleSync.markTaskCompletedInRegistry === 'function') {
                 window.MoodleSync.markTaskCompletedInRegistry(course.code, task);
             }
@@ -17036,10 +17140,13 @@ function completeAllTasks(course) {
 
 function uncompleteAllTasks(course) {
     let xpLost = 0;
+    const nowTs = Date.now();
     course.tasks.forEach(task => {
         if (task.status === 'done') {
             task.status = 'not_started';
             task.completed = false;
+            task.statusUpdatedAt = nowTs;
+            delete task.completedAt;
             if (window.MoodleSync && typeof window.MoodleSync.unmarkTaskCompletedInRegistry === 'function') {
                 window.MoodleSync.unmarkTaskCompletedInRegistry(course.code, task);
             }
@@ -24542,10 +24649,11 @@ function saveEditedClass(dayIdx, classIdx) {
     if (typeof saveState === 'function') saveState();
     if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
     if (typeof renderTodayTimetableBanner === 'function') renderTodayTimetableBanner();
+    if (typeof renderFinalsCalendar === 'function') renderFinalsCalendar();
     renderGcalManagerClassList();
 
     if (typeof showToastNotification === 'function') {
-        showToastNotification(`💾 פרטי השיעור עודכנו בהצלחה במערכת! ניתן לייצא מחדש ליומן`, 'success');
+        showToastNotification(`💾 פרטי השיעור עודכנו בהצלחה במערכת ובלוח השנה!`, 'success');
     }
 }
 window.saveEditedClass = saveEditedClass;
@@ -24582,13 +24690,14 @@ function deleteClassFromSchedule(dayIdx, classIdx) {
     if (typeof saveState === 'function') saveState();
     if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
     if (typeof renderTodayTimetableBanner === 'function') renderTodayTimetableBanner();
+    if (typeof renderFinalsCalendar === 'function') renderFinalsCalendar();
     renderGcalManagerClassList();
     if (window.AttendanceHub && typeof window.AttendanceHub.refreshUI === 'function') {
         window.AttendanceHub.refreshUI();
     }
 
     if (typeof showToastNotification === 'function') {
-        showToastNotification(`🗑️ השיעור נמחק מהמערכת בהצלחה`, 'info');
+        showToastNotification(`🗑️ השיעור נמחק מהמערכת ומלוח השנה בהצלחה`, 'info');
     }
 }
 window.deleteClassFromSchedule = deleteClassFromSchedule;
@@ -24637,6 +24746,7 @@ function addNewCustomClassPrompt() {
     if (typeof saveState === 'function') saveState();
     if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
     if (typeof renderTodayTimetableBanner === 'function') renderTodayTimetableBanner();
+    if (typeof renderFinalsCalendar === 'function') renderFinalsCalendar();
     renderGcalManagerClassList();
 
     if (typeof showToastNotification === 'function') {
@@ -26929,11 +27039,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.11.27-v3.2.12",
-    version: "3.2.12",
+    code: "REV-2026.12.01-v3.2.13",
+    version: "3.2.13",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.12: אוטומציית בנייה והפצה ב-GitHub Actions עבור Windows Electron וכלל קובצי ה-APK, וסקריפט עדכון אוטומטי למחשב."
+    description: "v3.2.13: תצוגה שבועית כברירת מחדל במחשב/טאבלט, הסרת משימות פלייסהולדר, צבע כחול לקורסים פעילים במפה, אישור שמירה בתכנון תואר, מניעת קפיצת מסך במקלדת מובייל, סינון קישורי הרצאות וזום ממשימות, ותיקון סנכרון CheeseFork ומשימות בין מחשב-טאבלט-טלפון"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -29397,7 +29507,20 @@ setInterval(() => {
 // (CHEESEFORK_SEMESTER_SCHEDULE & AUTHENTIC_TIMETABLE_METADATA defined globally above)
 // =======================================================
 
-let currentMobileDayFilter = 'today';
+function getDefaultTimetableDayFilter() {
+    try {
+        const html = (typeof document !== 'undefined') ? document.documentElement : null;
+        const isTablet = !!(html && html.classList && html.classList.contains('is-tablet-device'));
+        if (isTablet) return 'all';
+        const vw = (typeof window !== 'undefined' && window.innerWidth > 0) ? window.innerWidth : 1280;
+        return vw < 768 ? 'today' : 'all';
+    } catch (e) {
+        return 'all';
+    }
+}
+window.getDefaultTimetableDayFilter = getDefaultTimetableDayFilter;
+
+let currentMobileDayFilter = getDefaultTimetableDayFilter();
 let timetableViewMode = (() => {
     try {
         const saved = localStorage.getItem('ast_timetable_view_mode');
@@ -30420,7 +30543,7 @@ function updateDailyTimetableFocus() {
     // 3. Update sync bar text
     const syncText = document.getElementById('timetable-sync-text');
     if (syncText) {
-        const hasCheeseFork = !!localStorage.getItem('ast_cheesefork_url');
+        const hasCheeseFork = !!getResolvedCheeseForkUrl();
         syncText.innerText = hasCheeseFork
             ? `🟢 מחובר ל-CheeseFork | עודכן להיום (${dateFormatted})`
             : `מערכת שעות מקומית | CheeseFork אינו מחובר`;
@@ -30438,7 +30561,7 @@ function updateDailyTimetableFocus() {
             : '🕒 מערכת שעות שבועית אישית';
     }
     if (headerSub) {
-        const hasCheeseFork = !!localStorage.getItem('ast_cheesefork_url');
+        const hasCheeseFork = !!getResolvedCheeseForkUrl();
         headerSub.innerText = hasCheeseFork
             ? 'סנכרון מלא מחשבון CheeseFork | שנה ב׳ סמסטר א׳ (סמסטר 3) | הנדסת מכונות הטכניון'
             : 'לו״ז שבועי מקומי (CheeseFork אינו מחובר) | הנדסת מכונות הטכניון';
@@ -30482,7 +30605,7 @@ function updateDailyTimetableFocus() {
 }
 
 function applyTimetableMobileFilter(filter, skipRender = false) {
-    currentMobileDayFilter = filter || 'today';
+    currentMobileDayFilter = filter || getDefaultTimetableDayFilter();
     const grid = document.getElementById('timetable-grid-container');
     if (grid) {
         const now = new Date();
@@ -30508,10 +30631,11 @@ function applyTimetableMobileFilter(filter, skipRender = false) {
 }
 
 function setupDailyTimetable() {
-    // 1. Initial focus and render
+    // 1. Apply responsive default (Weekly 'all' on Desktop & Tablet, Single-Day 'today' on Phones) and render
+    currentMobileDayFilter = getDefaultTimetableDayFilter();
     updateDailyTimetableFocus();
 
-    // 2. Day Selector listeners (Single-Day default + 📅 כל השבוע toggle)
+    // 2. Day Selector listeners
     document.querySelectorAll('#timetable-day-selector .day-tab-pill').forEach(pill => {
         if (pill.dataset.dayBound) return;
         pill.dataset.dayBound = 'true';
@@ -30527,8 +30651,8 @@ function setupDailyTimetable() {
     const syncBtn = document.getElementById('btn-sync-cheesefork-now');
     if (syncBtn) {
         syncBtn.addEventListener('click', async () => {
-            const hasCheeseFork = !!localStorage.getItem('ast_cheesefork_url');
-            if (!hasCheeseFork) {
+            const resolvedCfUrl = getResolvedCheeseForkUrl();
+            if (!resolvedCfUrl) {
                 const msg = '⚠️ אינך מחובר ל-CheeseFork! נא להזין קישור שיתוף של מערכת השעות תחילה.';
                 if (typeof showToastNotification === 'function') {
                     showToastNotification(msg, 'warning');
@@ -32862,16 +32986,16 @@ function exportSvgToPng(svgElement, fileName = 'Semestero_ME_Course_Flowchart.pn
             .fc-sem-add-btn { display: none !important; }
             .fc-node-rect { fill: #161c2e; stroke: #334155; stroke-width: 1.5px; }
             .fc-node-group.mastered .fc-node-rect { stroke: #10b981; fill: #102422; }
-            .fc-node-group.active .fc-node-rect { stroke: #38bdf8; fill: #132438; }
-            .fc-node-group.available .fc-node-rect { stroke: #0284c7; fill: #161c2e; stroke-dasharray: 4 3; }
+            .fc-node-group.active .fc-node-rect { stroke: #3b82f6; fill: #172554; }
+            .fc-node-group.available .fc-node-rect { stroke: #a78bfa; fill: #1e1b3a; stroke-dasharray: 4 3; }
             .fc-node-group.locked .fc-node-rect { stroke: #334155; fill: #111420; opacity: 0.85; }
             .fc-node-title { fill: #f8fafc; font-size: 13px; font-weight: 700; text-anchor: middle; }
             .fc-node-title.multi-line { font-size: 11.5px; }
             .fc-node-sub { fill: #94a3b8; font-size: 10.5px; font-weight: 500; text-anchor: middle; }
             .fc-node-badge { font-size: 10.5px; font-weight: 700; text-anchor: middle; }
             .fc-node-group.mastered .fc-node-badge { fill: #34d399; }
-            .fc-node-group.active .fc-node-badge { fill: #38bdf8; }
-            .fc-node-group.available .fc-node-badge { fill: #7dd3fc; }
+            .fc-node-group.active .fc-node-badge { fill: #60a5fa; }
+            .fc-node-group.available .fc-node-badge { fill: #c4b5fd; }
             .fc-node-group.locked .fc-node-badge { fill: #64748b; }
             .fc-beam { fill: none; stroke-linejoin: round; stroke-linecap: round; }
             .fc-beam.mastered { stroke: #10b981; stroke-width: 2.2px; }

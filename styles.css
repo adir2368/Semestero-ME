@@ -9,13 +9,13 @@
     --text-secondary: #a3a9b8;
     --text-muted: #7a8296;
     
-    /* Toned Academic State Colors (Unslop Pass) */
+    /* Toned Academic State Colors (v3.2.13 Active = Blue, Available = Soft Violet) */
     --color-locked: #525866;
     --color-locked-bg: rgba(82, 88, 102, 0.14);
-    --color-available: #38bdf8;
-    --color-available-bg: rgba(56, 189, 248, 0.08);
-    --color-active: #f59e0b;
-    --color-active-bg: rgba(245, 158, 11, 0.11);
+    --color-available: #a78bfa;
+    --color-available-bg: rgba(167, 139, 250, 0.10);
+    --color-active: #3b82f6;
+    --color-active-bg: rgba(59, 130, 246, 0.14);
     --color-mastered: #4cc38a;
     --color-mastered-bg: rgba(76, 195, 138, 0.11);
     
@@ -954,8 +954,8 @@ body:has(#academic-faq-modal.active) {
 }
 
 .course-status-badge.locked { background: var(--color-locked); color: white; }
-.course-status-badge.available { background: var(--color-available); color: black; }
-.course-status-badge.active { background: var(--color-active); color: black; }
+.course-status-badge.available { background: var(--color-available); color: #0f172a; }
+.course-status-badge.active { background: var(--color-active); color: #ffffff; }
 .course-status-badge.mastered { background: var(--color-mastered); color: black; }
 
 .modal-body {
@@ -2811,13 +2811,18 @@ body:has(#academic-faq-modal.active) {
 }
 
 .fc-node-group.active .fc-node-rect {
-    stroke: #f59e0b;
-    fill: #2d1e0a;
+    stroke: #3b82f6;
+    fill: #172554;
+}
+.fc-node-group.active:hover .fc-node-rect {
+    stroke: #60a5fa;
+    fill: #1e3a8a;
+    filter: drop-shadow(0 0 14px rgba(59, 130, 246, 0.5));
 }
 
 .fc-node-group.available .fc-node-rect {
-    stroke: #38bdf8;
-    fill: #0f253a;
+    stroke: #a78bfa;
+    fill: #1e1b3a;
     stroke-dasharray: 4 3;
 }
 
@@ -2871,8 +2876,8 @@ body:has(#academic-faq-modal.active) {
     text-anchor: middle;
 }
 .fc-node-group.mastered .fc-node-badge { fill: #34d399; }
-.fc-node-group.active .fc-node-badge { fill: #fbbf24; }
-.fc-node-group.available .fc-node-badge { fill: #38bdf8; }
+.fc-node-group.active .fc-node-badge { fill: #60a5fa; }
+.fc-node-group.available .fc-node-badge { fill: #c4b5fd; }
 .fc-node-group.locked .fc-node-badge { fill: #64748b; }
 
 /* Flowchart Directed Beams / Arrows */
@@ -12889,14 +12894,38 @@ html.is-iphone .app-global-footer {
 }
 
 .fc-node-group.active .fc-node-rect {
-    fill: #3b250b !important;
-    stroke: #f59e0b !important;
+    fill: #172554 !important;
+    stroke: #3b82f6 !important;
+}
+
+.fc-node-group.active:hover .fc-node-rect {
+    fill: #1e3a8a !important;
+    stroke: #60a5fa !important;
 }
 
 .fc-node-group.available .fc-node-rect {
-    fill: #0c2d48 !important;
-    stroke: #38bdf8 !important;
+    fill: #1e1b3a !important;
+    stroke: #a78bfa !important;
     stroke-dasharray: 4 3 !important;
+}
+
+/* ==========================================================================
+   Mobile Soft-Keyboard Layout Guard (v3.2.13)
+   Prevents fixed bottom nav/footer from jumping to mid-screen on Android/iOS
+   ========================================================================== */
+html.mobile-keyboard-open .nav-tabs-left,
+body.mobile-keyboard-open .nav-tabs-left,
+html.mobile-keyboard-open .app-global-footer,
+body.mobile-keyboard-open .app-global-footer,
+html.mobile-keyboard-open #btn-back-to-top,
+body.mobile-keyboard-open #btn-back-to-top {
+    display: none !important;
+    pointer-events: none !important;
+}
+
+html.mobile-keyboard-open .hud-workspace,
+body.mobile-keyboard-open .hud-workspace {
+    padding-bottom: 8px !important;
 }
 
 .fc-node-group.locked .fc-node-rect {

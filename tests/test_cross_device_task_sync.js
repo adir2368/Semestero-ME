@@ -485,7 +485,31 @@ console.log('  ✅ PASS: L-07 regex & PRELOADED_USER_STATE hygiene verified.\n')
     assert.strictEqual(rtHw2.status, 'done', 'Realtime progression in_progress -> done must propagate to device');
     assert.strictEqual(rtHw2.completed, true, 'Realtime progression must set completed = true');
 
-    console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock & realtime verified.\n');
+    // Scenario 4c (v3.2.13): Pull-Before-Push CRDT merge prevents blind overwrite between PC, Tablet & Phone
+    // Simulate Device A (Phone) updating cloud row with HW 1 = done at 40000 while Device B (Tablet) missed realtime and updates HW 2 = in_progress at 45000
+    mockRemoteRow.state_json = JSON.parse(JSON.stringify(global.window.gameState));
+    mockRemoteRow.state_json.courses['034053'].tasks.find(t => t.id === 'task_moodle_13215_1').status = 'done';
+    mockRemoteRow.state_json.courses['034053'].tasks.find(t => t.id === 'task_moodle_13215_1').completed = true;
+    mockRemoteRow.state_json.courses['034053'].tasks.find(t => t.id === 'task_moodle_13215_1').statusUpdatedAt = 40000;
+    mockRemoteRow.state_json.lastModified = 40000;
+
+    const localBeforePush = JSON.parse(JSON.stringify(global.window.gameState));
+    localBeforePush.courses['034053'].tasks.find(t => t.id === '034053_hw2').status = 'in_progress';
+    localBeforePush.courses['034053'].tasks.find(t => t.id === '034053_hw2').completed = false;
+    localBeforePush.courses['034053'].tasks.find(t => t.id === '034053_hw2').statusUpdatedAt = 45000;
+    localBeforePush.lastModified = 45000;
+    global.window.gameState = localBeforePush;
+
+    await AuthSync.syncToCloud(localBeforePush);
+    assert(upsertCalls.length >= 1, 'syncToCloud must upload merged state to Supabase');
+    const uploadedState = upsertCalls[upsertCalls.length - 1].state_json;
+    const uploadedH1 = uploadedState.courses['034053'].tasks.find(t => t.id === 'task_moodle_13215_1');
+    const uploadedHw2 = uploadedState.courses['034053'].tasks.find(t => t.id === '034053_hw2');
+    assert.strictEqual(uploadedH1.status, 'done', 'Pull-before-push CRDT must preserve Device A completion of HW 1 (not blindly overwrite it)');
+    assert.strictEqual(uploadedH1.completed, true, 'Pull-before-push CRDT must preserve Device A completed=true on HW 1');
+    assert.strictEqual(uploadedHw2.status, 'in_progress', 'Pull-before-push CRDT must preserve Device B newer edit of HW 2');
+
+    console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime & pull-before-push CRDT verified.\n');
     console.log('================================================================');
     console.log('🎉 ALL CROSS-DEVICE TASK SYNC, U-06 & L-07 TESTS PASSED!');
     console.log('================================================================');

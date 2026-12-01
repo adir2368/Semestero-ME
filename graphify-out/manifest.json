@@ -42,15 +42,15 @@
     "semantic_hash": ""
   },
   "app.js": {
-    "mtime": 1795769815.6889274,
-    "seen": 1795769890.1446545,
-    "ast_hash": "efd0d207b37e8899dfd6d1f9d2ccf8bc",
+    "mtime": 1796115124.1894162,
+    "seen": 1796115747.3293748,
+    "ast_hash": "fb60ae711d9a340448063e8cde4772d8",
     "semantic_hash": ""
   },
   "auth_sync.js": {
-    "mtime": 1795730286.0100932,
-    "seen": 1795732005.0633981,
-    "ast_hash": "2857f993cd3b6b28115ad72d52313c61",
+    "mtime": 1796114146.2055407,
+    "seen": 1796115747.329385,
+    "ast_hash": "e1aaf4737bef71f9c724ed331982bf21",
     "semantic_hash": ""
   },
   "backups/adir_moshe_personal_state_v1.4.4.json": {
@@ -66,9 +66,9 @@
     "semantic_hash": "730d8c37e661f0aab6ab6e281af9c6d2"
   },
   "curriculum_template.js": {
-    "mtime": 1795730286.0900974,
-    "seen": 1795732005.0634115,
-    "ast_hash": "7738c5aa80f275e28c62699eb1b48dd2",
+    "mtime": 1796112922.9161026,
+    "seen": 1796115747.3293996,
+    "ast_hash": "f3c1289606e71f5a1db0a13b2ef05cc8",
     "semantic_hash": ""
   },
   "google_calendars_snapshot.json": {
@@ -102,15 +102,15 @@
     "semantic_hash": ""
   },
   "moodle_sync.js": {
-    "mtime": 1795730286.3584254,
-    "seen": 1795732005.0634491,
-    "ast_hash": "f9ccf69291dfee9b0ddbdc84cbf2e13d",
+    "mtime": 1796113517.751199,
+    "seen": 1796115747.3294907,
+    "ast_hash": "c32813aaba508e28811279da2ea336c1",
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1795769815.6609251,
-    "seen": 1795769890.1447303,
-    "ast_hash": "f6aee8c95e62b0cd33fbaadc27e0905d",
+    "mtime": 1796115124.1574128,
+    "seen": 1796115747.329494,
+    "ast_hash": "1eb6a86a3532cf45b388e61053b60d7c",
     "semantic_hash": ""
   },
   "planner_catalog.js": {
@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "planner_module.js": {
-    "mtime": 1795730286.3741124,
-    "seen": 1795732005.0634596,
-    "ast_hash": "69fc0cf2641b1d8a0135c05c27bfb84e",
+    "mtime": 1796113262.0998302,
+    "seen": 1796115747.329503,
+    "ast_hash": "7227becc984e9aaf2f0cc214d2a53809",
     "semantic_hash": ""
   },
   "preload.js": {
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "sw.js": {
-    "mtime": 1795769815.7009284,
-    "seen": 1795769890.1462016,
-    "ast_hash": "c3dc320eddd275a493b2887049a82d69",
+    "mtime": 1796115124.2174194,
+    "seen": 1796115747.331937,
+    "ast_hash": "d361c694cdf9c6ac8228d8f2e814698f",
     "semantic_hash": ""
   },
   "technion_academic_calendar.js": {
@@ -210,15 +210,15 @@
     "semantic_hash": ""
   },
   "user_saved_state.json": {
-    "mtime": 1795730286.4861183,
-    "seen": 1795732005.0650349,
-    "ast_hash": "cc226bde0775961a3287e6123d350407",
+    "mtime": 1796112922.944105,
+    "seen": 1796115747.331937,
+    "ast_hash": "5aa74f806544c4c8e212fafde853f5f5",
     "semantic_hash": ""
   },
   "404.html": {
-    "mtime": 1795769815.7009284,
-    "seen": 1795769890.1464775,
-    "ast_hash": "efa0efc6cc162e915c4b3e419fa3916a",
+    "mtime": 1796115124.2294207,
+    "seen": 1796115747.331937,
+    "ast_hash": "c6cf162afa11aaf00a30b1afbeb78099",
     "semantic_hash": ""
   },
   "PRIVACY_POLICY.md": {
@@ -252,15 +252,15 @@
     "semantic_hash": "51a0b67ff788f08df753e749f2709d03"
   },
   "index.html": {
-    "mtime": 1795769815.7009284,
-    "seen": 1795769890.1465068,
-    "ast_hash": "295356686c9f93b0af3c2b01e4faf826",
+    "mtime": 1796115124.2174194,
+    "seen": 1796115747.331937,
+    "ast_hash": "0dfd1db3d902a8df5b2846b25ed40d14",
     "semantic_hash": ""
   },
   "llms.txt": {
-    "mtime": 1795769815.7049289,
-    "seen": 1795769890.1465123,
-    "ast_hash": "27ee176b9508597bba26fb6567f85342",
+    "mtime": 1796115124.241422,
+    "seen": 1796115747.331937,
+    "ast_hash": "bd285b7c5eabc11b2d17cf8237512a88",
     "semantic_hash": ""
   },
   "robots.txt": {
@@ -438,14 +438,14 @@
     "semantic_hash": "34b8918ec47dc271dfed290a89fdd8c2"
   },
   "android/app/build.gradle": {
-    "mtime": 1795769815.7009284,
-    "seen": 1795769890.1444461,
-    "ast_hash": "d810a71ccfde717d4f0e06b310da4b70",
+    "mtime": 1796115124.2214198,
+    "seen": 1796115747.3292706,
+    "ast_hash": "a5143203c7fd655abb3e568ecce2282b",
     "semantic_hash": ""
   },
   "android/app/capacitor.build.gradle": {
-    "mtime": 1795769817.0094297,
-    "seen": 1795769890.1444502,
+    "mtime": 1796115127.4097724,
+    "seen": 1796115747.3292751,
     "ast_hash": "40ff4eb78cc563ba8310aef14d1256c5",
     "semantic_hash": "40ff4eb78cc563ba8310aef14d1256c5"
   },
@@ -522,8 +522,8 @@
     "semantic_hash": "b541d35dbbf4138bb977250332c2cfda"
   },
   "android/capacitor.settings.gradle": {
-    "mtime": 1795769817.0094297,
-    "seen": 1795769890.144605,
+    "mtime": 1796115127.405772,
+    "seen": 1796115747.3293242,
     "ast_hash": "d70c5b5a81b7362527e6d71aea3bd487",
     "semantic_hash": "d70c5b5a81b7362527e6d71aea3bd487"
   },
@@ -546,9 +546,9 @@
     "semantic_hash": "fde8cf63613bc54f7504f7624b286336"
   },
   "android/wear/build.gradle": {
-    "mtime": 1795769815.7009284,
-    "seen": 1795769890.1446173,
-    "ast_hash": "f428a290767b0494ea8c016677ff5bb1",
+    "mtime": 1796115124.2254202,
+    "seen": 1796115747.3293378,
+    "ast_hash": "f5018bea81072715a5ffcb9bac9d6859",
     "semantic_hash": ""
   },
   "android/wear/src/main/java/com/technion/semestero/wear/MainActivity.java": {
@@ -630,9 +630,9 @@
     "semantic_hash": "0d92cb44a62bc3f2d73464a2e4f9a890"
   },
   "preloaded_user_state.js": {
-    "mtime": 1795730286.3781126,
-    "seen": 1795732005.0634642,
-    "ast_hash": "2d278da79f0162e2e5bbd46f10d041d9",
+    "mtime": 1796115049.1729684,
+    "seen": 1796115747.3295088,
+    "ast_hash": "5ed4dcb4c5d1c88fe3218ea1dc465a07",
     "semantic_hash": ""
   },
   "scripts/ad-hoc/apply_curriculum_separation.py": {
@@ -1842,9 +1842,9 @@
     "semantic_hash": ""
   },
   "tests/verify_system_health.js": {
-    "mtime": 1795767577.1345358,
-    "seen": 1795767713.6553743,
-    "ast_hash": "fca96f3cba4cab75e57fe70c58447ba8",
+    "mtime": 1796115470.3614137,
+    "seen": 1796115747.331937,
+    "ast_hash": "48295e0b7a4292be3ef1e9faa1c55b61",
     "semantic_hash": ""
   },
   "tests/verify_tasks_multi_select_and_actions.js": {
@@ -1902,9 +1902,9 @@
     "semantic_hash": ""
   },
   "ui_enhancements.js": {
-    "mtime": 1795767398.0556476,
-    "seen": 1795767713.6554158,
-    "ast_hash": "8d0f6056fd6b817e358e057dad69eaee",
+    "mtime": 1796113239.433698,
+    "seen": 1796115747.331937,
+    "ast_hash": "8c3a1e597cbef7a5a47fc9ab13eab864",
     "semantic_hash": ""
   },
   "watch_companion.js": {
@@ -1956,9 +1956,9 @@
     "semantic_hash": "4468ab6c8531753f1ee2bf85bab21416"
   },
   "guide.html": {
-    "mtime": 1795769815.7009284,
-    "seen": 1795769890.1465037,
-    "ast_hash": "0080a7609ded59b84d76fa122b09ad36",
+    "mtime": 1796115124.233421,
+    "seen": 1796115747.331937,
+    "ast_hash": "991fe6d010b3154c3d248c9f3e27017d",
     "semantic_hash": ""
   },
   "ios/App/CapApp-SPM/README.md": {
@@ -1968,15 +1968,15 @@
     "semantic_hash": "d256f6b5922d4249607779141357d565"
   },
   "watch.html": {
-    "mtime": 1795769815.7009284,
-    "seen": 1795769890.1465182,
-    "ast_hash": "b956338774f8e7efbac4f45e152dfadf",
+    "mtime": 1796115124.233421,
+    "seen": 1796115747.331937,
+    "ast_hash": "f7b8332f18655aa444ad929de6b017b0",
     "semantic_hash": ""
   },
   "widgets.html": {
-    "mtime": 1795769815.7049289,
-    "seen": 1795769890.146521,
-    "ast_hash": "7768e8be7ad96afbed12634ba7ac805e",
+    "mtime": 1796115124.241422,
+    "seen": 1796115747.331937,
+    "ast_hash": "62a6dd4638bf3e6b3ad0eaff1c775761",
     "semantic_hash": ""
   },
   "android/app/src/main/res/drawable-hdpi/ic_stat_notification.png": {
@@ -4236,10 +4236,10 @@
     "semantic_hash": "74c3090235e38d84018571e3b4e399ec"
   },
   "tests/test_cross_device_task_sync.js": {
-    "mtime": 1795730286.4674037,
-    "seen": 1795732005.06485,
-    "ast_hash": "faa1263ea43f26f15295a6a0e6a53223",
-    "semantic_hash": "faa1263ea43f26f15295a6a0e6a53223"
+    "mtime": 1796114860.5612662,
+    "seen": 1796115747.331937,
+    "ast_hash": "ff3ed85bdea9031432ae52eb8095a685",
+    "semantic_hash": ""
   },
   "tests/test_ui_motion_prompts_suite.js": {
     "mtime": 1795768105.8624384,

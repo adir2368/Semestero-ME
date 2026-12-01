@@ -337,8 +337,20 @@ async function run() {
             assert(plannerState.hasPool, 'planner-available-electives-list pool container missing');
         });
 
-                        await test('Notion Tasks Board Overhaul: Semester Column, Focus Mode, Multi-Type Filter & Pangea Linking', async () => {
+        await test('Notion Tasks Board Overhaul: Semester Column, Focus Mode, Multi-Type Filter & Pangea Linking', async () => {
             const result = await cdp.eval(`(() => {
+                // v3.2.13: Guest curriculum has 0 placeholder tasks; seed a temporary real task on an active course to verify table UI
+                const cObj = window.gameState && window.gameState.courses && (window.gameState.courses['104228'] || Object.values(window.gameState.courses)[0]);
+                let addedTempTask = false;
+                let origStatus = cObj ? cObj.status : null;
+                if (cObj) {
+                    if (!Array.isArray(cObj.tasks)) cObj.tasks = [];
+                    if (cObj.status !== 'active') cObj.status = 'active';
+                    if (cObj.tasks.length === 0) {
+                        cObj.tasks.push({ id: 'qa-temp-task-11', title: 'תרגיל בית 1', type: 'hw', status: 'not_started', completed: false, source: 'manual', dueDate: '2026-12-20' });
+                        addedTempTask = true;
+                    }
+                }
                 if (typeof window.setActiveMainTab === 'function') {
                     window.setActiveMainTab('tasks');
                 }
@@ -355,6 +367,11 @@ async function run() {
                 const semesterPill = document.querySelector('.notion-semester-pill');
                 const pangeaPill = document.querySelector('.notion-pangea-link-btn');
                 const pdeRow = document.querySelector('tr[data-course-code="104228"]');
+
+                if (cObj && addedTempTask) {
+                    cObj.tasks = cObj.tasks.filter(t => t.id !== 'qa-temp-task-11');
+                    if (origStatus) cObj.status = origStatus;
+                }
 
                 return {
                     hasSemSelect: !!semSelect,
@@ -1279,11 +1296,27 @@ async function run() {
                 }
 
                 // Test unified per-course accent color across Tasks & Calendar
+                const c35 = window.gameState && window.gameState.courses && (window.gameState.courses['034035'] || Object.values(window.gameState.courses)[0]);
+                let addedTemp26 = false;
+                let origStatus26 = c35 ? c35.status : null;
+                if (c35) {
+                    if (!Array.isArray(c35.tasks)) c35.tasks = [];
+                    if (c35.status !== 'active') c35.status = 'active';
+                    if (c35.tasks.length === 0) {
+                        c35.tasks.push({ id: 'qa-temp-task-26', title: 'מטלת תרמודינמיקה 1', type: 'hw', status: 'not_started', completed: false, source: 'manual', dueDate: '2026-12-20' });
+                        addedTemp26 = true;
+                    }
+                }
                 if (typeof setActiveMainTab === 'function') setActiveMainTab('tasks');
+                if (typeof renderNotionTasksTable === 'function') renderNotionTasksTable();
                 const thermoColor = typeof window.getCourseAccentColor === 'function' ? window.getCourseAccentColor('034035') : '';
                 const physicsColor = typeof window.getCourseAccentColor === 'function' ? window.getCourseAccentColor('114052') : '';
                 const hasTaskRowAccent = document.querySelectorAll('tr.has-course-accent[style*="--course-accent"]').length > 0;
                 const ohDefault = typeof window.isOfficeHoursOverlayEnabled === 'function' ? window.isOfficeHoursOverlayEnabled() : null;
+                if (c35 && addedTemp26) {
+                    c35.tasks = c35.tasks.filter(t => t.id !== 'qa-temp-task-26');
+                    if (origStatus26) c35.status = origStatus26;
+                }
 
                 if (typeof setActiveMainTab === 'function') setActiveMainTab('curriculum');
                 return {
@@ -2006,6 +2039,112 @@ async function run() {
                 motionRes.zeroQueryItems > 0 && motionRes.zeroQueryItems <= 9 &&
                 motionRes.fittsCloseOk && motionRes.hasFlipApi && motionRes.hasRubberBandApi,
                 '10 UI/UX Motion & Interaction rules failed browser check: ' + JSON.stringify(motionRes)
+            );
+        });
+
+        await test('Test 36: v3.2.13 Batch Fixes (Weekly Desktop/Tablet Default, Zero Placeholders, Blue Active Node, Planner Save Feedback, Keyboard Guard, Lecture/Zoom Task Filter, CheeseFork URL Resolver)', async () => {
+            const res = await cdp.eval(`(() => {
+                // 1. Desktop default timetable filter is 'all' (weekly)
+                const desktopDefault = typeof window.getDefaultTimetableDayFilter === 'function' ? window.getDefaultTimetableDayFilter() : '';
+
+                // 2. Zero uncompleted placeholder seed tasks in SAMPLE_ME_DEGREE and active state
+                const templatePlaceholderCount = window.SAMPLE_ME_DEGREE
+                    ? Object.values(window.SAMPLE_ME_DEGREE).reduce((acc, c) => acc + (Array.isArray(c.tasks) ? c.tasks.length : 0), 0)
+                    : -1;
+                const activePlaceholderCount = (window.gameState && window.gameState.courses && window.MoodleSync && typeof window.MoodleSync.isPlaceholderSeedTask === 'function')
+                    ? Object.values(window.gameState.courses).reduce((acc, c) => acc + (Array.isArray(c.tasks) ? c.tasks.filter(t => window.MoodleSync.isPlaceholderSeedTask(t)).length : 0), 0)
+                    : -1;
+
+                // 3. Flowchart active course color is blue (not yellow/amber)
+                const rootStyles = getComputedStyle(document.documentElement);
+                const colorActiveVar = rootStyles.getPropertyValue('--color-active').trim().toLowerCase();
+                const activeNodeRect = document.querySelector('.fc-node-group.active .fc-node-rect');
+                const activeNodeStroke = activeNodeRect ? getComputedStyle(activeNodeRect).stroke : '';
+                const isBlueActive = colorActiveVar === '#3b82f6' && (activeNodeStroke.includes('59, 130, 246') || !activeNodeRect);
+
+                // 4. Degree Planner manual save updates BOTH full & collapsed buttons and persists
+                const saveOk = (window.DegreePlanner && typeof window.DegreePlanner.saveNow === 'function')
+                    ? window.DegreePlanner.saveNow(document.getElementById('btn-planner-save-collapsed'))
+                    : false;
+                const saveBtnText = document.getElementById('btn-planner-save')?.innerText || '';
+                const collapsedSaveText = document.getElementById('btn-planner-save-collapsed')?.innerText || '';
+                const plannerSaveConfirmed = saveOk && saveBtnText.includes('נשמר') && collapsedSaveText.includes('נשמר');
+
+                // 5. Lecture & Zoom links rejected as non-actionable tasks
+                const ms = window.MoodleSync;
+                const zoomRejected = !!(ms && ms.isNonActionableTaskItem('קישור לזום - הרצאה 1', 'https://technion.zoom.us/j/123'));
+                const lectureLinkRejected = !!(ms && ms.isNonActionableTaskItem('קישור להרצאה מוקלטת (פנופטו)', 'https://panopto.eu/123'));
+                const moodleUrlRejected = !!(ms && ms.isNonActionableTaskItem('הרצאה 4', 'https://moodle26.technion.ac.il/mod/url/view.php?id=99'));
+                const realHwAllowed = !!(ms && !ms.isNonActionableTaskItem('תרגיל בית 3 - מאמצים', 'https://moodle26.technion.ac.il/mod/assign/view.php?id=55'));
+
+                // 6. CheeseFork URL resolver falls back to userProfile.cheeseforkUrl & flexible parser handles missing semester
+                const origLocalCf = localStorage.getItem('ast_cheesefork_url');
+                const origProfCf = window.gameState?.userProfile?.cheeseforkUrl;
+                localStorage.removeItem('ast_cheesefork_url');
+                if (window.gameState) {
+                    window.gameState.userProfile = window.gameState.userProfile || {};
+                    window.gameState.userProfile.cheeseforkUrl = 'https://cheesefork.cf/?uid=TESTUID123&semester=202601';
+                }
+                const resolvedFromProfile = typeof window.getResolvedCheeseForkUrl === 'function' ? window.getResolvedCheeseForkUrl() : '';
+                if (origLocalCf) localStorage.setItem('ast_cheesefork_url', origLocalCf);
+                else localStorage.removeItem('ast_cheesefork_url');
+                if (window.gameState && window.gameState.userProfile) window.gameState.userProfile.cheeseforkUrl = origProfCf;
+
+                return {
+                    desktopDefault,
+                    templatePlaceholderCount,
+                    activePlaceholderCount,
+                    colorActiveVar,
+                    activeNodeStroke,
+                    isBlueActive,
+                    plannerSaveConfirmed,
+                    zoomRejected,
+                    lectureLinkRejected,
+                    moodleUrlRejected,
+                    realHwAllowed,
+                    resolvedFromProfile
+                };
+            })()`);
+            assert(
+                res.desktopDefault === 'all' &&
+                res.templatePlaceholderCount === 0 &&
+                res.activePlaceholderCount === 0 &&
+                res.isBlueActive &&
+                res.plannerSaveConfirmed &&
+                res.zoomRejected && res.lectureLinkRejected && res.moodleUrlRejected && res.realHwAllowed &&
+                res.resolvedFromProfile === 'https://cheesefork.cf/?uid=TESTUID123&semester=202601',
+                'v3.2.13 desktop/core verification failed: ' + JSON.stringify(res)
+            );
+
+            // 7. Mobile viewport (390px): single-day timetable default & keyboard-open guard hides bottom nav/footer
+            await cdp.send('Emulation.setDeviceMetricsOverride', {
+                width: 390,
+                height: 844,
+                deviceScaleFactor: 2,
+                mobile: true
+            });
+            const mobRes = await cdp.eval(`(() => {
+                const phoneDefault = typeof window.getDefaultTimetableDayFilter === 'function' ? window.getDefaultTimetableDayFilter() : '';
+                const testInput = document.createElement('input');
+                testInput.type = 'text';
+                document.body.appendChild(testInput);
+                testInput.focus();
+                testInput.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+                const kbClassOnFocus = document.body.classList.contains('mobile-keyboard-open');
+                const navEl = document.querySelector('.nav-tabs-left');
+                const footerEl = document.querySelector('.app-global-footer');
+                const navHidden = !navEl || getComputedStyle(navEl).display === 'none';
+                const footerHidden = !footerEl || getComputedStyle(footerEl).display === 'none';
+                testInput.blur();
+                testInput.remove();
+                document.body.classList.remove('mobile-keyboard-open');
+                document.documentElement.classList.remove('mobile-keyboard-open');
+                return { phoneDefault, kbClassOnFocus, navHidden, footerHidden };
+            })()`);
+            await cdp.send('Emulation.clearDeviceMetricsOverride');
+            assert(
+                mobRes.phoneDefault === 'today' && mobRes.kbClassOnFocus && mobRes.navHidden && mobRes.footerHidden,
+                'v3.2.13 mobile viewport verification failed: ' + JSON.stringify(mobRes)
             );
         });
 
