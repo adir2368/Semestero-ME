@@ -213,6 +213,9 @@ public class MainActivity extends BridgeActivity {
             WebSettings settings = webView.getSettings();
             settings.setTextZoom(100);
             webView.setBackgroundColor(android.graphics.Color.parseColor("#020617"));
+            if (webView.getParent() instanceof android.view.View) {
+                ((android.view.View) webView.getParent()).setBackgroundColor(android.graphics.Color.parseColor("#07080d"));
+            }
             if (webViewConfigured) return;
             webViewConfigured = true;
             webView.addJavascriptInterface(new SemesteroWidgetBridge(this), "SemesteroWidgetBridge");

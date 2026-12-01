@@ -2366,14 +2366,77 @@ async function run() {
             );
         });
 
-        await test('Test 39: v3.2.18 Soft-Keyboard Modal Ergonomics, Unsticky Chrome & Hit-Test Visibility (390x184)', async () => {
+        await test('Test 39: v3.2.19 Soft-Keyboard Modal Ergonomics (Normal 390x470 Sticky & Cramped 390x184 Hit-Test)', async () => {
+            // Sub-case A: Normal portrait keyboard height (390x470) keeps sticky footer + header without cramped unstick jump
             await cdp.send('Emulation.setDeviceMetricsOverride', {
                 width: 390,
-                height: 184,
+                height: 470,
                 deviceScaleFactor: 2,
                 mobile: true
             });
             try {
+                const normRes = await cdp.eval(`(async () => {
+                    if (typeof window.openCalendarDayModal === 'function') {
+                        window.openCalendarDayModal('2026-12-08');
+                    }
+                    const modal = document.getElementById('calendar-day-modal');
+                    const input = document.getElementById('day-modal-event-title');
+                    const header = modal ? modal.querySelector('.day-modal-header') : null;
+                    const footer = modal ? modal.querySelector('.day-modal-footer') : null;
+                    if (!modal || !input || !header || !footer) return { ok: false };
+
+                    input.focus();
+                    input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+                    await new Promise(r => setTimeout(r, 320));
+
+                    const kbOpen = document.documentElement.classList.contains('mobile-keyboard-open');
+                    const cramped = document.documentElement.classList.contains('mobile-keyboard-cramped');
+                    const headerPos = getComputedStyle(header).position;
+                    const footerPos = getComputedStyle(footer).position;
+                    const rect = input.getBoundingClientRect();
+                    const hitEl = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+
+                    input.blur();
+                    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+                    modal.style.display = 'none';
+                    modal.classList.remove('active');
+                    document.body.classList.remove('modal-open', 'mobile-keyboard-open');
+                    document.documentElement.classList.remove('mobile-keyboard-open', 'mobile-keyboard-cramped');
+                    document.documentElement.style.removeProperty('--vv-height');
+                    document.documentElement.style.removeProperty('--vv-offset-top');
+
+                    return {
+                        ok: true,
+                        kbOpen,
+                        cramped,
+                        headerPos,
+                        footerPos,
+                        hitMatchesInput: hitEl === input,
+                        rectHeight: Math.round(rect.height),
+                        rectTop: Math.round(rect.top),
+                        rectBottom: Math.round(rect.bottom)
+                    };
+                })()`);
+                assert(
+                    normRes.ok &&
+                    normRes.kbOpen &&
+                    !normRes.cramped &&
+                    normRes.headerPos === 'sticky' &&
+                    normRes.footerPos === 'sticky' &&
+                    normRes.hitMatchesInput &&
+                    normRes.rectHeight >= 28 &&
+                    normRes.rectTop >= 0 &&
+                    normRes.rectBottom <= 470,
+                    'v3.2.19 normal portrait keyboard (390x470) check failed: ' + JSON.stringify(normRes)
+                );
+
+                // Sub-case B: Cramped viewport (390x184) engages mobile-keyboard-cramped full unstick
+                await cdp.send('Emulation.setDeviceMetricsOverride', {
+                    width: 390,
+                    height: 184,
+                    deviceScaleFactor: 2,
+                    mobile: true
+                });
                 const kbRes = await cdp.eval(`(async () => {
                     if (typeof window.openCalendarDayModal === 'function') {
                         window.openCalendarDayModal('2026-12-08');
@@ -2392,6 +2455,7 @@ async function run() {
                     await new Promise(r => setTimeout(r, 320));
 
                     const kbActive = document.body.classList.contains('mobile-keyboard-open');
+                    const cramped = document.documentElement.classList.contains('mobile-keyboard-cramped');
                     const modalStyle = getComputedStyle(modal);
                     const headerPos = getComputedStyle(header).position;
                     const footerPos = getComputedStyle(footer).position;
@@ -2409,13 +2473,14 @@ async function run() {
                     modal.style.display = 'none';
                     modal.classList.remove('active');
                     document.body.classList.remove('modal-open', 'mobile-keyboard-open');
-                    document.documentElement.classList.remove('mobile-keyboard-open');
+                    document.documentElement.classList.remove('mobile-keyboard-open', 'mobile-keyboard-cramped');
                     document.documentElement.style.removeProperty('--vv-height');
                     document.documentElement.style.removeProperty('--vv-offset-top');
 
                     return {
                         ok: true,
                         kbActive,
+                        cramped,
                         padBottom,
                         alignItems,
                         headerPos,
@@ -2432,6 +2497,7 @@ async function run() {
                 assert(
                     kbRes.ok &&
                     kbRes.kbActive &&
+                    kbRes.cramped &&
                     kbRes.padBottom <= 10 &&
                     ['flex-start', 'flow-start', 'start'].includes(kbRes.alignItems) &&
                     kbRes.headerPos === 'static' &&
@@ -2442,7 +2508,7 @@ async function run() {
                     kbRes.rectHeight >= 28 &&
                     kbRes.rectTop >= 0 &&
                     kbRes.rectBottom <= 184,
-                    'v3.2.18 mobile keyboard modal verification failed: ' + JSON.stringify(kbRes)
+                    'v3.2.19 cramped mobile keyboard (390x184) check failed: ' + JSON.stringify(kbRes)
                 );
             } finally {
                 await cdp.send('Emulation.clearDeviceMetricsOverride');

@@ -22266,6 +22266,7 @@ function setupFlowchartViewMode() {
 
     // Auto resize listener to maintain fit-width when window changes
     window.addEventListener("resize", () => {
+        if (document.body && document.body.classList.contains('mobile-keyboard-open')) return;
         if (currentViewMode === 'flowchart' && isFlowchartFitWidth) {
             fitFlowchartToWidth();
         }
@@ -27215,11 +27216,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.01-v3.2.18",
-    version: "3.2.18",
+    code: "REV-2026.12.02-v3.2.19",
+    version: "3.2.19",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.18: תיקון מלא של חלוניות קופצות בעת פתיחת מקלדת במובייל (ביטול הצמדת כותרות/כפתורים שחסמו את שדה ההקלדה, גלילה פנימית אחידה ללא קפיצת מסך) והתראת עדכון APK מובנית להסרת המלבן האפור באנדרואיד"
+    description: "v3.2.19: תיקון חתימת APK רשמית ב-GitHub Releases לעדכון ישיר ללא התנגשות חבילה, ביטול קפיצת גלילה מיותרת בפתיחת מקלדת וחיסול השטח האפור באנדרואיד"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -29192,7 +29193,7 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
             throw new Error("לא התקבלה תשובת גרסה מאף אחד משרתי GitHub");
         }
 
-        const MIN_REQUIRED_NATIVE_APK_VERSION = '3.2.18';
+        const MIN_REQUIRED_NATIVE_APK_VERSION = '3.2.19';
         const isNewer = compareSemver(remoteVer, currentVer) > 0;
 
         if (isNewer) {
@@ -29245,7 +29246,7 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     pill.style.cssText = 'position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 99999; background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 10px 16px; border-radius: 9999px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; font-family: inherit; direction: rtl; border: 1px solid rgba(255,255,255,0.25);';
                     pill.innerHTML = `
                         <span>⬇️ עדכון אפליקציה חדש זמין (v${remoteVer})</span>
-                        <a href="https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
+                        <a href="https://github.com/adir2368/Semestero-ME/releases/download/v${remoteVer}/Semestero-ME.apk" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
                         <button type="button" style="background: transparent; border: none; color: #fff; font-size: 1.1rem; cursor: pointer; padding: 0 4px;" onclick="sessionStorage.setItem('${dismissedApkKey}', 'true'); this.parentElement.remove();">✕</button>
                     `;
                     document.body.appendChild(pill);
@@ -29314,7 +29315,7 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     pill.style.cssText = 'position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 99999; background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 10px 16px; border-radius: 9999px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; font-family: inherit; direction: rtl; border: 1px solid rgba(255,255,255,0.25); max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center;';
                     pill.innerHTML = `
                         <span>⬇️ נדרש עדכון APK לתיקון תצוגת המקלדת (v${remoteVer})</span>
-                        <a href="https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
+                        <a href="https://github.com/adir2368/Semestero-ME/releases/download/v${remoteVer}/Semestero-ME.apk" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
                         <button type="button" style="background: transparent; border: none; color: #fff; font-size: 1.1rem; cursor: pointer; padding: 0 4px;" onclick="sessionStorage.setItem('${dismissedApkKey}', 'true'); this.parentElement.remove();">✕</button>
                     `;
                     document.body.appendChild(pill);

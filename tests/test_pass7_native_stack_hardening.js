@@ -124,9 +124,11 @@ test('P7-14 (v3.2.1): Wear Physics 2 Mon/Wed schedule, GPA/hours self-heal & app
         'Tablet AndroidManifest overlay must keep SCHEDULE_EXACT_ALARM tools:node="remove"');
 });
 
-test('P7-15 (v3.2.18): Capacitor 8 SystemBars insetsHandling disabled, DARK style, and native APK version bridge', () => {
+test('P7-15 (v3.2.19): Capacitor 8 SystemBars insetsHandling disabled, DARK style, release keystore signing & native APK bridge', () => {
     const capCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'capacitor.config.json'), 'utf8'));
     const androidStyles = fs.readFileSync(path.join(ROOT, 'android/app/src/main/res/values/styles.xml'), 'utf8');
+    const releaseYml = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
+    const appGradle = fs.readFileSync(path.join(ROOT, 'android/app/build.gradle'), 'utf8');
     assert.strictEqual(
         capCfg.plugins && capCfg.plugins.SystemBars && capCfg.plugins.SystemBars.insetsHandling,
         'disable',
@@ -146,8 +148,16 @@ test('P7-15 (v3.2.18): Capacitor 8 SystemBars insetsHandling disabled, DARK styl
         'Phone MainActivity must set dark DecorView/NavigationBar colors and expose getNativeApkVersion bridge'
     );
     assert(
-        appJs.includes("MIN_REQUIRED_NATIVE_APK_VERSION = '3.2.18'"),
+        appJs.includes("MIN_REQUIRED_NATIVE_APK_VERSION = '3.2.19'"),
         'app.js must check installed native APK version against MIN_REQUIRED_NATIVE_APK_VERSION'
+    );
+    assert(
+        releaseYml.includes('SEMESTERO_KEYSTORE_BASE64'),
+        'release.yml must restore SEMESTERO_KEYSTORE_BASE64 release keystore'
+    );
+    assert(
+        appGradle.includes('signingConfigs.release'),
+        'android/app/build.gradle must sign with signingConfigs.release'
     );
 });
 

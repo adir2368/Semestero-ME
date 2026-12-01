@@ -7,8 +7,8 @@ android {
         applicationId project.hasProperty('tabletEdition') ? "com.technion.semestero.tablet" : "com.technion.semestero"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 163
-        versionName "3.2.18"
+        versionCode 164
+        versionName "3.2.19"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,6 +24,7 @@ android {
             keyPassword 'semestero2026'
             v1SigningEnabled true
             v2SigningEnabled true
+            enableV3Signing true
         }
     }
     buildTypes {
@@ -31,6 +32,9 @@ android {
             signingConfig file('../semestero-release-key.jks').exists() ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            signingConfig file('../semestero-release-key.jks').exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
     if (project.hasProperty('tabletEdition')) {

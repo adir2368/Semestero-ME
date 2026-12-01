@@ -1,14 +1,14 @@
 {
   "name": "semestero-me",
   "productName": "Semestero ME",
-  "version": "3.2.18",
+  "version": "3.2.19",
   "description": "Semestero ME - Academic Skill Tree and Degree Orchestration System",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "pack": "node scripts/pack_windows.js",
     "build:mobile": "node scripts/build_mobile_dist.js && npx cap sync android",
-    "build:apk": "node scripts/build_mobile_dist.js && npx cap sync android && node -e \"const { execSync } = require('child_process'); const fs = require('fs'); const isWin = process.platform === 'win32'; execSync(isWin ? 'gradlew.bat assembleDebug' : 'chmod +x ./gradlew && ./gradlew assembleDebug', { cwd: 'android', stdio: 'inherit' }); fs.copyFileSync('android/app/build/outputs/apk/debug/app-debug.apk', 'Semestero-ME.apk');\"",
+    "build:apk": "node scripts/build_mobile_dist.js && npx cap sync android && node -e \"const { execSync } = require('child_process'); const fs = require('fs'); const isWin = process.platform === 'win32'; execSync(isWin ? 'gradlew.bat :app:assembleRelease' : 'chmod +x ./gradlew && ./gradlew :app:assembleRelease', { cwd: 'android', stdio: 'inherit' }); fs.copyFileSync('android/app/build/outputs/apk/release/app-release.apk', 'Semestero-ME.apk');\"",
     "open:android": "npx cap open android",
     "build:ios": "node scripts/build_mobile_dist.js && npx cap sync ios",
     "build:all": "node scripts/build_mobile_dist.js && npx cap sync",

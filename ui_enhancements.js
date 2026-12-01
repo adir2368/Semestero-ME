@@ -2871,14 +2871,19 @@
             const syncVvHeight = (open) => {
                 const html = document.documentElement;
                 if (!html || !html.style) return;
+                const vvH = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
                 if (open && window.visualViewport) {
                     if (window.visualViewport.height > 0) {
                         html.style.setProperty('--vv-height', `${Math.round(window.visualViewport.height)}px`);
                     }
                     html.style.setProperty('--vv-offset-top', `${Math.max(0, Math.round(window.visualViewport.offsetTop || 0))}px`);
-                } else if (!open) {
-                    html.style.removeProperty('--vv-height');
-                    html.style.removeProperty('--vv-offset-top');
+                    html.classList.toggle('mobile-keyboard-cramped', vvH > 0 && vvH <= 320);
+                } else {
+                    html.classList.remove('mobile-keyboard-cramped');
+                    if (!open) {
+                        html.style.removeProperty('--vv-height');
+                        html.style.removeProperty('--vv-offset-top');
+                    }
                 }
             };
 
@@ -2896,14 +2901,19 @@
             let focusScrollTimerC = null;
             const scrollFocusedInputIntoContainer = (el) => {
                 if (!el || !isMobileViewport() || !isTextInputEl(el)) return;
+                const isCramped = document.documentElement.classList.contains('mobile-keyboard-cramped');
                 const host = typeof el.closest === 'function'
-                    ? el.closest('#task-side-peek, .modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card, .hud-workspace')
+                    ? el.closest(
+                        isCramped
+                            ? '#task-side-peek, .modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card, .hud-workspace'
+                            : '.day-modal-body, .modal-body, .peek-body, .attendance-modal-scroll, .a11y-body, .privacy-modal-body, #site-analytics-content, #task-side-peek, .modal-content, .hud-workspace'
+                    )
                     : null;
                 if (!host) return;
                 try {
                     const elRect = el.getBoundingClientRect();
                     const hostRect = host.getBoundingClientRect();
-                    if (hostRect.height > 0) {
+                    if (hostRect.height > 0 && (elRect.top < hostRect.top + 8 || elRect.bottom > hostRect.bottom - 12)) {
                         const desiredOffset = Math.max(8, Math.min(44, (hostRect.height - elRect.height) * 0.25));
                         host.scrollTop = Math.max(0, Math.round(host.scrollTop + (elRect.top - hostRect.top) - desiredOffset));
                     }

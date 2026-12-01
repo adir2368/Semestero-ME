@@ -22440,8 +22440,9 @@ body.a11y-stop-animations .hud-container {
 }
 
 /* ==========================================================================
-   Mobile Soft-Keyboard Modal & Viewport Stabilization (v3.2.18)
-   Prevents modal crush, sticky-chrome occlusion, and visualViewport jump
+   Mobile Soft-Keyboard Modal & Viewport Stabilization (v3.2.19)
+   Keeps sticky header/footer intact at normal keyboard heights (>320px) and
+   engages full unstick (.mobile-keyboard-cramped) only when vvHeight <= 320px
    ========================================================================== */
 @media (max-width: 900px) {
     html.mobile-keyboard-open .hud-header,
@@ -22455,8 +22456,8 @@ body.a11y-stop-animations .hud-container {
         max-height: var(--vv-height, 100dvh) !important;
     }
 
-    html.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]),
-    body.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) {
+    html.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal),
+    body.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) {
         top: var(--vv-offset-top, 0px) !important;
         height: var(--vv-height, 100dvh) !important;
         max-height: var(--vv-height, 100dvh) !important;
@@ -22471,34 +22472,47 @@ body.a11y-stop-animations .hud-container {
         height: var(--vv-height, 100dvh) !important;
         max-height: var(--vv-height, 100dvh) !important;
         bottom: auto !important;
-        display: block !important;
-        overflow-y: auto !important;
-        overflow-x: hidden !important;
         padding-bottom: 8px !important;
-        -webkit-overflow-scrolling: touch !important;
     }
 
-    html.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card),
-    body.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card) {
-        display: block !important;
+    html.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) :is(.modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card),
+    body.mobile-keyboard-open:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) :is(.modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card) {
         max-height: calc(var(--vv-height, 100dvh) - 10px) !important;
         margin-top: 0 !important;
         margin-bottom: 0 !important;
+        touch-action: pan-y !important;
+    }
+
+    html.mobile-keyboard-open:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) :is(.modal-header, .day-modal-header, .modal-footer, .day-modal-footer, .attendance-modal-header, .a11y-header, .privacy-modal-header, .sem-dialog-header, .sem-dialog-footer, .peek-actions-bar),
+    body.mobile-keyboard-open:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) :is(.modal-header, .day-modal-header, .modal-footer, .day-modal-footer, .attendance-modal-header, .a11y-header, .privacy-modal-header, .sem-dialog-header, .sem-dialog-footer, .peek-actions-bar) {
+        padding-top: 6px !important;
+        padding-bottom: 6px !important;
+    }
+
+    html.mobile-keyboard-open.mobile-keyboard-cramped:root #task-side-peek,
+    body.mobile-keyboard-open.mobile-keyboard-cramped:root #task-side-peek {
+        display: block !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+
+    html.mobile-keyboard-open.mobile-keyboard-cramped:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) :is(.modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card),
+    body.mobile-keyboard-open.mobile-keyboard-cramped:root :is(#calendar-day-modal, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) :is(.modal-content, .modal-card, .ttg-modal-content, .a11y-modal-card, .privacy-modal-card, .notion-icon-picker-card, .sem-dialog-card) {
+        display: block !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
         overscroll-behavior: contain !important;
         -webkit-overflow-scrolling: touch !important;
     }
 
-    html.mobile-keyboard-open:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-header, .day-modal-header, .modal-footer, .day-modal-footer, .attendance-modal-header, .a11y-header, .privacy-modal-header, .sem-dialog-header, .sem-dialog-footer, .peek-actions-bar),
-    body.mobile-keyboard-open:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-header, .day-modal-header, .modal-footer, .day-modal-footer, .attendance-modal-header, .a11y-header, .privacy-modal-header, .sem-dialog-header, .sem-dialog-footer, .peek-actions-bar) {
+    html.mobile-keyboard-open.mobile-keyboard-cramped:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) :is(.modal-header, .day-modal-header, .modal-footer, .day-modal-footer, .attendance-modal-header, .a11y-header, .privacy-modal-header, .sem-dialog-header, .sem-dialog-footer, .peek-actions-bar),
+    body.mobile-keyboard-open.mobile-keyboard-cramped:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) :is(.modal-header, .day-modal-header, .modal-footer, .day-modal-footer, .attendance-modal-header, .a11y-header, .privacy-modal-header, .sem-dialog-header, .sem-dialog-footer, .peek-actions-bar) {
         position: static !important;
-        padding-top: 6px !important;
-        padding-bottom: 6px !important;
     }
 
-    html.mobile-keyboard-open:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-body, .day-modal-body, .peek-body, .attendance-modal-scroll, .a11y-body, .privacy-modal-body, #site-analytics-content),
-    body.mobile-keyboard-open:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, [id$="-modal"], [id^="modal-"]) :is(.modal-body, .day-modal-body, .peek-body, .attendance-modal-scroll, .a11y-body, .privacy-modal-body, #site-analytics-content) {
+    html.mobile-keyboard-open.mobile-keyboard-cramped:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) :is(.modal-body, .day-modal-body, .peek-body, .attendance-modal-scroll, .a11y-body, .privacy-modal-body, #site-analytics-content),
+    body.mobile-keyboard-open.mobile-keyboard-cramped:root :is(#calendar-day-modal, #task-side-peek, .modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, div[role="dialog"][id], #planner-export-modal, #planner-semesters-mgr-modal) :is(.modal-body, .day-modal-body, .peek-body, .attendance-modal-scroll, .a11y-body, .privacy-modal-body, #site-analytics-content) {
         overflow: visible !important;
         max-height: none !important;
         height: auto !important;
