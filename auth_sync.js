@@ -927,6 +927,23 @@
                 }
                 state.migrationsApplied.prune_stale_034056_thu1230_v319 = true;
             }
+            // Auto-upgrade legacy Nov 16 snapshot if re-uploaded by an un-updated v3.2.13 client
+            if (!state.timetable || !Array.isArray(state.timetable.days) || state.timetable.days.length === 0 || String(state.timetable.syncedAt || '').startsWith('2026-11-16')) {
+                const livePreloaded = (typeof window !== 'undefined' && window.PRELOADED_USER_STATE && window.PRELOADED_USER_STATE.timetable)
+                    ? window.PRELOADED_USER_STATE.timetable
+                    : ((typeof window !== 'undefined' && window.CHEESEFORK_SEMESTER_SCHEDULE) ? window.CHEESEFORK_SEMESTER_SCHEDULE : null);
+                if (livePreloaded && Array.isArray(livePreloaded.days) && livePreloaded.days.length > 0) {
+                    state.timetable = JSON.parse(JSON.stringify(livePreloaded));
+                    state.timetable.syncedAt = '2026-11-30T00:00:00.000Z';
+                    state.timetable.updatedAt = Date.parse('2026-11-30T00:00:00.000Z');
+                    state.timetable.source = 'CheeseFork Live';
+                }
+                const cPhys2 = state.courses && (state.courses['114052'] || state.courses['01140052']);
+                if (cPhys2) {
+                    cPhys2.syncedFromCheeseFork = true;
+                    if (cPhys2.status !== 'mastered') cPhys2.status = 'active';
+                }
+            }
         }
         // v3.2.13: Purge untouched placeholder seed tasks & non-task lecture/Zoom links across all synced accounts
         if (state && state.courses && typeof state.courses === 'object') {
@@ -2252,6 +2269,9 @@
             }
             if (typeof window !== 'undefined' && window.AttendanceHub && typeof window.AttendanceHub.loadFromGameState === 'function') {
                 window.AttendanceHub.loadFromGameState();
+            }
+            if (typeof window !== 'undefined' && typeof window.scheduleAutoCheeseForkSync === 'function') {
+                window.scheduleAutoCheeseForkSync(900);
             }
         },
 

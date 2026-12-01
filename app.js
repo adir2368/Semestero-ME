@@ -16484,27 +16484,34 @@ function decodeCheeseForkHexKey(k) {
 }
 
 function getResolvedCheeseForkUrl(customUrl = null) {
-    if (customUrl && typeof customUrl === 'string' && customUrl.trim()) {
+    const isValidCf = (u) => !!(u && typeof u === 'string' && u.trim() && parseCheeseForkUrl(u.trim()));
+    if (isValidCf(customUrl)) {
         return customUrl.trim();
     }
     try {
-        const direct = localStorage.getItem('ast_cheesefork_url');
-        if (direct && direct.trim()) return direct.trim();
-    } catch (e) {}
-    try {
+        const curState = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
+        const profileUrl = curState && curState.userProfile && curState.userProfile.cheeseforkUrl;
         const activeUser = (window.AuthSync && typeof window.AuthSync.getActiveUser === 'function') ? window.AuthSync.getActiveUser() : null;
-        if (activeUser && activeUser.id && activeUser.id !== 'guest') {
+        const isAuthUser = !!(activeUser && activeUser.id && activeUser.id !== 'guest');
+
+        if (isAuthUser && isValidCf(profileUrl)) {
+            const cleanProf = profileUrl.trim();
+            try {
+                localStorage.setItem('ast_cheesefork_url', cleanProf);
+                localStorage.setItem('ast_cheesefork_url_' + activeUser.id, cleanProf);
+            } catch (_) {}
+            return cleanProf;
+        }
+        if (isAuthUser) {
             const scoped = localStorage.getItem('ast_cheesefork_url_' + activeUser.id);
-            if (scoped && scoped.trim()) {
+            if (isValidCf(scoped)) {
                 localStorage.setItem('ast_cheesefork_url', scoped.trim());
                 return scoped.trim();
             }
         }
-    } catch (e) {}
-    try {
-        const curState = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
-        const profileUrl = curState && curState.userProfile && curState.userProfile.cheeseforkUrl;
-        if (profileUrl && typeof profileUrl === 'string' && profileUrl.trim()) {
+        const direct = localStorage.getItem('ast_cheesefork_url');
+        if (isValidCf(direct)) return direct.trim();
+        if (isValidCf(profileUrl)) {
             localStorage.setItem('ast_cheesefork_url', profileUrl.trim());
             return profileUrl.trim();
         }
@@ -26297,7 +26304,17 @@ function renderFinalsCalendar() {
             };
         });
 
+        const prevCalScrollEl = grid.querySelector ? grid.querySelector('.cal-timegrid-scroll-x') : null;
+        const prevCalScrollLeft = prevCalScrollEl ? prevCalScrollEl.scrollLeft : null;
+        const prevCalScrollTop = prevCalScrollEl ? prevCalScrollEl.scrollTop : null;
         grid.innerHTML = buildGoogleCalendarTimeGridHtml(timeGridCols, { hourHeight: 52, alldayLabel: 'דדליינים וכל היום' });
+        if (prevCalScrollLeft !== null || prevCalScrollTop !== null) {
+            const nextCalScrollEl = grid.querySelector ? grid.querySelector('.cal-timegrid-scroll-x') : null;
+            if (nextCalScrollEl) {
+                if (prevCalScrollLeft !== null) nextCalScrollEl.scrollLeft = prevCalScrollLeft;
+                if (prevCalScrollTop !== null) nextCalScrollEl.scrollTop = prevCalScrollTop;
+            }
+        }
         alldayNodes.forEach(({ dateStr, el }) => {
             const targetSlot = grid.querySelector(`.cal-tg-allday-slot[data-slot-date="${dateStr}"]`);
             if (targetSlot && el) targetSlot.appendChild(el);
@@ -27158,11 +27175,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.01-v3.2.14",
-    version: "3.2.14",
+    code: "REV-2026.12.01-v3.2.15",
+    version: "3.2.15",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.14: תיקון סנכרון CheeseFork מול cheesefork.netlify.app וקטלוג SAP SLcM חי, מניעת דריסת מערכת שעות חדשה ע״י הענן, ושמירת כל 12 השיעורים והחדרים המעודכנים"
+    description: "v3.2.15: תיקון גלילה אופקית ב-RTL בתצוגת מערכת השעות השבועית (ימים רביעי וחמישי ללא קפיצה חזרה לימין), שמירת מיקום גלילה בעת רענון, סנכרון אוטומטי ברקע מ-CheeseFork + SAP SLcM ותיקון בניית גרסאות GitHub Releases"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -30336,14 +30353,30 @@ function renderTimetableGrid() {
             `;
         }).join('');
     } else {
+        const isSingleDayNow = (activeSingleDayIndex !== null);
+        const prevScrollEl = container.querySelector ? container.querySelector('.cal-timegrid-scroll-x') : null;
+        const prevInnerEl = container.querySelector ? container.querySelector('.cal-timegrid-inner') : null;
+        const wasSingleDay = !!(prevInnerEl && prevInnerEl.classList && prevInnerEl.classList.contains('is-single-day-grid'));
+        const preserveScroll = !!(prevScrollEl && wasSingleDay === isSingleDayNow);
+        const savedScrollLeft = preserveScroll ? prevScrollEl.scrollLeft : null;
+        const savedScrollTop = preserveScroll ? prevScrollEl.scrollTop : null;
+
         container.classList.remove('timetable-cards-mode', 'is-single-day-cards');
         container.classList.add('timetable-timegrid');
         container.innerHTML = buildGoogleCalendarTimeGridHtml(timeGridCols, {
             hourHeight: 104,
             isTimetable: true,
-            isSingleDay: (activeSingleDayIndex !== null),
+            isSingleDay: isSingleDayNow,
             alldayLabel: 'כל היום'
         });
+
+        if (preserveScroll) {
+            const nextScrollEl = container.querySelector ? container.querySelector('.cal-timegrid-scroll-x') : null;
+            if (nextScrollEl) {
+                if (savedScrollLeft !== null) nextScrollEl.scrollLeft = savedScrollLeft;
+                if (savedScrollTop !== null) nextScrollEl.scrollTop = savedScrollTop;
+            }
+        }
     }
     if (!container.dataset.ttDelegatedBound) {
         container.dataset.ttDelegatedBound = 'true';
@@ -30659,12 +30692,20 @@ function updateDailyTimetableFocus() {
         }
     });
 
-    // 3. Update sync bar text
+    // 3. Update sync bar text with authentic last-synced timestamp
     const syncText = document.getElementById('timetable-sync-text');
     if (syncText) {
         const hasCheeseFork = !!getResolvedCheeseForkUrl();
+        const curSt = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
+        let syncedLabel = dateFormatted;
+        if (curSt && curSt.timetable && curSt.timetable.syncedAt) {
+            const parsedSync = new Date(curSt.timetable.syncedAt);
+            if (!isNaN(parsedSync.getTime())) {
+                syncedLabel = parsedSync.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' });
+            }
+        }
         syncText.innerText = hasCheeseFork
-            ? `🟢 מחובר ל-CheeseFork | עודכן להיום (${dateFormatted})`
+            ? `🟢 מחובר ל-CheeseFork | סונכרן לאחרונה: ${syncedLabel}`
             : `מערכת שעות מקומית | CheeseFork אינו מחובר`;
     }
 
@@ -30794,46 +30835,24 @@ function setupDailyTimetable() {
             const btnText = document.getElementById('btn-sync-text');
             if (btnText) btnText.innerText = 'מסנכרן...';
 
-            let updatedRoomsCount = 0;
             try {
                 if (typeof window.syncLiveCheeseForkData === 'function') {
                     await window.syncLiveCheeseForkData(null, true);
                 } else {
                     updateDailyTimetableFocus();
                 }
-
-                // Explicitly update and enrich authentic locations and rooms
-                if (typeof enrichTimetableWithAuthenticRooms === 'function') {
-                    const curState = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
-                    if (curState && curState.timetable) {
-                        updatedRoomsCount = enrichTimetableWithAuthenticRooms(curState.timetable);
-                        if (typeof saveState === 'function') saveState();
-                        if (typeof updateDailyTimetableFocus === 'function') updateDailyTimetableFocus();
-                        if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
-                        if (typeof renderGcalManagerClassList === 'function') renderGcalManagerClassList();
-                    }
+                if (typeof renderGcalManagerClassList === 'function') renderGcalManagerClassList();
+                if (typeof window.triggerConfirmPulse === 'function') {
+                    window.triggerConfirmPulse(syncBtn, 'סונכרן!');
                 }
             } catch (err) {
                 console.error('[Timetable] Sync button error:', err);
-                // Even on network error, update locations locally from authentic Technion metadata
-                if (typeof enrichTimetableWithAuthenticRooms === 'function') {
-                    const curState = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
-                    if (curState && curState.timetable) {
-                        updatedRoomsCount = enrichTimetableWithAuthenticRooms(curState.timetable);
-                        if (typeof saveState === 'function') saveState();
-                        if (typeof updateDailyTimetableFocus === 'function') updateDailyTimetableFocus();
-                        if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
-                        if (typeof renderGcalManagerClassList === 'function') renderGcalManagerClassList();
-                        if (typeof showToastNotification === 'function') {
-                            showToastNotification(`✓ מיקומי החדרים עודכנו בהצלחה (${updatedRoomsCount} מיקומים רועננו)!`, 'success');
-                        }
-                    }
-                } else if (typeof showToastNotification === 'function') {
-                    showToastNotification('שגיאה בסנכרון מול CheeseFork: ' + (err.message || err), 'error');
-                }
+                // syncLiveCheeseForkData(..., true) already shows an explicit error toast; never mask errors with a fake success toast or save stale state
             } finally {
                 syncBtn.disabled = false;
-                if (btnText) btnText.innerText = 'סנכרון';
+                if (btnText && !syncBtn.classList.contains('ui-confirm-pulse')) {
+                    btnText.innerText = 'סנכרון';
+                }
             }
         });
     }
@@ -30855,6 +30874,36 @@ function setupDailyTimetable() {
             }
         });
     }
+
+    // 3d. Automatic non-blocking background CheeseFork refresh when user has a linked URL and timetable is stale (>2h)
+    window.scheduleAutoCheeseForkSync = function(delayMs = 2200) {
+        try {
+            if (typeof navigator !== 'undefined' && navigator.webdriver) return;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        } catch (_) {}
+        if (window._autoCfSyncTimer) clearTimeout(window._autoCfSyncTimer);
+        window._autoCfSyncTimer = setTimeout(() => {
+            window._autoCfSyncTimer = null;
+            if (window._autoCfSyncInFlight) return;
+            const resolvedUrl = getResolvedCheeseForkUrl();
+            if (!resolvedUrl || typeof window.syncLiveCheeseForkData !== 'function') return;
+            const curSt = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
+            const tt = curSt && curSt.timetable;
+            let lastTs = Number(tt && tt.updatedAt) || 0;
+            if (!lastTs && tt && tt.syncedAt) {
+                const p = Date.parse(tt.syncedAt);
+                if (!isNaN(p) && p > 0) lastTs = p;
+            }
+            const STALE_MS = 2 * 60 * 60 * 1000; // 2 hours
+            if (!lastTs || (Date.now() - lastTs) > STALE_MS || String((tt && tt.syncedAt) || '').startsWith('2026-11-16')) {
+                window._autoCfSyncInFlight = true;
+                window.syncLiveCheeseForkData(resolvedUrl, false)
+                    .catch(() => {})
+                    .finally(() => { window._autoCfSyncInFlight = false; });
+            }
+        }, Math.max(250, Number(delayMs) || 2200));
+    };
+    window.scheduleAutoCheeseForkSync(2400);
 
     // 4. Daily minute-ticker to keep "Happening now" / "Next up" strictly accurate
     setInterval(() => {

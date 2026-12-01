@@ -2148,6 +2148,110 @@ async function run() {
             );
         });
 
+        await test('Test 37: v3.2.15 Weekly Timetable RTL Horizontal Scroll, Re-Render Scroll Preservation & CheeseFork URL Validation', async () => {
+            await cdp.send('Emulation.setDeviceMetricsOverride', {
+                width: 390,
+                height: 844,
+                deviceScaleFactor: 2,
+                mobile: true
+            });
+            const scrollRes = await cdp.eval(`(() => {
+                // Seed temporary 5-day timetable in Guest state to test weekly RTL horizontal scroll
+                const curSt = window.getGlobalGameState ? window.getGlobalGameState() : window.gameState;
+                const prevTt = curSt ? curSt.timetable : null;
+                if (curSt && window.PRELOADED_USER_STATE && window.PRELOADED_USER_STATE.timetable) {
+                    curSt.timetable = JSON.parse(JSON.stringify(window.PRELOADED_USER_STATE.timetable));
+                }
+                if (typeof window.setActiveMainTab === 'function') window.setActiveMainTab('timetable');
+                if (typeof window.applyTimetableMobileFilter === 'function') window.applyTimetableMobileFilter('all');
+
+                const wsEl = document.getElementById('timetable-workspace');
+                const contEl = document.querySelector('.timetable-container');
+                const sc = document.querySelector('#timetable-grid-container .cal-timegrid-scroll-x');
+                const colEl = document.querySelector('#timetable-grid-container .cal-timegrid-col.timetable-day-col');
+                const axisEl = document.querySelector('#timetable-grid-container .cal-timegrid-axis');
+
+                const wsTa = wsEl ? getComputedStyle(wsEl).touchAction : '';
+                const contTa = contEl ? getComputedStyle(contEl).touchAction : '';
+                const scTa = sc ? getComputedStyle(sc).touchAction : '';
+                const colTa = colEl ? getComputedStyle(colEl).touchAction : '';
+                const axisZ = axisEl ? parseInt(getComputedStyle(axisEl).zIndex || '0', 10) : 0;
+                const noRbOnTimegrid = !!(sc && !sc.dataset.uiRubberBandBound);
+
+                // Scroll left in RTL (negative scrollLeft) to view Wednesday & Thursday
+                let beforeRerender = 0;
+                let afterRerender = 0;
+                if (sc) {
+                    sc.scrollLeft = -180;
+                    beforeRerender = Math.round(sc.scrollLeft);
+                    if (typeof window.renderTimetableGrid === 'function') window.renderTimetableGrid();
+                    const scAfter = document.querySelector('#timetable-grid-container .cal-timegrid-scroll-x');
+                    afterRerender = scAfter ? Math.round(scAfter.scrollLeft) : 0;
+                }
+
+                // Verify RTL attachEdgeRubberBand does NOT rubber-band when dragging right (dx > 0) in middle of RTL scroll
+                let rtlRbMidScrollTransform = 'missing';
+                if (window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.attachEdgeRubberBand === 'function') {
+                    const fakeRtl = document.createElement('div');
+                    fakeRtl.style.cssText = 'direction: rtl; width: 200px; overflow-x: auto; display: block;';
+                    fakeRtl.innerHTML = '<div style="width: 600px; height: 20px;"></div>';
+                    document.body.appendChild(fakeRtl);
+                    fakeRtl.scrollLeft = -120;
+                    window.UiMotionPromptsSuite.attachEdgeRubberBand(fakeRtl, 'x');
+                    fakeRtl.dispatchEvent(new TouchEvent('touchstart', { touches: [new Touch({ identifier: 1, target: fakeRtl, clientX: 100, clientY: 10 })] }));
+                    fakeRtl.dispatchEvent(new TouchEvent('touchmove', { touches: [new Touch({ identifier: 1, target: fakeRtl, clientX: 160, clientY: 10 })] }));
+                    rtlRbMidScrollTransform = fakeRtl.style.transform || '';
+                    fakeRtl.remove();
+                }
+
+                // Verify getResolvedCheeseForkUrl rejects bare non-share URL in localStorage in favor of valid userProfile URL
+                const origLocalCf = localStorage.getItem('ast_cheesefork_url');
+                const origProfCf = window.gameState?.userProfile?.cheeseforkUrl;
+                localStorage.setItem('ast_cheesefork_url', 'https://cheesefork.cf/');
+                if (window.gameState) {
+                    window.gameState.userProfile = window.gameState.userProfile || {};
+                    window.gameState.userProfile.cheeseforkUrl = 'https://cheesefork.netlify.app/?semester=202601&uid=D4bh8oHO0GQI5Gx1iYAbWsouBVx2';
+                }
+                const resolvedNetlify = typeof window.getResolvedCheeseForkUrl === 'function' ? window.getResolvedCheeseForkUrl() : '';
+
+                // Restore Guest state cleanly
+                if (origLocalCf) localStorage.setItem('ast_cheesefork_url', origLocalCf);
+                else localStorage.removeItem('ast_cheesefork_url');
+                if (window.gameState) {
+                    if (window.gameState.userProfile) window.gameState.userProfile.cheeseforkUrl = origProfCf;
+                    window.gameState.timetable = prevTt;
+                }
+                if (typeof window.setActiveMainTab === 'function') window.setActiveMainTab('curriculum');
+
+                return {
+                    wsTa,
+                    contTa,
+                    scTa,
+                    colTa,
+                    axisZ,
+                    noRbOnTimegrid,
+                    beforeRerender,
+                    afterRerender,
+                    rtlRbMidScrollTransform,
+                    resolvedNetlify
+                };
+            })()`);
+            await cdp.send('Emulation.clearDeviceMetricsOverride');
+            assert(
+                scrollRes.wsTa === 'pan-x pan-y' &&
+                scrollRes.contTa === 'pan-x pan-y' &&
+                scrollRes.scTa === 'pan-x pan-y' &&
+                scrollRes.colTa === 'pan-x pan-y' &&
+                scrollRes.axisZ >= 12 &&
+                scrollRes.noRbOnTimegrid &&
+                scrollRes.beforeRerender < -100 &&
+                scrollRes.afterRerender === scrollRes.beforeRerender &&
+                scrollRes.rtlRbMidScrollTransform === '' &&
+                scrollRes.resolvedNetlify === 'https://cheesefork.netlify.app/?semester=202601&uid=D4bh8oHO0GQI5Gx1iYAbWsouBVx2',
+                'v3.2.15 RTL scroll & CheeseFork validation failed: ' + JSON.stringify(scrollRes)
+            );
+        });
+
     } finally {
         console.log(`\n========================================================================`);
         console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);

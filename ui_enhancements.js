@@ -2676,7 +2676,7 @@
             }, 280);
         },
 
-        // Principle 4: Rubber-band past scroll edges (Touch + Wheel overscroll spring-back)
+        // Principle 4: Rubber-band past scroll edges (Touch + Wheel overscroll spring-back, RTL-safe)
         attachEdgeRubberBand(el, axis = 'x') {
             if (!el || typeof el.addEventListener !== 'function') return;
             if (el.dataset && el.dataset.uiRubberBandBound === '1') return;
@@ -2688,6 +2688,30 @@
             let pulling = false;
             let wheelTimer = null;
             let wheelDeltaAccum = 0;
+
+            const getHorizontalEdgeState = () => {
+                const maxScroll = Math.max(0, (el.scrollWidth || 0) - (el.clientWidth || 0));
+                if (maxScroll <= 2) return { scrollable: false, atLeftEdge: false, atRightEdge: false };
+                let isRtl = false;
+                try {
+                    const st = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(el) : null;
+                    isRtl = !!(st && st.direction === 'rtl');
+                } catch (_) {}
+                const sl = Number(el.scrollLeft) || 0;
+                if (isRtl) {
+                    // Modern Blink/WebKit/Gecko RTL: inline-start (right edge) = 0, inline-end (left edge) = -maxScroll
+                    return {
+                        scrollable: true,
+                        atRightEdge: sl >= -1,
+                        atLeftEdge: sl <= -(maxScroll - 1)
+                    };
+                }
+                return {
+                    scrollable: true,
+                    atLeftEdge: sl <= 1,
+                    atRightEdge: sl >= maxScroll - 1
+                };
+            };
 
             const springBack = () => {
                 el.classList.add('is-springing-back');
@@ -2712,14 +2736,15 @@
                 const dx = e.touches[0].clientX - startX;
                 const dy = e.touches[0].clientY - startY;
                 if (axis === 'x') {
-                    const maxLeft = Math.max(0, el.scrollWidth - el.clientWidth);
-                    if (maxLeft <= 2) return;
-                    const atStart = el.scrollLeft <= 1;
-                    const atEnd = el.scrollLeft >= maxLeft - 1;
-                    if ((atStart && dx > 6) || (atEnd && dx < -6)) {
+                    const edges = getHorizontalEdgeState();
+                    if (!edges.scrollable) return;
+                    if ((edges.atLeftEdge && dx > 6) || (edges.atRightEdge && dx < -6)) {
                         pulling = true;
                         const clamped = Math.sign(dx) * Math.min(26, Math.abs(dx) * 0.24);
                         el.style.transform = `translate3d(${clamped.toFixed(1)}px, 0, 0)`;
+                    } else if (pulling) {
+                        pulling = false;
+                        el.style.transform = '';
                     }
                 } else {
                     const maxTop = Math.max(0, el.scrollHeight - el.clientHeight);
@@ -2730,6 +2755,9 @@
                         pulling = true;
                         const clamped = Math.sign(dy) * Math.min(24, Math.abs(dy) * 0.22);
                         el.style.transform = `translate3d(0, ${clamped.toFixed(1)}px, 0)`;
+                    } else if (pulling) {
+                        pulling = false;
+                        el.style.transform = '';
                     }
                 }
             }, { passive: true });
@@ -2741,14 +2769,21 @@
                 }
             }, { passive: true });
 
+            el.addEventListener('touchcancel', () => {
+                if (pulling) {
+                    pulling = false;
+                    springBack();
+                }
+            }, { passive: true });
+
             el.addEventListener('wheel', (e) => {
                 if (this.getReducedMotion()) return;
                 if (axis === 'x') {
                     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
                     if (!delta) return;
-                    const maxLeft = Math.max(0, el.scrollWidth - el.clientWidth);
-                    if (maxLeft <= 2) return;
-                    if ((el.scrollLeft <= 1 && delta < 0) || (el.scrollLeft >= maxLeft - 1 && delta > 0)) {
+                    const edges = getHorizontalEdgeState();
+                    if (!edges.scrollable) return;
+                    if ((edges.atLeftEdge && delta < 0) || (edges.atRightEdge && delta > 0)) {
                         wheelDeltaAccum = Math.max(-22, Math.min(22, wheelDeltaAccum - delta * 0.16));
                         el.classList.remove('is-springing-back');
                         el.style.transform = `translate3d(${wheelDeltaAccum.toFixed(1)}px, 0, 0)`;
@@ -2764,7 +2799,8 @@
 
         initEdgeRubberBand(rootDoc = document) {
             if (!rootDoc || typeof rootDoc.querySelectorAll !== 'function') return;
-            rootDoc.querySelectorAll('#planner-semesters-container, .cal-timegrid-scroll-x').forEach((el) => {
+            // Note: .cal-timegrid-scroll-x intentionally excluded because it hosts a sticky right-hand hour gutter
+            rootDoc.querySelectorAll('#planner-semesters-container').forEach((el) => {
                 this.attachEdgeRubberBand(el, 'x');
             });
             rootDoc.querySelectorAll('.modal-body').forEach((el) => {

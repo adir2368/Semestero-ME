@@ -458,7 +458,7 @@ body {
     flex-direction: column;
     scroll-behavior: smooth;
     -webkit-overflow-scrolling: touch !important;
-    touch-action: pan-y !important;
+    touch-action: pan-x pan-y !important;
     overscroll-behavior-y: contain;
 }
 
@@ -5598,7 +5598,7 @@ html.is-iphone .ast-toast {
         overflow-y: auto !important;
         overflow-x: hidden !important;
         -webkit-overflow-scrolling: touch !important;
-        touch-action: pan-y !important;
+        touch-action: pan-x pan-y !important;
         overscroll-behavior-y: contain;
         padding: 6px 6px calc(82px + env(safe-area-inset-bottom, 0px)) 6px !important;
     }
@@ -7160,13 +7160,13 @@ html.is-iphone .app-global-footer {
         overflow-y: auto !important;
         overflow-x: hidden !important;
         -webkit-overflow-scrolling: touch !important;
-        touch-action: pan-y !important;
+        touch-action: pan-x pan-y !important;
         overscroll-behavior-y: contain;
     }
 
     .timetable-container {
         padding: 4px 6px 12px !important;
-        touch-action: pan-y !important;
+        touch-action: pan-x pan-y !important;
     }
 
     /* Hide redundant top headers and banners on mobile to show schedule immediately */
@@ -7208,12 +7208,12 @@ html.is-iphone .app-global-footer {
     .timetable-grid {
         grid-template-columns: 1fr;
         gap: 10px;
-        touch-action: pan-y;
+        touch-action: pan-x pan-y;
     }
 
     .timetable-day-col {
         min-height: auto;
-        touch-action: pan-y;
+        touch-action: pan-x pan-y;
     }
 
     /* When a single day is filtered on mobile */
@@ -7234,7 +7234,7 @@ html.is-iphone .app-global-footer {
     .timetable-card {
         padding: 10px 12px;
         margin-bottom: 4px;
-        touch-action: pan-y;
+        touch-action: pan-x pan-y;
     }
 
     .timetable-card-title {
@@ -20079,6 +20079,7 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
     overflow-y: visible;
     -webkit-overflow-scrolling: touch !important;
     touch-action: pan-x pan-y !important;
+    overscroll-behavior-x: contain;
     width: 100%;
     max-width: 100%;
 }
@@ -20090,7 +20091,7 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
 }
 
 .cal-timegrid-inner.cols-5 {
-    min-width: 680px;
+    min-width: 640px;
 }
 
 .cal-timegrid-inner.cols-7 {
@@ -20109,7 +20110,7 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
     border-bottom: 1px solid rgba(148, 163, 184, 0.16);
     position: sticky;
     top: 0;
-    z-index: 6;
+    z-index: 14;
 }
 
 .cal-timegrid-corner {
@@ -20698,10 +20699,11 @@ bdi[dir="ltr"] {
     .cal-timegrid-scroll-x {
         overflow-x: auto !important;
         touch-action: pan-x pan-y !important;
+        overscroll-behavior-x: contain;
     }
 
     .cal-timegrid-inner.cols-5 {
-        min-width: 680px !important;
+        min-width: 640px !important;
     }
 
     .cal-timegrid-inner.cols-7 {
@@ -21688,6 +21690,7 @@ body[data-active-tab="tasks"] .btn-back-to-top {
     max-height: 680px !important;
     overflow-y: auto !important;
     overflow-x: auto !important;
+    overscroll-behavior-x: contain;
 }
 .cal-timegrid-scroll-y {
     max-height: none !important;
@@ -21702,15 +21705,16 @@ body[data-active-tab="tasks"] .btn-back-to-top {
     position: sticky !important;
     right: 0 !important;
     background: #0f172a !important;
+    box-shadow: -4px 0 10px rgba(2, 6, 23, 0.42);
 }
 .cal-timegrid-corner {
-    z-index: 8 !important;
+    z-index: 16 !important;
 }
 .cal-timegrid-allday-label {
-    z-index: 6 !important;
+    z-index: 13 !important;
 }
 .cal-timegrid-axis {
-    z-index: 5 !important;
+    z-index: 12 !important;
 }
 .cal-timegrid-hour-label:first-child {
     transform: translateY(2px) !important;
@@ -21965,7 +21969,7 @@ body[data-active-tab="tasks"] .btn-back-to-top {
     }
 
     .timetable-grid.timetable-timegrid .cal-timegrid-inner.cols-5 {
-        min-width: 760px !important;
+        min-width: 640px !important;
     }
 
     .perpetual-mode-bar {

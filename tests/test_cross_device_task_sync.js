@@ -531,6 +531,22 @@ console.log('  ✅ PASS: L-07 regex & PRELOADED_USER_STATE hygiene verified.\n')
     assert.strictEqual(global.window.gameState.timetable.syncedAt, '2026-12-01T11:00:00.000Z', 'Fresh CheeseFork timetable must win over stale Nov 16 cloud timetable');
     assert.strictEqual(global.window.gameState.timetable.days[1].classes[0].type, 'תרגול 23', 'PDE Tutorial 23 must survive cloud pull without reverting to Tutorial 22');
 
+    // Scenario 4e (v3.2.15): If both local & remote still had legacy 2026-11-16 snapshot, sanitizeInboundState auto-upgrades to live CheeseFork schedule (Sunday free, Tue PDE 23, Wed Thermo 12)
+    const legacyBoth = JSON.parse(JSON.stringify(global.window.gameState));
+    legacyBoth.timetable = {
+        semester: '202601',
+        syncedAt: '2026-11-16T12:09:46.031Z',
+        days: [{ dayIndex: 0, isFree: false, classes: [{ courseId: '104228', type: 'תרגול 22', startTime: '11:30', endTime: '13:30' }] }]
+    };
+    localStorage.setItem(adirStorageKey, JSON.stringify(legacyBoth));
+    global.window.gameState = JSON.parse(JSON.stringify(legacyBoth));
+    mockRemoteRow.state_json = JSON.parse(JSON.stringify(legacyBoth));
+    mockRemoteRow.state_json.lastModified = Date.now() + 50000;
+    await AuthSync.pullLatestStateFromCloud(true);
+    assert.strictEqual(global.window.gameState.timetable.syncedAt, '2026-11-30T00:00:00.000Z', 'Legacy Nov 16 timetable must auto-upgrade to Nov 30 live baseline');
+    const healedSun = global.window.gameState.timetable.days.find(d => d.dayIndex === 0);
+    assert.strictEqual(healedSun.classes.length, 0, 'Auto-healed Sunday must be 100% free');
+
     console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime, pull-before-push CRDT & CheeseFork timetable preservation verified.\n');
     console.log('================================================================');
     console.log('🎉 ALL CROSS-DEVICE TASK SYNC, U-06 & L-07 TESTS PASSED!');
