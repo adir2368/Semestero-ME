@@ -10055,10 +10055,15 @@ function _loadSavedStateImpl() {
                             c.status = 'active';
                             changed = true;
                         }
-                        if (c && (code === '03940805' || code === '3940805') && c.name !== 'חינוך גופני - יוגה') {
-                            c.name = 'חינוך גופני - יוגה';
-                            c.type = 'sports';
-                            changed = true;
+                        if (c && (code === '03940805' || code === '3940805')) {
+                            if (!c.name) {
+                                c.name = 'חינוך גופני - יוגה';
+                                changed = true;
+                            }
+                            if (c.type !== 'sports') {
+                                c.type = 'sports';
+                                changed = true;
+                            }
                         }
                     });
                     if (Array.isArray(gameState.degreePlan)) {
@@ -10066,7 +10071,7 @@ function _loadSavedStateImpl() {
                             if (!sem || !Array.isArray(sem.courses)) return;
                             sem.courses.forEach(item => {
                                 if (item && (item.code === '03940805' || item.code === '3940805')) {
-                                    if (item.name !== 'חינוך גופני - יוגה') {
+                                    if (!item.name) {
                                         item.name = 'חינוך גופני - יוגה';
                                         changed = true;
                                     }
@@ -10093,8 +10098,8 @@ function _loadSavedStateImpl() {
                     if (gameState.attendance && Array.isArray(gameState.attendance.records)) {
                         gameState.attendance.records.forEach(rec => {
                             if (rec && (String(rec.courseId) === '03940805' || String(rec.courseId) === '3940805')) {
-                                if (rec.courseName !== 'חינוך גופני - יוגה') { rec.courseName = 'חינוך גופני - יוגה'; changed = true; }
-                                if (rec.room !== 'מרכז הספורט') { rec.room = 'מרכז הספורט'; changed = true; }
+                                if (!rec.courseName) { rec.courseName = 'חינוך גופני - יוגה'; changed = true; }
+                                if (!rec.room) { rec.room = 'מרכז הספורט'; changed = true; }
                             }
                         });
                     }
@@ -10103,8 +10108,8 @@ function _loadSavedStateImpl() {
                             if (!day || !Array.isArray(day.classes)) return;
                             day.classes.forEach(cls => {
                                 if (cls && (String(cls.courseId) === '03940805' || String(cls.courseId) === '3940805')) {
-                                    if (cls.courseName !== 'חינוך גופני - יוגה') { cls.courseName = 'חינוך גופני - יוגה'; changed = true; }
-                                    if (cls.room !== 'מרכז הספורט') { cls.room = 'מרכז הספורט'; changed = true; }
+                                    if (!cls.courseName) { cls.courseName = 'חינוך גופני - יוגה'; changed = true; }
+                                    if (!cls.room) { cls.room = 'מרכז הספורט'; changed = true; }
                                 }
                             });
                         });
@@ -17941,10 +17946,27 @@ window.switchTab = function(tabNameOrNumber) {
     const runwayCard = document.getElementById("exam-gap-runway-card");
     const runwayArrow = document.getElementById("runway-toggle-arrow");
     if (runwayHeader && runwayCard) {
-        runwayHeader.addEventListener("click", () => {
-            const isCollapsed = runwayCard.classList.toggle("is-collapsed");
-            runwayCard.classList.toggle("collapsed-mobile", isCollapsed);
-            if (runwayArrow) runwayArrow.innerText = isCollapsed ? "▾" : "▴";
+        let initCollapsed = true;
+        try {
+            const savedCollapse = localStorage.getItem('ast_exam_runway_collapsed');
+            if (savedCollapse === 'false') initCollapsed = false;
+        } catch (e) {}
+        runwayCard.classList.toggle("is-collapsed", initCollapsed);
+        runwayCard.classList.toggle("collapsed-mobile", initCollapsed);
+        if (runwayArrow) runwayArrow.innerText = initCollapsed ? "▾" : "▴";
+        runwayHeader.setAttribute("aria-expanded", String(!initCollapsed));
+
+        runwayHeader.addEventListener("click", (e) => {
+            if (e && e.target && e.target.closest && e.target.closest(".modal-help-trigger-btn")) return;
+            const currentlyCollapsed = runwayCard.classList.contains("is-collapsed") || runwayCard.classList.contains("collapsed-mobile");
+            const nextCollapsed = !currentlyCollapsed;
+            runwayCard.classList.toggle("is-collapsed", nextCollapsed);
+            runwayCard.classList.toggle("collapsed-mobile", nextCollapsed);
+            if (runwayArrow) runwayArrow.innerText = nextCollapsed ? "▾" : "▴";
+            runwayHeader.setAttribute("aria-expanded", String(!nextCollapsed));
+            try {
+                localStorage.setItem('ast_exam_runway_collapsed', String(nextCollapsed));
+            } catch (err) {}
         });
     }
 
@@ -18669,17 +18691,18 @@ function deleteSingleTask(courseCode, taskId, skipConfirm = false) {
 
     if (!gameState.dismissedTaskRegistry) gameState.dismissedTaskRegistry = {};
     if (!gameState.deletedTaskIds) gameState.deletedTaskIds = [];
+    if (!gameState.deletedTaskTimestamps) gameState.deletedTaskTimestamps = {};
 
+    const delNow = Date.now();
     if (task) {
-        if (task.id && !gameState.deletedTaskIds.includes(task.id)) {
-            gameState.deletedTaskIds.push(task.id);
-        }
-        if (task.moodleEventId && !gameState.deletedTaskIds.includes(String(task.moodleEventId))) {
-            gameState.deletedTaskIds.push(String(task.moodleEventId));
-        }
-        if (task.moodleUid && !gameState.deletedTaskIds.includes(String(task.moodleUid))) {
-            gameState.deletedTaskIds.push(String(task.moodleUid));
-        }
+        [task.id, task.moodleEventId, task.moodleUid].filter(Boolean).forEach(rawId => {
+            const sid = String(rawId);
+            if (!gameState.deletedTaskIds.includes(sid)) {
+                gameState.deletedTaskIds.push(sid);
+            }
+            gameState.deletedTaskTimestamps[sid] = delNow;
+            if (gameState.revivedTaskTimestamps) delete gameState.revivedTaskTimestamps[sid];
+        });
     }
 
     if (task && window.MoodleSync && typeof window.MoodleSync.markTaskDismissedInRegistry === 'function') {
@@ -18689,7 +18712,7 @@ function deleteSingleTask(courseCode, taskId, skipConfirm = false) {
     course.tasks = course.tasks.filter(t => t.id !== taskId);
     if (window.selectedTasksMap) window.selectedTasksMap.delete(`${courseCode}:::${taskId}`);
 
-    saveState();
+    saveState(true);
     recalculateCourseStates();
     renderNotionTasksTable();
     renderTasksReminderBanner();
@@ -18715,6 +18738,8 @@ function deleteSelectedTasks() {
     });
 
     let deletedCount = 0;
+    const bulkDelNow = Date.now();
+    if (!gameState.deletedTaskTimestamps) gameState.deletedTaskTimestamps = {};
     Object.keys(byCourse).forEach(cCode => {
         const course = resolveCourseForTask(cCode);
         if (!course || !Array.isArray(course.tasks)) return;
@@ -18722,9 +18747,12 @@ function deleteSelectedTasks() {
         if (!gameState.deletedTaskIds) gameState.deletedTaskIds = [];
         course.tasks.forEach(t => {
             if (set.has(t.id)) {
-                if (t.id && !gameState.deletedTaskIds.includes(t.id)) gameState.deletedTaskIds.push(t.id);
-                if (t.moodleEventId && !gameState.deletedTaskIds.includes(String(t.moodleEventId))) gameState.deletedTaskIds.push(String(t.moodleEventId));
-                if (t.moodleUid && !gameState.deletedTaskIds.includes(String(t.moodleUid))) gameState.deletedTaskIds.push(String(t.moodleUid));
+                [t.id, t.moodleEventId, t.moodleUid].filter(Boolean).forEach(rawId => {
+                    const sid = String(rawId);
+                    if (!gameState.deletedTaskIds.includes(sid)) gameState.deletedTaskIds.push(sid);
+                    gameState.deletedTaskTimestamps[sid] = bulkDelNow;
+                    if (gameState.revivedTaskTimestamps) delete gameState.revivedTaskTimestamps[sid];
+                });
                 if (window.MoodleSync && typeof window.MoodleSync.markTaskDismissedInRegistry === 'function') {
                     window.MoodleSync.markTaskDismissedInRegistry(course.code || cCode, t);
                 }
@@ -18736,7 +18764,7 @@ function deleteSelectedTasks() {
     });
 
     window.selectedTasksMap.clear();
-    saveState();
+    saveState(true);
     recalculateCourseStates();
     renderNotionTasksTable();
     renderTasksReminderBanner();
@@ -20369,8 +20397,13 @@ function renderExamGapRunway() {
     const subtitleEl = document.querySelector(".runway-subtitle");
 
     if (exams.length === 0) {
-        track.innerHTML = `<div style="color: var(--text-muted); font-size: 0.85rem; padding: 14px 18px; display: flex; align-items: center; gap: 8px;"><span>📅</span><span>אין מבחנים עתידיים בלוח (לא הוגדרו תאריכי בחינות לקורסים הפעילים או שכל הבחינות הושלמו בהצלחה).</span></div>`;
-        if (subtitleEl) subtitleEl.innerText = "אין מועדי בחינות קרובים לקורסים הפעילים בסמסטר.";
+        const emptyHtml = `<div style="color: var(--text-muted); font-size: 0.85rem; padding: 14px 18px; display: flex; align-items: center; gap: 8px;"><span>📅</span><span>אין מבחנים עתידיים בלוח (לא הוגדרו תאריכי בחינות לקורסים הפעילים או שכל הבחינות הושלמו בהצלחה).</span></div>`;
+        const emptySubText = "אין מועדי בחינות קרובים לקורסים הפעילים בסמסטר.";
+        if (track._lastRunwayHtml !== emptyHtml || track.children.length === 0) {
+            track._lastRunwayHtml = emptyHtml;
+            track.innerHTML = emptyHtml;
+        }
+        if (subtitleEl && subtitleEl.innerText !== emptySubText) subtitleEl.innerText = emptySubText;
         return;
     }
 
@@ -20409,12 +20442,16 @@ function renderExamGapRunway() {
     const firstExamNameEsc = escapeHtml(firstExam.courseName || '');
 
     if (subtitleEl) {
+        let nextSubtitleHtml = '';
         if (daysUntilFirst === 0) {
-            subtitleEl.innerHTML = `🎯 <strong>היום:</strong> בחינה ב-${firstExamNameEsc}! בהצלחה!`;
+            nextSubtitleHtml = `🎯 <strong>היום:</strong> בחינה ב-${firstExamNameEsc}! בהצלחה!`;
         } else if (daysUntilFirst === 1) {
-            subtitleEl.innerHTML = `🎯 <strong>מחר:</strong> בחינה ב-${firstExamNameEsc}!`;
+            nextSubtitleHtml = `🎯 <strong>מחר:</strong> בחינה ב-${firstExamNameEsc}!`;
         } else {
-            subtitleEl.innerHTML = `🎯 <strong>המבחן הבא:</strong> ${firstExamNameEsc} בעוד <strong>${daysUntilFirst} ימים</strong> (${firstExamFormatted})`;
+            nextSubtitleHtml = `🎯 <strong>המבחן הבא:</strong> ${firstExamNameEsc} בעוד <strong>${daysUntilFirst} ימים</strong> (${firstExamFormatted})`;
+        }
+        if (subtitleEl.innerHTML !== nextSubtitleHtml) {
+            subtitleEl.innerHTML = nextSubtitleHtml;
         }
     }
 
@@ -20540,14 +20577,17 @@ function renderExamGapRunway() {
     });
 
     html += `</div>`;
-    track.innerHTML = html;
+    if (track._lastRunwayHtml !== html || track.children.length === 0) {
+        track._lastRunwayHtml = html;
+        track.innerHTML = html;
 
-    track.querySelectorAll(".runway-exam-node").forEach(node => {
-        node.addEventListener("click", () => {
-            const cCode = node.dataset.courseCode;
-            if (cCode) openCourseDetails(cCode);
+        track.querySelectorAll(".runway-exam-node").forEach(node => {
+            node.addEventListener("click", () => {
+                const cCode = node.dataset.courseCode;
+                if (cCode) openCourseDetails(cCode);
+            });
         });
-    });
+    }
 }
 
 // ==============================================================================
@@ -25507,7 +25547,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
 
     const innerSizeClass = options.isSingleDay
         ? 'cols-1 is-single-day-grid'
-        : (colCount === 7 ? 'cols-7' : (colCount === 5 ? 'cols-5' : 'cols-1'));
+        : `cols-${colCount}`;
 
     let headerColsHtml = `<div class="cal-timegrid-corner">שעה</div>`;
     columns.forEach(col => {
@@ -25604,7 +25644,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
     return `
         <div class="cal-timegrid-wrapper">
             <div class="cal-timegrid-scroll-x">
-                <div class="cal-timegrid-inner ${innerSizeClass}" data-start-hour="${startHour}" data-end-hour="${endHour}" data-hour-height="${hourHeight}">
+                <div class="cal-timegrid-inner ${innerSizeClass}" style="--tg-col-count: ${colCount};" data-start-hour="${startHour}" data-end-hour="${endHour}" data-hour-height="${hourHeight}">
                     <div class="cal-timegrid-header" style="grid-template-columns: ${gridTemplateCols};">
                         ${headerColsHtml}
                     </div>
@@ -27175,11 +27215,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.01-v3.2.15",
-    version: "3.2.15",
+    code: "REV-2026.12.01-v3.2.16",
+    version: "3.2.16",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.15: תיקון גלילה אופקית ב-RTL בתצוגת מערכת השעות השבועית (ימים רביעי וחמישי ללא קפיצה חזרה לימין), שמירת מיקום גלילה בעת רענון, סנכרון אוטומטי ברקע מ-CheeseFork + SAP SLcM ותיקון בניית גרסאות GitHub Releases"
+    description: "v3.2.16: תיקון כפתור צמצום וביטול ריצוד בחלונית מרווחי ימים בין מבחנים, עצירת לולאת סנכרון ענן והסרת שאלוני סקר תרמו שנמחקו, והרחבת עמודת יום במערכת השעות לכשני שליש מסך בנייד"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

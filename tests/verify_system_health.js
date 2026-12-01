@@ -2001,45 +2001,52 @@ async function run() {
         });
 
         await test('Test 35: 10 UI/UX Motion & Interaction Principles (Pulse, Crossfade, FLIP, 0ms Palette, Fitts, Hick)', async () => {
-            const motionRes = await cdp.eval(`(async () => {
-                const btn = document.createElement('button');
-                btn.textContent = 'Copy';
-                document.body.appendChild(btn);
-                window.triggerConfirmPulse(btn, 'הועתק!');
-                const hasPulse = btn.classList.contains('ui-confirm-pulse');
-                await new Promise(r => setTimeout(r, 120));
-                const hasSvgCheck = !!btn.querySelector('.ui-confirm-check-svg');
-                btn.remove();
+            await cdp.send('Emulation.setEmulatedMedia', {
+                features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+            });
+            try {
+                const motionRes = await cdp.eval(`(async () => {
+                    const btn = document.createElement('button');
+                    btn.textContent = 'Copy';
+                    document.body.appendChild(btn);
+                    window.triggerConfirmPulse(btn, 'הועתק!');
+                    const hasPulse = btn.classList.contains('ui-confirm-pulse');
+                    await new Promise(r => setTimeout(r, 120));
+                    const hasSvgCheck = !!btn.querySelector('.ui-confirm-check-svg');
+                    btn.remove();
 
-                // Hick's Law & 0ms high-frequency Command Palette
-                window.openCommandPalette();
-                const cmdOverlay = document.getElementById('command-palette-modal');
-                const cmdStyle = cmdOverlay ? getComputedStyle(cmdOverlay) : null;
-                const cmdAnimNone = !!(cmdStyle && cmdStyle.animationName === 'none');
-                const zeroQueryItems = document.querySelectorAll('#command-palette-results .command-palette-item').length;
-                window.closeCommandPalette();
+                    // Hick's Law & 0ms high-frequency Command Palette
+                    window.openCommandPalette();
+                    const cmdOverlay = document.getElementById('command-palette-modal');
+                    const cmdStyle = cmdOverlay ? getComputedStyle(cmdOverlay) : null;
+                    const cmdAnimNone = !!(cmdStyle && cmdStyle.animationName === 'none');
+                    const zeroQueryItems = document.querySelectorAll('#command-palette-results .command-palette-item').length;
+                    window.closeCommandPalette();
 
-                // Fitts's Law 44px+ hit target on .modal-close
-                const closeEl = document.querySelector('#course-modal .modal-close');
-                const closeStyle = closeEl ? getComputedStyle(closeEl) : null;
-                const fittsCloseOk = !!(closeStyle && parseFloat(closeStyle.minWidth) >= 44 && parseFloat(closeStyle.minHeight) >= 44);
+                    // Fitts's Law 44px+ hit target on .modal-close
+                    const closeEl = document.querySelector('#course-modal .modal-close');
+                    const closeStyle = closeEl ? getComputedStyle(closeEl) : null;
+                    const fittsCloseOk = !!(closeStyle && parseFloat(closeStyle.minWidth) >= 44 && parseFloat(closeStyle.minHeight) >= 44);
 
-                return {
-                    hasPulse,
-                    hasSvgCheck,
-                    cmdAnimNone,
-                    zeroQueryItems,
-                    fittsCloseOk,
-                    hasFlipApi: typeof window.UiMotionPromptsSuite?.animateSharedOriginExpand === 'function',
-                    hasRubberBandApi: typeof window.UiMotionPromptsSuite?.attachEdgeRubberBand === 'function'
-                };
-            })()`);
-            assert(
-                motionRes.hasPulse && motionRes.hasSvgCheck && motionRes.cmdAnimNone &&
-                motionRes.zeroQueryItems > 0 && motionRes.zeroQueryItems <= 9 &&
-                motionRes.fittsCloseOk && motionRes.hasFlipApi && motionRes.hasRubberBandApi,
-                '10 UI/UX Motion & Interaction rules failed browser check: ' + JSON.stringify(motionRes)
-            );
+                    return {
+                        hasPulse,
+                        hasSvgCheck,
+                        cmdAnimNone,
+                        zeroQueryItems,
+                        fittsCloseOk,
+                        hasFlipApi: typeof window.UiMotionPromptsSuite?.animateSharedOriginExpand === 'function',
+                        hasRubberBandApi: typeof window.UiMotionPromptsSuite?.attachEdgeRubberBand === 'function'
+                    };
+                })()`);
+                assert(
+                    motionRes.hasPulse && motionRes.hasSvgCheck && motionRes.cmdAnimNone &&
+                    motionRes.zeroQueryItems > 0 && motionRes.zeroQueryItems <= 9 &&
+                    motionRes.fittsCloseOk && motionRes.hasFlipApi && motionRes.hasRubberBandApi,
+                    '10 UI/UX Motion & Interaction rules failed browser check: ' + JSON.stringify(motionRes)
+                );
+            } finally {
+                await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+            }
         });
 
         await test('Test 36: v3.2.13 Batch Fixes (Weekly Desktop/Tablet Default, Zero Placeholders, Blue Active Node, Planner Save Feedback, Keyboard Guard, Lecture/Zoom Task Filter, CheeseFork URL Resolver)', async () => {
@@ -2249,6 +2256,113 @@ async function run() {
                 scrollRes.rtlRbMidScrollTransform === '' &&
                 scrollRes.resolvedNetlify === 'https://cheesefork.netlify.app/?semester=202601&uid=D4bh8oHO0GQI5Gx1iYAbWsouBVx2',
                 'v3.2.15 RTL scroll & CheeseFork validation failed: ' + JSON.stringify(scrollRes)
+            );
+        });
+
+        await test('Test 38: v3.2.16 Exam Runway Collapse & Zero-Flicker + Mobile Timetable 2/3-Screen Day Columns', async () => {
+            await cdp.send('Emulation.setDeviceMetricsOverride', {
+                width: 390,
+                height: 844,
+                deviceScaleFactor: 2,
+                mobile: true
+            });
+            const v3216Res = await cdp.eval(`(() => {
+                const st = window.getGlobalGameState ? window.getGlobalGameState() : window.gameState;
+                const prevCourses = st && st.courses ? JSON.parse(JSON.stringify(st.courses)) : null;
+                const prevTt = st && st.timetable ? JSON.parse(JSON.stringify(st.timetable)) : null;
+                const prevCollapse = localStorage.getItem('ast_exam_runway_collapsed');
+
+                // Seed strictly 2 future balanced active exams so green banner renders deterministically
+                localStorage.removeItem('ast_exam_runway_collapsed');
+                if (st) {
+                    st.courses = {
+                        '114052': { code: '114052', name: 'פיסיקה 2', status: 'active', moedA: '2027-02-01', moedB: '2027-03-02', tasks: [] },
+                        '034035': { code: '034035', name: 'תרמודינמיקה 1', status: 'active', moedA: '2027-02-07', moedB: '2027-03-05', tasks: [] }
+                    };
+                    if (window.PRELOADED_USER_STATE && window.PRELOADED_USER_STATE.timetable) {
+                        st.timetable = JSON.parse(JSON.stringify(window.PRELOADED_USER_STATE.timetable));
+                    }
+                }
+
+                // 1. Calendar tab: Exam Runway starts collapsed, toggles open/closed cleanly, and green banner never flickers
+                if (typeof window.setActiveMainTab === 'function') window.setActiveMainTab('calendar');
+                if (typeof window.renderExamGapRunway === 'function') window.renderExamGapRunway();
+
+                const card = document.getElementById('exam-gap-runway-card');
+                const hdr = document.getElementById('runway-header-toggle');
+                const track = document.getElementById('exam-gap-runway-track');
+                const arrow = document.getElementById('runway-toggle-arrow');
+
+                const initialCollapsedDisplay = track ? getComputedStyle(track).display : '';
+                const initialArrow = arrow ? arrow.innerText.trim() : '';
+
+                if (hdr) hdr.click();
+                const expandedDisplay = track ? getComputedStyle(track).display : '';
+                const expandedArrow = arrow ? arrow.innerText.trim() : '';
+
+                const banner = track ? track.querySelector('.runway-conflict-banner.clean') : null;
+                const bannerAnim = banner ? getComputedStyle(banner).animationName : 'missing';
+                const firstChildBefore = track ? track.firstElementChild : null;
+                if (typeof window.renderExamGapRunway === 'function') window.renderExamGapRunway();
+                const sameChildAfterRerender = !!(firstChildBefore && track && track.firstElementChild === firstChildBefore);
+
+                if (hdr) hdr.click();
+                const reCollapsedDisplay = track ? getComputedStyle(track).display : '';
+                const reCollapsedArrow = arrow ? arrow.innerText.trim() : '';
+
+                // 2. Timetable tab: Weekly view day columns on 390px phone are ~2/3 of viewport (~66vw = ~257px)
+                if (typeof window.setActiveMainTab === 'function') window.setActiveMainTab('timetable');
+                if (typeof window.applyTimetableMobileFilter === 'function') window.applyTimetableMobileFilter('all');
+
+                const dayCol = document.querySelector('#timetable-grid-container .cal-timegrid-col.timetable-day-col');
+                const dayColWidth = dayCol ? dayCol.getBoundingClientRect().width : 0;
+                const dayColRatio = dayColWidth / 390;
+
+                // Single-day filter remains 100% viewport fit
+                if (typeof window.applyTimetableMobileFilter === 'function') window.applyTimetableMobileFilter('1');
+                const singleInner = document.querySelector('#timetable-grid-container .cal-timegrid-inner.is-single-day-grid');
+                const singleWidth = singleInner ? singleInner.getBoundingClientRect().width : 0;
+
+                // Restore state
+                if (prevCollapse === null) localStorage.removeItem('ast_exam_runway_collapsed');
+                else localStorage.setItem('ast_exam_runway_collapsed', prevCollapse);
+                if (card) {
+                    card.classList.add('is-collapsed', 'collapsed-mobile');
+                    if (arrow) arrow.innerText = '▾';
+                }
+                if (st) {
+                    if (prevCourses) st.courses = prevCourses;
+                    st.timetable = prevTt;
+                }
+                if (typeof window.setActiveMainTab === 'function') window.setActiveMainTab('curriculum');
+
+                return {
+                    initialCollapsedDisplay,
+                    initialArrow,
+                    expandedDisplay,
+                    expandedArrow,
+                    bannerAnim,
+                    sameChildAfterRerender,
+                    reCollapsedDisplay,
+                    reCollapsedArrow,
+                    dayColWidth: Math.round(dayColWidth * 10) / 10,
+                    dayColRatio: Math.round(dayColRatio * 1000) / 1000,
+                    singleWidth: Math.round(singleWidth)
+                };
+            })()`);
+            await cdp.send('Emulation.clearDeviceMetricsOverride');
+            assert(
+                v3216Res.initialCollapsedDisplay === 'none' &&
+                v3216Res.initialArrow === '▾' &&
+                v3216Res.expandedDisplay === 'flex' &&
+                v3216Res.expandedArrow === '▴' &&
+                v3216Res.bannerAnim === 'none' &&
+                v3216Res.sameChildAfterRerender &&
+                v3216Res.reCollapsedDisplay === 'none' &&
+                v3216Res.reCollapsedArrow === '▾' &&
+                v3216Res.dayColRatio >= 0.63 && v3216Res.dayColRatio <= 0.69 &&
+                v3216Res.singleWidth > 0 && v3216Res.singleWidth <= 390,
+                'v3.2.16 verification failed: ' + JSON.stringify(v3216Res)
             );
         });
 

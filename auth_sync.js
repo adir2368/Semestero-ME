@@ -298,6 +298,8 @@
     let isSyncingToCloud = false;
     let queuedSyncState = null;
     let periodicSyncInterval = null;
+    let lastRealtimeWritebackAt = 0;
+    let lastRealtimeWritebackJson = '';
 
     window.showHudToast = function(msg, type = 'info') {
         if (typeof showToastNotification === 'function') {
@@ -568,10 +570,27 @@
             const remoteHasSyncedTasks = rCourse.tasks.some(rt => rt && (rt.moodleUid || rt.statusUpdatedAt || (rt.id && String(rt.id).startsWith('task_moodle_'))));
             liveLocalTasks.forEach(lt => {
                 if (!lt) return;
+                if (typeof window !== 'undefined' && window.MoodleSync) {
+                    if (typeof window.MoodleSync.isPlaceholderSeedTask === 'function' && window.MoodleSync.isPlaceholderSeedTask(lt)) {
+                        return;
+                    }
+                    if (typeof window.MoodleSync.isNonActionableTaskItem === 'function' &&
+                        window.MoodleSync.isNonActionableTaskItem(lt.title, lt.moodleUrl || lt.url || '') &&
+                        (lt.source !== 'manual' || /(קישור\s+ל?(הרצא|זום)|זום|zoom|panopto|פנופטו)/i.test(lt.title || ''))) {
+                        return;
+                    }
+                }
                 const exists = rCourse.tasks.some(rt => tasksMatchForSync(lt, rt, courseName));
                 if (exists) return;
 
+                const isGenuineMoodleTask = !!(
+                    lt.moodleUid ||
+                    lt.moodleEventId ||
+                    lt.source === 'moodle' ||
+                    (lt.id && String(lt.id).startsWith('task_moodle_'))
+                );
                 const isUserOrActiveLocal = !!(
+                    isGenuineMoodleTask ||
                     lt.isCustom ||
                     lt.source === 'manual' ||
                     (lt.id && String(lt.id).startsWith('task-')) ||
@@ -944,6 +963,47 @@
                     if (cPhys2.status !== 'mastered') cPhys2.status = 'active';
                 }
             }
+            // v3.2.16: Permanently purge deleted Thermo 1 conditional workshop survey (32077)
+            if (!state.migrationsApplied.purge_thermo_survey_32077_v3216) {
+                const purgeTs = 1796146400000;
+                if (!Array.isArray(state.deletedTaskIds)) state.deletedTaskIds = [];
+                if (!state.deletedTaskTimestamps || typeof state.deletedTaskTimestamps !== 'object') state.deletedTaskTimestamps = {};
+                if (!state.dismissedTaskRegistry || typeof state.dismissedTaskRegistry !== 'object') state.dismissedTaskRegistry = {};
+                const thermoPurgeIds = ['32077', '32077@moodle26.technion.ac.il', 'task_moodle_32077_1796129743189'];
+                thermoPurgeIds.forEach(pid => {
+                    if (!state.deletedTaskIds.includes(pid)) state.deletedTaskIds.push(pid);
+                    state.deletedTaskTimestamps[pid] = Math.max(Number(state.deletedTaskTimestamps[pid] || 0), purgeTs);
+                });
+                state.dismissedTaskRegistry['moodle_event:32077'] = {
+                    dismissedAt: purgeTs,
+                    title: 'שאלונים מותנים סקר סדנאות נסגרו',
+                    courseCode: '034035'
+                };
+                state.dismissedTaskRegistry['moodle_uid:32077@moodle26.technion.ac.il'] = {
+                    dismissedAt: purgeTs,
+                    title: 'שאלונים מותנים סקר סדנאות נסגרו',
+                    courseCode: '034035'
+                };
+                state.dismissedTaskRegistry['norm:034035:שאלונים מותנים סקר סדנאות נסגרו'] = {
+                    dismissedAt: purgeTs,
+                    title: 'שאלונים מותנים סקר סדנאות נסגרו',
+                    courseCode: '034035'
+                };
+                const cThermo = state.courses && (state.courses['034035'] || state.courses['34035'] || state.courses['00340035']);
+                if (cThermo && Array.isArray(cThermo.tasks)) {
+                    cThermo.tasks = cThermo.tasks.filter(t => {
+                        if (!t) return false;
+                        const tid = String(t.id || '');
+                        const mUid = String(t.moodleUid || '');
+                        const mEv = String(t.moodleEventId || '');
+                        const title = String(t.title || '');
+                        if (tid.includes('32077') || mUid.startsWith('32077@') || mEv === '32077') return false;
+                        if (/שאלונים\s+מותנים|סקר\s+סדנאות/i.test(title)) return false;
+                        return true;
+                    });
+                }
+                state.migrationsApplied.purge_thermo_survey_32077_v3216 = true;
+            }
         }
         // v3.2.13: Purge untouched placeholder seed tasks & non-task lecture/Zoom links across all synced accounts
         if (state && state.courses && typeof state.courses === 'object') {
@@ -974,6 +1034,14 @@
                 }
                 if (/(zoom\.us|technion\.zoom|panopto\.eu|panopto\.com|\/mod\/zoom\/|\/mod\/bigbluebuttonbn\/)/i.test(url)) {
                     return true;
+                }
+                if (!/מילואי|3010|צו\s*8/i.test(title) && !/שאלון\s*hw/i.test(title)) {
+                    if (
+                        /שאלת[\s\-־]*סקר|שאלונים\s+מותנים|סקר\s+(סדנאות|הוראה|מיקום|בנוגע)/i.test(title) ||
+                        (/(שאלון|שאלונים|סקר)/i.test(title) && /(?:^|\s)(נסגר|נסגרה|נסגרת|נסגרו)\s*$/i.test(title))
+                    ) {
+                        return true;
+                    }
                 }
                 return false;
             };
@@ -2270,7 +2338,7 @@
             if (typeof window !== 'undefined' && window.AttendanceHub && typeof window.AttendanceHub.loadFromGameState === 'function') {
                 window.AttendanceHub.loadFromGameState();
             }
-            if (typeof window !== 'undefined' && typeof window.scheduleAutoCheeseForkSync === 'function') {
+            if (!isApplyingRemoteUpdate && typeof window !== 'undefined' && typeof window.scheduleAutoCheeseForkSync === 'function') {
                 window.scheduleAutoCheeseForkSync(900);
             }
         },
@@ -3532,14 +3600,25 @@
                                     window.ExamReadinessHub.loadFromGameState(remoteState.examPrep);
                                 }
 
-                                const mergedRemoteJson = JSON.stringify(remoteState);
+                                let mergedRemoteJson = JSON.stringify(remoteState);
                                 // Push merged result back whenever local CRDT data enriched the remote snapshot (even if device clocks differ!)
                                 const localContributedNewerData = (mergedRemoteJson !== rawRemoteBeforeMerge);
+                                if (localContributedNewerData) {
+                                    remoteState.lastModified = Math.max(
+                                        Date.now(),
+                                        Number((localState && localState.lastModified) || 0),
+                                        Number(remoteState.lastModified || 0)
+                                    );
+                                    mergedRemoteJson = JSON.stringify(remoteState);
+                                }
+                                const canWritebackNow = localContributedNewerData &&
+                                    ((Date.now() - lastRealtimeWritebackAt) >= 15000) &&
+                                    (mergedRemoteJson !== lastRealtimeWritebackJson);
 
                                 if (localRaw !== mergedRemoteJson) {
                                     isApplyingRemoteUpdate = true;
                                     try {
-                                        if (!localContributedNewerData) {
+                                        if (!canWritebackNow) {
                                             lastUploadedStateJson = mergedRemoteJson;
                                         }
                                         localStorage.setItem(key, mergedRemoteJson);
@@ -3579,11 +3658,15 @@
                                             const queued = pendingSyncAfterRemoteApply;
                                             pendingSyncAfterRemoteApply = null;
                                             this.triggerDebouncedCloudSync(queued);
-                                        } else if (localContributedNewerData) {
+                                        } else if (canWritebackNow) {
+                                            lastRealtimeWritebackAt = Date.now();
+                                            lastRealtimeWritebackJson = mergedRemoteJson;
                                             this.triggerDebouncedCloudSync(remoteState);
                                         }
                                     }
-                                } else if (localContributedNewerData) {
+                                } else if (canWritebackNow) {
+                                    lastRealtimeWritebackAt = Date.now();
+                                    lastRealtimeWritebackJson = mergedRemoteJson;
                                     this.triggerDebouncedCloudSync(remoteState);
                                 }
                             }
@@ -3685,8 +3768,12 @@
                         window.ExamReadinessHub.loadFromGameState(finalState.examPrep);
                     }
 
-                    const mergedStateJson = JSON.stringify(finalState);
+                    let mergedStateJson = JSON.stringify(finalState);
                     const hasLocalMergeUpdates = (!force && localLastMod > remoteLastMod) || (mergedStateJson !== rawRemoteBeforeMerge);
+                    if (hasLocalMergeUpdates && !window._isInitialBootLoading) {
+                        finalState.lastModified = Math.max(Date.now(), localLastMod, remoteLastMod);
+                        mergedStateJson = JSON.stringify(finalState);
+                    }
 
                     isApplyingRemoteUpdate = true;
                     try {

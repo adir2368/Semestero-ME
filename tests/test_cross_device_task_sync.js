@@ -547,6 +547,68 @@ console.log('  ✅ PASS: L-07 regex & PRELOADED_USER_STATE hygiene verified.\n')
     const healedSun = global.window.gameState.timetable.days.find(d => d.dayIndex === 0);
     assert.strictEqual(healedSun.classes.length, 0, 'Auto-healed Sunday must be 100% free');
 
+    // Scenario 4f (v3.2.16): Thermo closed survey purge & commutative live Moodle task merge (zero 28<->30 oscillation)
+    assert.strictEqual(MoodleSync.isNonActionableTaskItem('שאלונים מותנים סקר סדנאות נסגרו'), true, 'Non-Miluim closed workshop survey must be rejected as non-actionable');
+    assert.strictEqual(MoodleSync.isNonActionableTaskItem('שאלון מילואימניקים (תאריך סגירת שאלון)'), false, 'Miluim questionnaire must NOT be filtered');
+    assert.strictEqual(MoodleSync.isNonActionableTaskItem('שאלון HW 2 - מאמצים ראשיים ומוהר (Principal Stresses)'), false, 'HW questionnaire must NOT be filtered');
+    assert.strictEqual(MoodleSync.isNonActionableTaskItem('HW 5 - Strain & Displacements 2'), false, 'Live Moodle HW 5 must NOT be filtered');
+
+    const baseComm = JSON.parse(JSON.stringify(global.window.gameState));
+    delete baseComm.migrationsApplied?.purge_thermo_survey_32077_v3216;
+    baseComm.courses['034035'] = {
+        code: '034035',
+        name: 'תרמודינמיקה 1',
+        status: 'active',
+        tasks: [
+            {
+                id: 'task_moodle_32077_1796129743189',
+                moodleUid: '32077@moodle26.technion.ac.il',
+                moodleEventId: '32077',
+                title: 'שאלונים מותנים סקר סדנאות נסגרו',
+                source: 'moodle',
+                status: 'not_started',
+                completed: false
+            }
+        ]
+    };
+    const hw5Task = {
+        id: 'task_moodle_12819_1796129743192',
+        moodleUid: '12819@moodle26.technion.ac.il',
+        moodleEventId: '12819',
+        title: 'HW 5 - Strain & Displacements 2',
+        source: 'moodle',
+        status: 'not_started',
+        completed: false
+    };
+    // Device A has HW 5 locally (unstarted live Moodle task) while Remote does NOT yet have HW 5
+    const devAState = JSON.parse(JSON.stringify(baseComm));
+    devAState.lastModified = Date.now() + 100000;
+    devAState.courses['034053'].tasks.push(JSON.parse(JSON.stringify(hw5Task)));
+    localStorage.setItem(adirStorageKey, JSON.stringify(devAState));
+    global.window.gameState = JSON.parse(JSON.stringify(devAState));
+
+    mockRemoteRow.state_json = JSON.parse(JSON.stringify(baseComm));
+    mockRemoteRow.state_json.lastModified = Date.now() + 200000; // remote has larger timestamp
+    await AuthSync.pullLatestStateFromCloud(true);
+
+    const thermoTasksAfter = global.window.gameState.courses['034035']?.tasks || [];
+    assert(!thermoTasksAfter.some(t => String(t.id || '').includes('32077') || /שאלונים\s+מותנים/.test(t.title || '')), 'Thermo closed workshop survey 32077 must be purged on inbound sanitization');
+    assert(Array.isArray(global.window.gameState.deletedTaskIds) && global.window.gameState.deletedTaskIds.includes('32077'), 'Purged 32077 must be tombstoned in deletedTaskIds');
+    const solidsTasksAfterPull = global.window.gameState.courses['034053']?.tasks || [];
+    assert(solidsTasksAfterPull.some(t => t.moodleUid === '12819@moodle26.technion.ac.il'), 'Commutative merge must preserve unstarted live Moodle task HW 5 even when remote lacks it');
+
+    // Reverse direction: syncToCloud pull-before-push when remote has HW 5 and local lacks it
+    const devBState = JSON.parse(JSON.stringify(baseComm));
+    devBState.lastModified = Date.now() + 300000;
+    localStorage.setItem(adirStorageKey, JSON.stringify(devBState));
+    global.window.gameState = JSON.parse(JSON.stringify(devBState));
+    mockRemoteRow.state_json = JSON.parse(JSON.stringify(devAState));
+    mockRemoteRow.state_json.lastModified = Date.now() + 250000;
+    await AuthSync.syncToCloud(devBState);
+    const uploadedComm = upsertCalls[upsertCalls.length - 1].state_json;
+    assert(uploadedComm.courses['034053'].tasks.some(t => t.moodleUid === '12819@moodle26.technion.ac.il'), 'Pull-before-push syncToCloud must preserve remote unstarted live Moodle task HW 5');
+    assert(!uploadedComm.courses['034035'].tasks.some(t => String(t.id || '').includes('32077')), 'Pull-before-push syncToCloud must never re-upload purged Thermo survey 32077');
+
     console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime, pull-before-push CRDT & CheeseFork timetable preservation verified.\n');
     console.log('================================================================');
     console.log('🎉 ALL CROSS-DEVICE TASK SYNC, U-06 & L-07 TESTS PASSED!');

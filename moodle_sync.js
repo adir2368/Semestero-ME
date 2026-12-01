@@ -1213,6 +1213,18 @@
                 return true;
             }
 
+            // 5. Course surveys & closed/opened survey/questionnaire notices (preserve Miluim questionnaires & HW quizzes)
+            if (!/מילואי|3010|צו\s*8/i.test(t) && !/שאלון\s*hw/i.test(t)) {
+                if (
+                    /שאלת[\s\-־]*סקר/i.test(t) ||
+                    /שאלונים\s+מותנים/i.test(t) ||
+                    /סקר\s+(סדנאות|הוראה|מיקום|בנוגע)/i.test(t) ||
+                    (/(שאלון|שאלונים|סקר)/i.test(t) && /(?:^|\s)(נסגר|נסגרה|נסגרת|נסגרו|נפתח|נפתחה|נפתחת|נפתחו)\s*$/i.test(t))
+                ) {
+                    return true;
+                }
+            }
+
             return false;
         },
 

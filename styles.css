@@ -13128,6 +13128,10 @@ body.mobile-keyboard-open .hud-workspace {
     animation: fadeInSlideDown 0.3s ease-out;
 }
 
+.runway-conflict-banner.clean {
+    animation: none !important;
+}
+
 @keyframes fadeInSlideDown {
     from {
         opacity: 0;
@@ -21521,6 +21525,12 @@ body[data-active-tab="tasks"] .btn-back-to-top {
     gap: 8px !important;
     overflow-x: visible !important;
 }
+#exam-gap-runway-card.is-collapsed #exam-gap-runway-track.runway-track,
+#exam-gap-runway-card.collapsed-mobile #exam-gap-runway-track.runway-track,
+#exam-gap-runway-card.is-collapsed .runway-subtitle,
+#exam-gap-runway-card.collapsed-mobile .runway-subtitle {
+    display: none !important;
+}
 #exam-gap-runway-track .runway-conflict-banner {
     width: 100% !important;
     box-sizing: border-box !important;
@@ -21968,8 +21978,17 @@ body[data-active-tab="tasks"] .btn-back-to-top {
         padding: 10px 14px 12px 14px !important;
     }
 
-    .timetable-grid.timetable-timegrid .cal-timegrid-inner.cols-5 {
-        min-width: 640px !important;
+    .timetable-grid.timetable-timegrid .cal-timegrid-inner:not(.is-single-day-grid),
+    .timetable-grid.timetable-timegrid .cal-timegrid-inner.cols-5,
+    .timetable-grid.timetable-timegrid .cal-timegrid-inner.cols-6,
+    .timetable-grid.timetable-timegrid .cal-timegrid-inner.cols-7 {
+        min-width: calc(var(--tg-col-count, 5) * 66vw + 56px) !important;
+        width: calc(var(--tg-col-count, 5) * 66vw + 56px) !important;
+    }
+
+    .timetable-grid.timetable-timegrid .cal-timegrid-inner.is-single-day-grid {
+        min-width: 100% !important;
+        width: 100% !important;
     }
 
     .perpetual-mode-bar {
