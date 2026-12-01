@@ -124,4 +124,22 @@ test('P7-14 (v3.2.1): Wear Physics 2 Mon/Wed schedule, GPA/hours self-heal & app
         'Tablet AndroidManifest overlay must keep SCHEDULE_EXACT_ALARM tools:node="remove"');
 });
 
-console.log(`\n🎉 ALL ${passed}/13 PASS 7 NATIVE HARDENING CHECKS PASSED (version=${pkg.version})!`);
+test('P7-15 (v3.2.17): Capacitor 8 SystemBars insetsHandling disabled to prevent double-IME gray slab with adjustResize', () => {
+    const capCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'capacitor.config.json'), 'utf8'));
+    const androidStyles = fs.readFileSync(path.join(ROOT, 'android/app/src/main/res/values/styles.xml'), 'utf8');
+    assert.strictEqual(
+        capCfg.plugins && capCfg.plugins.SystemBars && capCfg.plugins.SystemBars.insetsHandling,
+        'disable',
+        'capacitor.config.json must disable SystemBars insetsHandling so adjustResize does not subtract IME height twice'
+    );
+    assert(
+        androidStyles.includes('<item name="android:windowBackground">@color/ic_launcher_background</item>'),
+        'Android styles.xml must set dark windowBackground to eliminate #2a2a2a AppCompat gray flash'
+    );
+    assert(
+        phoneMain.includes('window.getDecorView().setBackgroundColor(') && phoneMain.includes('setNavigationBarColor('),
+        'Phone MainActivity must set dark DecorView and NavigationBar background colors'
+    );
+});
+
+console.log(`\n🎉 ALL ${passed}/14 PASS 7 NATIVE HARDENING CHECKS PASSED (version=${pkg.version})!`);

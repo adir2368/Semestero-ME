@@ -27215,11 +27215,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.01-v3.2.16",
-    version: "3.2.16",
+    code: "REV-2026.12.01-v3.2.17",
+    version: "3.2.17",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.16: תיקון כפתור צמצום וביטול ריצוד בחלונית מרווחי ימים בין מבחנים, עצירת לולאת סנכרון ענן והסרת שאלוני סקר תרמו שנמחקו, והרחבת עמודת יום במערכת השעות לכשני שליש מסך בנייד"
+    description: "v3.2.17: תיקון קפיצת מסך והופעת שטח אפור בפתיחת מקלדת בנייד (ביטול הקטנה כפולה של SystemBars ב-Android והתאמת מודאלים לגובה המקלדת)"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

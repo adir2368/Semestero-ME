@@ -2838,8 +2838,8 @@
         initUiMotionPromptsSuite();
         initMobileKeyboardLayoutGuard();
 
-        // Mobile Soft-Keyboard Layout Guard (v3.2.13): prevents fixed bottom nav/footer
-        // from jumping into the middle of the screen when Android/iOS keyboard opens.
+        // Mobile Soft-Keyboard Layout Guard (v3.2.13 + v3.2.17): prevents fixed bottom nav/footer
+        // from jumping into mid-screen, syncs --vv-height, resets window scroll drift, and centers focused inputs.
         function initMobileKeyboardLayoutGuard() {
             if (window._mobileKeyboardGuardBound) return;
             window._mobileKeyboardGuardBound = true;
@@ -2866,12 +2866,62 @@
                 return typeof window !== 'undefined' && window.innerWidth <= 900;
             };
 
+            const syncVvHeight = (open) => {
+                const html = document.documentElement;
+                if (!html || !html.style) return;
+                if (open && window.visualViewport && window.visualViewport.height > 0) {
+                    html.style.setProperty('--vv-height', `${Math.round(window.visualViewport.height)}px`);
+                } else if (!open) {
+                    html.style.removeProperty('--vv-height');
+                }
+            };
+
+            const resetRootScrollDrift = () => {
+                if (!isMobileViewport()) return;
+                try {
+                    if ((window.scrollY || 0) !== 0 || (window.scrollX || 0) !== 0) {
+                        window.scrollTo(0, 0);
+                    }
+                } catch (_) {}
+            };
+
+            let focusScrollTimerA = null;
+            let focusScrollTimerB = null;
+            const scrollFocusedInputIntoContainer = (el) => {
+                if (!el || !isMobileViewport() || !isTextInputEl(el)) return;
+                const host = typeof el.closest === 'function'
+                    ? el.closest('.day-modal-body, .modal-body, .peek-body, .modal-content, .hud-workspace')
+                    : null;
+                if (!host || typeof el.scrollIntoView !== 'function') return;
+                try {
+                    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                } catch (_) {
+                    try {
+                        el.scrollIntoView(false);
+                    } catch (_2) {}
+                }
+            };
+
+            const scheduleInputCentering = (el) => {
+                if (focusScrollTimerA) clearTimeout(focusScrollTimerA);
+                if (focusScrollTimerB) clearTimeout(focusScrollTimerB);
+                focusScrollTimerA = setTimeout(() => {
+                    resetRootScrollDrift();
+                    scrollFocusedInputIntoContainer(el);
+                }, 80);
+                focusScrollTimerB = setTimeout(() => {
+                    resetRootScrollDrift();
+                    scrollFocusedInputIntoContainer(el);
+                }, 240);
+            };
+
             let blurTimer = null;
             const setKeyboardOpen = (open) => {
                 const html = document.documentElement;
                 const body = document.body;
                 if (html) html.classList.toggle('mobile-keyboard-open', !!open);
                 if (body) body.classList.toggle('mobile-keyboard-open', !!open);
+                syncVvHeight(!!open);
             };
 
             document.addEventListener('focusin', (e) => {
@@ -2881,6 +2931,7 @@
                     blurTimer = null;
                 }
                 setKeyboardOpen(true);
+                scheduleInputCentering(e.target);
             }, true);
 
             document.addEventListener('focusout', () => {
@@ -2895,8 +2946,10 @@
 
             if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
                 let baselineHeight = Math.max(window.innerHeight || 0, window.visualViewport.height || 0);
+                let wasKeyboardLikelyOpen = false;
                 window.visualViewport.addEventListener('resize', () => {
                     if (!isMobileViewport()) {
+                        wasKeyboardLikelyOpen = false;
                         setKeyboardOpen(false);
                         return;
                     }
@@ -2904,7 +2957,21 @@
                     if (vvH > baselineHeight) baselineHeight = vvH;
                     const keyboardLikelyOpen = (baselineHeight - vvH) > 130;
                     const focusedText = isTextInputEl(document.activeElement);
-                    setKeyboardOpen(keyboardLikelyOpen || focusedText);
+                    const nextOpen = keyboardLikelyOpen || focusedText;
+                    setKeyboardOpen(nextOpen);
+                    if (nextOpen) {
+                        resetRootScrollDrift();
+                        if (keyboardLikelyOpen && !wasKeyboardLikelyOpen && focusedText) {
+                            scheduleInputCentering(document.activeElement);
+                        }
+                    }
+                    wasKeyboardLikelyOpen = keyboardLikelyOpen;
+                });
+                window.visualViewport.addEventListener('scroll', () => {
+                    if (!isMobileViewport()) return;
+                    if ((document.body && document.body.classList.contains('mobile-keyboard-open')) || isTextInputEl(document.activeElement)) {
+                        resetRootScrollDrift();
+                    }
                 });
             }
         }

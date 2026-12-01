@@ -32,6 +32,9 @@
     "scrollEnabled": true
   },
   "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable"
+    },
     "CapacitorHttp": {
       "enabled": true
     },

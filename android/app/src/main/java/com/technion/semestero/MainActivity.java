@@ -81,6 +81,11 @@ public class MainActivity extends BridgeActivity {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
             window.setStatusBarColor(android.graphics.Color.parseColor("#020617"));
+            window.setNavigationBarColor(android.graphics.Color.parseColor("#020617"));
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.parseColor("#07080d")));
+            if (window.getDecorView() != null) {
+                window.getDecorView().setBackgroundColor(android.graphics.Color.parseColor("#07080d"));
+            }
         }
 
         configureWebView();
