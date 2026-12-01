@@ -8728,27 +8728,15 @@ const AUGUST_2026_PERSONAL_EVENTS = [];
 const CHEESEFORK_SEMESTER_SCHEDULE = {
     semester: "202601",
     name: "סמסטר חורף 2026/2027",
-    freeDays: [5, 6], // Fri, Sat (Sunday has classes)
+    freeDays: [0, 5, 6], // Sun, Fri, Sat
     dayNames: ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"],
     days: [
         {
             dayIndex: 0,
             name: "ראשון",
             fullName: "יום ראשון",
-            isFree: false,
-            classes: [
-                {
-                    courseId: "104228",
-                    courseName: "משוואות דיפרנציאליות חלקיות מ'",
-                    type: "תרגול 22",
-                    lecturer: "אמתי אלפרין",
-                    room: "אולמן 506",
-                    startTime: "11:30",
-                    endTime: "13:30",
-                    duration: "שעתיים",
-                    cardClass: "timetable-card-pde"
-                }
-            ]
+            isFree: true,
+            classes: []
         },
         {
             dayIndex: 1,
@@ -8761,7 +8749,7 @@ const CHEESEFORK_SEMESTER_SCHEDULE = {
                     courseName: "פיסיקה 2",
                     type: "הרצאה 10",
                     lecturer: "ד\"ר גדעון אלון",
-                    room: "טאוב - מדמ\"ח 1",
+                    room: "טאוב- מדמ\"ח 1",
                     startTime: "08:30",
                     endTime: "10:30",
                     duration: "שעתיים",
@@ -8772,7 +8760,7 @@ const CHEESEFORK_SEMESTER_SCHEDULE = {
                     courseName: "מכניקת מוצקים 2מ'",
                     type: "הרצאה 10",
                     lecturer: "פרופ' יוסף גבלי",
-                    room: "דן קאהן - מכונות 6",
+                    room: "הנדסה כימית 1",
                     startTime: "10:30",
                     endTime: "14:30",
                     duration: "4 שעות",
@@ -8798,15 +8786,15 @@ const CHEESEFORK_SEMESTER_SCHEDULE = {
                     cardClass: "timetable-card-thermo"
                 },
                 {
-                    courseId: "034035",
-                    courseName: "תרמודינמיקה 1",
-                    type: "תרגול 11",
-                    lecturer: "גב' עומר גזית אורלוב",
-                    room: "אולמן 101",
+                    courseId: "104228",
+                    courseName: "משוואות דיפרנציאליות חלקיות מ'",
+                    type: "תרגול 23",
+                    lecturer: "אמתי אלפרין",
+                    room: "אולמן 506",
                     startTime: "12:30",
                     endTime: "14:30",
                     duration: "שעתיים",
-                    cardClass: "timetable-card-thermo"
+                    cardClass: "timetable-card-pde"
                 },
                 {
                     courseId: "034056",
@@ -8843,11 +8831,22 @@ const CHEESEFORK_SEMESTER_SCHEDULE = {
                     courseName: "פיסיקה 2",
                     type: "תרגול 13",
                     lecturer: "גב' נעם הנץ גמליאל",
-                    room: "שרמן - חינוך למדע וטכנולוגיה 107",
+                    room: "אולמן 504",
                     startTime: "09:30",
                     endTime: "10:30",
                     duration: "שעה",
                     cardClass: "timetable-card-physics"
+                },
+                {
+                    courseId: "034035",
+                    courseName: "תרמודינמיקה 1",
+                    type: "תרגול 12",
+                    lecturer: "יעקב לנצר",
+                    room: "אולמן 606",
+                    startTime: "10:30",
+                    endTime: "12:30",
+                    duration: "שעתיים",
+                    cardClass: "timetable-card-thermo"
                 },
                 {
                     courseId: "034056",
@@ -8870,7 +8869,7 @@ const CHEESEFORK_SEMESTER_SCHEDULE = {
             classes: [
                 {
                     courseId: "03940805",
-                    courseName: "חינוך גופני - יוגה",
+                    courseName: "חינוך גופני - אתלטיקה קלה",
                     type: "יוגה 24",
                     lecturer: "שלומית בן-איש",
                     room: "מרכז הספורט",
@@ -8918,16 +8917,16 @@ const AUTHENTIC_TIMETABLE_METADATA = {
     '1040228_0_11:30':  { room: 'אולמן 506', lecturer: 'אמתי אלפרין' },
 
     // Monday (שני - dayIndex 1)
-    '114052_1_08:30':   { room: 'טאוב - מדמ\"ח 1', lecturer: 'ד\"ר גדעון אלון' },
-    '01140052_1_08:30': { room: 'טאוב - מדמ\"ח 1', lecturer: 'ד\"ר גדעון אלון' },
-    '1140052_1_08:30':  { room: 'טאוב - מדמ\"ח 1', lecturer: 'ד\"ר גדעון אלון' },
-    '034053_1_10:30':   { room: 'דן קאהן - מכונות 6', lecturer: "פרופ' יוסף גבלי" },
-    '34053_1_10:30':    { room: 'דן קאהן - מכונות 6', lecturer: "פרופ' יוסף גבלי" },
-    '00340053_1_10:30': { room: 'דן קאהן - מכונות 6', lecturer: "פרופ' יוסף גבלי" },
-    '034053_1_11:30':   { room: 'דן קאהן - מכונות 6', lecturer: "פרופ' יוסף גבלי" },
-    '34053_1_11:30':    { room: 'דן קאהן - מכונות 6', lecturer: "פרופ' יוסף גבלי" },
-    '00340053_1_11:30': { room: 'דן קאהן - מכונות 6', lecturer: "פרופ' יוסף גבלי" },
-    '340053_1_11:30':   { room: 'דן קאהן - מכונות 6', lecturer: "פרופ' יוסף גבלי" },
+    '114052_1_08:30':   { room: 'טאוב- מדמ\"ח 1', lecturer: 'ד\"ר גדעון אלון' },
+    '01140052_1_08:30': { room: 'טאוב- מדמ\"ח 1', lecturer: 'ד\"ר גדעון אלון' },
+    '1140052_1_08:30':  { room: 'טאוב- מדמ\"ח 1', lecturer: 'ד\"ר גדעון אלון' },
+    '034053_1_10:30':   { room: 'הנדסה כימית 1', lecturer: "פרופ' יוסף גבלי" },
+    '34053_1_10:30':    { room: 'הנדסה כימית 1', lecturer: "פרופ' יוסף גבלי" },
+    '00340053_1_10:30': { room: 'הנדסה כימית 1', lecturer: "פרופ' יוסף גבלי" },
+    '034053_1_11:30':   { room: 'הנדסה כימית 1', lecturer: "פרופ' יוסף גבלי" },
+    '34053_1_11:30':    { room: 'הנדסה כימית 1', lecturer: "פרופ' יוסף גבלי" },
+    '00340053_1_11:30': { room: 'הנדסה כימית 1', lecturer: "פרופ' יוסף גבלי" },
+    '340053_1_11:30':   { room: 'הנדסה כימית 1', lecturer: "פרופ' יוסף גבלי" },
     '034053_1_14:30':   { room: 'אולמן 602', lecturer: 'מר מירון דואר' },
     '34053_1_14:30':    { room: 'אולמן 602', lecturer: 'מר מירון דואר' },
     '00340053_1_14:30': { room: 'אולמן 602', lecturer: 'מר מירון דואר' },
@@ -8938,10 +8937,16 @@ const AUTHENTIC_TIMETABLE_METADATA = {
     '34035_2_08:30':    { room: 'הנדסה כימית 1', lecturer: "פרופ' לאוניד טרטקובסקי" },
     '00340035_2_08:30': { room: 'הנדסה כימית 1', lecturer: "פרופ' לאוניד טרטקובסקי" },
     '340035_2_08:30':   { room: 'הנדסה כימית 1', lecturer: "פרופ' לאוניד טרטקובסקי" },
-    '034035_2_12:30':   { room: 'אולמן 101', lecturer: "גב' עומר גזית אורלוב" },
-    '34035_2_12:30':    { room: 'אולמן 101', lecturer: "גב' עומר גזית אורלוב" },
-    '00340035_2_12:30': { room: 'אולמן 101', lecturer: "גב' עומר גזית אורלוב" },
-    '340035_2_12:30':   { room: 'אולמן 101', lecturer: "גב' עומר גזית אורלוב" },
+    '034035_2_12:30':   { room: 'אולמן 101', lecturer: "גב' עומר גזית אורלוב", group: '11' },
+    '34035_2_12:30':    { room: 'אולמן 101', lecturer: "גב' עומר גזית אורלוב", group: '11' },
+    '00340035_2_12:30': { room: 'אולמן 101', lecturer: "גב' עומר גזית אורלוב", group: '11' },
+    '340035_2_12:30':   { room: 'אולמן 101', lecturer: "גב' עומר גזית אורלוב", group: '11' },
+    '104228_2_12:30':      { room: 'אולמן 506', lecturer: 'אמתי אלפרין', group: '23' },
+    '01040228_2_12:30':    { room: 'אולמן 506', lecturer: 'אמתי אלפרין', group: '23' },
+    '1040228_2_12:30':     { room: 'אולמן 506', lecturer: 'אמתי אלפרין', group: '23' },
+    '104228_2_12:30_23':   { room: 'אולמן 506', lecturer: 'אמתי אלפרין', group: '23' },
+    '01040228_2_12:30_23': { room: 'אולמן 506', lecturer: 'אמתי אלפרין', group: '23' },
+    '1040228_2_12:30_23':  { room: 'אולמן 506', lecturer: 'אמתי אלפרין', group: '23' },
     '034053_2_14:30':   { room: 'אולמן 103', lecturer: 'מר איתם טננבאום' },
     '34053_2_14:30':    { room: 'אולמן 103', lecturer: 'מר איתם טננבאום' },
     '00340053_2_14:30': { room: 'אולמן 103', lecturer: 'מר איתם טננבאום' },
@@ -8951,9 +8956,14 @@ const AUTHENTIC_TIMETABLE_METADATA = {
     '114052_3_08:30':   { room: 'פיזיקה 1', lecturer: 'ד\"ר גדעון אלון' },
     '01140052_3_08:30': { room: 'פיזיקה 1', lecturer: 'ד\"ר גדעון אלון' },
     '1140052_3_08:30':  { room: 'פיזיקה 1', lecturer: 'ד\"ר גדעון אלון' },
-    '114052_3_09:30':   { room: 'אולמן 606', lecturer: 'מר אייל קלמן' },
-    '01140052_3_09:30': { room: 'אולמן 606', lecturer: 'מר אייל קלמן' },
-    '1140052_3_09:30':  { room: 'אולמן 606', lecturer: 'מר אייל קלמן' },
+    '114052_3_09:30':   { room: 'אולמן 504', lecturer: 'גב\' נעם הנץ גמליאל' },
+    '01140052_3_09:30': { room: 'אולמן 504', lecturer: 'גב\' נעם הנץ גמליאל' },
+    '1140052_3_09:30':  { room: 'אולמן 504', lecturer: 'גב\' נעם הנץ גמליאל' },
+    '034035_3_10:30':      { room: 'אולמן 606', lecturer: 'יעקב לנצר', group: '12' },
+    '34035_3_10:30':       { room: 'אולמן 606', lecturer: 'יעקב לנצר', group: '12' },
+    '00340035_3_10:30':    { room: 'אולמן 606', lecturer: 'יעקב לנצר', group: '12' },
+    '034035_3_10:30_12':   { room: 'אולמן 606', lecturer: 'יעקב לנצר', group: '12' },
+    '00340035_3_10:30_12': { room: 'אולמן 606', lecturer: 'יעקב לנצר', group: '12' },
     '034056_3_14:30':   { room: 'הנדסה כימית 1', lecturer: 'ד\"ר דניאל הקסנר' },
     '34056_3_14:30':    { room: 'הנדסה כימית 1', lecturer: 'ד\"ר דניאל הקסנר' },
     '00340056_3_14:30': { room: 'הנדסה כימית 1', lecturer: 'ד\"ר דניאל הקסנר' },
@@ -8982,9 +8992,9 @@ const AUTHENTIC_TIMETABLE_METADATA = {
     '00340056_2_14:30': { room: 'אולמן 501', lecturer: 'מר גיא ארבר', group: '11' },
     '340056_2_14:30':   { room: 'אולמן 501', lecturer: 'מר גיא ארבר', group: '11' },
 
-    '114052_3_09:30_13':   { room: 'שרמן - חינוך למדע וטכנולוגיה 107', lecturer: 'גב\' נעם הנץ גמליאל', group: '13' },
-    '01140052_3_09:30_13': { room: 'שרמן - חינוך למדע וטכנולוגיה 107', lecturer: 'גב\' נעם הנץ גמליאל', group: '13' },
-    '1140052_3_09:30_13':  { room: 'שרמן - חינוך למדע וטכנולוגיה 107', lecturer: 'גב\' נעם הנץ גמליאל', group: '13' },
+    '114052_3_09:30_13':   { room: 'אולמן 504', lecturer: 'גב\' נעם הנץ גמליאל', group: '13' },
+    '01140052_3_09:30_13': { room: 'אולמן 504', lecturer: 'גב\' נעם הנץ גמליאל', group: '13' },
+    '1140052_3_09:30_13':  { room: 'אולמן 504', lecturer: 'גב\' נעם הנץ גמליאל', group: '13' },
 
     '114052_3_09:30_21':   { room: 'אולמן 606', lecturer: 'מר אייל קלמן', group: '21' },
     '01140052_3_09:30_21': { room: 'אולמן 606', lecturer: 'מר אייל קלמן', group: '21' },
@@ -9135,7 +9145,11 @@ function enrichTimetableWithAuthenticRooms(timetable) {
             const grpStr = grpMatch ? grpMatch[1] : '';
             const grpNum = grpMatch ? parseInt(grpMatch[1], 10) : null;
 
-            // Match strictly by ID + Day + StartTime (+ Group if present) across all normalized keys
+            const needsRoom = !c.room || c.room.trim() === '' || c.room === 'כיתת טכניון' || c.room === '0';
+            const needsLecturer = !c.lecturer || c.lecturer.trim() === '' || c.lecturer === 'סגל הקורס';
+            if (!needsRoom && !needsLecturer) return;
+
+            // Match strictly by ID + Day + StartTime (+ Group if present) across all normalized keys (ONLY filling missing room/lecturer!)
             let meta = null;
             if (grpStr) {
                 meta = AUTHENTIC_TIMETABLE_METADATA[`${rawId}_${day.dayIndex}_${c.startTime}_${grpStr}`] ||
@@ -9156,15 +9170,15 @@ function enrichTimetableWithAuthenticRooms(timetable) {
             }
 
             if (meta) {
-                if (meta.room && c.room !== meta.room) {
+                if (needsRoom && meta.room) {
                     c.room = meta.room;
                     enrichedCount++;
                 }
-                if (meta.lecturer && c.lecturer !== meta.lecturer) {
+                if (needsLecturer && meta.lecturer) {
                     c.lecturer = meta.lecturer;
                     enrichedCount++;
                 }
-            } else if ((!c.room || c.room === 'כיתת טכניון' || c.room.trim() === '') && window.CHEESEFORK_DB && Array.isArray(window.CHEESEFORK_DB)) {
+            } else if ((needsRoom || needsLecturer) && window.CHEESEFORK_DB && Array.isArray(window.CHEESEFORK_DB)) {
                 // Official Technion SAP SLcM Auto-Enrichment fallback for classrooms and instructors
                 const sapCourse = window.CHEESEFORK_DB.find(item => item.code6 === cleanCode || item.rawNum === cleanCode || item.code6 === padded6 || item.rawNum === padded8);
                 if (sapCourse && Array.isArray(sapCourse.schedule)) {
@@ -9186,12 +9200,12 @@ function enrichTimetableWithAuthenticRooms(timetable) {
                         });
                     }
                     if (match) {
-                        const roomStr = (match.building && match.room) ? `${match.building} חדר ${match.room}` : (match.building || (match.room ? `חדר ${match.room}` : ''));
-                        if (roomStr && c.room !== roomStr) {
+                        const roomStr = (match.building && match.room) ? `${match.building} ${match.room}` : (match.building || (match.room ? `חדר ${match.room}` : ''));
+                        if (needsRoom && roomStr) {
                             c.room = roomStr;
                             enrichedCount++;
                         }
-                        if (match.lecturer && (!c.lecturer || c.lecturer === 'סגל הקורס')) {
+                        if (needsLecturer && match.lecturer) {
                             c.lecturer = match.lecturer;
                             enrichedCount++;
                         }
@@ -9213,9 +9227,12 @@ function resetToAuthenticSchedule() {
     if (!curState) return;
 
     curState.timetable = JSON.parse(JSON.stringify(CHEESEFORK_SEMESTER_SCHEDULE));
+    curState.timetable.syncedAt = new Date().toISOString();
+    curState.timetable.updatedAt = Date.now();
     if (typeof saveState === 'function') saveState();
     if (typeof updateDailyTimetableFocus === 'function') updateDailyTimetableFocus();
     if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
+    if (typeof renderFinalsCalendar === 'function') renderFinalsCalendar();
     if (typeof renderGcalManagerClassList === 'function') renderGcalManagerClassList();
 
     if (typeof showToastNotification === 'function') {
@@ -9225,8 +9242,9 @@ function resetToAuthenticSchedule() {
 window.resetToAuthenticSchedule = resetToAuthenticSchedule;
 
 function openCheeseFork(event) {
-    // Send to primary CheeseFork portal (https://cheesefork.cf/) for full live interactive editing & auto-login
-    const targetUrl = "https://cheesefork.cf/";
+    // Open user's saved CheeseFork URL (Netlify or custom) or primary https://cheesefork.netlify.app/
+    const resolved = (typeof getResolvedCheeseForkUrl === 'function') ? getResolvedCheeseForkUrl() : null;
+    const targetUrl = (resolved && /^https?:\/\//i.test(resolved)) ? resolved : "https://cheesefork.netlify.app/";
     if (event && event.currentTarget && event.currentTarget.tagName === 'A') {
         event.currentTarget.href = targetUrl;
     } else {
@@ -11018,6 +11036,11 @@ function recalculateCourseStates() {
                 return isPrereqSatisfied(preCode);
             });
 
+            // Do NOT lock courses explicitly enrolled in the user's live CheeseFork schedule
+            if (course.syncedFromCheeseFork === true && course.status === 'active') {
+                return;
+            }
+
             // If locked mode is on and previous semester is incomplete, course MUST be locked
             if (guardMode === 'locked' && sem > 1 && !isPriorSemCompleted) {
                 if (course.status !== 'locked') {
@@ -12384,7 +12407,7 @@ function setupEventListeners() {
     if (btnCfImport) {
         btnCfImport.addEventListener("click", () => {
             const urlInput = document.getElementById("cheesefork-url");
-            const url = (urlInput && urlInput.value.trim()) || localStorage.getItem('ast_cheesefork_url') || "";
+            const url = (urlInput && urlInput.value.trim()) || getResolvedCheeseForkUrl() || "";
             if (!url) {
                 const msg = "⚠️ אינך מחובר ל-CheeseFork! נא להזין קישור שיתוף של CheeseFork כדי לסנכרן.";
                 if (typeof showToastNotification === 'function') {
@@ -16613,14 +16636,58 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
     const canonicalCfUrl = normalizedUrl || targetUrl;
     const firestoreUrl = `https://firestore.googleapis.com/v1/projects/cheesefork-de9af/databases/(default)/documents/users/${uid}/semesters/${semester}`;
 
+    // Helper: Fetch live Technion SAP SLcM course catalog (exact same live catalog cheesefork.netlify.app loads)
+    const fetchLiveSapSemesterCatalog = async (semCode) => {
+        try {
+            if (typeof window !== 'undefined' && window._liveSapCatalogCache && window._liveSapCatalogCache[semCode]) {
+                return window._liveSapCatalogCache[semCode];
+            }
+            const s = String(semCode || '202601');
+            let catalogUrl = '';
+            if (s < '202401') {
+                catalogUrl = `https://ug.cheesefork.cf/courses_${s}.min.js`;
+            } else {
+                const yr = s.slice(0, 4);
+                const term = parseInt(s.slice(4), 10) - 1 + 200;
+                catalogUrl = `https://sap.cheesefork.cf/courses_${yr}_${term}.min.js`;
+            }
+            const sapCtrl = new AbortController();
+            const sapTimer = setTimeout(() => sapCtrl.abort(), 9000);
+            const sapResp = await fetch(catalogUrl, { signal: sapCtrl.signal });
+            clearTimeout(sapTimer);
+            if (!sapResp.ok) return null;
+            const rawJs = await sapResp.text();
+            const jsonBody = rawJs.replace(/^\s*var\s+courses_from_rishum\s*=\s*/, '').replace(/;\s*$/, '').trim();
+            const parsedArr = JSON.parse(jsonBody);
+            if (Array.isArray(parsedArr)) {
+                const byCode = new Map();
+                parsedArr.forEach(item => {
+                    const num = item && item.general && item.general['מספר מקצוע'] ? String(item.general['מספר מקצוע']).trim() : '';
+                    if (num) {
+                        byCode.set(num, item);
+                        byCode.set(num.replace(/^0+/, ''), item);
+                    }
+                });
+                if (typeof window !== 'undefined') {
+                    window._liveSapCatalogCache = window._liveSapCatalogCache || {};
+                    window._liveSapCatalogCache[semCode] = byCode;
+                }
+                return byCode;
+            }
+        } catch (e) {
+            // Non-fatal: fall back to Firestore embedded metadata + bundled CHEESEFORK_DB
+        }
+        return null;
+    };
+
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 12000);
-        
-        const response = await fetch(firestoreUrl, {
-            cache: 'no-cache',
-            signal: controller.signal
-        });
+
+        const [response, liveSapCatalogMap] = await Promise.all([
+            fetch(firestoreUrl, { cache: 'no-cache', signal: controller.signal }),
+            fetchLiveSapSemesterCatalog(semester)
+        ]);
         clearTimeout(timeoutId);
 
         if (!response.ok) {
@@ -16657,6 +16724,13 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
         const seenClassSignatures = new Set();
         const syncedCourseSchedules = {};
 
+        // Always operate on the live global state reference (prevents reference split after cloud pull)
+        const activeState = (typeof window !== 'undefined' && typeof window.getGlobalGameState === 'function')
+            ? (window.getGlobalGameState() || gameState)
+            : gameState;
+        gameState = activeState;
+        if (typeof window !== 'undefined') window.gameState = activeState;
+
         const findCourseInCheeseForkDb = (rawCode, cleanCode) => {
             if (typeof window === 'undefined' || !Array.isArray(window.CHEESEFORK_DB)) return null;
             const normRaw = String(rawCode || '').replace(/^0+/, '');
@@ -16682,6 +16756,20 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
             return found || cleanCode;
         };
 
+        const matchGroupSelection = (itemType, itemNumber, itemGroup, chosenGroupsByType, allChosenNumbers, totalUniqueGroups) => {
+            if (Object.keys(chosenGroupsByType).length > 0) {
+                let targetGroup = chosenGroupsByType[itemType] || chosenGroupsByType[itemType.toLowerCase()];
+                if (!targetGroup && (chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'])) {
+                    targetGroup = chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'];
+                }
+                if (targetGroup) {
+                    return (itemNumber === targetGroup) || (itemGroup === targetGroup);
+                }
+                return allChosenNumbers.has(itemNumber) || allChosenNumbers.has(itemGroup);
+            }
+            return totalUniqueGroups <= 1;
+        };
+
         const pushScheduleSlot = (cleanCode, courseName, itemDay, itemTime, itemType, itemGroupNum, itemLecturer, itemBuilding, itemRoom) => {
             const dayIdx = dayMap[itemDay];
             if (dayIdx === undefined || dayIdx < 0 || dayIdx > 4 || !itemTime) return;
@@ -16689,7 +16777,9 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
             const startTime = parts[0] || '08:30';
             const endTime = parts[1] || '10:30';
             const displayGroup = String(itemGroupNum || '').trim();
-            const roomCombined = [itemBuilding, itemRoom].filter(Boolean).join(' ');
+            const cleanRoomStr = (itemRoom === '0' || itemRoom === 0 || itemRoom === 'None') ? '' : String(itemRoom || '').trim();
+            const cleanBldStr = String(itemBuilding || '').trim();
+            const roomCombined = [cleanBldStr, cleanRoomStr].filter(Boolean).join(' ');
 
             const sig = `${dayIdx}_${cleanCode}_${startTime}_${endTime}_${itemType}_${displayGroup}`;
             if (seenClassSignatures.has(sig)) return;
@@ -16717,10 +16807,10 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
             });
             syncedCourseSchedules[cleanCode].push({
                 day: dayNames[dayIdx] || itemDay,
-                room: itemRoom || '',
-                building: itemBuilding || '',
+                room: cleanRoomStr,
+                building: cleanBldStr,
                 type: itemType,
-                group: displayGroup || '',
+                group: displayGroup,
                 hours: `${startTime} - ${endTime}`,
                 lecturer: itemLecturer || ''
             });
@@ -16749,35 +16839,78 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
                 });
             }
 
-            // 2. Extract metadata (with bundled CHEESEFORK_DB fallback if Firestore lacks cached metadata)
+            // 2. Extract metadata: prefer LIVE Technion SAP SLcM catalog (identical to cheesefork.netlify.app),
+            // falling back to Firestore cached metadata and then bundled CHEESEFORK_DB
+            const sapLiveEntry = liveSapCatalogMap
+                ? (liveSapCatalogMap.get(rawCode) || liveSapCatalogMap.get(String(rawCode).replace(/^0+/, '')) || liveSapCatalogMap.get(String(cleanCode).replace(/^0+/, '')))
+                : null;
             const dbFallback = findCourseInCheeseForkDb(rawCode, cleanCode);
+
             let courseName = (dbFallback && dbFallback.name) ? dbFallback.name : `קורס ${cleanCode}`;
             let moedA = (dbFallback && dbFallback.moedA) ? formatCheeseForkDateToIso(dbFallback.moedA) : '';
             let moedB = (dbFallback && dbFallback.moedB) ? formatCheeseForkDateToIso(dbFallback.moedB) : '';
             let credits = (dbFallback && parseFloat(dbFallback.credits) > 0) ? parseFloat(dbFallback.credits) : 3.0;
-            let parsedAnyFromFirestore = false;
+            let parsedAnyClasses = false;
 
+            // 2a. Apply Firestore general metadata as baseline
             if (fields[metaKey] && fields[metaKey].mapValue && fields[metaKey].mapValue.fields) {
                 const meta = fields[metaKey].mapValue.fields;
                 if (meta.general && meta.general.mapValue && meta.general.mapValue.fields) {
                     const gen = meta.general.mapValue.fields;
-                    if (gen['שם מקצוע'] && gen['שם מקצוע'].stringValue) {
-                        courseName = gen['שם מקצוע'].stringValue;
-                    }
-                    if (gen['מועד א'] && gen['מועד א'].stringValue) {
-                        moedA = formatCheeseForkDateToIso(gen['מועד א'].stringValue);
-                    }
-                    if (gen['מועד ב'] && gen['מועד ב'].stringValue) {
-                        moedB = formatCheeseForkDateToIso(gen['מועד ב'].stringValue);
-                    }
+                    if (gen['שם מקצוע'] && gen['שם מקצוע'].stringValue) courseName = gen['שם מקצוע'].stringValue;
+                    if (gen['מועד א'] && gen['מועד א'].stringValue) moedA = formatCheeseForkDateToIso(gen['מועד א'].stringValue);
+                    if (gen['מועד ב'] && gen['מועד ב'].stringValue) moedB = formatCheeseForkDateToIso(gen['מועד ב'].stringValue);
                     if (gen['נקודות'] && gen['נקודות'].stringValue) {
                         const parsedCred = parseFloat(gen['נקודות'].stringValue);
                         if (!isNaN(parsedCred) && parsedCred > 0) credits = parsedCred;
                     }
                 }
+            }
 
-                // Parse schedule classes with precision group matching
+            // 2b. Override with LIVE SAP SLcM general + schedule if available (has freshest rooms, lecturers & exam dates!)
+            if (sapLiveEntry && sapLiveEntry.general) {
+                const sg = sapLiveEntry.general;
+                if (sg['שם מקצוע']) courseName = sg['שם מקצוע'];
+                if (sg['מועד א']) moedA = formatCheeseForkDateToIso(sg['מועד א']);
+                if (sg['מועד ב']) moedB = formatCheeseForkDateToIso(sg['מועד ב']);
+                if (sg['נקודות']) {
+                    const parsedCred = parseFloat(sg['נקודות']);
+                    if (!isNaN(parsedCred) && parsedCred > 0) credits = parsedCred;
+                }
+                if (Array.isArray(sapLiveEntry.schedule) && sapLiveEntry.schedule.length > 0) {
+                    const uniqueGroups = new Set();
+                    sapLiveEntry.schedule.forEach(s => {
+                        const g = String(s['מס.'] ?? s['קבוצה'] ?? '').trim();
+                        if (g) uniqueGroups.add(g);
+                    });
+                    sapLiveEntry.schedule.forEach(s => {
+                        if (!s) return;
+                        const itemNumber = String(s['מס.'] ?? '').trim();
+                        const itemGroup = String(s['קבוצה'] ?? '').trim();
+                        const itemDay = s['יום'];
+                        const itemTime = s['שעה'];
+                        const itemType = String(s['סוג'] || 'הרצאה').trim();
+                        const itemLecturer = String(s['מרצה/מתרגל'] || '').trim();
+                        const itemBuilding = String(s['בניין'] || '').trim();
+                        const itemRoom = s['חדר'];
+                        if (matchGroupSelection(itemType, itemNumber, itemGroup, chosenGroupsByType, allChosenNumbers, uniqueGroups.size) && itemDay && itemTime) {
+                            parsedAnyClasses = true;
+                            pushScheduleSlot(cleanCode, courseName, itemDay, itemTime, itemType, itemNumber || itemGroup, itemLecturer, itemBuilding, itemRoom);
+                        }
+                    });
+                }
+            }
+
+            // 2c. Fallback to Firestore embedded schedule if SAP live catalog was offline or lacked schedule
+            if (!parsedAnyClasses && fields[metaKey] && fields[metaKey].mapValue && fields[metaKey].mapValue.fields) {
+                const meta = fields[metaKey].mapValue.fields;
                 if (meta.schedule && meta.schedule.arrayValue && meta.schedule.arrayValue.values) {
+                    const uniqueGroups = new Set();
+                    meta.schedule.arrayValue.values.forEach(sIt => {
+                        const sF = sIt.mapValue?.fields;
+                        const g = String(sF?.['מס.']?.integerValue || sF?.['קבוצה']?.integerValue || '').trim();
+                        if (g) uniqueGroups.add(g);
+                    });
                     meta.schedule.arrayValue.values.forEach(it => {
                         if (!it.mapValue || !it.mapValue.fields) return;
                         const f = it.mapValue.fields;
@@ -16787,85 +16920,57 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
                         const itemTime = f['שעה']?.stringValue;
                         const itemType = (f['סוג']?.stringValue || 'הרצאה').trim();
                         const itemLecturer = (f['מרצה/מתרגל']?.stringValue || '').trim();
-                        let itemRoom = String(f['חדר']?.stringValue || f['חדר']?.integerValue || f['כיתה']?.stringValue || '').trim();
-                        if (itemRoom === '0' || itemRoom === 'None') itemRoom = '';
+                        const itemRoom = f['חדר']?.stringValue || f['חדר']?.integerValue || f['כיתה']?.stringValue || '';
                         const itemBuilding = String(f['בניין']?.stringValue || '').trim();
 
-                        // Precise matching logic by lesson type
-                        let isMatch = false;
-                        if (Object.keys(chosenGroupsByType).length > 0) {
-                            let targetGroup = chosenGroupsByType[itemType] || chosenGroupsByType[itemType.toLowerCase()];
-                            if (!targetGroup && (chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'])) {
-                                targetGroup = chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'];
-                            }
-
-                            if (targetGroup) {
-                                isMatch = (itemNumber === targetGroup) || (itemGroup === targetGroup);
-                            } else {
-                                isMatch = allChosenNumbers.has(itemNumber) || allChosenNumbers.has(itemGroup);
-                            }
-                        } else {
-                            const uniqueGroups = new Set();
-                            meta.schedule.arrayValue.values.forEach(sIt => {
-                                const sF = sIt.mapValue?.fields;
-                                const g = String(sF?.['מס.']?.integerValue || sF?.['קבוצה']?.integerValue || '').trim();
-                                if (g) uniqueGroups.add(g);
-                            });
-                            if (uniqueGroups.size <= 1) {
-                                isMatch = true;
-                            }
-                        }
-
-                        if (isMatch && itemDay && itemTime) {
-                            parsedAnyFromFirestore = true;
+                        if (matchGroupSelection(itemType, itemNumber, itemGroup, chosenGroupsByType, allChosenNumbers, uniqueGroups.size) && itemDay && itemTime) {
+                            parsedAnyClasses = true;
                             pushScheduleSlot(cleanCode, courseName, itemDay, itemTime, itemType, itemNumber || itemGroup, itemLecturer, itemBuilding, itemRoom);
                         }
                     });
                 }
             }
 
-            // 2b. Fallback to bundled CHEESEFORK_DB schedule if Firestore doc omitted metadata for this course
-            if (!parsedAnyFromFirestore && dbFallback && Array.isArray(dbFallback.schedule) && dbFallback.schedule.length > 0) {
+            // 2d. Final fallback to bundled CHEESEFORK_DB schedule
+            if (!parsedAnyClasses && dbFallback && Array.isArray(dbFallback.schedule) && dbFallback.schedule.length > 0) {
                 dbFallback.schedule.forEach(s => {
                     if (!s) return;
                     const itemGroup = String(s.group || s.num || '').trim();
                     const itemType = String(s.type || 'הרצאה').trim();
-                    let isMatch = false;
-                    if (Object.keys(chosenGroupsByType).length > 0) {
-                        let targetGroup = chosenGroupsByType[itemType] || chosenGroupsByType[itemType.toLowerCase()];
-                        if (!targetGroup && (chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'])) {
-                            targetGroup = chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'];
-                        }
-                        isMatch = targetGroup ? (itemGroup === targetGroup) : allChosenNumbers.has(itemGroup);
-                    } else if (dbFallback.schedule.length <= 2) {
-                        isMatch = true;
-                    }
-                    if (isMatch && s.day && (s.hours || s.time)) {
+                    if (matchGroupSelection(itemType, itemGroup, itemGroup, chosenGroupsByType, allChosenNumbers, dbFallback.schedule.length) && s.day && (s.hours || s.time)) {
                         pushScheduleSlot(cleanCode, courseName, s.day, s.hours || s.time, itemType, itemGroup, s.lecturer || '', s.building || '', s.room || '');
                     }
                 });
             }
 
-            // 3. Sync into gameState.courses (matching existing 6/8-digit key to avoid duplicates)
-            if (!gameState.courses) gameState.courses = {};
-            const resolvedCourseKey = resolveExistingCourseKey(gameState.courses, rawCode, cleanCode);
-            let course = gameState.courses[resolvedCourseKey];
+            // 3. Sync into activeState.courses (matching existing 6/8-digit key to avoid duplicates, and unblocking removedCourses)
+            if (!activeState.courses) activeState.courses = {};
+            if (Array.isArray(activeState.removedCourses) && activeState.removedCourses.length > 0) {
+                const strip0 = String(cleanCode).replace(/^0+/, '');
+                activeState.removedCourses = activeState.removedCourses.filter(rc => {
+                    const rcStrip = String(rc || '').replace(/\D/g, '').replace(/^0+/, '');
+                    return rcStrip !== strip0 && rc !== rawCode && rc !== cleanCode;
+                });
+            }
+            const resolvedCourseKey = resolveExistingCourseKey(activeState.courses, rawCode, cleanCode);
+            let course = activeState.courses[resolvedCourseKey];
             if (!course) {
-                // Dynamically create elective/sport course if not yet present
-                gameState.courses[cleanCode] = {
+                activeState.courses[cleanCode] = {
                     code: cleanCode,
                     name: courseName,
                     credits: credits,
-                    semester: gameState.currentActiveSemester || 3,
+                    semester: activeState.currentActiveSemester || 3,
                     status: 'active',
+                    syncedFromCheeseFork: true,
                     prerequisites: [],
                     type: cleanCode.startsWith('394') || cleanCode.startsWith('0394') ? 'sport' : 'elective',
                     schedule: syncedCourseSchedules[cleanCode] || [],
                     tasks: []
                 };
-                course = gameState.courses[cleanCode];
+                course = activeState.courses[cleanCode];
                 createdElectivesCount++;
             } else {
+                course.syncedFromCheeseFork = true;
                 if (course.status !== 'mastered') {
                     course.status = 'active';
                     activatedCoursesCount++;
@@ -16936,20 +17041,32 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
             solidsMonLecture.duration = '4 שעות';
         }
 
-        // 5. Finalize Timetable Days structure
+        // 5. Finalize Timetable Days structure & clear any stale dismissedScheduleSlots for newly synced classes
         timetableDays.forEach(d => {
             d.classes.sort((a, b) => a.startTime.localeCompare(b.startTime));
             d.isFree = d.classes.length === 0;
         });
 
+        if (Array.isArray(activeState.dismissedScheduleSlots) && activeState.dismissedScheduleSlots.length > 0) {
+            const liveSlotSigs = new Set();
+            timetableDays.forEach(d => {
+                (d.classes || []).forEach(c => {
+                    liveSlotSigs.add(`${cleanTechnionCourseCode(c.courseId)}|${Number(d.dayIndex)}|${String(c.startTime || '').trim()}`);
+                });
+            });
+            activeState.dismissedScheduleSlots = activeState.dismissedScheduleSlots.filter(sig => !liveSlotSigs.has(sig));
+        }
+
         const freeDayIndices = timetableDays.filter(d => d.isFree).map(d => d.dayIndex);
+        const syncNowMs = Date.now();
 
         const newTimetable = {
             semester: semester,
             name: `סמסטר ${semester}`,
             freeDays: freeDayIndices,
             dayNames: dayNames,
-            syncedAt: new Date().toISOString(),
+            syncedAt: new Date(syncNowMs).toISOString(),
+            updatedAt: syncNowMs,
             source: 'CheeseFork Live',
             days: timetableDays
         };
@@ -16958,7 +17075,8 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
             enrichTimetableWithAuthenticRooms(newTimetable);
         }
 
-        gameState.timetable = newTimetable;
+        activeState.timetable = newTimetable;
+        activeState.lastModified = syncNowMs;
         if (typeof CHEESEFORK_SEMESTER_SCHEDULE !== 'undefined') {
             CHEESEFORK_SEMESTER_SCHEDULE.days = newTimetable.days;
             CHEESEFORK_SEMESTER_SCHEDULE.freeDays = freeDayIndices;
@@ -16972,13 +17090,14 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
         }
 
         // 6. Save State, Scoped URL, Profile URL, and Propagate Immediately to Cloud
-        const now = new Date();
+        const now = new Date(syncNowMs);
         const dateStr = now.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' });
         const timeStr = now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
         localStorage.setItem('ast_cheesefork_last_daily_sync', `${dateStr} ${timeStr}`);
         localStorage.setItem('ast_cheesefork_url', canonicalCfUrl);
-        if (!gameState.userProfile) gameState.userProfile = {};
-        gameState.userProfile.cheeseforkUrl = canonicalCfUrl;
+        if (!activeState.userProfile) activeState.userProfile = {};
+        activeState.userProfile.cheeseforkUrl = canonicalCfUrl;
+        activeState.userProfile.cheeseforkUrlUpdatedAt = syncNowMs;
         try {
             const activeUser = (window.AuthSync && typeof window.AuthSync.getActiveUser === 'function') ? window.AuthSync.getActiveUser() : null;
             if (activeUser && activeUser.id && activeUser.id !== 'guest') {
@@ -16987,9 +17106,9 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
         } catch (e) {}
 
         if (typeof recalculateCourseStates === 'function') recalculateCourseStates();
-        if (typeof saveState === 'function') saveState();
+        if (typeof saveState === 'function') saveState(true);
         if (window.AuthSync && typeof window.AuthSync.isLoggedIn === 'function' && window.AuthSync.isLoggedIn() && typeof window.AuthSync.syncToCloud === 'function') {
-            Promise.resolve(window.AuthSync.syncToCloud(gameState)).catch(() => {});
+            await Promise.resolve(window.AuthSync.syncToCloud(activeState)).catch(() => {});
         }
 
         // 7. Refresh Active Views (including Calendar!)
@@ -27039,11 +27158,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.01-v3.2.13",
-    version: "3.2.13",
+    code: "REV-2026.12.01-v3.2.14",
+    version: "3.2.14",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.13: תצוגה שבועית כברירת מחדל במחשב/טאבלט, הסרת משימות פלייסהולדר, צבע כחול לקורסים פעילים במפה, אישור שמירה בתכנון תואר, מניעת קפיצת מסך במקלדת מובייל, סינון קישורי הרצאות וזום ממשימות, ותיקון סנכרון CheeseFork ומשימות בין מחשב-טאבלט-טלפון"
+    description: "v3.2.14: תיקון סנכרון CheeseFork מול cheesefork.netlify.app וקטלוג SAP SLcM חי, מניעת דריסת מערכת שעות חדשה ע״י הענן, ושמירת כל 12 השיעורים והחדרים המעודכנים"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

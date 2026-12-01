@@ -656,6 +656,39 @@
         return { deletedTaskIds: cleanedDeleted, deletedTaskTimestamps: delTs, revivedTaskTimestamps: revTs };
     }
 
+    function mergeTimetableAndIntegrations(sourceState, targetState) {
+        if (!sourceState || !targetState) return;
+
+        // 1. Preserve whichever timetable was synced/updated more recently (prevents stale cloud timetable clobbering fresh CheeseFork sync!)
+        const parseTs = (tt) => {
+            if (!tt) return 0;
+            if (tt.updatedAt && Number(tt.updatedAt) > 0) return Number(tt.updatedAt);
+            if (tt.syncedAt) {
+                const p = Date.parse(tt.syncedAt);
+                if (!isNaN(p) && p > 0) return p;
+            }
+            return 0;
+        };
+        const srcTt = sourceState.timetable;
+        const tgtTt = targetState.timetable;
+        if (srcTt && Array.isArray(srcTt.days) && srcTt.days.length > 0) {
+            if (!tgtTt || !Array.isArray(tgtTt.days) || tgtTt.days.length === 0 || parseTs(srcTt) > parseTs(tgtTt)) {
+                targetState.timetable = JSON.parse(JSON.stringify(srcTt));
+            }
+        }
+
+        // 2. Preserve newer / non-empty userProfile.cheeseforkUrl
+        const srcProf = sourceState.userProfile || {};
+        const tgtProf = targetState.userProfile || {};
+        const srcCfTs = Number(srcProf.cheeseforkUrlUpdatedAt || 0);
+        const tgtCfTs = Number(tgtProf.cheeseforkUrlUpdatedAt || 0);
+        if (srcProf.cheeseforkUrl && (!tgtProf.cheeseforkUrl || srcCfTs > tgtCfTs)) {
+            if (!targetState.userProfile) targetState.userProfile = {};
+            targetState.userProfile.cheeseforkUrl = srcProf.cheeseforkUrl;
+            if (srcCfTs) targetState.userProfile.cheeseforkUrlUpdatedAt = srcCfTs;
+        }
+    }
+
     function applyMergedSyncMetadata(localState, remoteState) {
         const safeLocal = localState || {};
         const mergedCompleted = Object.assign({}, safeLocal.completedTaskRegistry || {}, remoteState.completedTaskRegistry || {});
@@ -682,6 +715,7 @@
         remoteState.deletedTaskIds = mergedDeleted;
         remoteState.deletedTaskTimestamps = tombstoneMeta.deletedTaskTimestamps;
         remoteState.revivedTaskTimestamps = tombstoneMeta.revivedTaskTimestamps;
+        mergeTimetableAndIntegrations(safeLocal, remoteState);
         remoteState.migrationsApplied = Object.assign({}, safeLocal.migrationsApplied || {}, remoteState.migrationsApplied || {});
         const localFilterTs = Number(safeLocal.taskFilterPreferences && safeLocal.taskFilterPreferences.updatedAt) || 0;
         const remoteFilterTs = Number(remoteState.taskFilterPreferences && remoteState.taskFilterPreferences.updatedAt) || 0;
@@ -2466,7 +2500,7 @@
             return shouldOpen;
         },
 
-        // Save and immediately sync CheeseFork timetable share URL
+        // Save and immediately sync CheeseFork timetable share URL (race-free)
         async saveCheeseForkUrl(customUrl) {
             let url = typeof customUrl === 'string' ? customUrl.trim() : '';
             if (!url) {
@@ -2485,6 +2519,7 @@
                 return false;
             }
             try {
+                const nowTs = Date.now();
                 const activeUid = this.isLoggedIn() ? this.getActiveUser().id : 'guest';
                 localStorage.setItem('ast_cheesefork_url', url);
                 if (activeUid !== 'guest') {
@@ -2495,12 +2530,36 @@
                 }
                 const cfInput = document.getElementById('cheesefork-url');
                 if (cfInput) cfInput.value = url;
-                const curState = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState) || {};
-                curState.userProfile = curState.userProfile || {};
-                curState.userProfile.cheeseforkUrl = url;
-                if (typeof saveState === 'function') saveState();
+
+                const liveBefore = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
+                if (liveBefore) {
+                    liveBefore.userProfile = liveBefore.userProfile || {};
+                    liveBefore.userProfile.cheeseforkUrl = url;
+                    liveBefore.userProfile.cheeseforkUrlUpdatedAt = nowTs;
+                }
 
                 const badge = document.getElementById('badge-status-cheesefork');
+                if (badge) {
+                    badge.innerText = '⏳ מסנכרן מערכת...';
+                    badge.style.color = '#38bdf8';
+                }
+
+                if (typeof window.syncLiveCheeseForkData === 'function') {
+                    await window.syncLiveCheeseForkData(url, true);
+                } else if (typeof updateDailyTimetableFocus === 'function') {
+                    updateDailyTimetableFocus();
+                }
+
+                // Re-read live global gameState AFTER async syncLiveCheeseForkData completes (never upload stale pre-sync reference!)
+                const liveAfter = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
+                if (liveAfter) {
+                    liveAfter.userProfile = liveAfter.userProfile || {};
+                    liveAfter.userProfile.cheeseforkUrl = url;
+                    liveAfter.userProfile.cheeseforkUrlUpdatedAt = Date.now();
+                    liveAfter.lastModified = Date.now();
+                    if (typeof saveState === 'function') saveState(true);
+                }
+
                 if (badge) {
                     badge.innerText = '🟢 מחובר ומסונכרן';
                     badge.style.color = '#10b981';
@@ -2515,25 +2574,17 @@
                     countBadge.innerText = `${cnt}/4 מחוברים`;
                 }
 
-                const msg = 'קישור CheeseFork נשמר בהצלחה! מסנכרן נתונים... 🧀';
-                if (typeof showToastNotification === 'function') {
-                    showToastNotification(msg, 'success');
-                } else if (typeof showHudToast === 'function') {
-                    showHudToast(msg, 'success');
-                }
-
-                if (typeof window.syncLiveCheeseForkData === 'function') {
-                    await window.syncLiveCheeseForkData(url, true);
-                } else if (typeof updateDailyTimetableFocus === 'function') {
-                    updateDailyTimetableFocus();
-                }
-
-                if (this.isLoggedIn()) {
-                    this.triggerDebouncedCloudSync(curState);
+                if (this.isLoggedIn() && liveAfter) {
+                    await this.syncToCloud(liveAfter);
                 }
                 return true;
             } catch (e) {
                 console.error('[AuthSync] Error saving CheeseFork URL:', e);
+                const badge = document.getElementById('badge-status-cheesefork');
+                if (badge) {
+                    badge.innerText = '⚠️ שגיאת סנכרון';
+                    badge.style.color = '#f87171';
+                }
                 return false;
             }
         },
@@ -2716,13 +2767,13 @@
                         סנכרון מערכת שעות שבועית, חדרים ובניינים, ומועדי בחינות ישירות מלוח השעות של הטכניון.
                     </p>
                     <div style="display: flex; gap: 6px; margin-bottom: 6px;">
-                        <input type="url" id="integrations-cheesefork-url" class="form-input" style="flex: 1; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem;" placeholder="הדבק קישור שיתוף מ-CheeseFork (לדוגמה: https://cheesefork.cf/...)" value="${safeCfUrl}">
+                        <input type="text" dir="ltr" id="integrations-cheesefork-url" class="form-input" style="flex: 1; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem; text-align: left;" placeholder="https://cheesefork.netlify.app/?semester=202601&uid=..." value="${safeCfUrl}">
                         <button type="button" class="btn btn-sm btn-primary" onclick="AuthSync.saveCheeseForkUrl()" style="padding: 7px 12px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; background: #0284c7; border: none; border-radius: 6px; cursor: pointer;">
                             💾 שמור וסנכרן
                         </button>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.73rem;">
-                        <a href="https://cheesefork.cf/" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline; display: flex; align-items: center; gap: 4px;">
+                        <a href="https://cheesefork.netlify.app/" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline; display: flex; align-items: center; gap: 4px;">
                             <span>🌐</span> <span>פתח את CheeseFork</span>
                         </a>
                         <button type="button" onclick="const h = document.getElementById('cf-help-tooltip'); if(h) h.style.display = h.style.display === 'none' ? 'block' : 'none';" style="background: none; border: none; color: #94a3b8; cursor: pointer; text-decoration: underline; padding: 0;">
@@ -3598,6 +3649,7 @@
                         localBased.deletedTaskTimestamps = tsMeta.deletedTaskTimestamps;
                         localBased.revivedTaskTimestamps = tsMeta.revivedTaskTimestamps;
                         reconcileCompletedRegistryWithMergedCourses(localBased.courses, localBased.completedTaskRegistry);
+                        mergeTimetableAndIntegrations(remoteState, localBased);
                         finalState = localBased;
                     } else {
                         applyMergedSyncMetadata(localState, remoteState);
@@ -3838,6 +3890,7 @@
                             mergedLocal.deletedTaskTimestamps = tsMeta.deletedTaskTimestamps;
                             mergedLocal.revivedTaskTimestamps = tsMeta.revivedTaskTimestamps;
                             reconcileCompletedRegistryWithMergedCourses(mergedLocal.courses, mergedLocal.completedTaskRegistry);
+                            mergeTimetableAndIntegrations(remoteSanitized, mergedLocal);
                             if (remoteSanitized.attendance && (!mergedLocal.attendance || (remoteSanitized.attendance.updatedAt || 0) > (mergedLocal.attendance.updatedAt || 0))) {
                                 mergedLocal.attendance = remoteSanitized.attendance;
                             }

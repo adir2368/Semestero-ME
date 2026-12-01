@@ -84,77 +84,84 @@ async function runTests() {
     assert.strictEqual(enrichedClass.type, 'הרצאה 10', 'enrichTimetableWithAuthenticRooms must not mutate type');
     assert.strictEqual(enrichedClass.startTime, '10:30', 'enrichTimetableWithAuthenticRooms must heal startTime to 10:30');
     assert.strictEqual(enrichedClass.endTime, '14:30', 'enrichTimetableWithAuthenticRooms must heal endTime to 14:30');
-    assert.strictEqual(enrichedClass.room, 'דן קאהן - מכונות 6', 'enrichTimetableWithAuthenticRooms must enrich room safely');
+    assert.strictEqual(enrichedClass.room, 'הנדסה כימית 1', 'enrichTimetableWithAuthenticRooms must enrich missing/placeholder room safely');
     assert.strictEqual(enrichedClass.lecturer, "פרופ' יוסף גבלי", 'enrichTimetableWithAuthenticRooms must enrich lecturer safely');
-    console.log("✓ Test 2 Passed: enrichTimetableWithAuthenticRooms preserves type & time and safely enriches location/lecturer");
 
-    // Test 3: Live syncLiveCheeseForkData execution
-    await window.syncLiveCheeseForkData('https://cheesefork.cf/#/?semester=202601&uid=D4bh8oHO0GQI5Gx1iYAbWsouBVx2', true);
-    const tt = gameState.timetable;
+    // Verify enrichTimetableWithAuthenticRooms NEVER overwrites a real room fetched live from SAP/CheeseFork
+    mockTimetable.days[0].classes[0].room = 'אולמן 999';
+    enrichTimetableWithAuthenticRooms(mockTimetable);
+    assert.strictEqual(mockTimetable.days[0].classes[0].room, 'אולמן 999', 'enrichTimetableWithAuthenticRooms must NEVER overwrite a real live room');
+    console.log("✓ Test 2 Passed: enrichTimetableWithAuthenticRooms preserves live rooms and safely heals missing rooms/lecturers");
+
+    // Test 3: Live syncLiveCheeseForkData execution using https://cheesefork.netlify.app/?semester=202601&uid=...
+    // Seed locked curriculum courses (including 114052) to ensure recalculateCourseStates does NOT relock synced CheeseFork courses!
+    gameState.courses['114052'] = { code: '114052', name: 'פיסיקה 2', semester: 3, status: 'locked', prerequisites: ['114051', '104043'], tasks: [] };
+    await window.syncLiveCheeseForkData('https://cheesefork.netlify.app/?semester=202601&uid=D4bh8oHO0GQI5Gx1iYAbWsouBVx2', true);
+    const tt = window.getActiveTimetableSchedule();
     assert.ok(tt && Array.isArray(tt.days), "Timetable must exist and have days");
 
-    // Verify Monday Solids Lecture
+    const totalRenderedClasses = tt.days.reduce((sum, d) => sum + (d.classes ? d.classes.length : 0), 0);
+    assert.strictEqual(totalRenderedClasses, 12, `All 12 classes from CheeseFork (incl. 114052) must remain active after recalculateCourseStates, got ${totalRenderedClasses}`);
+    assert.strictEqual(tt.days[0].classes.length, 0, "Sunday must be free (PDE moved to Tuesday Group 23)");
+
+    // Verify Monday Solids Lecture (SAP SLcM room: הנדסה כימית 1)
     const mondaySolids = tt.days[1].classes.find(c => c.courseId.includes('34053') && c.type.includes('הרצאה'));
     assert.ok(mondaySolids, "Monday 034053 lecture must be present");
     assert.strictEqual(mondaySolids.startTime, '10:30', "Monday 034053 must start at 10:30");
     assert.strictEqual(mondaySolids.endTime, '14:30', "Monday 034053 must end at 14:30");
-    assert.strictEqual(mondaySolids.room, 'דן קאהן - מכונות 6', "Monday 034053 must be in דן קאהן - מכונות 6");
+    assert.strictEqual(mondaySolids.room, 'הנדסה כימית 1', "Monday 034053 must be in הנדסה כימית 1");
     assert.strictEqual(mondaySolids.lecturer, "פרופ' יוסף גבלי", "Monday 034053 lecturer must be פרופ' יוסף גבלי");
 
-    // Verify Monday has NO Solids Tutorial (unselected candidate discarded)
-    const mondaySolidsTut = tt.days[1].classes.find(c => c.courseId.includes('34053') && c.type.includes('תרגול'));
-    assert.strictEqual(mondaySolidsTut, undefined, "Monday 034053 tutorial must be discarded");
+    // Verify Tuesday PDE Tutorial 23 (12:30 - 14:30, אולמן 506, אמתי אלפרין)
+    const tuesdayPdeTut = tt.days[2].classes.find(c => c.courseId.includes('104228') && c.type.includes('תרגול'));
+    assert.ok(tuesdayPdeTut, "Tuesday 104228 tutorial 23 must be present");
+    assert.strictEqual(tuesdayPdeTut.type, 'תרגול 23');
+    assert.strictEqual(tuesdayPdeTut.room, 'אולמן 506');
+    assert.strictEqual(tuesdayPdeTut.lecturer, 'אמתי אלפרין');
 
-    // Verify Tuesday Solids has NO tutorial (Adir changed tutorial to Thursday Group 21)
-    const tuesdaySolids = tt.days[2].classes.find(c => c.courseId.includes('34053') && c.type.includes('תרגול'));
-    assert.strictEqual(tuesdaySolids, undefined, "Tuesday 034053 must have NO tutorial (moved to Thursday 21)");
-
-    // Verify Tuesday Computing Tutorial 11 (moved from Thursday)
+    // Verify Tuesday Computing Tutorial 11
     const tuesdayComp = tt.days[2].classes.find(c => c.courseId.includes('34056') && c.type.includes('תרגול'));
     assert.ok(tuesdayComp, "Tuesday 034056 tutorial 11 must be present");
-    assert.strictEqual(tuesdayComp.startTime, '14:30', "Tuesday 034056 tutorial 11 must start at 14:30");
-    assert.strictEqual(tuesdayComp.endTime, '16:30', "Tuesday 034056 tutorial 11 must end at 16:30");
-    assert.strictEqual(tuesdayComp.room, 'אולמן 501', "Tuesday 034056 tutorial 11 must be in אולמן 501");
-    assert.strictEqual(tuesdayComp.lecturer, 'מר גיא ארבר', "Tuesday 034056 tutorial 11 lecturer must be מר גיא ארבר");
+    assert.strictEqual(tuesdayComp.startTime, '14:30');
+    assert.strictEqual(tuesdayComp.endTime, '16:30');
+    assert.strictEqual(tuesdayComp.room, 'אולמן 501');
+    assert.strictEqual(tuesdayComp.lecturer, 'מר גיא ארבר');
 
-    // Verify Wednesday Physics 2 Tutorial 13 (authentic group chosen in CheeseFork)
+    // Verify Wednesday Physics 2 Tutorial 13 (SAP SLcM room: אולמן 504) & Thermo Tutorial 12 (אולמן 606)
     const wednesdayPhysTut = tt.days[3].classes.find(c => c.courseId.includes('114052') && c.type.includes('תרגול'));
     assert.ok(wednesdayPhysTut, "Wednesday 114052 tutorial must be present");
-    assert.strictEqual(wednesdayPhysTut.type, 'תרגול 13', "Wednesday 114052 tutorial must be Group 13");
-    assert.strictEqual(wednesdayPhysTut.room, 'שרמן - חינוך למדע וטכנולוגיה 107', "Wednesday 114052 tutorial 13 must be in Sherman 107");
-    assert.strictEqual(wednesdayPhysTut.lecturer, 'גב\' נעם הנץ גמליאל', "Wednesday 114052 tutorial 13 lecturer must be Noam Hentz Gamliel");
+    assert.strictEqual(wednesdayPhysTut.type, 'תרגול 13');
+    assert.strictEqual(wednesdayPhysTut.room, 'אולמן 504');
+    assert.strictEqual(wednesdayPhysTut.lecturer, 'גב\' נעם הנץ גמליאל');
 
-    // Verify Thursday PDE Lecture 20
+    const wednesdayThermoTut = tt.days[3].classes.find(c => c.courseId.includes('34035') && c.type.includes('תרגול'));
+    assert.ok(wednesdayThermoTut, "Wednesday 034035 tutorial 12 must be present");
+    assert.strictEqual(wednesdayThermoTut.type, 'תרגול 12');
+    assert.strictEqual(wednesdayThermoTut.room, 'אולמן 606');
+    assert.strictEqual(wednesdayThermoTut.lecturer, 'יעקב לנצר');
+
+    // Verify Thursday PDE Lecture 20 & Solids Tutorial 21
     const thursdayPde = tt.days[4].classes.find(c => c.courseId.includes('104228') && c.type.includes('הרצאה'));
     assert.ok(thursdayPde, "Thursday 104228 lecture must be present");
-    assert.strictEqual(thursdayPde.room, 'הנדסה כימית 1', "Thursday 104228 lecture must be in הנדסה כימית 1");
-    assert.strictEqual(thursdayPde.lecturer, 'ד"ר רועי בר און', "Thursday 104228 lecturer must be ד\"ר רועי בר און");
+    assert.strictEqual(thursdayPde.room, 'הנדסה כימית 1');
+    assert.strictEqual(thursdayPde.lecturer, 'ד"ר רועי בר און');
 
-    // Verify Thursday Solids Tutorial 21 (authentic chosen tutorial)
     const thursdaySolids = tt.days[4].classes.find(c => c.courseId.includes('34053') && c.type.includes('תרגול'));
     assert.ok(thursdaySolids, "Thursday 034053 tutorial 21 must be present");
-    assert.strictEqual(thursdaySolids.startTime, '12:30', "Thursday 034053 tutorial 21 must start at 12:30");
-    assert.strictEqual(thursdaySolids.endTime, '14:30', "Thursday 034053 tutorial 21 must end at 14:30");
-    assert.strictEqual(thursdaySolids.room, 'אולמן 205', "Thursday 034053 tutorial 21 must be in אולמן 205");
-    assert.strictEqual(thursdaySolids.lecturer, 'מר יובל בר-רצון', "Thursday 034053 tutorial 21 lecturer must be מר יובל בר-רצון");
-
-    // Verify Thursday has NO Computing tutorial
-    const thursdayComp = tt.days[4].classes.find(c => c.courseId.includes('34056') && c.type.includes('תרגול'));
-    assert.strictEqual(thursdayComp, undefined, "Thursday must not have Computing tutorial");
-
-    // Verify Sunday has NO Computing lecture (Sunday only has PDE tutorial 11:30 - 13:30)
-    const sundayComp = tt.days[0].classes.find(c => c.courseId.includes('34056'));
-    assert.strictEqual(sundayComp, undefined, "Sunday must not have Computing lecture");
+    assert.strictEqual(thursdaySolids.startTime, '12:30');
+    assert.strictEqual(thursdaySolids.endTime, '14:30');
+    assert.strictEqual(thursdaySolids.room, 'אולמן 205');
+    assert.strictEqual(thursdaySolids.lecturer, 'מר יובל בר-רצון');
 
     // Verify Wednesday HAS Computing Lecture 10 (14:30 - 17:30)
     const wednesdayComp = tt.days[3].classes.find(c => c.courseId.includes('34056') && c.type.includes('הרצאה'));
     assert.ok(wednesdayComp, "Wednesday 034056 lecture must be present on Wednesday");
-    assert.strictEqual(wednesdayComp.startTime, '14:30', "Wednesday 034056 lecture must start at 14:30");
-    assert.strictEqual(wednesdayComp.endTime, '17:30', "Wednesday 034056 lecture must end at 17:30");
-    assert.strictEqual(wednesdayComp.room, 'הנדסה כימית 1', "Wednesday 034056 lecture room must be הנדסה כימית 1");
-    assert.strictEqual(wednesdayComp.lecturer, 'ד\"ר דניאל הקסנר', "Wednesday 034056 lecturer must be ד\"ר דניאל הקסנר");
+    assert.strictEqual(wednesdayComp.startTime, '14:30');
+    assert.strictEqual(wednesdayComp.endTime, '17:30');
+    assert.strictEqual(wednesdayComp.room, 'הנדסה כימית 1');
+    assert.strictEqual(wednesdayComp.lecturer, 'ד\"ר דניאל הקסנר');
 
-    console.log("✓ Test 3 Passed: Live CheeseFork sync produces authentic schedule without duplicate/unselected tutorials or missing lectures");
+    console.log("✓ Test 3 Passed: Live Netlify CheeseFork + SAP SLcM sync matches all 12 classes, rooms, and lecturers 1:1");
 
     console.log("\n🎉 ALL 3 CHEESEFORK PRECISION TESTS PASSED FLAWLESSLY!");
     process.exit(0);

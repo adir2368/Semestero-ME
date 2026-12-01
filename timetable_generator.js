@@ -2587,8 +2587,10 @@
             // Sync from CheeseFork Live button
             if (syncCfBtn) {
                 syncCfBtn.onclick = async () => {
-                    const hasCheeseFork = !!localStorage.getItem('ast_cheesefork_url');
-                    if (!hasCheeseFork) {
+                    const resolvedUrl = (typeof global.getResolvedCheeseForkUrl === 'function')
+                        ? global.getResolvedCheeseForkUrl()
+                        : localStorage.getItem('ast_cheesefork_url');
+                    if (!resolvedUrl) {
                         const msg = '⚠️ אינך מחובר ל-CheeseFork! לא הוגדר קישור מערכת שעות אישי לסנכרון.';
                         if (typeof showToastNotification === 'function') {
                             showToastNotification(msg, 'warning');

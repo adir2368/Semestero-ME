@@ -509,7 +509,29 @@ console.log('  ✅ PASS: L-07 regex & PRELOADED_USER_STATE hygiene verified.\n')
     assert.strictEqual(uploadedH1.completed, true, 'Pull-before-push CRDT must preserve Device A completed=true on HW 1');
     assert.strictEqual(uploadedHw2.status, 'in_progress', 'Pull-before-push CRDT must preserve Device B newer edit of HW 2');
 
-    console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime & pull-before-push CRDT verified.\n');
+    // Scenario 4d (v3.2.14): Newer CheeseFork timetable syncedAt must NEVER be clobbered by stale cloud timetable
+    const localWithFreshTt = JSON.parse(JSON.stringify(global.window.gameState));
+    localWithFreshTt.timetable = {
+        semester: '202601',
+        syncedAt: '2026-12-01T11:00:00.000Z',
+        updatedAt: Date.parse('2026-12-01T11:00:00.000Z'),
+        days: [{ dayIndex: 0, isFree: true, classes: [] }, { dayIndex: 2, isFree: false, classes: [{ courseId: '104228', type: 'תרגול 23', startTime: '12:30', endTime: '14:30', room: 'אולמן 506' }] }]
+    };
+    localStorage.setItem(adirStorageKey, JSON.stringify(localWithFreshTt));
+    global.window.gameState = localWithFreshTt;
+
+    mockRemoteRow.state_json = JSON.parse(JSON.stringify(localWithFreshTt));
+    mockRemoteRow.state_json.lastModified = 9999999999999; // even if remote lastModified is larger
+    mockRemoteRow.state_json.timetable = {
+        semester: '202601',
+        syncedAt: '2026-11-16T12:09:46.031Z',
+        days: [{ dayIndex: 0, isFree: false, classes: [{ courseId: '104228', type: 'תרגול 22', startTime: '11:30', endTime: '13:30' }] }]
+    };
+    await AuthSync.pullLatestStateFromCloud(true);
+    assert.strictEqual(global.window.gameState.timetable.syncedAt, '2026-12-01T11:00:00.000Z', 'Fresh CheeseFork timetable must win over stale Nov 16 cloud timetable');
+    assert.strictEqual(global.window.gameState.timetable.days[1].classes[0].type, 'תרגול 23', 'PDE Tutorial 23 must survive cloud pull without reverting to Tutorial 22');
+
+    console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime, pull-before-push CRDT & CheeseFork timetable preservation verified.\n');
     console.log('================================================================');
     console.log('🎉 ALL CROSS-DEVICE TASK SYNC, U-06 & L-07 TESTS PASSED!');
     console.log('================================================================');
