@@ -820,3 +820,26 @@ html.a11y-high-contrast body.a11y-high-contrast .eu-date-input-wrap {
     border-color: #38bdf8 !important;
     border-width: 2px !important;
 }
+
+html.a11y-light-mode body.a11y-light-mode #custom-task-personal-datetime-fields {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .day-modal-span-summary {
+    background: #e0f2fe !important;
+    border-color: #7dd3fc !important;
+    color: #0369a1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .day-modal-span-summary.is-warning {
+    background: #fef3c7 !important;
+    border-color: #f59e0b !important;
+    color: #92400e !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .day-modal-overnight-fix-btn {
+    background: #fde68a !important;
+    border-color: #d97706 !important;
+    color: #78350f !important;
+}

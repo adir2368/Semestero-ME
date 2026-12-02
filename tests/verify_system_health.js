@@ -2679,6 +2679,114 @@ async function run() {
             );
         });
 
+        await test('Test 42: v3.2.22 Multi-Day Timed Events (Day A Start Time -> Day B End Time)', async () => {
+            const multiRes = await cdp.eval(`(async () => {
+                const prevEvents = Array.isArray(gameState.customCalendarEvents)
+                    ? JSON.parse(JSON.stringify(gameState.customCalendarEvents))
+                    : [];
+
+                // 1. Test #calendar-day-modal overnight helper + multi-day save (08/12 18:00 -> 10/12 10:00)
+                if (typeof window.openCalendarDayModal === 'function') {
+                    window.openCalendarDayModal('2026-12-08');
+                }
+                await new Promise(r => setTimeout(r, 80));
+
+                const titleEl = document.getElementById('day-modal-event-title');
+                const dsEl = document.getElementById('day-modal-event-date-start');
+                const deEl = document.getElementById('day-modal-event-date-end');
+                const tsEl = document.getElementById('day-modal-event-time-start');
+                const teEl = document.getElementById('day-modal-event-time-end');
+                const summaryEl = document.getElementById('day-modal-span-summary');
+                const saveDayBtn = document.getElementById('btn-save-day-event');
+
+                // Verify overnight warning appears when same-day endTime < startTime, then fix button shifts date by +1
+                if (dsEl) { dsEl.value = '2026-12-08'; dsEl.dispatchEvent(new Event('change')); }
+                if (deEl) { deEl.value = '2026-12-08'; deEl.dispatchEvent(new Event('change')); }
+                if (tsEl) { tsEl.value = '22:00'; tsEl.dispatchEvent(new Event('change')); }
+                if (teEl) { teEl.value = '06:00'; teEl.dispatchEvent(new Event('change')); }
+                const overnightWarnShown = !!(summaryEl && summaryEl.classList.contains('is-warning'));
+                const fixBtn = summaryEl ? summaryEl.querySelector('[data-action="fix-overnight"]') : null;
+                if (fixBtn) fixBtn.click();
+                const fixedToNextDay = (deEl ? deEl.value : '') === '2026-12-09';
+
+                // Now set 3-day span: 2026-12-08 18:00 -> 2026-12-10 10:00
+                if (titleEl) titleEl.value = 'מחנה אימון רב יומי';
+                if (tsEl) { tsEl.value = '18:00'; tsEl.dispatchEvent(new Event('change')); }
+                if (deEl) { deEl.value = '2026-12-10'; deEl.dispatchEvent(new Event('change')); }
+                if (teEl) { teEl.value = '10:00'; teEl.dispatchEvent(new Event('change')); }
+                const summaryText = summaryEl ? summaryEl.innerText : '';
+                if (saveDayBtn) saveDayBtn.click();
+                await new Promise(r => setTimeout(r, 80));
+
+                // Switch calendar to Week View containing 2026-12-08..10 & inspect rendered timegrid blocks
+                if (typeof window.setCalendarViewMode === 'function') {
+                    window.setCalendarViewMode('week', '2026-12-08');
+                }
+                await new Promise(r => setTimeout(r, 80));
+
+                const cardsDec08 = document.querySelectorAll('.cal-timegrid-col[data-date="2026-12-08"] .cal-timegrid-personal[data-multiday="1"]');
+                const cardsDec09 = document.querySelectorAll('.cal-timegrid-col[data-date="2026-12-09"] .cal-timegrid-personal[data-multiday="1"]');
+                const cardsDec10 = document.querySelectorAll('.cal-timegrid-col[data-date="2026-12-10"] .cal-timegrid-personal[data-multiday="1"]');
+
+                const dec08Start = cardsDec08[0]?.dataset.startMin;
+                const dec08End = cardsDec08[0]?.dataset.endMin;
+                const dec09Start = cardsDec09[0]?.dataset.startMin;
+                const dec09End = cardsDec09[0]?.dataset.endMin;
+                const dec10Start = cardsDec10[0]?.dataset.startMin;
+                const dec10End = cardsDec10[0]?.dataset.endMin;
+
+                if (typeof window.closeCalendarDayModal === 'function') window.closeCalendarDayModal();
+
+                // 2. Test #modal-add-custom-task Personal tab multi-day timed fields (2026-12-14 14:30 -> 2026-12-15 09:15)
+                if (typeof window.openAddCustomTaskModal === 'function') {
+                    window.openAddCustomTaskModal('2026-12-14', 'personal');
+                }
+                await new Promise(r => setTimeout(r, 60));
+                const pTitle = document.getElementById('new-task-title-input');
+                const pStartD = document.getElementById('new-task-due-date');
+                const pEndD = document.getElementById('personal-event-end-date');
+                const pStartT = document.getElementById('personal-event-time-start');
+                const pEndT = document.getElementById('personal-event-time-end');
+                const pSave = document.getElementById('btn-submit-add-task');
+
+                if (pTitle) pTitle.value = 'אירוע מחלון חדש';
+                if (pStartD) { pStartD.value = '2026-12-14'; pStartD.dispatchEvent(new Event('change')); }
+                if (pEndD) { pEndD.value = '2026-12-15'; pEndD.dispatchEvent(new Event('change')); }
+                if (pStartT) { pStartT.value = '14:30'; pStartT.dispatchEvent(new Event('change')); }
+                if (pEndT) { pEndT.value = '09:15'; pEndT.dispatchEvent(new Event('change')); }
+                if (pSave) pSave.click();
+                await new Promise(r => setTimeout(r, 60));
+
+                const savedPersonalEv = (gameState.customCalendarEvents || []).find(e => e.title === 'אירוע מחלון חדש');
+
+                // Restore clean state
+                gameState.customCalendarEvents = prevEvents;
+                if (typeof saveState === 'function') saveState();
+                if (typeof renderFinalsCalendar === 'function') renderFinalsCalendar();
+
+                return {
+                    overnightWarnShown,
+                    fixedToNextDay,
+                    summaryHasEuDates: summaryText.includes('08/12/2026 18:00') && summaryText.includes('10/12/2026 10:00'),
+                    day1SliceOk: dec08Start === '1080' && dec08End === '1440',
+                    day2SliceOk: dec09Start === '0' && dec09End === '1440',
+                    day3SliceOk: dec10Start === '0' && dec10End === '600',
+                    customModalSavedOk: Boolean(savedPersonalEv && savedPersonalEv.date === '2026-12-14' && savedPersonalEv.endDate === '2026-12-15' && savedPersonalEv.startTime === '14:30' && savedPersonalEv.endTime === '09:15' && !savedPersonalEv.isAllDay),
+                    dec08Start, dec08End, dec09Start, dec09End, dec10Start, dec10End, summaryText
+                };
+            })()`);
+            assert(
+                multiRes.overnightWarnShown &&
+                multiRes.fixedToNextDay &&
+                multiRes.summaryHasEuDates &&
+                multiRes.day1SliceOk &&
+                multiRes.day2SliceOk &&
+                multiRes.day3SliceOk &&
+                multiRes.customModalSavedOk,
+                'v3.2.22 Multi-day timed event test failed: ' + JSON.stringify(multiRes)
+            );
+        });
+
     } finally {
         console.log(`\n========================================================================`);
         console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);

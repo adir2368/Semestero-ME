@@ -20740,6 +20740,68 @@ function setupAddCustomTaskModal() {
     if (submitBtn) {
         submitBtn.addEventListener("click", handleCreateTaskSubmit);
     }
+
+    const customStartDateEl = document.getElementById("new-task-due-date");
+    const customEndDateEl = document.getElementById("personal-event-end-date");
+    const customAllDayEl = document.getElementById("personal-event-allday");
+    const customStartTimeEl = document.getElementById("personal-event-time-start");
+    const customEndTimeEl = document.getElementById("personal-event-time-end");
+    const customSpanSummaryEl = document.getElementById("personal-event-span-summary");
+
+    if (customAllDayEl) {
+        customAllDayEl.addEventListener("change", () => syncPersonalModalDatetimeSummary());
+    }
+    if (customStartDateEl) {
+        customStartDateEl.addEventListener("change", () => {
+            if (customEndDateEl && customStartDateEl.value && (!customEndDateEl.value || customEndDateEl.value < customStartDateEl.value)) {
+                customEndDateEl.value = customStartDateEl.value;
+            }
+            syncPersonalModalDatetimeSummary();
+        });
+    }
+    [customEndDateEl, customStartTimeEl, customEndTimeEl].forEach(el => {
+        if (el) {
+            el.addEventListener("input", () => syncPersonalModalDatetimeSummary());
+            el.addEventListener("change", () => syncPersonalModalDatetimeSummary());
+        }
+    });
+    if (customSpanSummaryEl) {
+        customSpanSummaryEl.addEventListener("click", (e) => {
+            const btn = e.target && e.target.closest ? e.target.closest('[data-action="fix-overnight"]') : null;
+            if (!btn || !customStartDateEl || !customEndDateEl || !customStartDateEl.value) return;
+            customEndDateEl.value = shiftIsoDateByDays(customStartDateEl.value, 1);
+            syncPersonalModalDatetimeSummary();
+        });
+    }
+}
+
+function syncPersonalModalDatetimeSummary() {
+    const startDateEl = document.getElementById("new-task-due-date");
+    const endDateEl = document.getElementById("personal-event-end-date");
+    const allDayEl = document.getElementById("personal-event-allday");
+    const timesRow = document.getElementById("personal-event-times-row");
+    const startTimeEl = document.getElementById("personal-event-time-start");
+    const endTimeEl = document.getElementById("personal-event-time-end");
+    const summaryEl = document.getElementById("personal-event-span-summary");
+    const isAllDay = !!(allDayEl && allDayEl.checked);
+    if (timesRow) timesRow.style.display = isAllDay ? "none" : "flex";
+    if (!summaryEl || typeof buildEventSpanSummaryState !== 'function') return;
+    const state = buildEventSpanSummaryState({
+        startDate: startDateEl ? startDateEl.value : '',
+        endDate: endDateEl ? endDateEl.value : '',
+        startTime: startTimeEl ? startTimeEl.value : '10:00',
+        endTime: endTimeEl ? endTimeEl.value : '11:30',
+        isAllDay: isAllDay
+    });
+    if (state.html) {
+        summaryEl.innerHTML = state.html;
+        summaryEl.classList.toggle('is-warning', !!state.isWarning);
+        summaryEl.style.display = 'flex';
+    } else {
+        summaryEl.innerHTML = '';
+        summaryEl.classList.remove('is-warning');
+        summaryEl.style.display = 'none';
+    }
 }
 
 let currentTaskModalCategory = 'personal';
@@ -20766,6 +20828,8 @@ function setTaskModalCategory(category) {
         if (tabCourse) { tabCourse.className = "btn btn-sm btn-outline"; }
         if (personalFields) personalFields.style.display = "block";
         if (courseFields) courseFields.style.display = "none";
+        const personalDtFields = document.getElementById("custom-task-personal-datetime-fields");
+        if (personalDtFields) personalDtFields.style.display = "flex";
         if (personalDescGroup) personalDescGroup.style.display = "block";
         if (autonumHint) autonumHint.style.display = "none";
         if (titleLabel) titleLabel.innerText = "שם האירוע:";
@@ -20773,7 +20837,8 @@ function setTaskModalCategory(category) {
             titleInput.placeholder = "למשל: תור לרופא, ראיון עבודה, אימון, יום הולדת, נסיעה";
             if (titleInput.value.startsWith("גיליון") || titleInput.value.startsWith("WebWork")) titleInput.value = "";
         }
-        if (dateLabel) dateLabel.innerText = "תאריך האירוע (DD/MM/YYYY):";
+        if (dateLabel) dateLabel.innerText = "מתאריך (DD/MM/YYYY):";
+        syncPersonalModalDatetimeSummary();
         if (submitBtn) submitBtn.innerText = "➕ שמור אירוע בלוח השנה";
         if (modalBadge) {
             modalBadge.innerText = "📅 אירוע אישי / יומן";
@@ -20781,12 +20846,14 @@ function setTaskModalCategory(category) {
             modalBadge.style.borderColor = "rgba(56, 189, 248, 0.4)";
         }
         if (modalTitle) modalTitle.innerText = "הוספת אירוע ללוח השנה";
-        if (modalSubtitle) modalSubtitle.innerText = "הוסף אירוע אישי או כללי ליומן — ללא תלות בקורסים או משימות.";
+        if (modalSubtitle) modalSubtitle.innerText = "הוסף אירוע אישי או כללי ליומן — כולל משעה ספציפית ביום אחד עד שעה ביום אחר.";
     } else {
         if (tabPersonal) { tabPersonal.className = "btn btn-sm btn-outline"; }
         if (tabCourse) { tabCourse.className = "btn btn-sm btn-primary"; }
         if (personalFields) personalFields.style.display = "none";
         if (courseFields) courseFields.style.display = "block";
+        const personalDtFields = document.getElementById("custom-task-personal-datetime-fields");
+        if (personalDtFields) personalDtFields.style.display = "none";
         if (personalDescGroup) personalDescGroup.style.display = "none";
         if (autonumHint) autonumHint.style.display = "block";
         if (titleLabel) titleLabel.innerText = "שם המשימה (Task Title):";
@@ -20842,6 +20909,15 @@ function openAddCustomTaskModal(prefilledDate = "", defaultCategory = "personal"
     if (dateInput) {
         dateInput.value = prefilledDate || new Date().toISOString().split('T')[0];
     }
+    const personalEndDateInput = document.getElementById("personal-event-end-date");
+    const personalAllDayCb = document.getElementById("personal-event-allday");
+    const personalStartTimeInput = document.getElementById("personal-event-time-start");
+    const personalEndTimeInput = document.getElementById("personal-event-time-end");
+    if (personalEndDateInput) personalEndDateInput.value = (dateInput && dateInput.value) ? dateInput.value : '';
+    if (personalAllDayCb) personalAllDayCb.checked = false;
+    if (personalStartTimeInput) personalStartTimeInput.value = "10:00";
+    if (personalEndTimeInput) personalEndTimeInput.value = "11:30";
+    syncPersonalModalDatetimeSummary();
     if (descInput) descInput.value = "";
     if (titleInput) titleInput.value = "";
 
@@ -20912,12 +20988,46 @@ function handleCreateTaskSubmit() {
     }
 
     if (currentTaskModalCategory === 'personal') {
+        const endDateEl = document.getElementById("personal-event-end-date");
+        const allDayEl = document.getElementById("personal-event-allday");
+        const startTimeEl = document.getElementById("personal-event-time-start");
+        const endTimeEl = document.getElementById("personal-event-time-end");
+
+        const isAllDay = !!(allDayEl && allDayEl.checked);
+        const startTime = (startTimeEl && startTimeEl.value) ? startTimeEl.value : "10:00";
+        const endTime = (endTimeEl && endTimeEl.value) ? endTimeEl.value : "11:30";
+        const evEndDateRaw = (endDateEl && endDateEl.value) ? endDateEl.value : eventDate;
+        const evEndDate = evEndDateRaw >= eventDate ? evEndDateRaw : eventDate;
+
+        const spanValidation = buildEventSpanSummaryState({
+            startDate: eventDate,
+            endDate: evEndDate,
+            startTime,
+            endTime,
+            isAllDay
+        });
+        if (!spanValidation.validSameDay) {
+            syncPersonalModalDatetimeSummary();
+            if (typeof showToastNotification === 'function') {
+                showToastNotification("שעת הסיום מוקדמת משעת ההתחלה באותו יום — העבר תאריך סיום או עדכן שעה.", 'warning');
+            }
+            if (endTimeEl) endTimeEl.focus();
+            return;
+        }
+
         if (!gameState.customCalendarEvents) gameState.customCalendarEvents = [];
+        const chosenIcon = currentPersonalEventIcon || "🔵";
         const newEv = {
             id: `personal-ev-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
             title: title,
             date: eventDate,
-            icon: currentPersonalEventIcon || "🔵",
+            endDate: evEndDate,
+            isAllDay: isAllDay,
+            startTime: isAllDay ? "" : startTime,
+            endTime: isAllDay ? "" : endTime,
+            time: isAllDay ? "יום שלם" : `${startTime}-${endTime}`,
+            icon: chosenIcon,
+            category: chosenIcon,
             description: descInput ? descInput.value.trim() : "",
             completed: false,
             createdAt: new Date().toISOString()
@@ -20926,6 +21036,7 @@ function handleCreateTaskSubmit() {
         saveState();
         notifyStateChanged();
         renderFinalsCalendar();
+        if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
         if (modal) modal.style.display = "none";
         if (typeof showHudToast === 'function') {
             showHudToast(`📅 אירוע "${title}" נוסף בהצלחה ללוח השנה!`, 'success');
@@ -25419,6 +25530,187 @@ if (typeof window !== 'undefined') {
     }
 }
 
+function shiftIsoDateByDays(dateStr, deltaDays) {
+    const base = parseYMDLocal(dateStr);
+    if (!base) return String(dateStr || '');
+    base.setDate(base.getDate() + (Number(deltaDays) || 0));
+    return formatDateLocalYMD(base);
+}
+
+function buildEventSpanSummaryState({ startDate, endDate, startTime, endTime, isAllDay }) {
+    if (!startDate) return { validSameDay: true, isMultiDay: false, isWarning: false, html: '' };
+    const startObj = parseYMDLocal(startDate);
+    if (!startObj) return { validSameDay: true, isMultiDay: false, isWarning: false, html: '' };
+    const effEndDate = (endDate && endDate >= startDate) ? endDate : startDate;
+    const endObj = parseYMDLocal(effEndDate) || startObj;
+    const spanDays = Math.max(0, Math.round((endObj.getTime() - startObj.getTime()) / 86400000));
+
+    if (isAllDay) {
+        if (spanDays <= 0) return { validSameDay: true, isMultiDay: false, isWarning: false, html: '' };
+        const daysLabel = spanDays + 1 === 2 ? 'יומיים' : `${spanDays + 1} ימים`;
+        return {
+            validSameDay: true,
+            isMultiDay: true,
+            isWarning: false,
+            html: `<span>📅 אירוע רציף: <bdi dir="ltr">${escapeHtml(formatDateToDisplay(startDate))}</bdi> ➔ <bdi dir="ltr">${escapeHtml(formatDateToDisplay(effEndDate))}</bdi> (${daysLabel} • כל היום)</span>`
+        };
+    }
+
+    const sStr = startTime || '10:00';
+    const eStr = endTime || '11:30';
+    const sMin = parseTimeToMinutes(sStr);
+    const eMin = parseTimeToMinutes(eStr);
+
+    if (spanDays === 0) {
+        if (sMin !== null && eMin !== null && eMin < sMin) {
+            return {
+                validSameDay: false,
+                isMultiDay: false,
+                isWarning: true,
+                html: `<span>⚠️ שעת הסיום (<bdi dir="ltr">${escapeHtml(eStr)}</bdi>) מוקדמת משעת ההתחלה (<bdi dir="ltr">${escapeHtml(sStr)}</bdi>) באותו יום.</span><button type="button" class="day-modal-overnight-fix-btn" data-action="fix-overnight">העבר סיום למחר (+1 יום) ➔</button>`
+            };
+        }
+        return { validSameDay: true, isMultiDay: false, isWarning: false, html: '' };
+    }
+
+    const totalMins = Math.max(0, (spanDays * 1440) + ((eMin !== null ? eMin : 0) - (sMin !== null ? sMin : 0)));
+    const daysPart = Math.floor(totalMins / 1440);
+    const hoursPart = Math.floor((totalMins % 1440) / 60);
+    const minsPart = totalMins % 60;
+    const durParts = [];
+    if (daysPart > 0) durParts.push(daysPart === 1 ? 'יום' : (daysPart === 2 ? 'יומיים' : `${daysPart} ימים`));
+    if (hoursPart > 0) durParts.push(hoursPart === 1 ? 'שעה' : (hoursPart === 2 ? 'שעתיים' : `${hoursPart} שעות`));
+    if (minsPart > 0) durParts.push(`${minsPart} דק׳`);
+    const durText = durParts.length ? durParts.join(' ו-') : 'אירוע רציף';
+
+    return {
+        validSameDay: true,
+        isMultiDay: true,
+        isWarning: false,
+        html: `<span>⏳ אירוע רציף: <bdi dir="ltr">${escapeHtml(formatDateToDisplay(startDate))} ${escapeHtml(sStr)}</bdi> ➔ <bdi dir="ltr">${escapeHtml(formatDateToDisplay(effEndDate))} ${escapeHtml(eStr)}</bdi> (${escapeHtml(durText)})</span>`
+    };
+}
+
+function resolvePersonalEventDaySlice(ev) {
+    if (!ev) {
+        return {
+            isAllDay: false,
+            isMultiDay: false,
+            daySpanIndex: 0,
+            daySpanTotal: 1,
+            startMin: null,
+            endMin: null,
+            sliceStartTime: '',
+            sliceEndTime: '',
+            timeBadgeText: '',
+            timeGridLabel: '',
+            fullRangeTooltip: ''
+        };
+    }
+    const spanTotal = Math.max(1, Number(ev.daySpanTotal || 1));
+    const spanIdx = Math.max(0, Number(ev.daySpanIndex || 0));
+    const isMultiDay = !!ev.isMultiDay || spanTotal > 1;
+    const baseDate = ev.baseDate || ev.date || '';
+    const endDate = (ev.endDate && ev.endDate >= baseDate) ? ev.endDate : baseDate;
+    const baseStart = ev.startTime || '';
+    const baseEnd = ev.endTime || '';
+
+    if (ev.isAllDay) {
+        const rangeLabel = isMultiDay && baseDate
+            ? `${formatDateToDisplay(baseDate)} ➔ ${formatDateToDisplay(endDate)} (יום שלם)`
+            : 'יום שלם';
+        return {
+            isAllDay: true,
+            isMultiDay,
+            daySpanIndex: spanIdx,
+            daySpanTotal: spanTotal,
+            startMin: null,
+            endMin: null,
+            sliceStartTime: '',
+            sliceEndTime: '',
+            timeBadgeText: 'יום שלם',
+            timeGridLabel: 'יום שלם',
+            fullRangeTooltip: rangeLabel
+        };
+    }
+
+    if (isMultiDay) {
+        const sBase = baseStart || '09:00';
+        const eBase = baseEnd || '18:00';
+        const sBaseMin = parseTimeToMinutes(sBase);
+        const eBaseMin = parseTimeToMinutes(eBase);
+        const sEff = (sBaseMin !== null && !isNaN(sBaseMin)) ? sBaseMin : 9 * 60;
+        const eEff = (eBaseMin !== null && !isNaN(eBaseMin)) ? eBaseMin : 18 * 60;
+        const fullRangeTooltip = `${formatDateToDisplay(baseDate)} ${sBase} ➔ ${formatDateToDisplay(endDate)} ${eBase}`;
+
+        if (spanIdx <= 0) {
+            return {
+                isAllDay: false,
+                isMultiDay: true,
+                daySpanIndex: spanIdx,
+                daySpanTotal: spanTotal,
+                startMin: sEff,
+                endMin: 1440,
+                sliceStartTime: sBase,
+                sliceEndTime: '24:00',
+                timeBadgeText: `מ-${sBase}`,
+                timeGridLabel: `${sBase} → 24:00`,
+                fullRangeTooltip
+            };
+        }
+        if (spanIdx < spanTotal - 1) {
+            return {
+                isAllDay: false,
+                isMultiDay: true,
+                daySpanIndex: spanIdx,
+                daySpanTotal: spanTotal,
+                startMin: 0,
+                endMin: 1440,
+                sliceStartTime: '00:00',
+                sliceEndTime: '24:00',
+                timeBadgeText: '00:00 - 24:00',
+                timeGridLabel: '00:00 - 24:00',
+                fullRangeTooltip
+            };
+        }
+        return {
+            isAllDay: false,
+            isMultiDay: true,
+            daySpanIndex: spanIdx,
+            daySpanTotal: spanTotal,
+            startMin: 0,
+            endMin: eEff > 0 ? eEff : 20,
+            sliceStartTime: '00:00',
+            sliceEndTime: eBase,
+            timeBadgeText: `עד ${eBase}`,
+            timeGridLabel: `00:00 → ${eBase}`,
+            fullRangeTooltip
+        };
+    }
+
+    const sMin = parseTimeToMinutes(baseStart || ev.time);
+    const rawEMin = parseTimeToMinutes(baseEnd);
+    let eMin = (rawEMin !== null && !isNaN(rawEMin)) ? rawEMin : (sMin !== null ? Math.min(1440, sMin + 60) : null);
+    if (sMin !== null && eMin !== null && eMin < sMin) {
+        eMin = Math.min(1440, Math.max(sMin + 30, eMin));
+    }
+    const label = (baseStart && baseEnd) ? `${baseStart} - ${baseEnd}` : (baseStart || ev.time || '');
+    return {
+        isAllDay: false,
+        isMultiDay: false,
+        daySpanIndex: 0,
+        daySpanTotal: 1,
+        startMin: sMin,
+        endMin: eMin,
+        sliceStartTime: baseStart,
+        sliceEndTime: baseEnd,
+        timeBadgeText: label,
+        timeGridLabel: label,
+        fullRangeTooltip: label
+    };
+}
+window.resolvePersonalEventDaySlice = resolvePersonalEventDaySlice;
+
 function expandCustomCalendarEvents(eventsList, rangeStartStr, rangeEndStr) {
     const out = [];
     if (!Array.isArray(eventsList) || eventsList.length === 0) return out;
@@ -25604,7 +25896,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
             const clsList = `cal-timegrid-event ${ev.extraClasses || ''}`.trim();
             const attrStr = ev.attrs || '';
             const onclickStr = ev.onclickAttr ? ` onclick="${ev.onclickAttr}"` : '';
-            const isPersonal = !options.isTimetable && clsList.includes('cal-timegrid-personal');
+            const isPersonal = !options.isTimetable && clsList.includes('cal-timegrid-personal') && !clsList.includes('is-multiday-slice');
             const resizeHandleHtml = isPersonal
                 ? `<div class="cal-event-resize-handle" data-pe-id="${escapeHtml(ev.peId || '')}" title="גרור לשינוי אורך"></div>`
                 : '';
@@ -25874,6 +26166,24 @@ function bindTimeGridInteractiveHandlers(rootEl) {
                     const oldBase = parseYMDLocal(origEvObj.date);
                     const oldEnd = parseYMDLocal(origEvObj.endDate || origEvObj.date);
                     const spanDays = (oldBase && oldEnd) ? Math.max(0, Math.round((oldEnd.getTime() - oldBase.getTime()) / 86400000)) : 0;
+                    const isMultiDayEv = (dragEl && dragEl.dataset.multiday === '1') || spanDays > 0;
+                    if (isMultiDayEv) {
+                        const dragFromDate = (dragEl && dragEl.dataset.date) || origEvObj.date;
+                        const dragFromObj = parseYMDLocal(dragFromDate);
+                        const newDateObj = parseYMDLocal(newDate);
+                        const dayDelta = (dragFromObj && newDateObj)
+                            ? Math.round((newDateObj.getTime() - dragFromObj.getTime()) / 86400000)
+                            : 0;
+                        if (dayDelta !== 0) {
+                            origEvObj.date = shiftIsoDateByDays(origEvObj.date, dayDelta);
+                            origEvObj.endDate = shiftIsoDateByDays(origEvObj.endDate || origEvObj.date, dayDelta);
+                            saveState();
+                            notifyStateChanged();
+                            renderFinalsCalendar();
+                            if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
+                        }
+                        return;
+                    }
                     const newBase = parseYMDLocal(newDate);
                     let newEndDate = newDate;
                     if (newBase && spanDays > 0) {
@@ -26211,10 +26521,11 @@ function renderFinalsCalendar() {
         // 3. Timed personal calendar events
         (itemsByDate[dateStr] || []).forEach(it => {
             if (!it.isPersonalEvent || it.isAllDay) return;
-            const sMin = parseTimeToMinutes(it.startTime || it.time);
-            const eMin = parseTimeToMinutes(it.endTime) || (sMin !== null ? sMin + 60 : null);
-            if (sMin !== null) {
-                const spanTag = it.isMultiDay ? ` (${it.daySpanIndex + 1}/${it.daySpanTotal})` : '';
+            const slice = resolvePersonalEventDaySlice(it);
+            if (slice.startMin !== null) {
+                const sMin = slice.startMin;
+                const eMin = (slice.endMin !== null && !isNaN(slice.endMin)) ? slice.endMin : Math.min(1440, sMin + 60);
+                const spanTag = slice.isMultiDay ? ` (${slice.daySpanIndex + 1}/${slice.daySpanTotal})` : '';
                 const recSvg = (it.recurrence && it.recurrence !== 'none') ? ` ${CALENDAR_REPEAT_SVG}` : '';
                 const titleEsc = `${escapeHtml(it.icon || '🔵')} ${escapeHtml(it.title)}${escapeHtml(spanTag)}${recSvg}`;
                 timed.push({
@@ -26223,10 +26534,11 @@ function renderFinalsCalendar() {
                     endMin: eMin,
                     title: `${it.icon || '🔵'} ${it.title}${spanTag}`,
                     titleHtml: titleEsc,
-                    timeText: `${it.startTime || ''}${it.endTime ? ' - ' + it.endTime : ''}`,
+                    timeText: slice.timeGridLabel,
+                    tooltip: `${it.title}${spanTag} • ${slice.fullRangeTooltip}`,
                     accentColor: it.color || '#38bdf8',
-                    extraClasses: 'cal-timegrid-personal',
-                    attrs: `data-tg-action="edit-personal" data-pe-id="${escapeHtml(it.id || '')}" data-date="${escapeHtml(dateStr)}" data-start-min="${sMin}" data-end-min="${eMin}"`
+                    extraClasses: `cal-timegrid-personal${slice.isMultiDay ? ' is-multiday-slice' : ''}`,
+                    attrs: `data-tg-action="edit-personal" data-pe-id="${escapeHtml(it.id || '')}" data-date="${escapeHtml(dateStr)}" data-multiday="${slice.isMultiDay ? '1' : '0'}" data-start-min="${sMin}" data-end-min="${eMin}"`
                 });
             }
         });
@@ -26498,24 +26810,23 @@ function createCalendarDayCell(dateStr, dayNum, isToday, itemsByDate, isOtherMon
                 </div>
             `;
         } else if (item.isPersonalEvent) {
+            const slice = resolvePersonalEventDaySlice(item);
             const doneClass = item.completed ? "done" : "";
             const checkIcon = item.completed ? "☑" : "⚪";
             const evIcon = item.icon || "🔵";
             const evAccent = item.color || '#38bdf8';
             const miluimCls = item.isMiluim ? 'cal-cat-miluim' : 'cal-cat-custom';
-            const spanTag = item.isMultiDay ? ` (${(item.daySpanIndex || 0) + 1}/${item.daySpanTotal || 1})` : '';
+            const spanTag = slice.isMultiDay ? ` (${slice.daySpanIndex + 1}/${slice.daySpanTotal})` : '';
             const recTag = (item.recurrence && item.recurrence !== 'none') ? ` ${CALENDAR_REPEAT_SVG}` : '';
             let timeBadge = '';
-            if (item.isAllDay) {
+            if (slice.isAllDay) {
                 timeBadge = `<span class="cal-event-time-badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35);">יום שלם</span>`;
-            } else if (item.startTime && item.endTime) {
-                timeBadge = `<span class="cal-event-time-badge ui-time-ltr" dir="ltr">${escapeHtml(item.startTime)} - ${escapeHtml(item.endTime)}</span>`;
-            } else if (item.time && !/יום שלם/.test(item.time)) {
-                timeBadge = `<span class="cal-event-time-badge ui-time-ltr" dir="ltr">${escapeHtml(item.time)}</span>`;
+            } else if (slice.timeBadgeText) {
+                timeBadge = `<span class="cal-event-time-badge ui-time-ltr" dir="ltr">${escapeHtml(slice.timeBadgeText)}</span>`;
             }
             const peIdEsc = escapeHtml(item.id || '');
             cellHtml += `
-                <div class="cal-event-pill personal-event ${miluimCls} ${doneClass}" style="--ev-accent: ${escapeHtml(evAccent)}; cursor: pointer;" data-pe-id="${peIdEsc}" title="${escapeHtml((item.time ? item.time + ' - ' : '') + item.title)}">
+                <div class="cal-event-pill personal-event ${miluimCls} ${doneClass}" style="--ev-accent: ${escapeHtml(evAccent)}; cursor: pointer;" data-pe-id="${peIdEsc}" title="${escapeHtml((slice.fullRangeTooltip ? slice.fullRangeTooltip + ' • ' : '') + item.title)}">
                     <span class="cal-personal-check" data-pe-id="${peIdEsc}" title="סמן כהושלם/לא הושלם">${checkIcon}</span>
                     ${timeBadge}
                     <span class="cal-pill-title-text" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;">${escapeHtml(evIcon)} ${escapeHtml(item.title)}${escapeHtml(spanTag)}${recTag}</span>
@@ -26833,6 +27144,8 @@ function openCalendarDayModal(dateStr, opts = {}) {
         renderSpectrumColorPalette(newGroupSpectrum, newGroupColorInput, newGroupColorInput.value || '#a855f7');
     }
 
+    if (typeof syncDayModalSpanSummary === 'function') syncDayModalSpanSummary();
+
     modal.style.display = "flex";
     modal.classList.add("active");
     const dayBodyEl = modal.querySelector(".day-modal-body");
@@ -26873,7 +27186,17 @@ function renderDayModalEventsList(dateStr) {
         itemRow.className = "day-modal-event-item";
 
         let timeHtml = '';
-        if (item.isAllDay) {
+        let personalSlice = null;
+        if (item.isPersonalEvent) {
+            personalSlice = resolvePersonalEventDaySlice(item);
+            if (personalSlice.isAllDay) {
+                timeHtml = `<span class="day-modal-event-time-tag" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4);">יום שלם</span>`;
+            } else if (personalSlice.timeBadgeText) {
+                timeHtml = `<span class="day-modal-event-time-tag ui-time-ltr" dir="ltr">${escapeHtml(personalSlice.timeBadgeText)}</span>`;
+            } else {
+                timeHtml = `<span style="font-size: 0.72rem; color: #64748b; font-family: monospace;">--:--</span>`;
+            }
+        } else if (item.isAllDay) {
             timeHtml = `<span class="day-modal-event-time-tag" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4);">יום שלם</span>`;
         } else if (item.startTime && item.endTime) {
             timeHtml = `<span class="day-modal-event-time-tag ui-time-ltr" dir="ltr">${escapeHtml(item.startTime)} - ${escapeHtml(item.endTime)}</span>`;
@@ -26902,7 +27225,13 @@ function renderDayModalEventsList(dateStr) {
             label = `[${item.courseCode || ''}] ${item.title}`;
         } else if (item.isPersonalEvent) {
             badgeIcon = item.icon || "🔵";
-            label = item.title;
+            const spanTag = (personalSlice && personalSlice.isMultiDay)
+                ? ` (${personalSlice.daySpanIndex + 1}/${personalSlice.daySpanTotal})`
+                : '';
+            label = `${item.title}${spanTag}`;
+            if (personalSlice && personalSlice.fullRangeTooltip) {
+                itemRow.title = personalSlice.fullRangeTooltip;
+            }
         }
 
         itemRow.innerHTML = `
@@ -26988,10 +27317,39 @@ function initCalendarDayModal() {
     const applyGroupColorCb = document.getElementById("day-modal-apply-group-color");
     const dateStartInput = document.getElementById("day-modal-event-date-start");
     const dateEndInput = document.getElementById("day-modal-event-date-end");
+    const startTimeField = document.getElementById("day-modal-event-time-start");
+    const endTimeField = document.getElementById("day-modal-event-time-end");
+    const daySpanSummaryEl = document.getElementById("day-modal-span-summary");
+
+    window.syncDayModalSpanSummary = () => {
+        if (!daySpanSummaryEl) return;
+        const startDate = dateStartInput ? dateStartInput.value : '';
+        const endDate = dateEndInput ? dateEndInput.value : '';
+        const sTime = startTimeField ? startTimeField.value : '10:00';
+        const eTime = endTimeField ? endTimeField.value : '11:30';
+        const isAllDay = !!(allDayCheckbox && allDayCheckbox.checked);
+        const startLabelEl = document.getElementById("day-modal-time-start-label");
+        const endLabelEl = document.getElementById("day-modal-time-end-label");
+        const isMultiDate = !!(startDate && endDate && endDate > startDate);
+        if (startLabelEl) startLabelEl.innerText = isMultiDate ? "משעה (ביום א'):" : "משעה:";
+        if (endLabelEl) endLabelEl.innerText = isMultiDate ? "עד שעה (ביום הסיום):" : "עד שעה:";
+
+        const state = buildEventSpanSummaryState({ startDate, endDate, startTime: sTime, endTime: eTime, isAllDay });
+        if (state.html) {
+            daySpanSummaryEl.innerHTML = state.html;
+            daySpanSummaryEl.classList.toggle('is-warning', !!state.isWarning);
+            daySpanSummaryEl.style.display = 'flex';
+        } else {
+            daySpanSummaryEl.innerHTML = '';
+            daySpanSummaryEl.classList.remove('is-warning');
+            daySpanSummaryEl.style.display = 'none';
+        }
+    };
 
     if (allDayCheckbox && timesContainer) {
         allDayCheckbox.addEventListener("change", () => {
             timesContainer.style.display = allDayCheckbox.checked ? "none" : "flex";
+            window.syncDayModalSpanSummary();
         });
     }
 
@@ -27012,6 +27370,23 @@ function initCalendarDayModal() {
             if (dateStartInput.value && (!dateEndInput.value || dateEndInput.value < dateStartInput.value)) {
                 dateEndInput.value = dateStartInput.value;
             }
+            window.syncDayModalSpanSummary();
+        });
+    }
+
+    [dateEndInput, startTimeField, endTimeField].forEach(el => {
+        if (el) {
+            el.addEventListener("input", () => window.syncDayModalSpanSummary());
+            el.addEventListener("change", () => window.syncDayModalSpanSummary());
+        }
+    });
+
+    if (daySpanSummaryEl) {
+        daySpanSummaryEl.addEventListener("click", (e) => {
+            const btn = e.target && e.target.closest ? e.target.closest('[data-action="fix-overnight"]') : null;
+            if (!btn || !dateStartInput || !dateEndInput || !dateStartInput.value) return;
+            dateEndInput.value = shiftIsoDateByDays(dateStartInput.value, 1);
+            window.syncDayModalSpanSummary();
         });
     }
 
@@ -27139,6 +27514,22 @@ function initCalendarDayModal() {
             const evStartDate = (dateStartInput && dateStartInput.value) ? dateStartInput.value : currentSelectedDayModalDate;
             const evEndDateRaw = (dateEndInput && dateEndInput.value) ? dateEndInput.value : evStartDate;
             const evEndDate = evEndDateRaw >= evStartDate ? evEndDateRaw : evStartDate;
+
+            const spanValidation = buildEventSpanSummaryState({
+                startDate: evStartDate,
+                endDate: evEndDate,
+                startTime,
+                endTime,
+                isAllDay
+            });
+            if (!spanValidation.validSameDay) {
+                if (typeof window.syncDayModalSpanSummary === 'function') window.syncDayModalSpanSummary();
+                if (typeof showToastNotification === 'function') {
+                    showToastNotification("שעת הסיום מוקדמת משעת ההתחלה באותו יום — העבר את תאריך הסיום למחר או תקן שעה.", "warning");
+                }
+                if (endInput) endInput.focus();
+                return;
+            }
             const recurrence = recSelect ? (recSelect.value || 'none') : 'none';
             const recurrenceInterval = (recurrence === 'custom' && recIntervalInput) ? Math.max(1, parseInt(recIntervalInput.value || 1, 10)) : undefined;
             const recurrenceUnit = (recurrence === 'custom' && recUnitSelect) ? (recUnitSelect.value || 'weeks') : undefined;
@@ -27216,11 +27607,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.02-v3.2.21",
-    version: "3.2.21",
+    code: "REV-2026.12.02-v3.2.22",
+    version: "3.2.22",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.21: European DD/MM/YYYY Date Display Across All Tasks, Modals & Inputs"
+    description: "v3.2.22: Multi-Day Timed Events Support Across All Modals and Calendar Time-Grids"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -30383,19 +30774,22 @@ function renderTimetableGrid() {
         });
 
             dayTimedPersonal.forEach(ev => {
-            const sMin = parseTimeToMinutes(ev.startTime || ev.time);
-            const eMin = parseTimeToMinutes(ev.endTime) || (sMin !== null ? sMin + 60 : null);
-            if (sMin === null) return;
+            const slice = resolvePersonalEventDaySlice(ev);
+            if (slice.startMin === null) return;
+            const sMin = slice.startMin;
+            const eMin = (slice.endMin !== null && !isNaN(slice.endMin)) ? slice.endMin : Math.min(1440, sMin + 60);
             const evAccent = ev.resolvedColor || resolveEventAccentColor(ev);
+            const spanTag = slice.isMultiDay ? ` (${slice.daySpanIndex + 1}/${slice.daySpanTotal})` : '';
             timedItems.push({
                 peId: ev.id || '',
                 startMin: sMin,
                 endMin: eMin,
-                title: `${ev.icon || '🔵'} ${ev.title}`,
-                timeText: `${ev.startTime || ''}${ev.endTime ? ' - ' + ev.endTime : ''}`,
+                title: `${ev.icon || '🔵'} ${ev.title}${spanTag}`,
+                timeText: slice.timeGridLabel,
+                tooltip: `${ev.title}${spanTag} • ${slice.fullRangeTooltip}`,
                 accentColor: evAccent,
-                extraClasses: `cal-timegrid-personal ${ev.icon === '🪖' ? 'cal-cat-miluim' : ''}`,
-                attrs: `data-tt-action="edit-personal" data-pe-id="${escapeHtml(ev.id || '')}" data-date="${escapeHtml(dStr)}" data-start-min="${sMin}" data-end-min="${eMin}"`
+                extraClasses: `cal-timegrid-personal ${ev.icon === '🪖' ? 'cal-cat-miluim' : ''}${slice.isMultiDay ? ' is-multiday-slice' : ''}`,
+                attrs: `data-tt-action="edit-personal" data-pe-id="${escapeHtml(ev.id || '')}" data-date="${escapeHtml(dStr)}" data-multiday="${slice.isMultiDay ? '1' : '0'}" data-start-min="${sMin}" data-end-min="${eMin}"`
             });
         });
 
@@ -32374,6 +32768,7 @@ function checkAndTrigger10MinReminders() {
         const nowMs = now.getTime();
         expanded.forEach(ev => {
             if (ev.completed) return;
+            if (ev.isMultiDay && Number(ev.daySpanIndex || 0) > 0) return;
             const remMin = (ev.reminderMinutes !== undefined && ev.reminderMinutes !== null && ev.reminderMinutes !== '') ? Number(ev.reminderMinutes) : null;
             if (remMin === null || isNaN(remMin) || remMin < 0) return;
             const occDate = ev.occurrenceDate || ev.date;

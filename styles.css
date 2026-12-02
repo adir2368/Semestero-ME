@@ -22672,6 +22672,46 @@ body.a11y-stop-animations .hud-container {
     pointer-events: none !important;
 }
 
+.day-modal-span-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-size: 0.77rem;
+    line-height: 1.45;
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #bae6fd;
+}
+
+.day-modal-span-summary.is-warning {
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.42);
+    color: #fde68a;
+}
+
+.day-modal-overnight-fix-btn {
+    background: rgba(245, 158, 11, 0.22);
+    border: 1px solid rgba(245, 158, 11, 0.5);
+    color: #fef3c7;
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-size: 0.73rem;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+.day-modal-overnight-fix-btn:hover {
+    background: rgba(245, 158, 11, 0.35);
+}
+
+
 
 
 
