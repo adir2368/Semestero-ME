@@ -27657,11 +27657,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.02-v3.2.23",
-    version: "3.2.23",
+    code: "REV-2026.12.02-v3.2.24",
+    version: "3.2.24",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.23: Day Modal New Event Button and Confirmed Event Deletion"
+    description: "v3.2.24: Highlight Active Semester in Degree Planner"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

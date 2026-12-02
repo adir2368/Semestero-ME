@@ -2880,6 +2880,45 @@ async function run() {
             );
         });
 
+        await test('Test 44: v3.2.24 Degree Planner Active Semester Distinct Color & Badge', async () => {
+            const plannerRes = await cdp.eval(`(async () => {
+                if (window.DegreePlanner && typeof window.DegreePlanner.renderDegreePlanner === 'function') {
+                    window.DegreePlanner.renderDegreePlanner();
+                }
+                await new Promise(r => setTimeout(r, 80));
+
+                const activeSem = Number((window.gameState && window.gameState.currentActiveSemester) || 3);
+                const activeCol = document.querySelector('.planner-semester-col[data-semester="' + activeSem + '"]');
+                const inactiveCol = document.querySelector('.planner-semester-col[data-semester="2"]');
+                const badge = activeCol ? activeCol.querySelector('.planner-active-sem-badge') : null;
+
+                const activeBorder = activeCol ? getComputedStyle(activeCol).borderColor : '';
+                const inactiveBorder = inactiveCol ? getComputedStyle(inactiveCol).borderColor : '';
+                const activeHdrBg = activeCol ? getComputedStyle(activeCol.querySelector('.semester-col-header')).backgroundImage : '';
+                const inactiveHdrBg = inactiveCol ? getComputedStyle(inactiveCol.querySelector('.semester-col-header')).backgroundImage : '';
+
+                return {
+                    hasActiveClass: Boolean(activeCol && activeCol.classList.contains('planner-active-sem-col')),
+                    hasBadge: Boolean(badge && badge.innerText.includes('פעיל')),
+                    inactiveNoClass: Boolean(inactiveCol && !inactiveCol.classList.contains('planner-active-sem-col')),
+                    distinctBorder: Boolean(activeBorder && inactiveBorder && activeBorder !== inactiveBorder),
+                    distinctHeaderBg: Boolean(activeHdrBg && activeHdrBg !== inactiveHdrBg),
+                    activeSem,
+                    activeBorder,
+                    inactiveBorder,
+                    badgeText: badge ? badge.innerText : ''
+                };
+            })()`);
+            assert(
+                plannerRes.hasActiveClass &&
+                plannerRes.hasBadge &&
+                plannerRes.inactiveNoClass &&
+                plannerRes.distinctBorder &&
+                plannerRes.distinctHeaderBg,
+                'v3.2.24 active semester highlight check failed: ' + JSON.stringify(plannerRes)
+            );
+        });
+
     } finally {
         console.log(`\n========================================================================`);
         console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);

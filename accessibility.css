@@ -855,3 +855,24 @@ html.a11y-light-mode body.a11y-light-mode #btn-delete-day-event {
     border-color: #dc2626 !important;
     color: #991b1b !important;
 }
+
+html.a11y-light-mode body.a11y-light-mode .planner-semester-col.planner-active-sem-col {
+    background: linear-gradient(180deg, #ecfdf5 0%, #f8fafc 45%) !important;
+    border: 2px solid #10b981 !important;
+    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.16) !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .planner-semester-col.planner-active-sem-col .semester-col-header {
+    background: #d1fae5 !important;
+    border-bottom-color: #6ee7b7 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .planner-semester-col.planner-active-sem-col .semester-col-title {
+    color: #065f46 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .planner-active-sem-badge {
+    background: #10b981 !important;
+    border-color: #059669 !important;
+    color: #ffffff !important;
+}

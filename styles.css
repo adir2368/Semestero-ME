@@ -9023,6 +9023,39 @@ html.is-iphone .app-global-footer {
     border-color: rgba(56, 189, 248, 0.3);
 }
 
+.planner-semester-col.planner-active-sem-col {
+    border: 2px solid rgba(16, 185, 129, 0.78) !important;
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.14) 0%, rgba(6, 78, 59, 0.16) 28%, rgba(15, 23, 42, 0.88) 100%) !important;
+    box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.2), 0 10px 26px rgba(16, 185, 129, 0.16) !important;
+}
+
+.planner-semester-col.planner-active-sem-col:hover {
+    border-color: rgba(52, 211, 153, 0.95) !important;
+}
+
+.planner-semester-col.planner-active-sem-col .semester-col-header {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.18)) !important;
+    border-bottom: 1px solid rgba(52, 211, 153, 0.42) !important;
+}
+
+.planner-semester-col.planner-active-sem-col .semester-col-title {
+    color: #6ee7b7 !important;
+}
+
+.planner-active-sem-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.64rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    color: #6ee7b7;
+    white-space: nowrap;
+}
+
 .planner-summer-col {
     border-color: rgba(245, 158, 11, 0.35) !important;
     background: rgba(245, 158, 11, 0.05) !important;

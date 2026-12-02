@@ -3494,6 +3494,7 @@
         const container = document.getElementById('planner-semesters-container');
         if (!container) return;
 
+        const activeSemNum = (global.gameState && Number(global.gameState.currentActiveSemester)) || 3;
         const chunks = [];
         plan.forEach((sem, idx) => {
             const semNum = sem.semester || (idx + 1);
@@ -3502,14 +3503,17 @@
 
             const semWorkload = calculateSemesterWorkload(sem.courses || []);
             const isSummer = sem.isSummer === true || sem.type === 'summer';
+            const isActiveSem = !isSummer && Number(semNum) === activeSemNum;
             const semTitle = isSummer ? (sem.title || `סמסטר קיץ ${sem.yearLabel || ''}`) : `סמסטר ${semNum}`;
+            const activeBadgeHtml = isActiveSem ? `<span class="planner-active-sem-badge" title="הסמסטר הפעיל הנוכחי">● פעיל</span>` : '';
 
             chunks.push(`
-                <div class="planner-semester-col ${isSummer ? 'planner-summer-col' : ''}" data-semester="${semNum}">
+                <div class="planner-semester-col ${isSummer ? 'planner-summer-col' : ''}${isActiveSem ? ' planner-active-sem-col' : ''}" data-semester="${semNum}"${isActiveSem ? ' data-active-semester="1"' : ''}>
                     <div class="semester-col-header ${isSummer ? 'summer-header' : ''}">
-                        <div style="display: flex; align-items: center; gap: 6px;">
+                        <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
                             ${isSummer ? '<span style="font-size: 1rem;">☀️</span>' : ''}
                             <span class="semester-col-title">${escapeHtml(semTitle)}</span>
+                            ${activeBadgeHtml}
                         </div>
                         <div style="display: flex; align-items: center; gap: 6px;">
                             <button type="button" onclick="window.DegreePlanner.openExamDensityModal(${semNum})" title="נתח צפיפות מבחנים וימי למידה נטו בסמסטר ${semNum}" style="background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 5px; cursor: pointer; white-space: nowrap;">📅 מבחנים</button>
