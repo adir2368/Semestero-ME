@@ -2837,6 +2837,198 @@
         RecentlyViewed.renderRecentChips();
         initUiMotionPromptsSuite();
         initMobileKeyboardLayoutGuard();
+        initEuropeanDateInputs();
+
+        // European DD/MM/YYYY Date Input Overlay (v3.2.21): ensures every <input type="date">
+        // renders DD/MM/YYYY regardless of browser/Android OS locale while preserving ISO .value
+        function initEuropeanDateInputs() {
+            if (window._euDateInputsBound) return;
+            window._euDateInputsBound = true;
+
+            const proto = (typeof HTMLInputElement !== 'undefined' && HTMLInputElement.prototype)
+                ? HTMLInputElement.prototype
+                : null;
+            const valueDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
+            const disabledDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'disabled') : null;
+
+            const formatEuDate = (rawVal) => {
+                if (!rawVal) return '';
+                if (typeof window.formatDateToDisplay === 'function') {
+                    return window.formatDateToDisplay(rawVal);
+                }
+                const str = String(rawVal).trim();
+                const ymd = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+                if (ymd) return `${ymd[3].padStart(2, '0')}/${ymd[2].padStart(2, '0')}/${ymd[1]}`;
+                const dmy = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+                if (dmy) return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
+                return str;
+            };
+
+            const wrapDateInput = (input) => {
+                if (!input || input.nodeType !== 1) return;
+                if (input.tagName !== 'INPUT' || String(input.type || '').toLowerCase() !== 'date') return;
+                if (input.classList.contains('notion-inline-date-input')) return;
+                if (input.dataset.euDateBound === '1') return;
+                if (!input.parentNode) return;
+                if (input.parentNode.classList && input.parentNode.classList.contains('eu-date-input-wrap')) {
+                    input.dataset.euDateBound = '1';
+                    return;
+                }
+
+                input.dataset.euDateBound = '1';
+
+                const wrap = document.createElement('div');
+                wrap.className = 'eu-date-input-wrap';
+                if (
+                    input.style.width === '100%' ||
+                    input.classList.contains('modal-input') ||
+                    input.classList.contains('peek-date-input') ||
+                    input.classList.contains('form-control') ||
+                    input.closest('.day-modal-date-field, .peek-property-value')
+                ) {
+                    wrap.classList.add('is-full-width');
+                }
+                if (
+                    input.classList.contains('quest-date-picker') ||
+                    input.classList.contains('pem-date-picker')
+                ) {
+                    wrap.classList.add('is-compact');
+                }
+                wrap.setAttribute('lang', 'en-GB');
+
+                const display = document.createElement('span');
+                display.className = 'eu-date-display';
+                display.setAttribute('aria-hidden', 'true');
+
+                const textEl = document.createElement('span');
+                textEl.className = 'eu-date-display-text';
+
+                const iconEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                iconEl.setAttribute('class', 'eu-date-icon');
+                iconEl.setAttribute('viewBox', '0 0 24 24');
+                iconEl.setAttribute('fill', 'none');
+                iconEl.setAttribute('stroke', 'currentColor');
+                iconEl.setAttribute('stroke-width', '2');
+                iconEl.setAttribute('stroke-linecap', 'round');
+                iconEl.setAttribute('stroke-linejoin', 'round');
+                iconEl.innerHTML = '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>';
+
+                display.appendChild(textEl);
+                display.appendChild(iconEl);
+
+                input.parentNode.insertBefore(wrap, input);
+                wrap.appendChild(display);
+                wrap.appendChild(input);
+
+                input.classList.add('eu-date-native-overlay');
+                input.setAttribute('lang', 'en-GB');
+
+                const syncDisplay = () => {
+                    const currentVal = valueDesc && valueDesc.get ? valueDesc.get.call(input) : input.value;
+                    const formatted = formatEuDate(currentVal);
+                    textEl.textContent = formatted || 'DD/MM/YYYY';
+                    wrap.classList.toggle('is-empty', !formatted);
+                    const isDisabled = !!(disabledDesc && disabledDesc.get ? disabledDesc.get.call(input) : input.disabled);
+                    wrap.classList.toggle('is-disabled', isDisabled);
+                    wrap.dataset.euDateDisplay = formatted || 'DD/MM/YYYY';
+                };
+
+                wrap._syncEuDateDisplay = syncDisplay;
+                input._syncEuDateDisplay = syncDisplay;
+
+                if (valueDesc && valueDesc.configurable) {
+                    try {
+                        Object.defineProperty(input, 'value', {
+                            configurable: true,
+                            enumerable: true,
+                            get() {
+                                return valueDesc.get.call(this);
+                            },
+                            set(v) {
+                                valueDesc.set.call(this, v == null ? '' : v);
+                                syncDisplay();
+                            }
+                        });
+                    } catch (e) {}
+                }
+
+                if (disabledDesc && disabledDesc.configurable) {
+                    try {
+                        Object.defineProperty(input, 'disabled', {
+                            configurable: true,
+                            enumerable: true,
+                            get() {
+                                return disabledDesc.get.call(this);
+                            },
+                            set(v) {
+                                disabledDesc.set.call(this, !!v);
+                                syncDisplay();
+                            }
+                        });
+                    } catch (e) {}
+                }
+
+                input.addEventListener('input', syncDisplay);
+                input.addEventListener('change', syncDisplay);
+                input.addEventListener('click', () => {
+                    if (input.disabled) return;
+                    try {
+                        if (typeof input.showPicker === 'function') input.showPicker();
+                    } catch (e) {}
+                });
+                wrap.addEventListener('click', (e) => {
+                    if (e.target === input || input.disabled) return;
+                    try {
+                        input.focus({ preventScroll: true });
+                        if (typeof input.showPicker === 'function') input.showPicker();
+                    } catch (err) {}
+                });
+
+                try {
+                    if (typeof MutationObserver !== 'undefined') {
+                        const attrObserver = new MutationObserver(syncDisplay);
+                        attrObserver.observe(input, { attributes: true, attributeFilter: ['disabled', 'value'] });
+                    }
+                } catch (e) {}
+
+                syncDisplay();
+            };
+
+            const scanDateInputs = (root = document) => {
+                if (!root || root.nodeType !== 1 && root.nodeType !== 9) return;
+                if (root.nodeType === 1 && root.tagName === 'INPUT' && String(root.type || '').toLowerCase() === 'date') {
+                    wrapDateInput(root);
+                    return;
+                }
+                const list = root.querySelectorAll ? root.querySelectorAll('input[type="date"]:not(.notion-inline-date-input)') : [];
+                list.forEach(wrapDateInput);
+            };
+
+            window.refreshEuropeanDateInputs = scanDateInputs;
+            scanDateInputs(document);
+
+            try {
+                if (typeof MutationObserver !== 'undefined' && document && document.body) {
+                    const domDateObserver = new MutationObserver((mutations) => {
+                        for (let i = 0; i < mutations.length; i++) {
+                            const added = mutations[i].addedNodes;
+                            if (!added || !added.length) continue;
+                            for (let j = 0; j < added.length; j++) {
+                                const node = added[j];
+                                if (!node || node.nodeType !== 1) continue;
+                                if (node.classList && node.classList.contains('eu-date-input-wrap')) continue;
+                                if (node.tagName === 'INPUT' && String(node.type || '').toLowerCase() === 'date') {
+                                    wrapDateInput(node);
+                                } else if (node.querySelector && node.querySelector('input[type="date"]:not(.notion-inline-date-input)')) {
+                                    scanDateInputs(node);
+                                }
+                            }
+                        }
+                    });
+                    domDateObserver.observe(document.body, { childList: true, subtree: true });
+                }
+            } catch (e) {}
+        }
 
         // Mobile Soft-Keyboard Layout Guard (v3.2.13 + v3.2.18): prevents fixed bottom nav/footer
         // from jumping into mid-screen, syncs --vv-height / --vv-offset-top, resets window scroll drift,

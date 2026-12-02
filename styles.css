@@ -22559,5 +22559,119 @@ body.a11y-stop-animations .hud-container {
     }
 }
 
+/* =========================================================================
+   European Date Input Overlay (v3.2.21) - strict DD/MM/YYYY presentation
+   ========================================================================= */
+.eu-date-input-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 6px 10px;
+    gap: 6px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    background: #0b0f19;
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 0.84rem;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.eu-date-input-wrap.is-full-width,
+#calendar-day-modal .day-modal-date-field .eu-date-input-wrap,
+.peek-property-value .eu-date-input-wrap {
+    display: flex;
+    flex: 1 1 auto;
+    width: 100%;
+}
+
+.eu-date-input-wrap.is-compact {
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 0.78rem;
+}
+
+.runway-term-end-picker .eu-date-input-wrap {
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    background: #0d1120;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+}
+
+.eu-date-input-wrap:hover:not(.is-disabled) {
+    border-color: rgba(56, 189, 248, 0.55);
+}
+
+.eu-date-input-wrap:focus-within:not(.is-disabled) {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+}
+
+.eu-date-input-wrap.is-empty .eu-date-display-text {
+    color: #94a3b8;
+}
+
+.eu-date-input-wrap.is-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.eu-date-display {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    direction: ltr;
+    pointer-events: none;
+}
+
+.eu-date-display-text {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    font-weight: 600;
+    color: inherit;
+    white-space: nowrap;
+}
+
+.eu-date-icon {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    opacity: 0.8;
+    color: #38bdf8;
+}
+
+.eu-date-native-overlay {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    opacity: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    cursor: pointer !important;
+    z-index: 2 !important;
+    font-size: 16px !important;
+    -webkit-appearance: none !important;
+    appearance: none !important;
+}
+
+.eu-date-native-overlay:disabled {
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+}
+
+
 
 

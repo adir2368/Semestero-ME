@@ -2580,6 +2580,105 @@ async function run() {
             }
         });
 
+        await test('Test 41: v3.2.21 European DD/MM/YYYY Date Display Across Modals, Tasks & Runway', async () => {
+            const euRes = await cdp.eval(`(async () => {
+                // 1. Calendar Day Modal (new/edit event dates + subtitle)
+                if (typeof window.openCalendarDayModal === 'function') {
+                    window.openCalendarDayModal('2026-12-08');
+                }
+                await new Promise(r => setTimeout(r, 80));
+                const subtitleText = (document.getElementById('day-modal-date-subtitle')?.innerText || '').trim();
+                const evStartInput = document.getElementById('day-modal-event-date-start');
+                const evEndInput = document.getElementById('day-modal-event-date-end');
+                const evStartText = evStartInput?.closest('.eu-date-input-wrap')?.querySelector('.eu-date-display-text')?.textContent?.trim() || '';
+                const evEndText = evEndInput?.closest('.eu-date-input-wrap')?.querySelector('.eu-date-display-text')?.textContent?.trim() || '';
+                const evStartIso = evStartInput?.value || '';
+                if (typeof window.closeCalendarDayModal === 'function') {
+                    window.closeCalendarDayModal();
+                }
+
+                // 2. Add Custom Task Modal (#new-task-due-date)
+                if (typeof window.openAddCustomTaskModal === 'function') {
+                    window.openAddCustomTaskModal();
+                }
+                await new Promise(r => setTimeout(r, 60));
+                const newTaskDateInput = document.getElementById('new-task-due-date');
+                if (newTaskDateInput) newTaskDateInput.value = '';
+                const newTaskEmptyText = newTaskDateInput?.closest('.eu-date-input-wrap')?.querySelector('.eu-date-display-text')?.textContent?.trim() || '';
+                if (newTaskDateInput) newTaskDateInput.value = '2026-12-25';
+                const newTaskSetText = newTaskDateInput?.closest('.eu-date-input-wrap')?.querySelector('.eu-date-display-text')?.textContent?.trim() || '';
+                const newTaskLabel = (document.getElementById('new-task-due-date-label')?.innerText || '').trim();
+                if (typeof window.closeAddCustomTaskModal === 'function') {
+                    window.closeAddCustomTaskModal();
+                }
+
+                // 3. Task Side-Peek (#peek-property-date)
+                const peekInput = document.getElementById('peek-property-date');
+                if (peekInput) peekInput.value = '2026-12-19';
+                const peekText = peekInput?.closest('.eu-date-input-wrap')?.querySelector('.eu-date-display-text')?.textContent?.trim() || '';
+
+                // 4. Past Exams Manager status pill + Exam Gap Runway + Course modal exam dates
+                let pemPillHtml = '';
+                if (typeof window.getExamStatusPill === 'function') {
+                    pemPillHtml = window.getExamStatusPill({ exists: true, scheduledDate: '2026-08-13' });
+                }
+                const runwayEl = document.getElementById('calendar-exam-gap-runway');
+                if (typeof window.renderExamGapRunway === 'function') {
+                    try { window.renderExamGapRunway(); } catch (e) {}
+                }
+                const runwayText = runwayEl ? runwayEl.innerText : '';
+                const courseModalBadgeCheck = typeof window.openModal === 'function';
+                if (courseModalBadgeCheck) {
+                    try {
+                        const firstCourse = (typeof coursesData !== 'undefined' && Array.isArray(coursesData))
+                            ? coursesData.find(c => c && (c.moedA || (c.exams && c.exams.moedA)))
+                            : null;
+                        if (firstCourse) {
+                            window.openModal(firstCourse.id);
+                            await new Promise(r => setTimeout(r, 60));
+                        }
+                    } catch (e) {}
+                }
+                const examBadgesText = Array.from(document.querySelectorAll('.modal-exam-date-badge')).map(el => el.innerText).join(' | ');
+                try {
+                    const cm = document.getElementById('course-modal');
+                    if (cm) { cm.style.display = 'none'; cm.classList.remove('active'); }
+                } catch (e) {}
+
+                return {
+                    subtitleOk: subtitleText.includes('08/12/2026') && !subtitleText.includes('2026-12-08'),
+                    evStartOk: evStartText === '08/12/2026' && evStartIso === '2026-12-08',
+                    evEndOk: evEndText === '08/12/2026',
+                    newTaskEmptyOk: newTaskEmptyText === 'DD/MM/YYYY',
+                    newTaskSetOk: newTaskSetText === '25/12/2026' && newTaskLabel.includes('DD/MM/YYYY'),
+                    peekOk: peekText === '19/12/2026' && peekInput?.value === '2026-12-19',
+                    pemPillOk: !pemPillHtml || (pemPillHtml.includes('13/08/2026') && !pemPillHtml.includes('(08-13)')),
+                    runwaySlashOk: !runwayText || (!(/\\d{2}\\.\\d{2}\\.\\d{4}/.test(runwayText))),
+                    examBadgeOk: !examBadgesText || (/\\d{2}\\/\\d{2}\\/\\d{4}/.test(examBadgesText) && !(/\\d{4}-\\d{2}-\\d{2}/.test(examBadgesText))),
+                    subtitleText,
+                    evStartText,
+                    evEndText,
+                    newTaskEmptyText,
+                    newTaskSetText,
+                    peekText,
+                    pemPillHtml,
+                    examBadgesText
+                };
+            })()`);
+            assert(
+                euRes.subtitleOk &&
+                euRes.evStartOk &&
+                euRes.evEndOk &&
+                euRes.newTaskEmptyOk &&
+                euRes.newTaskSetOk &&
+                euRes.peekOk &&
+                euRes.pemPillOk &&
+                euRes.runwaySlashOk &&
+                euRes.examBadgeOk,
+                'v3.2.21 European DD/MM/YYYY date formatting check failed: ' + JSON.stringify(euRes)
+            );
+        });
+
     } finally {
         console.log(`\n========================================================================`);
         console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);

@@ -15695,8 +15695,8 @@ function openCourseDetails(code) {
                 const termB = validMoedB ? formatAcademicTermForDate(validMoedB) : '';
                 examsHtml = `
                     <div class="modal-exam-dates-strip">
-                        ${validMoedA ? `<span class="modal-exam-date-badge" title="${termA}">🎓 מועד א': ${validMoedA} (${termA})</span>` : ''}
-                        ${validMoedB ? `<span class="modal-exam-date-badge" title="${termB}">🎓 מועד ב': ${validMoedB} (${termB})</span>` : ''}
+                        ${validMoedA ? `<span class="modal-exam-date-badge" title="${termA}">🎓 מועד א': ${escapeHtml(formatDateToDisplay(validMoedA))} (${termA})</span>` : ''}
+                        ${validMoedB ? `<span class="modal-exam-date-badge" title="${termB}">🎓 מועד ב': ${escapeHtml(formatDateToDisplay(validMoedB))} (${termB})</span>` : ''}
                     </div>
                 `;
             } else {
@@ -20409,7 +20409,7 @@ function renderExamGapRunway() {
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const todayFormatted = `${String(today.getDate()).padStart(2, '0')}.${String(today.getMonth() + 1).padStart(2, '0')}.${today.getFullYear()}`;
+    const todayFormatted = `${String(today.getDate()).padStart(2, '0')}/${String(today.getMonth() + 1).padStart(2, '0')}/${today.getFullYear()}`;
     const todayHebrewDay = getHebrewDayOfWeek(today);
 
     // 1. Analyze Exam Clashes & Squeezes
@@ -20424,7 +20424,7 @@ function renderExamGapRunway() {
         const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
         if (diffDays < minGapDays) minGapDays = diffDays;
 
-        const dFmt = `${String(e1.date.getDate()).padStart(2, '0')}.${String(e1.date.getMonth() + 1).padStart(2, '0')}`;
+        const dFmt = `${String(e1.date.getDate()).padStart(2, '0')}/${String(e1.date.getMonth() + 1).padStart(2, '0')}`;
         if (diffDays === 0) {
             clashPairs.push({ c1: e1.courseName, c2: e2.courseName, date: dFmt });
         } else if (diffDays === 1) {
@@ -20438,7 +20438,7 @@ function renderExamGapRunway() {
     firstExamDay.setHours(0, 0, 0, 0);
     const msUntilFirst = firstExamDay - today;
     const daysUntilFirst = Math.max(0, Math.round(msUntilFirst / (1000 * 60 * 60 * 24)));
-    const firstExamFormatted = `${String(firstExam.date.getDate()).padStart(2, '0')}.${String(firstExam.date.getMonth() + 1).padStart(2, '0')}.${firstExam.date.getFullYear()}`;
+    const firstExamFormatted = `${String(firstExam.date.getDate()).padStart(2, '0')}/${String(firstExam.date.getMonth() + 1).padStart(2, '0')}/${firstExam.date.getFullYear()}`;
     const firstExamNameEsc = escapeHtml(firstExam.courseName || '');
 
     if (subtitleEl) {
@@ -20523,7 +20523,7 @@ function renderExamGapRunway() {
 
     exams.forEach((exam, idx) => {
         const d = exam.date;
-        const dayFormatted = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+        const dayFormatted = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
         const hebrewDay = getHebrewDayOfWeek(d);
         const isFirst = (idx === 0);
 
@@ -20773,7 +20773,7 @@ function setTaskModalCategory(category) {
             titleInput.placeholder = "למשל: תור לרופא, ראיון עבודה, אימון, יום הולדת, נסיעה";
             if (titleInput.value.startsWith("גיליון") || titleInput.value.startsWith("WebWork")) titleInput.value = "";
         }
-        if (dateLabel) dateLabel.innerText = "תאריך האירוע (Date):";
+        if (dateLabel) dateLabel.innerText = "תאריך האירוע (DD/MM/YYYY):";
         if (submitBtn) submitBtn.innerText = "➕ שמור אירוע בלוח השנה";
         if (modalBadge) {
             modalBadge.innerText = "📅 אירוע אישי / יומן";
@@ -20790,7 +20790,7 @@ function setTaskModalCategory(category) {
         if (personalDescGroup) personalDescGroup.style.display = "none";
         if (autonumHint) autonumHint.style.display = "block";
         if (titleLabel) titleLabel.innerText = "שם המשימה (Task Title):";
-        if (dateLabel) dateLabel.innerText = "תאריך הגשה (Due Date):";
+        if (dateLabel) dateLabel.innerText = "תאריך הגשה (DD/MM/YYYY):";
         if (submitBtn) submitBtn.innerText = "➕ צור משימת קורס";
         if (modalBadge) {
             modalBadge.innerText = "📝 משימת קורס";
@@ -23818,7 +23818,7 @@ function getExamStatusPill(exam) {
         return `<span class="pem-status-pill done">✓ הושלם</span>`;
     }
     if (exam.scheduledDate) {
-        return `<span class="pem-status-pill scheduled">📅 שובץ (${exam.scheduledDate.substring(5)})</span>`;
+        return `<span class="pem-status-pill scheduled">📅 שובץ (${escapeHtml(formatDateToDisplay(exam.scheduledDate))})</span>`;
     }
     return `<span class="pem-status-pill" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3);">⏳ טרם שובץ</span>`;
 }
@@ -26708,7 +26708,7 @@ function openCalendarDayModal(dateStr, opts = {}) {
     const titleEl = document.getElementById("day-modal-title");
     const subTitleEl = document.getElementById("day-modal-date-subtitle");
     if (titleEl) titleEl.innerText = `📅 יום ${dayName}, ${d} ב${monthName} ${y}`;
-    if (subTitleEl) subTitleEl.innerText = `תאריך: ${dateStr}`;
+    if (subTitleEl) subTitleEl.innerText = `תאריך: ${formatDateToDisplay(dateStr)}`;
 
     renderDayModalEventsList(dateStr);
 
@@ -27216,11 +27216,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.02-v3.2.20",
-    version: "3.2.20",
+    code: "REV-2026.12.02-v3.2.21",
+    version: "3.2.21",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.20: עדכון כרטיס הודעות המערכת וחלון מה חדש במגירת ההתראות, ותיקון חיתוך כפתורי העזרה והסגירה במובייל"
+    description: "v3.2.21: European DD/MM/YYYY Date Display Across All Tasks, Modals & Inputs"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

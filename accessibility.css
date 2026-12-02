@@ -801,3 +801,22 @@ html.a11y-light-mode body.a11y-light-mode .grade-sheet-tool-btn.toggle-sim {
     color: #581c87 !important;
     border-color: #c084fc !important;
 }
+
+html.a11y-light-mode body.a11y-light-mode .eu-date-input-wrap {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .eu-date-input-wrap.is-empty .eu-date-display-text {
+    color: #64748b !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .eu-date-icon {
+    color: #0284c7 !important;
+}
+
+html.a11y-high-contrast body.a11y-high-contrast .eu-date-input-wrap {
+    border-color: #38bdf8 !important;
+    border-width: 2px !important;
+}
