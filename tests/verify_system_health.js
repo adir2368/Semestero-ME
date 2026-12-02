@@ -2787,6 +2787,99 @@ async function run() {
             );
         });
 
+        await test('Test 43: v3.2.23 Edit Event Modal Shows New Event + Confirmed Delete Buttons', async () => {
+            const editBtnsRes = await cdp.eval(`(async () => {
+                const prevEvents = Array.isArray(gameState.customCalendarEvents)
+                    ? JSON.parse(JSON.stringify(gameState.customCalendarEvents))
+                    : [];
+                const sampleId = 'pe-test43-' + Date.now();
+                if (!Array.isArray(gameState.customCalendarEvents)) gameState.customCalendarEvents = [];
+                gameState.customCalendarEvents.push({
+                    id: sampleId,
+                    title: 'בדיקת עריכה ומחיקה',
+                    date: '2026-12-06',
+                    endDate: '2026-12-06',
+                    startTime: '09:45',
+                    endTime: '13:00',
+                    isAllDay: false,
+                    icon: '🔵',
+                    category: '🔵'
+                });
+                if (typeof window.openCalendarDayModal === 'function') {
+                    window.openCalendarDayModal('2026-12-06');
+                }
+                await new Promise(r => setTimeout(r, 50));
+
+                const newBtn = document.getElementById('btn-cancel-day-event-edit');
+                const delBtn = document.getElementById('btn-delete-day-event');
+                const hiddenInNewMode = getComputedStyle(newBtn).display === 'none' && getComputedStyle(delBtn).display === 'none';
+
+                window.openCalendarDayModal('2026-12-06', { editEventId: sampleId });
+                await new Promise(r => setTimeout(r, 50));
+
+                const newBtnText = (newBtn?.innerText || '').trim();
+                const visibleInEditMode = getComputedStyle(newBtn).display !== 'none' && getComputedStyle(delBtn).display !== 'none';
+
+                // Click Delete -> must open confirmation dialog WITHOUT deleting immediately
+                delBtn.click();
+                await new Promise(r => setTimeout(r, 50));
+                const dlg1 = document.getElementById('semestero-nonblocking-dialog');
+                const dlgShownBeforeDelete = Boolean(dlg1);
+                const stillExistsOnPrompt = gameState.customCalendarEvents.some(e => e.id === sampleId);
+
+                // Click Cancel -> event remains
+                dlg1?.querySelector('.sem-dialog-cancel')?.click();
+                await new Promise(r => setTimeout(r, 50));
+                const stillExistsAfterCancel = gameState.customCalendarEvents.some(e => e.id === sampleId);
+
+                // Click New Event -> switches back to add mode
+                newBtn.click();
+                await new Promise(r => setTimeout(r, 50));
+                const switchedToNewMode = (document.getElementById('day-modal-add-title')?.innerText || '').includes('הוספת אירוע חדש') &&
+                    getComputedStyle(delBtn).display === 'none';
+
+                // Re-open in Edit mode and confirm delete -> event removed and modal returns to add mode
+                window.openCalendarDayModal('2026-12-06', { editEventId: sampleId });
+                await new Promise(r => setTimeout(r, 50));
+                delBtn.click();
+                await new Promise(r => setTimeout(r, 50));
+                document.querySelector('#semestero-nonblocking-dialog .sem-dialog-ok')?.click();
+                await new Promise(r => setTimeout(r, 80));
+                const deletedAfterConfirm = !gameState.customCalendarEvents.some(e => e.id === sampleId);
+                const resetToAddAfterDelete = getComputedStyle(delBtn).display === 'none';
+
+                if (typeof window.closeCalendarDayModal === 'function') window.closeCalendarDayModal();
+                gameState.customCalendarEvents = prevEvents;
+                if (typeof saveState === 'function') saveState();
+                if (typeof renderFinalsCalendar === 'function') renderFinalsCalendar();
+
+                return {
+                    hiddenInNewMode,
+                    newBtnIsNewEvent: newBtnText.includes('אירוע חדש') && !newBtnText.includes('בטל עריכה'),
+                    visibleInEditMode,
+                    dlgShownBeforeDelete,
+                    stillExistsOnPrompt,
+                    stillExistsAfterCancel,
+                    switchedToNewMode,
+                    deletedAfterConfirm,
+                    resetToAddAfterDelete,
+                    newBtnText
+                };
+            })()`);
+            assert(
+                editBtnsRes.hiddenInNewMode &&
+                editBtnsRes.newBtnIsNewEvent &&
+                editBtnsRes.visibleInEditMode &&
+                editBtnsRes.dlgShownBeforeDelete &&
+                editBtnsRes.stillExistsOnPrompt &&
+                editBtnsRes.stillExistsAfterCancel &&
+                editBtnsRes.switchedToNewMode &&
+                editBtnsRes.deletedAfterConfirm &&
+                editBtnsRes.resetToAddAfterDelete,
+                'v3.2.23 edit event New Event + confirmed Delete buttons check failed: ' + JSON.stringify(editBtnsRes)
+            );
+        });
+
     } finally {
         console.log(`\n========================================================================`);
         console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);

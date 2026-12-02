@@ -843,3 +843,15 @@ html.a11y-light-mode body.a11y-light-mode .day-modal-overnight-fix-btn {
     border-color: #d97706 !important;
     color: #78350f !important;
 }
+
+html.a11y-light-mode body.a11y-light-mode #btn-cancel-day-event-edit {
+    background: #e0f2fe !important;
+    border-color: #0284c7 !important;
+    color: #0369a1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode #btn-delete-day-event {
+    background: #fee2e2 !important;
+    border-color: #dc2626 !important;
+    color: #991b1b !important;
+}

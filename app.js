@@ -27026,6 +27026,7 @@ function openCalendarDayModal(dateStr, opts = {}) {
     const formTitleEl = document.getElementById("day-modal-add-title");
     const saveBtnTextEl = document.getElementById("btn-save-day-event-text");
     const cancelEditBtn = document.getElementById("btn-cancel-day-event-edit");
+    const deleteDayEvBtn = document.getElementById("btn-delete-day-event");
     const titleInput = document.getElementById("day-modal-event-title");
     const allDayCheckbox = document.getElementById("day-modal-event-allday");
     const timesContainer = document.getElementById("day-modal-times-container");
@@ -27059,6 +27060,7 @@ function openCalendarDayModal(dateStr, opts = {}) {
         if (formTitleEl) formTitleEl.innerText = "עריכת אירוע קיים";
         if (saveBtnTextEl) saveBtnTextEl.innerText = "עדכן אירוע";
         if (cancelEditBtn) cancelEditBtn.style.display = "inline-flex";
+        if (deleteDayEvBtn) deleteDayEvBtn.style.display = "inline-flex";
 
         if (allDayCheckbox) allDayCheckbox.checked = !!editEv.isAllDay;
         if (timesContainer) timesContainer.style.display = editEv.isAllDay ? "none" : "flex";
@@ -27115,6 +27117,7 @@ function openCalendarDayModal(dateStr, opts = {}) {
         if (formTitleEl) formTitleEl.innerText = "הוספת אירוע חדש";
         if (saveBtnTextEl) saveBtnTextEl.innerText = "שמור";
         if (cancelEditBtn) cancelEditBtn.style.display = "none";
+        if (deleteDayEvBtn) deleteDayEvBtn.style.display = "none";
 
         if (allDayCheckbox) allDayCheckbox.checked = false;
         if (timesContainer) timesContainer.style.display = "flex";
@@ -27274,15 +27277,7 @@ function renderDayModalEventsList(dateStr) {
             if (delBtn) {
                 delBtn.addEventListener("click", (e) => {
                     e.stopPropagation();
-                    const peId = delBtn.dataset.peId;
-                    gameState.customCalendarEvents = (gameState.customCalendarEvents || []).filter(it => it.id !== peId);
-                    if (currentEditingPersonalEventId === peId) currentEditingPersonalEventId = null;
-                    saveState();
-                    notifyStateChanged();
-                    renderFinalsCalendar();
-                    if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
-                    renderDayModalEventsList(dateStr);
-                    if (typeof showHudToast === 'function') showHudToast("האירוע נמחק 🗑️", "info");
+                    confirmAndDeletePersonalCalendarEvent(delBtn.dataset.peId, dateStr);
                 });
             }
         }
@@ -27291,11 +27286,58 @@ function renderDayModalEventsList(dateStr) {
     });
 }
 
+async function confirmAndDeletePersonalCalendarEvent(peId, fallbackDateStr = '') {
+    if (!peId) return false;
+    const events = Array.isArray(gameState.customCalendarEvents) ? gameState.customCalendarEvents : [];
+    const targetEv = events.find(it => String(it.id) === String(peId));
+    if (!targetEv) return false;
+
+    const dateLabel = targetEv.date
+        ? (targetEv.endDate && targetEv.endDate > targetEv.date
+            ? `${formatDateToDisplay(targetEv.date)} ➔ ${formatDateToDisplay(targetEv.endDate)}`
+            : formatDateToDisplay(targetEv.date))
+        : '';
+    const msg = `האם אתה בטוח שברצונך למחוק לצמיתות את האירוע "${targetEv.title || 'ללא כותרת'}"${dateLabel ? ` (${dateLabel})` : ''}?`;
+
+    const confirmed = (window.SemesteroDialog && typeof window.SemesteroDialog.confirm === 'function')
+        ? await window.SemesteroDialog.confirm({
+            title: "🗑️ אישור מחיקת אירוע",
+            message: msg,
+            confirmText: "כן, מחק אירוע",
+            cancelText: "ביטול",
+            danger: true
+        })
+        : (typeof window.confirm === 'function' ? window.confirm(msg) : true);
+
+    if (!confirmed) return false;
+
+    const wasEditingDeleted = String(currentEditingPersonalEventId || '') === String(peId);
+    gameState.customCalendarEvents = events.filter(it => String(it.id) !== String(peId));
+    if (wasEditingDeleted) currentEditingPersonalEventId = null;
+    saveState();
+    notifyStateChanged();
+    renderFinalsCalendar();
+    if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
+
+    const modalEl = document.getElementById("calendar-day-modal");
+    const activeDate = currentSelectedDayModalDate || fallbackDateStr || targetEv.date;
+    if (modalEl && modalEl.classList.contains("active") && activeDate) {
+        if (wasEditingDeleted) {
+            openCalendarDayModal(activeDate);
+        } else {
+            renderDayModalEventsList(activeDate);
+        }
+    }
+    if (typeof showHudToast === 'function') showHudToast("האירוע נמחק 🗑️", "info");
+    return true;
+}
+
 function initCalendarDayModal() {
     const modal = document.getElementById("calendar-day-modal");
     const closeBtn = document.getElementById("btn-close-day-modal");
     const saveBtn = document.getElementById("btn-save-day-event");
     const cancelEditBtn = document.getElementById("btn-cancel-day-event-edit");
+    const deleteDayEvBtn = document.getElementById("btn-delete-day-event");
     const allDayCheckbox = document.getElementById("day-modal-event-allday");
     const timesContainer = document.getElementById("day-modal-times-container");
     const catSelect = document.getElementById("day-modal-event-cat");
@@ -27394,6 +27436,14 @@ function initCalendarDayModal() {
         cancelEditBtn.addEventListener("click", () => {
             if (currentSelectedDayModalDate) {
                 openCalendarDayModal(currentSelectedDayModalDate);
+            }
+        });
+    }
+
+    if (deleteDayEvBtn) {
+        deleteDayEvBtn.addEventListener("click", () => {
+            if (currentEditingPersonalEventId) {
+                confirmAndDeletePersonalCalendarEvent(currentEditingPersonalEventId, currentSelectedDayModalDate);
             }
         });
     }
@@ -27607,11 +27657,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.02-v3.2.22",
-    version: "3.2.22",
+    code: "REV-2026.12.02-v3.2.23",
+    version: "3.2.23",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.22: Multi-Day Timed Events Support Across All Modals and Calendar Time-Grids"
+    description: "v3.2.23: Day Modal New Event Button and Confirmed Event Deletion"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
