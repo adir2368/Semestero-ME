@@ -211,17 +211,23 @@ global.addEventListener = () => null;
 let mockRemoteRow = null;
 let upsertCalls = [];
 let realtimeCallback = null;
+let selectCalls = [];
+let strictProjectionMode = false;
 
 global.window.supabase = {
     createClient() {
         return {
             from() {
                 return {
-                    select() {
+                    select(cols) {
+                        selectCalls.push(cols || '*');
                         return {
                             eq() {
                                 return {
                                     async maybeSingle() {
+                                        if (strictProjectionMode && cols === 'updated_at') {
+                                            return { data: mockRemoteRow ? { updated_at: mockRemoteRow.updated_at } : null, error: null };
+                                        }
                                         return { data: mockRemoteRow, error: null };
                                     }
                                 };
@@ -609,7 +615,27 @@ console.log('  ✅ PASS: L-07 regex & PRELOADED_USER_STATE hygiene verified.\n')
     assert(uploadedComm.courses['034053'].tasks.some(t => t.moodleUid === '12819@moodle26.technion.ac.il'), 'Pull-before-push syncToCloud must preserve remote unstarted live Moodle task HW 5');
     assert(!uploadedComm.courses['034035'].tasks.some(t => String(t.id || '').includes('32077')), 'Pull-before-push syncToCloud must never re-upload purged Thermo survey 32077');
 
-    console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime, pull-before-push CRDT & CheeseFork timetable preservation verified.\n');
+    // Scenario 4g (v3.2.25): Egress protection — updated_at gate skips downloading full state_json when unchanged
+    strictProjectionMode = true;
+    selectCalls = [];
+    const upsertsBeforeIdle = upsertCalls.length;
+    await AuthSync.pullLatestStateFromCloud(false);
+    assert.deepStrictEqual(selectCalls, ['updated_at'], 'Idle pullLatestStateFromCloud(false) must query ONLY updated_at and skip state_json egress');
+    assert.strictEqual(upsertCalls.length, upsertsBeforeIdle, 'Idle pull with matching updated_at must trigger zero upserts');
+
+    // When cloud updated_at changes, pullLatestStateFromCloud(false) fetches state_json, updated_at
+    selectCalls = [];
+    const bumpedTs = new Date(Date.now() + 500000).toISOString();
+    mockRemoteRow.updated_at = bumpedTs;
+    await AuthSync.pullLatestStateFromCloud(false);
+    assert.deepStrictEqual(selectCalls, ['updated_at', 'state_json, updated_at'], 'Changed cloud updated_at must trigger projected state_json fetch (never select("*"))');
+    // Immediately following idle pull again skips full state_json
+    selectCalls = [];
+    await AuthSync.pullLatestStateFromCloud(false);
+    assert.deepStrictEqual(selectCalls, ['updated_at'], 'Subsequent pull after updated_at cache refresh must skip state_json again');
+    strictProjectionMode = false;
+
+    console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime, pull-before-push CRDT, CheeseFork timetable preservation & zero-egress updated_at gate verified.\n');
     console.log('================================================================');
     console.log('🎉 ALL CROSS-DEVICE TASK SYNC, U-06 & L-07 TESTS PASSED!');
     console.log('================================================================');

@@ -27657,11 +27657,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.02-v3.2.24",
-    version: "3.2.24",
+    code: "REV-2026.12.03-v3.2.25",
+    version: "3.2.25",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.24: Highlight Active Semester in Degree Planner"
+    description: "v3.2.25: Supabase Egress Reduction via Metadata Pre-Check and Periodic Polling Cut"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -27711,6 +27711,12 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => { try { syncApplicationVersionDOM(); } catch (e) {} });
 }
 
+function createCompactRevisionSnapshot(state) {
+    const snap = JSON.parse(JSON.stringify(state || {}));
+    delete snap.revisions;
+    return snap;
+}
+
 function ensureBaselineRevisions() {
     if (!gameState.revisions || !Array.isArray(gameState.revisions) || gameState.revisions.length === 0) {
         gameState.revisions = [
@@ -27732,7 +27738,7 @@ function ensureBaselineRevisions() {
                 gpa: 86.26,
                 completedCourses: 11,
                 credits: 40.5,
-                stateSnapshot: JSON.parse(JSON.stringify(gameState))
+                stateSnapshot: createCompactRevisionSnapshot(gameState)
             }
         ];
     }
@@ -28370,7 +28376,7 @@ async function createNewRevisionSnapshot() {
         gpa: gameState.gpa ? parseFloat(gameState.gpa.toFixed(2)) : 86.26,
         completedCourses: gameState.completedCourses || 11,
         credits: gameState.credits || 40.5,
-        stateSnapshot: JSON.parse(JSON.stringify(gameState))
+        stateSnapshot: createCompactRevisionSnapshot(gameState)
     };
 
     gameState.revisions.push(newRev);

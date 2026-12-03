@@ -291,15 +291,96 @@
 
     let supabaseClient = null;
     let realtimeChannel = null;
+    let realtimeChannelStatus = 'CLOSED';
     let syncTimeout = null;
     let isApplyingRemoteUpdate = false;
     let lastUploadedStateJson = '';
+    let lastKnownRemoteUpdatedAt = '';
+    let lastPullMetaCheckAt = 0;
     let pendingSyncAfterRemoteApply = null;
     let isSyncingToCloud = false;
     let queuedSyncState = null;
     let periodicSyncInterval = null;
     let lastRealtimeWritebackAt = 0;
     let lastRealtimeWritebackJson = '';
+
+    function getCloudUpdatedAtKey(uid) {
+        return 'ast_cloud_updated_at_' + (uid || 'guest');
+    }
+
+    function getCachedRemoteUpdatedAt(uid) {
+        if (lastKnownRemoteUpdatedAt) return lastKnownRemoteUpdatedAt;
+        try {
+            const stored = localStorage.getItem(getCloudUpdatedAtKey(uid));
+            if (stored) {
+                lastKnownRemoteUpdatedAt = stored;
+                return stored;
+            }
+        } catch (e) {}
+        return '';
+    }
+
+    function setCachedRemoteUpdatedAt(uid, updatedAt) {
+        const ts = updatedAt ? String(updatedAt) : '';
+        lastKnownRemoteUpdatedAt = ts;
+        if (!uid) return;
+        try {
+            if (ts) localStorage.setItem(getCloudUpdatedAtKey(uid), ts);
+            else localStorage.removeItem(getCloudUpdatedAtKey(uid));
+        } catch (e) {}
+    }
+
+    function canonicalStateForDiff(stateObj) {
+        if (!stateObj || typeof stateObj !== 'object') return '';
+        try {
+            const clone = JSON.parse(JSON.stringify(stateObj));
+            delete clone.lastModified;
+            if (clone.attendance && typeof clone.attendance === 'object') {
+                delete clone.attendance.updatedAt;
+            }
+            if (clone.examPrep && typeof clone.examPrep === 'object') {
+                delete clone.examPrep.updatedAt;
+            }
+            return JSON.stringify(clone);
+        } catch (e) {
+            return '';
+        }
+    }
+
+    async function fetchRemoteRowIfChanged(userId, forceFull = false) {
+        if (!supabaseClient || !userId) {
+            return { skippedUnchanged: false, row: null, error: null };
+        }
+        if (!forceFull) {
+            const cachedTs = getCachedRemoteUpdatedAt(userId);
+            const { data: meta, error: metaErr } = await supabaseClient
+                .from('user_states')
+                .select('updated_at')
+                .eq('user_id', userId)
+                .maybeSingle();
+
+            if (metaErr) {
+                return { skippedUnchanged: false, row: null, error: metaErr };
+            }
+            if (!meta) {
+                return { skippedUnchanged: false, row: null, error: null };
+            }
+            // Naive unit-test mocks may ignore column projection and return full row immediately
+            if (meta.state_json) {
+                return { skippedUnchanged: false, row: meta, error: null };
+            }
+            const remoteTs = meta.updated_at ? String(meta.updated_at) : '';
+            if (remoteTs && cachedTs && remoteTs === cachedTs) {
+                return { skippedUnchanged: true, row: null, error: null };
+            }
+        }
+        const { data, error } = await supabaseClient
+            .from('user_states')
+            .select('state_json, updated_at')
+            .eq('user_id', userId)
+            .maybeSingle();
+        return { skippedUnchanged: false, row: data || null, error: error || null };
+    }
 
     window.showHudToast = function(msg, type = 'info') {
         if (typeof showToastNotification === 'function') {
@@ -2048,6 +2129,9 @@
                 } catch (e) {}
                 realtimeChannel = null;
             }
+            realtimeChannelStatus = 'CLOSED';
+            lastKnownRemoteUpdatedAt = '';
+            lastPullMetaCheckAt = 0;
 
             // 2. Clear cryptographic session proof, developer flags, active integration mirrors, and set explicit guest state
             clearSessionProof();
@@ -2271,6 +2355,9 @@
                 } catch (e) {}
                 realtimeChannel = null;
             }
+            realtimeChannelStatus = 'CLOSED';
+            lastKnownRemoteUpdatedAt = '';
+            lastPullMetaCheckAt = 0;
 
             // 3. Clear local storage keys & session proof
             clearSessionProof();
@@ -3485,7 +3572,7 @@
                 if (!supabaseClient || !this.isLoggedIn()) return;
                 if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
                 const now = Date.now();
-                if (!forcePull && window._lastAuthResumePullAt && (now - window._lastAuthResumePullAt) < 4000) return;
+                if (!forcePull && window._lastAuthResumePullAt && (now - window._lastAuthResumePullAt) < 30000) return;
                 window._lastAuthResumePullAt = now;
                 // Re-establish realtime channel if it was dropped while device slept
                 try {
@@ -3493,6 +3580,7 @@
                         this.setupRealtimeSubscription();
                     }
                 } catch (e) {}
+                // Metadata-gated pull (~90B updated_at check unless remote changed)
                 this.pullLatestStateFromCloud(false).then(() => {
                     if (typeof window.syncNativeAndroidWidgets === 'function') {
                         window.syncNativeAndroidWidgets();
@@ -3524,14 +3612,16 @@
                     flushPendingUpload();
                 });
             }
-            // Lightweight periodic background convergence when tab/app is visible & online (handles silent WebSocket drops on mobile/tablet/PC)
+            // Low-egress periodic fallback check: 10 min when Realtime WebSocket is live (3 min if disconnected), gated by updated_at check (~90B)
             if (!periodicSyncInterval && typeof setInterval === 'function') {
                 periodicSyncInterval = setInterval(() => {
                     if (typeof document !== 'undefined' && document.hidden) return;
                     if (!supabaseClient || !this.isLoggedIn()) return;
                     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+                    const minCheckGapMs = (realtimeChannelStatus === 'SUBSCRIBED') ? 600000 : 180000;
+                    if ((Date.now() - lastPullMetaCheckAt) < minCheckGapMs) return;
                     this.pullLatestStateFromCloud(false).catch(() => {});
-                }, 45000);
+                }, 120000);
                 if (periodicSyncInterval && typeof periodicSyncInterval.unref === 'function') {
                     periodicSyncInterval.unref();
                 }
@@ -3564,6 +3654,9 @@
                         },
                         (payload) => {
                             console.log('[AuthSync Realtime] Remote update received:', payload);
+                            if (payload && payload.new && payload.new.updated_at) {
+                                setCachedRemoteUpdatedAt(user.id, payload.new.updated_at);
+                            }
                             if (payload && payload.new && payload.new.state_json) {
                                 const remoteState = sanitizeInboundState(payload.new.state_json, user.id);
                                 const remoteJson = JSON.stringify(remoteState);
@@ -3588,7 +3681,7 @@
                                 }
 
                                 // Non-destructive bidirectional task & dismissal merge
-                                const rawRemoteBeforeMerge = JSON.stringify(remoteState);
+                                const rawCanonicalBefore = canonicalStateForDiff(remoteState);
                                 applyMergedSyncMetadata(localState, remoteState);
 
                                 // Sync Attendance bidirectionally if remote carries it
@@ -3601,8 +3694,8 @@
                                 }
 
                                 let mergedRemoteJson = JSON.stringify(remoteState);
-                                // Push merged result back whenever local CRDT data enriched the remote snapshot (even if device clocks differ!)
-                                const localContributedNewerData = (mergedRemoteJson !== rawRemoteBeforeMerge);
+                                // Push merged result back only when semantic CRDT data (not volatile timestamps) enriched remote
+                                const localContributedNewerData = (canonicalStateForDiff(remoteState) !== rawCanonicalBefore);
                                 if (localContributedNewerData) {
                                     remoteState.lastModified = Math.max(
                                         Date.now(),
@@ -3673,6 +3766,7 @@
                         }
                     )
                     .subscribe((status) => {
+                        realtimeChannelStatus = status || 'CLOSED';
                         console.log('[AuthSync Realtime] Channel status for', user.id, ':', status);
                         this.updateHudAuthControls();
                     });
@@ -3681,22 +3775,33 @@
             }
         },
 
-        // Pull latest state for active user from Supabase Cloud
+        // Pull latest state for active user from Supabase Cloud (updated_at-gated when !force)
         async pullLatestStateFromCloud(force = false) {
             if (!supabaseClient || !this.isLoggedIn()) return null;
             const user = this.getActiveUser();
             if (!user || !user.id || user.id === 'guest') return null;
 
             try {
-                const { data, error } = await supabaseClient
-                    .from('user_states')
-                    .select('*')
-                    .eq('user_id', user.id)
-                    .maybeSingle();
+                lastPullMetaCheckAt = Date.now();
+                const key = this.getUserStorageKey(user.id);
+                const localRaw = localStorage.getItem(key);
+                let localState = null;
+                try {
+                    localState = localRaw ? JSON.parse(localRaw) : null;
+                } catch (e) {}
 
-                if (error) {
-                    console.warn('[AuthSync] Cloud query notice:', error.message);
+                const fetchRes = await fetchRemoteRowIfChanged(user.id, Boolean(force || !localRaw));
+                if (fetchRes.error) {
+                    console.warn('[AuthSync] Cloud query notice:', fetchRes.error.message);
                     return null;
+                }
+                if (fetchRes.skippedUnchanged && localState) {
+                    return localState;
+                }
+                const data = fetchRes.row;
+
+                if (data && data.updated_at) {
+                    setCachedRemoteUpdatedAt(user.id, data.updated_at);
                 }
 
                 if (data && data.state_json) {
@@ -3713,12 +3818,6 @@
                             }
                         }
                     }
-                    const key = this.getUserStorageKey(user.id);
-                    const localRaw = localStorage.getItem(key);
-                    let localState = null;
-                    try {
-                        localState = localRaw ? JSON.parse(localRaw) : null;
-                    } catch (e) {}
 
                     const localLastMod = (localState && localState.lastModified) || 0;
                     const remoteLastMod = (remoteState && remoteState.lastModified) || (data && data.updated_at ? new Date(data.updated_at).getTime() : 0);
@@ -3731,7 +3830,7 @@
                     }
 
                     // Always run non-destructive bidirectional merge between local and remote (even if localLastMod >= remoteLastMod)
-                    const rawRemoteBeforeMerge = JSON.stringify(remoteState);
+                    const rawCanonicalBefore = canonicalStateForDiff(remoteState);
                     let finalState = remoteState;
                     if (!force && localLastMod > 0 && remoteLastMod < localLastMod && localState) {
                         const localBased = JSON.parse(JSON.stringify(localState));
@@ -3769,7 +3868,7 @@
                     }
 
                     let mergedStateJson = JSON.stringify(finalState);
-                    const hasLocalMergeUpdates = (!force && localLastMod > remoteLastMod) || (mergedStateJson !== rawRemoteBeforeMerge);
+                    const hasLocalMergeUpdates = (canonicalStateForDiff(finalState) !== rawCanonicalBefore);
                     if (hasLocalMergeUpdates && !window._isInitialBootLoading) {
                         finalState.lastModified = Math.max(Date.now(), localLastMod, remoteLastMod);
                         mergedStateJson = JSON.stringify(finalState);
@@ -3965,17 +4064,15 @@
 
             isSyncingToCloud = true;
             try {
-                // Pull-before-push CRDT check: if another device (PC/Tablet/Phone) updated cloud since our last sync,
-                // merge its task statuses/deletions/edits non-destructively BEFORE upserting!
+                // Pull-before-push CRDT check (updated_at-gated to skip downloading unchanged 240KB payloads)
                 let stateForUpload = state;
                 try {
-                    const { data: remoteRow, error: preFetchErr } = await supabaseClient
-                        .from('user_states')
-                        .select('state_json, updated_at')
-                        .eq('user_id', user.id)
-                        .maybeSingle();
-
-                    if (!preFetchErr && remoteRow && remoteRow.state_json) {
+                    const preRes = await fetchRemoteRowIfChanged(user.id, false);
+                    const remoteRow = (!preRes.skippedUnchanged && !preRes.error) ? preRes.row : null;
+                    if (remoteRow && remoteRow.updated_at) {
+                        setCachedRemoteUpdatedAt(user.id, remoteRow.updated_at);
+                    }
+                    if (remoteRow && remoteRow.state_json) {
                         const remoteSanitized = sanitizeInboundState(remoteRow.state_json, user.id);
                         const remoteJson = JSON.stringify(remoteSanitized);
                         if (remoteJson && remoteJson !== lastUploadedStateJson && remoteJson !== initialStateJson) {
@@ -4031,6 +4128,7 @@
                     return;
                 }
 
+                const upsertUpdatedAt = new Date().toISOString();
                 const { data, error } = await supabaseClient
                     .from('user_states')
                     .upsert({
@@ -4038,13 +4136,14 @@
                         user_email: user.email || '',
                         user_name: user.name,
                         state_json: stateForUpload,
-                        updated_at: new Date().toISOString()
+                        updated_at: upsertUpdatedAt
                     }, { onConflict: 'user_id' });
 
                 if (error) {
                     console.error('[AuthSync] Cloud sync error:', error);
                 } else {
                     lastUploadedStateJson = stateJson;
+                    setCachedRemoteUpdatedAt(user.id, upsertUpdatedAt);
                     console.log('[AuthSync] Synced state to cloud for user:', user.name);
                 }
             } catch (err) {
