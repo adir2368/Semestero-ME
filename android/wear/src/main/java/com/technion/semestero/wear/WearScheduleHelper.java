@@ -365,6 +365,18 @@ public class WearScheduleHelper {
     }
 
     /**
+     * Returns true during Technion exam prep & Moed A/B windows when regular lectures/tutorials stop.
+     */
+    public static boolean isExamPeriod(Calendar cal) {
+        if (cal == null) return false;
+        int ymd = cal.get(Calendar.YEAR) * 10000 + (cal.get(Calendar.MONTH) + 1) * 100 + cal.get(Calendar.DAY_OF_MONTH);
+        return (ymd >= 20260130 && ymd <= 20260324)
+            || (ymd >= 20260710 && ymd <= 20260910)
+            || (ymd >= 20270129 && ymd <= 20270323)
+            || (ymd >= 20270709 && ymd <= 20270909);
+    }
+
+    /**
      * Resolves current class status, active course, upcoming course, or tomorrow's preview.
      */
     public static ScheduleResolution resolve(Context context, Calendar now) {
@@ -379,6 +391,17 @@ public class WearScheduleHelper {
         SimpleDateFormat sdf = new SimpleDateFormat("d בMMMM", new Locale("he", "IL"));
         String dateFormatted = sdf.format(now.getTime());
         res.dayHeader = dayName + " • " + dateFormatted;
+
+        if (isExamPeriod(now)) {
+            res.isFreeDay = true;
+            res.statusText = "📝 תקופת מבחנים";
+            res.courseTitle = "תקופת בחינות";
+            res.timeText = "אין הרצאות ותרגולים";
+            res.roomText = "בהצלחה במבחנים!";
+            res.lecturerText = "סמסטרו ME • מועדי בחינות במסך משימות";
+            res.timelineItems = new ArrayList<>();
+            return res;
+        }
 
         List<CourseSlot> allTodaysCourses = getScheduleForDay(context, dayOfWeek);
         res.timelineItems = buildTimelineForDay(context, dayOfWeek, dayOfWeek, curTotalMin);
@@ -462,6 +485,9 @@ public class WearScheduleHelper {
             res.roomText = "אין שיעורים פרונטליים";
             String weekendNext = "אין שיעורים מתוזמנים לשבוע הקרוב";
             for (int offset = 1; offset <= 6; offset++) {
+                Calendar candCal = (Calendar) now.clone();
+                candCal.add(Calendar.DAY_OF_YEAR, offset);
+                if (isExamPeriod(candCal)) continue;
                 int checkDay = (dayOfWeek - 1 + offset) % 7 + 1;
                 List<CourseSlot> candList = getScheduleForDay(context, checkDay);
                 CourseSlot picked = pickFirstPreferredSlot(candList);
@@ -484,6 +510,9 @@ public class WearScheduleHelper {
         boolean isDirectTomorrow = false;
 
         for (int offset = 1; offset <= 6; offset++) {
+            Calendar candCal = (Calendar) now.clone();
+            candCal.add(Calendar.DAY_OF_YEAR, offset);
+            if (isExamPeriod(candCal)) continue;
             int checkDay = (dayOfWeek - 1 + offset) % 7 + 1;
             List<CourseSlot> nextList = getScheduleForDay(context, checkDay);
             CourseSlot picked = pickFirstPreferredSlot(nextList);
@@ -525,7 +554,7 @@ public class WearScheduleHelper {
             Calendar now = Calendar.getInstance();
             int dayOfWeek = now.get(Calendar.DAY_OF_WEEK);
             int curMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-            List<CourseSlot> today = getScheduleForDay(context, dayOfWeek);
+            List<CourseSlot> today = isExamPeriod(now) ? new ArrayList<>() : getScheduleForDay(context, dayOfWeek);
 
             int nextBoundaryMin = -1;
             CourseSlot reminderSlot = null;

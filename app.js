@@ -24586,9 +24586,16 @@ function exportTimetableToICS() {
         6: 'SA'  // Saturday
     };
 
-    // Calculate current semester dates (Winter 2026/2027)
-    const semStart = new Date(2026, 9, 25); // Sunday Oct 25, 2026
-    const semEndStr = '20270215T235959Z'; // Until mid-February 2027
+    // Calculate active teaching semester boundaries (lectures & tutorials stop during exam periods & holidays)
+    const acal = (typeof window !== 'undefined') ? window.TechnionAcademicCalendar : null;
+    const activeTerm = (acal && typeof acal.getActiveOrUpcomingTeachingTerm === 'function')
+        ? acal.getActiveOrUpcomingTeachingTerm(new Date())
+        : null;
+    const semStartYmd = (activeTerm && activeTerm.start) ? activeTerm.start : '2026-10-28';
+    const semEndYmd = (activeTerm && activeTerm.end) ? activeTerm.end : '2027-01-28';
+    const [sY, sM, sD] = semStartYmd.split('-').map(Number);
+    const semStart = (!isNaN(sY) && !isNaN(sM) && !isNaN(sD)) ? new Date(sY, sM - 1, sD) : new Date(2026, 9, 28);
+    const semEndStr = semEndYmd.replace(/-/g, '') + 'T235959Z'; // Last teaching day of semester
 
     let icsLines = [
         'BEGIN:VCALENDAR',
@@ -24627,7 +24634,10 @@ function exportTimetableToICS() {
         const firstDate = new Date(semStart);
         const dayDiff = (day.dayIndex - semStart.getDay() + 7) % 7;
         firstDate.setDate(semStart.getDate() + dayDiff);
-        const datePrefix = firstDate.toISOString().split('T')[0].replace(/-/g, '');
+        const datePrefix = `${firstDate.getFullYear()}${String(firstDate.getMonth() + 1).padStart(2, '0')}${String(firstDate.getDate()).padStart(2, '0')}`;
+        const holidayExDates = (acal && typeof acal.getHolidayDatesInRange === 'function')
+            ? acal.getHolidayDatesInRange(semStartYmd, semEndYmd, day.dayIndex).filter(d => d.replace(/-/g, '') >= datePrefix)
+            : [];
 
         day.classes.forEach(c => {
             if (!c.startTime || !c.endTime) return;
@@ -24647,7 +24657,12 @@ function exportTimetableToICS() {
                 `DTSTAMP:${datePrefix}T000000Z`,
                 `DTSTART;TZID=Asia/Jerusalem:${datePrefix}T${startClean}`,
                 `DTEND;TZID=Asia/Jerusalem:${datePrefix}T${endClean}`,
-                `RRULE:FREQ=WEEKLY;BYDAY=${icsDay};UNTIL=${semEndStr}`,
+                `RRULE:FREQ=WEEKLY;BYDAY=${icsDay};UNTIL=${semEndStr}`
+            );
+            if (holidayExDates.length > 0) {
+                icsLines.push(`EXDATE;TZID=Asia/Jerusalem:${holidayExDates.map(h => h.replace(/-/g, '') + 'T' + startClean).join(',')}`);
+            }
+            icsLines.push(
                 `SUMMARY:${summary}`,
                 `DESCRIPTION:${desc.replace(/\n/g, '\\n')}`,
                 `LOCATION:${location}`,
@@ -24699,8 +24714,15 @@ function exportTimetableCancellationICS() {
         0: 'SU', 1: 'MO', 2: 'TU', 3: 'WE', 4: 'TH', 5: 'FR', 6: 'SA'
     };
 
-    const semStart = new Date(2026, 9, 25);
-    const semEndStr = '20270215T235959Z';
+    const acal = (typeof window !== 'undefined') ? window.TechnionAcademicCalendar : null;
+    const activeTerm = (acal && typeof acal.getActiveOrUpcomingTeachingTerm === 'function')
+        ? acal.getActiveOrUpcomingTeachingTerm(new Date())
+        : null;
+    const semStartYmd = (activeTerm && activeTerm.start) ? activeTerm.start : '2026-10-28';
+    const semEndYmd = (activeTerm && activeTerm.end) ? activeTerm.end : '2027-01-28';
+    const [cY, cM, cD] = semStartYmd.split('-').map(Number);
+    const semStart = (!isNaN(cY) && !isNaN(cM) && !isNaN(cD)) ? new Date(cY, cM - 1, cD) : new Date(2026, 9, 28);
+    const semEndStr = semEndYmd.replace(/-/g, '') + 'T235959Z';
 
     let icsLines = [
         'BEGIN:VCALENDAR',
@@ -24720,7 +24742,7 @@ function exportTimetableCancellationICS() {
         const firstDate = new Date(semStart);
         const dayDiff = (day.dayIndex - semStart.getDay() + 7) % 7;
         firstDate.setDate(semStart.getDate() + dayDiff);
-        const datePrefix = firstDate.toISOString().split('T')[0].replace(/-/g, '');
+        const datePrefix = `${firstDate.getFullYear()}${String(firstDate.getMonth() + 1).padStart(2, '0')}${String(firstDate.getDate()).padStart(2, '0')}`;
 
         day.classes.forEach(c => {
             if (!c.startTime || !c.endTime) return;
@@ -26466,8 +26488,13 @@ function renderFinalsCalendar() {
 
     const collectTimedItemsForDate = (dateObj, dateStr) => {
         const timed = [];
-        // 1. Weekday timetable classes
-        if (schedule && Array.isArray(schedule.days)) {
+        const isFinalsActive = Boolean(gameState && gameState.isFinalsMode);
+        const isTeachingDate = !isFinalsActive && (
+            !(window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.isTeachingDay === 'function')
+            || window.TechnionAcademicCalendar.isTeachingDay(dateStr)
+        );
+        // 1. Weekday timetable classes (lectures & tutorials stop during exam periods, holidays, and breaks)
+        if (isTeachingDate && schedule && Array.isArray(schedule.days)) {
             const ttDay = schedule.days.find(d => d.dayIndex === dateObj.getDay());
             if (ttDay && Array.isArray(ttDay.classes)) {
                 ttDay.classes.forEach(cls => {
@@ -26497,8 +26524,8 @@ function renderFinalsCalendar() {
                 });
             }
         }
-        // 2. Office hours when overlay toggle is on
-        if (ohOverlayEnabled && typeof getCoursesForTimetableOfficeHours === 'function') {
+        // 2. Office hours when overlay toggle is on (active teaching days only)
+        if (isTeachingDate && ohOverlayEnabled && typeof getCoursesForTimetableOfficeHours === 'function') {
             getCoursesForTimetableOfficeHours(schedule).forEach(course => {
                 (getCourseOfficeHours(course) || []).forEach(oh => {
                     if (Number(oh.dayIndex) === dateObj.getDay()) {
@@ -27657,11 +27684,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.03-v3.2.25",
-    version: "3.2.25",
+    code: "REV-2026.12.14-v3.2.26",
+    version: "3.2.26",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.25: Supabase Egress Reduction via Metadata Pre-Check and Periodic Polling Cut"
+    description: "v3.2.26: v3.2.26: עצירת הרצאות ותרגולים אוטומטית בתקופת המבחנים, בחגים ובחופשות סמסטר בלוח השנה, בייצוא ICS, בהתראות, בווידג׳טים ובשעון."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -30689,12 +30716,22 @@ function renderTimetableGrid() {
 
     // Build proportional hourly time-grid for Timetable (no synthetic ☕ הפסקה banners + current-week personal events overlay)
     const now = new Date();
-    const curAcadWeek = (window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo === 'function')
-        ? (window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo(now).week || selectedWeek)
-        : selectedWeek;
-    const baseSun = getSundayOfWeek(now);
-    const activeWeekSun = new Date(baseSun);
-    activeWeekSun.setDate(activeWeekSun.getDate() + ((selectedWeek - curAcadWeek) * 7));
+    const weekInfo = (window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo === 'function')
+        ? window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo(now)
+        : null;
+    const curAcadWeek = (weekInfo && weekInfo.week) ? weekInfo.week : selectedWeek;
+    let activeWeekSun = getSundayOfWeek(now);
+    if (weekInfo && weekInfo.week1Sunday) {
+        const [wy, wm, wd] = String(weekInfo.week1Sunday).split('-').map(Number);
+        if (!isNaN(wy) && !isNaN(wm) && !isNaN(wd)) {
+            activeWeekSun = new Date(wy, wm - 1, wd);
+            activeWeekSun.setDate(activeWeekSun.getDate() + ((selectedWeek - 1) * 7));
+        } else {
+            activeWeekSun.setDate(activeWeekSun.getDate() + ((selectedWeek - curAcadWeek) * 7));
+        }
+    } else {
+        activeWeekSun.setDate(activeWeekSun.getDate() + ((selectedWeek - curAcadWeek) * 7));
+    }
     const weekStartStr = formatDateLocalYMD(activeWeekSun);
     const activeWeekEnd = new Date(activeWeekSun);
     activeWeekEnd.setDate(activeWeekEnd.getDate() + 6);
@@ -31492,7 +31529,12 @@ function getRemainingClassesToday() {
         : null;
         
     const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
-    const isFree = isWeekend || (dayConfig && dayConfig.isFree) || (!dayConfig);
+    const phaseInfo = (window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getTermPhaseForDate === 'function')
+        ? window.TechnionAcademicCalendar.getTermPhaseForDate(now)
+        : null;
+    const isExamPeriod = Boolean((typeof gameState !== 'undefined' && gameState && gameState.isFinalsMode) || (phaseInfo && phaseInfo.isExamOrPrep));
+    const isNonTeachingDay = Boolean(isExamPeriod || (phaseInfo && !phaseInfo.isTeachingDay));
+    const isFree = isWeekend || isNonTeachingDay || (dayConfig && dayConfig.isFree) || (!dayConfig);
     const allClasses = (dayConfig && dayConfig.classes) ? dayConfig.classes : [];
 
     if (!hasSchedule) {
@@ -31502,7 +31544,10 @@ function getRemainingClassesToday() {
             nextClass: null,
             isFree: false,
             hasSchedule: false,
-            totalToday: 0
+            totalToday: 0,
+            isExamPeriod,
+            isHoliday: Boolean(phaseInfo && phaseInfo.isHoliday),
+            phase: phaseInfo ? phaseInfo.phase : 'teaching'
         };
     }
 
@@ -31513,7 +31558,10 @@ function getRemainingClassesToday() {
             nextClass: null,
             isFree: true,
             hasSchedule: true,
-            totalToday: 0
+            totalToday: 0,
+            isExamPeriod,
+            isHoliday: Boolean(phaseInfo && phaseInfo.isHoliday),
+            phase: phaseInfo ? phaseInfo.phase : 'teaching'
         };
     }
 
@@ -31750,6 +31798,12 @@ function syncNativeAndroidWidgets(classData, tasksData) {
             } else {
                 classStatus = `⏳ שיעור קרוב`;
             }
+        } else if (cData && cData.isExamPeriod) {
+            classTitle = "תקופת מבחנים 📝";
+            classTime = "אין הרצאות ותרגולים";
+            classDetails = "בהצלחה בבחינות! מועדי המבחנים בלוח השנה";
+            classLecturer = "סמסטרו ME • הנדסת מכונות";
+            classStatus = "תקופת בחינות";
         } else if (cData && cData.isFree) {
             classTitle = "יום חופשי! 🏖️";
             classTime = "סופ״ש / יום ללא שיעורים";
@@ -31766,17 +31820,28 @@ function syncNativeAndroidWidgets(classData, tasksData) {
             status: "שיעור אקדמי"
         })) : [];
 
-        // User Rule: In the evening (17:00 onwards), or after today's classes ended (+15 min), look ahead to tomorrow's schedule
+        // User Rule: In the evening (17:00 onwards), or after today's classes ended (+15 min), look ahead to tomorrow's schedule (skipping exam periods & holidays)
         const currentHour = now.getHours();
-        if (!cData || !cData.nextClass || currentHour >= 17) {
+        if ((!cData || !cData.nextClass || currentHour >= 17) && !(cData && cData.isExamPeriod)) {
             const sched = (typeof getActiveTimetableSchedule === 'function') ? getActiveTimetableSchedule() : null;
             if (sched && sched.days && sched.days.length > 0) {
                 const curDay = now.getDay();
                 const dayHebNames = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+                let sawExamAhead = false;
+                let foundTeachingClass = false;
                 for (let offset = 1; offset <= 6; offset++) {
+                    const checkDate = new Date(now);
+                    checkDate.setDate(now.getDate() + offset);
+                    if (window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.isTeachingDay === 'function' && !window.TechnionAcademicCalendar.isTeachingDay(checkDate)) {
+                        if (typeof window.TechnionAcademicCalendar.isExamPeriod === 'function' && window.TechnionAcademicCalendar.isExamPeriod(checkDate)) {
+                            sawExamAhead = true;
+                        }
+                        continue;
+                    }
                     const checkDayIdx = (curDay + offset) % 7;
                     const dayObj = sched.days.find(d => d.dayIndex === checkDayIdx);
                     if (dayObj && !dayObj.isFree && dayObj.classes && dayObj.classes.length > 0) {
+                        foundTeachingClass = true;
                         const firstClass = dayObj.classes[0];
                         const dayLabel = (offset === 1) ? "מחר (יום " + dayHebNames[checkDayIdx] + ")" : `ביום ${dayHebNames[checkDayIdx]}`;
                         classTitle = firstClass.name || firstClass.courseName || firstClass.title || "הרצאה";
@@ -31793,6 +31858,13 @@ function syncNativeAndroidWidgets(classData, tasksData) {
                         }));
                         break;
                     }
+                }
+                if (!foundTeachingClass && sawExamAhead && (!cData || !cData.nextClass)) {
+                    classTitle = "תקופת מבחנים 📝";
+                    classTime = "אין הרצאות ותרגולים";
+                    classDetails = "בהצלחה בבחינות! מועדי המבחנים בלוח השנה";
+                    classLecturer = "סמסטרו ME • הנדסת מכונות";
+                    classStatus = "תקופת בחינות";
                 }
             }
         }
@@ -32786,33 +32858,34 @@ function checkAndTrigger10MinReminders() {
     const curHours = now.getHours();
     const curMinutes = now.getMinutes();
     const curMin = curHours * 60 + curMinutes;
-    const todayDateStr = now.toISOString().split('T')[0];
+    const todayDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-    const schedule = getActiveTimetableSchedule();
+    const isTeachingToday = !(typeof gameState !== 'undefined' && gameState && gameState.isFinalsMode) &&
+        !(window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.isTeachingDay === 'function' && !window.TechnionAcademicCalendar.isTeachingDay(now));
+
+    const schedule = isTeachingToday ? getActiveTimetableSchedule() : null;
     const dayConfig = (schedule && schedule.days)
         ? schedule.days.find(d => d.dayIndex === dayOfWeek)
         : null;
 
-    if (!dayConfig || dayConfig.isFree || !dayConfig.classes || dayConfig.classes.length === 0) {
-        return;
-    }
+    if (dayConfig && !dayConfig.isFree && dayConfig.classes && dayConfig.classes.length > 0) {
+        dayConfig.classes.forEach(c => {
+            if (!c.startTime) return;
+            const parts = c.startTime.split(':');
+            const startMin = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+            const diffMinutes = startMin - curMin;
 
-    dayConfig.classes.forEach(c => {
-        if (!c.startTime) return;
-        const parts = c.startTime.split(':');
-        const startMin = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
-        const diffMinutes = startMin - curMin;
-
-        // Proactive alert window: trigger strictly within 10 minutes prior to class (0m to 10m), or up to 2m after start
-        if (diffMinutes >= -2 && diffMinutes <= 10) {
-            const reminderKey = `ast_reminded_10m_${todayDateStr}_${c.courseId}_${c.startTime}`;
-            if (!localStorage.getItem(reminderKey)) {
-                console.log(`[Notifications] Triggering reminder for ${c.courseName} at ${c.startTime} (diff: ${diffMinutes}m)`);
-                localStorage.setItem(reminderKey, new Date().toISOString());
-                trigger10MinClassAlert(c, false);
+            // Proactive alert window: trigger strictly within 10 minutes prior to class (0m to 10m), or up to 2m after start
+            if (diffMinutes >= -2 && diffMinutes <= 10) {
+                const reminderKey = `ast_reminded_10m_${todayDateStr}_${c.courseId}_${c.startTime}`;
+                if (!localStorage.getItem(reminderKey)) {
+                    console.log(`[Notifications] Triggering reminder for ${c.courseName} at ${c.startTime} (diff: ${diffMinutes}m)`);
+                    localStorage.setItem(reminderKey, new Date().toISOString());
+                    trigger10MinClassAlert(c, false);
+                }
             }
-        }
-    });
+        });
+    }
 
     // Proactive reminder check for custom calendar events with reminders
     if (typeof expandCustomCalendarEvents === 'function' && gameState && Array.isArray(gameState.customCalendarEvents)) {
@@ -32859,9 +32932,13 @@ function scheduleTodayClassTimeouts() {
     }
 
     const now = new Date();
+    if ((typeof gameState !== 'undefined' && gameState && gameState.isFinalsMode) ||
+        (window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.isTeachingDay === 'function' && !window.TechnionAcademicCalendar.isTeachingDay(now))) {
+        return;
+    }
     const dayOfWeek = now.getDay();
     const nowMs = now.getTime();
-    const todayDateStr = now.toISOString().split('T')[0];
+    const todayDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
     const schedule = getActiveTimetableSchedule();
     const dayConfig = (schedule && schedule.days)
@@ -32968,7 +33045,13 @@ function generateMorning730BriefingData(targetDate = null) {
     const dayOfWeek = dateToUse.getDay();
     const dayNames = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
     const dayName = dayNames[dayOfWeek] || '';
-    const dateStr = dateToUse.toISOString().split('T')[0];
+    const dateStr = `${dateToUse.getFullYear()}-${String(dateToUse.getMonth() + 1).padStart(2, '0')}-${String(dateToUse.getDate()).padStart(2, '0')}`;
+
+    const phaseInfo = (window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getTermPhaseForDate === 'function')
+        ? window.TechnionAcademicCalendar.getTermPhaseForDate(dateStr)
+        : null;
+    const scheduleForCheck = (typeof getActiveTimetableSchedule === 'function') ? getActiveTimetableSchedule() : null;
+    const hasAnyClassesInSchedule = !!(scheduleForCheck && scheduleForCheck.days && scheduleForCheck.days.some(d => d.classes && d.classes.length > 0));
 
     // Check if in Finals Period or active finals mode
     let isFinals = !!(gameState && gameState.isFinalsMode);
@@ -32994,7 +33077,9 @@ function generateMorning730BriefingData(targetDate = null) {
     allExams.sort((a, b) => a.date.localeCompare(b.date));
     const upcomingExams = allExams.filter(e => !e.completed && e.date >= dateStr);
 
-    if (upcomingExams.length > 0) {
+    if (phaseInfo && phaseInfo.isExamOrPrep && (hasAnyClassesInSchedule || upcomingExams.length > 0)) {
+        isFinals = true;
+    } else if (upcomingExams.length > 0 && (!phaseInfo || !phaseInfo.isTeachingDay)) {
         const nextExamDate = new Date(upcomingExams[0].date);
         const daysToFirstExam = Math.ceil((nextExamDate.getTime() - dateToUse.getTime()) / (1000 * 60 * 60 * 24));
         if (daysToFirstExam <= 7) {
@@ -33013,10 +33098,12 @@ function generateMorning730BriefingData(targetDate = null) {
             bodyLines.push(`🗓️ הבחינה הקרובה: [${nextExam.courseName}] ${nextExam.title}`);
             bodyLines.push(`⏳ מועד: ${nextExam.date} (בעוד ${daysLeft} ימים)`);
             bodyLines.push('────────────────────');
+            bodyLines.push(`📚 תקופת מבחנים — ההרצאות והתרגולים בהפסקה`);
             bodyLines.push(`🔥 יעד למידה להיום: 5 שעות מרתון ממוקדות`);
             bodyLines.push(`📖 מיקוד מומלץ: פתרון 2 מבחני עבר מאס״ט + מעבר על תרגולים וסיכומים`);
             bodyLines.push(`⚡ שומרים על רצף למידה גבוה לקראת ציון יעד!`);
         } else {
+            bodyLines.push(`📚 תקופת מבחנים — אין היום הרצאות או תרגולים.`);
             bodyLines.push(`✨ אין בחינות פתוחות בימים הקרובים.`);
             bodyLines.push(`📖 יום מצוין להשלמת פרויקטים, חזרות וסגירת חובות אקדמיים!`);
         }
@@ -33026,10 +33113,11 @@ function generateMorning730BriefingData(targetDate = null) {
             body: bodyLines.join('\n')
         };
     } else {
-        const schedule = getActiveTimetableSchedule();
-        const hasAnyClasses = schedule && schedule.days && schedule.days.some(d => d.classes && d.classes.length > 0);
+        const schedule = scheduleForCheck || getActiveTimetableSchedule();
+        const hasAnyClasses = !!(schedule && schedule.days && schedule.days.some(d => d.classes && d.classes.length > 0));
         const dayConfig = (schedule && schedule.days) ? schedule.days.find(d => d.dayIndex === dayOfWeek) : null;
-        const classes = (dayConfig && !dayConfig.isFree && dayConfig.classes) ? dayConfig.classes : [];
+        const isAcademicHolidayOrBreak = !!(phaseInfo && !phaseInfo.isTeachingDay);
+        const classes = (!isAcademicHolidayOrBreak && dayConfig && !dayConfig.isFree && dayConfig.classes) ? dayConfig.classes : [];
 
         let title = '';
         const bodyLines = [];
@@ -33038,6 +33126,10 @@ function generateMorning730BriefingData(targetDate = null) {
             title = `🌅 תוכנית הבוקר (07:30) • יום ${dayName}`;
             bodyLines.push(`📅 טרם הוגדרה או סונכרנה מערכת שעות פעילה.`);
             bodyLines.push(`כדי לקבל תוכנית בוקר עם הרצאות ותרגולים, סנכרן את מערכת השעות מ-CheeseFork בלשונית מערכת שעות.`);
+        } else if (isAcademicHolidayOrBreak) {
+            title = `🏖️ תוכנית הבוקר (07:30) • חופשה אקדמית`;
+            bodyLines.push(`🏖️ חופשה אקדמית — אין היום הרצאות או תרגולים!`);
+            bodyLines.push(`זמן מצוין למנוחה, חזרות על חומר הקורסים או קידום מטלות.`);
         } else if (classes.length === 0) {
             title = `🌅 תוכנית הבוקר (07:30) • יום ${dayName}`;
             bodyLines.push(`🏖️ יום חופשי מלימודים!`);

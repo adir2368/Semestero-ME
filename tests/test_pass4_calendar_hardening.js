@@ -59,7 +59,15 @@ console.log('=== Running Pass 4 (tab-calendar + Unified Calendar Sync) Hardening
             }
         },
         gameState: {},
-        getCourseAccentColor: () => '#38bdf8'
+        getCourseAccentColor: () => '#38bdf8',
+        resolvePersonalEventDaySlice: (it) => ({
+            isAllDay: !!it.isAllDay,
+            timeBadgeText: (it.startTime && it.endTime) ? `${it.startTime} - ${it.endTime}` : (it.startTime || ''),
+            fullRangeTooltip: '',
+            isMultiDay: false,
+            daySpanIndex: 0,
+            daySpanTotal: 1
+        })
     };
     vm.createContext(sandbox);
     vm.runInContext(`${escapeHtmlFn}\n${renderDayListFn}`, sandbox);
@@ -221,6 +229,56 @@ console.log('=== Running Pass 4 (tab-calendar + Unified Calendar Sync) Hardening
     assert(stylesCss.includes('.cal-day-cell > .cal-day-num > .btn-add-day-item'), 'Month + button must sit inside .cal-day-num header');
     assert(stylesCss.includes('.cal-timegrid-axis') && stylesCss.includes('position: sticky !important;\n    right: 0 !important;') || stylesCss.includes('right: 0 !important;'), 'Time-grid hour axis must be sticky on right in RTL');
     console.log('✓ P4-7 & P4-8 Passed: Inline + button, resize refresh, RTL paging, sticky axis & Hebrew Day title verified');
+})();
+
+// P4-10: Stop recurring lectures & tutorials during exam periods, holidays & breaks
+(() => {
+    const academicCalJs = fs.readFileSync(path.join(ROOT, 'technion_academic_calendar.js'), 'utf8');
+    const wearHelperJs = fs.readFileSync(path.join(ROOT, 'android/wear/src/main/java/com/technion/semestero/wear/WearScheduleHelper.java'), 'utf8');
+    const watchCompJs = fs.readFileSync(path.join(ROOT, 'watch_companion.js'), 'utf8');
+
+    const calSandbox = { window: {}, gameState: { customCalendarEvents: [] } };
+    vm.createContext(calSandbox);
+    vm.runInContext(`${academicCalJs}\n${syncEngineJs}`, calSandbox);
+
+    const tCal = calSandbox.window.TechnionAcademicCalendar;
+    assert(tCal && typeof tCal.isTeachingDay === 'function' && typeof tCal.isExamPeriod === 'function', 'TechnionAcademicCalendar must expose isTeachingDay and isExamPeriod');
+    assert.strictEqual(tCal.isTeachingDay('2026-12-14'), true, 'Dec 14, 2026 is an active Winter teaching Monday');
+    assert.strictEqual(tCal.isTeachingDay('2026-12-10'), false, 'Dec 10, 2026 (Hanukkah holiday) must NOT be a teaching day');
+    assert.strictEqual(tCal.isTeachingDay('2027-01-28'), true, 'Jan 28, 2027 is the last Winter 2026/27 teaching day');
+    assert.strictEqual(tCal.isTeachingDay('2027-01-29'), false, 'Jan 29, 2027 (exam prep) must NOT be a teaching day');
+    assert.strictEqual(tCal.isExamPeriod('2027-02-10'), true, 'Feb 10, 2027 (Moed A) must be marked as exam period');
+    assert.strictEqual(tCal.isTeachingDay('2027-02-10'), false, 'Feb 10, 2027 (Moed A) must stop lectures/tutorials');
+    assert.strictEqual(tCal.isTeachingDay('2027-03-10'), false, 'Mar 10, 2027 (Moed B) must stop lectures/tutorials');
+    assert.strictEqual(tCal.isTeachingDay('2027-03-24'), true, 'Mar 24, 2027 (Spring start) must resume teaching');
+    assert.strictEqual(tCal.isTeachingDay('2027-07-15'), false, 'Jul 15, 2027 (Spring exams) must stop lectures/tutorials');
+
+    // Verify CalendarSyncEngine bounds RRULE UNTIL to Jan 28 (last teaching day, not Feb 15) and excludes Hanukkah holidays
+    calSandbox.getActiveTimetableSchedule = () => ({
+        days: [{
+            dayIndex: 4, // Thursday (includes 2026-12-10 Hanukkah)
+            classes: [{ courseId: '034053', courseName: 'מכניקת מוצקים 2מ', type: 'תרגול 21', startTime: '12:30', endTime: '14:30', room: 'אולמן 205' }]
+        }]
+    });
+    const icsOut = calSandbox.window.CalendarSyncEngine.generateUnifiedICS({ includeTimetable: true, includeTasks: false, includeExams: false });
+    assert(icsOut.icsString.includes('UNTIL=20270128T235959Z'), 'Unified ICS RRULE must end on 20270128T235959Z');
+    assert(!icsOut.icsString.includes('20270215'), 'Unified ICS must NOT extend classes to Feb 15');
+    assert(icsOut.icsString.includes('EXDATE;TZID=Asia/Jerusalem:20261210T123000'), 'Unified ICS must exclude Hanukkah Thursday holiday via EXDATE');
+
+    const collectFn = extractFn(appJs, 'renderFinalsCalendar');
+    const exportTtFn = extractFn(appJs, 'exportTimetableToICS');
+    const getRemFn = extractFn(appJs, 'getRemainingClassesToday');
+    const checkRemFn = extractFn(appJs, 'checkAndTrigger10MinReminders');
+    const schedTimeoutFn = extractFn(appJs, 'scheduleTodayClassTimeouts');
+    const briefingFn = extractFn(appJs, 'generateMorning730BriefingData');
+
+    assert(collectFn.includes('isTeachingDay(dateStr)') && collectFn.includes('if (isTeachingDate && schedule'), 'Calendar Time-Grid must gate weekday classes on isTeachingDay(dateStr)');
+    assert(!exportTtFn.includes('20270215'), 'exportTimetableToICS must not hardcode Feb 15 2027');
+    assert(getRemFn.includes('getTermPhaseForDate') && getRemFn.includes('isExamPeriod'), 'getRemainingClassesToday must stop classes during exam periods');
+    assert(checkRemFn.includes('isTeachingDay') && schedTimeoutFn.includes('isTeachingDay'), 'Pre-class reminders must skip non-teaching days');
+    assert(briefingFn.includes('isExamOrPrep'), 'Morning 07:30 briefing must recognize full exam & prep periods');
+    assert(watchCompJs.includes('isWatchExamOrBreakDate') && wearHelperJs.includes('isExamPeriod(Calendar cal)'), 'Watch companion & WearScheduleHelper must pause classes during exam periods');
+    console.log('✓ P4-10 Passed: Recurring classes, ICS RRULEs, alerts, widgets & watch all pause during exam periods & holidays');
 })();
 
 console.log('\nALL PASS 4 HARDENING ASSERTIONS PASSED!');

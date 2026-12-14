@@ -17,9 +17,9 @@ ZIP_PATH = os.path.join(ROOT, "Semestero-ME-Windows-x64.zip")
 
 with open(os.path.join(ROOT, "package.json"), "r", encoding="utf-8") as f:
     pkg = json.load(f)
-VERSION = pkg.get("version", "3.2.11")
+VERSION = pkg.get("version", "3.2.26")
 TAG = f"v{VERSION}"
-NAME = f"Semestero ME v{VERSION}"
+NAME = f"Semestero ME v{VERSION} - Stop Lectures & Tutorials During Exam Periods & Holidays"
 
 def get_github_token():
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
@@ -109,16 +109,13 @@ def main():
 ### 📱 2. Native Android, Galaxy Watch 8, Electron & iOS Wave (Pass 7 + v3.2.1 Hotfix)
 - **Android Bridge & Widgets**: Hardened JS bridge quoting (`JSONObject.quote`), restricted `fetchMoodleIcs` & external/download intents to Technion Moodle / `http(s)` / `mailto`, fixed widget deep-link routing (`calendar`/`curriculum`/`tasks`) with intent consumption, added widget task two-way sync, clamped class carousel index, fixed `isCoursePerpetualDitch` call, and added 7-arg → 6-arg `updateScheduleWidget` fallback for older phone APKs.
 - **Galaxy Watch 8 (`Wear OS`)**: Prevented Complication short-hour `substring(0, 5)` crash, preserved empty synced weekdays, dynamically resolved weekend next-class previews, restored all 3 Monday/Wednesday Physics 2 (`114052`) sessions in `WearScheduleHelper`, auto-healed mojibake `gpa_badge` & empty weekly schedule hours when synced, aligned Tasks Complication deduplication, and neutralized guest GPA defaults.
-- **Electron & iOS Parity**: Added `will-navigate` navigation guard in `main.js`, included `watch_companion.js` & `widgets.html` offline assets, and synced iOS Capacitor URL/version metadata (`{VERSION}` / build `155`).
+- **Electron & iOS Parity**: Added `will-navigate` navigation guard in `main.js`, included `watch_companion.js` & `widgets.html` offline assets, and synced iOS Capacitor URL/version metadata (`{VERSION}` / build `171`).
 
-### ✨ 3. `v3.2.4`–`v3.2.10` Anonymous Telemetry Restoration, Update Check Fix & Exact Alarms
-- **Anonymous Guest & Offline Cloud Telemetry (`v3.2.10`)**: Restored anonymous `+1` cloud counter increments for unauthenticated guests (`guest_visits`) and offline PWA launches queued in `localStorage` (`offline_visits`) against `user_id=__ast_site_telemetry__` in `site_analytics.js`, filtered out `HeadlessChrome`/WebDriver QA browsers, and kept student rows & telemetry dashboards strictly restricted to `AuthSync.isAdirActive()`.
-- **Remote Version Check & Cross-Platform VM Parity (`v3.2.8`–`v3.2.9`)**: Fixed `fetchLatestRemoteVersion()` `isManualCheck` `ReferenceError`, added cross-platform Chrome CDP detection across all test scripts, and added automated `bump_version.js` workflow.
-- **Android Alarms & Reminders Toggle (`v3.2.7`)**: Restored `android.permission.SCHEDULE_EXACT_ALARM` in Phone APK (`AndroidManifest.xml`), isolated exact-alarm removal to the clean Tablet edition (`src/tablet/AndroidManifest.xml`), and added automatic inexact-schedule fallback in `app.js` when exact alarm permission is not yet granted.
-- Unified Solid Mechanics 2 (`034053`) electronic quiz + written solution deliverables into a single task per sheet across Moodle 26 sync (`moodle_sync.js`), Best-N Homework Policy Tracker (`isDualComponent: false`), Notion Tasks Table, and live Supabase sync while tracking all underlying Moodle IDs/UIDs so future syncs never recreate split duplicates.
-- Fixed `PanoptoTracker.openModal(opts)` `ReferenceError`, normalized `3940805`/`03940805` (`חינוך גופני - יוגה` / `מרכז הספורט`) across Flowchart, Planner, Timetable, Grade Sheet & Attendance, added Light Mode contrast rules for Grade Sheet CSV & What-If buttons (`accessibility.css`), pinned `#task-side-peek` actions footer, and enforced `dir="ltr"` across `widgets.html` S/M/L cards.
+### ✨ 3. `v3.2.11`–`v3.2.26` Exam Period Class Pause, Egress Optimization & Calendar Upgrades
+- **Exam Period & Holiday Class Suspension (`v3.2.26`)**: Automatically stops recurring weekly lectures & tutorials (and semester office hours overlays) across the Calendar Time-Grid (Week/Workweek/Day), `.ics` calendar exports (`UNTIL=20270128T235959Z` + holiday `EXDATE`s), 10-minute pre-class reminders, `07:30` Morning Briefings, Android home-screen widgets, Web Watch Companion, and Galaxy Watch 8 (`WearScheduleHelper.isExamPeriod`).
+- **Egress, Planner & Calendar Upgrades (`v3.2.21`–`v3.2.25`)**: Cut Supabase egress via `updated_at` gate & adaptive polling, highlighted active semester in emerald green, added confirmed deletion & New Event action in Day modal, full multi-day timed events, and European `DD/MM/YYYY` formatting.
 
-### 📦 4. קובצי הפצה (`v{VERSION}`, `versionCode 155`):
+### 📦 4. קובצי הפצה (`v{VERSION}`, `versionCode 171`):
 - פורסמו כל 4 קובצי ההתקנה החתומים (Android Phone, Tablet Clean, Galaxy Watch 8, Windows x64).
 """
 

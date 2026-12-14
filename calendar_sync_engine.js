@@ -12,7 +12,24 @@
     const CalendarSyncEngine = {
         // Fallback semester boundary dates for Technion Winter 2026/27 (תשפ״ז)
         DEFAULT_SEM_START: new Date(2026, 9, 28), // Oct 28, 2026 (aligned with Technion Winter 2026/27 start)
-        DEFAULT_SEM_END_STR: '20270215T235959Z',  // Feb 15, 2027
+        DEFAULT_SEM_END_STR: '20270128T235959Z',  // Jan 28, 2027 (end of teaching; exams start Feb 1)
+
+        resolveActiveTeachingBounds: function() {
+            const cal = (typeof window !== 'undefined') ? window.TechnionAcademicCalendar : null;
+            const term = (cal && typeof cal.getActiveOrUpcomingTeachingTerm === 'function')
+                ? cal.getActiveOrUpcomingTeachingTerm(new Date())
+                : null;
+            const startYmd = (term && term.start) ? term.start : '2026-10-28';
+            const endYmd = (term && term.end) ? term.end : '2027-01-28';
+            const [sy, sm, sd] = startYmd.split('-').map(Number);
+            const startDate = (!isNaN(sy) && !isNaN(sm) && !isNaN(sd)) ? new Date(sy, sm - 1, sd) : new Date(this.DEFAULT_SEM_START);
+            return {
+                startDate,
+                startYmd,
+                endYmd,
+                untilStr: endYmd.replace(/-/g, '') + 'T235959Z'
+            };
+        },
 
         /**
          * Converts day index (0=Sunday ... 6=Saturday) to standard ICS day abbreviations
@@ -30,7 +47,7 @@
             const d = new Date(start);
             const diff = (dayIndex - start.getDay() + 7) % 7;
             d.setDate(start.getDate() + diff);
-            return d.toISOString().split('T')[0].replace(/-/g, '');
+            return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
         },
 
         /**
@@ -100,10 +117,15 @@
                 }
 
                 if (schedule && schedule.days && Array.isArray(schedule.days)) {
+                    const bounds = CalendarSyncEngine.resolveActiveTeachingBounds();
+                    const cal = (typeof window !== 'undefined') ? window.TechnionAcademicCalendar : null;
                     schedule.days.forEach(day => {
                         if (!day.classes || day.classes.length === 0) return;
                         const icsDay = CalendarSyncEngine.dayIndexToIcsDay(day.dayIndex);
-                        const firstDateStr = CalendarSyncEngine.getFirstWeekdayDate(day.dayIndex, CalendarSyncEngine.DEFAULT_SEM_START);
+                        const firstDateStr = CalendarSyncEngine.getFirstWeekdayDate(day.dayIndex, bounds.startDate);
+                        const holidayDates = (cal && typeof cal.getHolidayDatesInRange === 'function')
+                            ? cal.getHolidayDatesInRange(bounds.startYmd, bounds.endYmd, day.dayIndex).filter(d => d.replace(/-/g, '') >= firstDateStr)
+                            : [];
 
                         day.classes.forEach(c => {
                             if (!c.startTime || !c.endTime) return;
@@ -124,7 +146,12 @@
                                 `DTSTAMP:${nowUtc}`,
                                 `DTSTART;TZID=Asia/Jerusalem:${firstDateStr}T${startClean}`,
                                 `DTEND;TZID=Asia/Jerusalem:${firstDateStr}T${endClean}`,
-                                `RRULE:FREQ=WEEKLY;BYDAY=${icsDay};UNTIL=${CalendarSyncEngine.DEFAULT_SEM_END_STR}`,
+                                `RRULE:FREQ=WEEKLY;BYDAY=${icsDay};UNTIL=${bounds.untilStr}`
+                            );
+                            if (holidayDates.length > 0) {
+                                icsLines.push(`EXDATE;TZID=Asia/Jerusalem:${holidayDates.map(h => h.replace(/-/g, '') + 'T' + startClean).join(',')}`);
+                            }
+                            icsLines.push(
                                 `SUMMARY:🎓 ${CalendarSyncEngine.escapeIcsText(courseName)} (${classType})`,
                                 `LOCATION:${CalendarSyncEngine.escapeIcsText(roomName)}`,
                                 `DESCRIPTION:${CalendarSyncEngine.escapeIcsText(`קורס: ${courseName} (${cleanCode})\nסוג: ${classType}\nמרצה/מתרגל: ${lecturer}\nמיקום: ${roomName}\nסנכרון חכם דרך Semestero ME 🚀`)}`,

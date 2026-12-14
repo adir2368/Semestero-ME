@@ -287,9 +287,31 @@
             }
         } catch(e) {}
 
-        const todaysClasses = activeSchedule[dayIdx] || [];
+        function isWatchExamOrBreakDate(d) {
+            const target = d || new Date();
+            if (window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getTermPhaseForDate === 'function') {
+                return !window.TechnionAcademicCalendar.getTermPhaseForDate(target).isTeachingDay;
+            }
+            const ymd = target.getFullYear() * 10000 + (target.getMonth() + 1) * 100 + target.getDate();
+            return (ymd >= 20260130 && ymd <= 20260324) ||
+                   (ymd >= 20260710 && ymd <= 20260910) ||
+                   (ymd >= 20270129 && ymd <= 20270323) ||
+                   (ymd >= 20270709 && ymd <= 20270909);
+        }
+
+        const isExamOrBreakToday = isWatchExamOrBreakDate(now);
+        const todaysClasses = isExamOrBreakToday ? [] : (activeSchedule[dayIdx] || []);
         if (!nextClass) {
-            if (todaysClasses.length === 0) {
+            if (isExamOrBreakToday) {
+                nextClass = {
+                    name: "תקופת מבחנים 📝",
+                    time: "אין הרצאות ותרגולים",
+                    room: "בהצלחה בבחינות!",
+                    lecturer: "סמסטרו ME",
+                    type: "בחינות",
+                    status: "📝 תקופת מבחנים"
+                };
+            } else if (todaysClasses.length === 0) {
                 if (dayIdx === 5) {
                     nextClass = {
                         name: "יום שישי - יום חופשי",
@@ -353,11 +375,14 @@
                         status: statusText
                     };
                 } else {
-                    // Evening or all classes finished: look ahead to tomorrow / next school day
+                    // Evening or all classes finished: look ahead to tomorrow / next school day (skipping exam periods & holidays)
                     const dayHebNames = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
                     let nextDayClass = null;
                     let nextDayLabel = "";
                     for (let offset = 1; offset <= 6; offset++) {
+                        const candDate = new Date(now);
+                        candDate.setDate(now.getDate() + offset);
+                        if (isWatchExamOrBreakDate(candDate)) continue;
                         const nextDayIdx = (dayIdx + offset) % 7;
                         const nextDayClasses = activeSchedule[nextDayIdx] || [];
                         if (nextDayClasses.length > 0) {
@@ -401,13 +426,19 @@
         if (timelineList) {
             let timelineHtml = '';
             if (todaysClasses.length === 0) {
+                const emptyTitle = isExamOrBreakToday
+                    ? 'תקופת מבחנים 📝'
+                    : (dayIdx === 5 ? 'יום שישי - יום חופשי 🏖️' : 'שבת שלום ומנוחה 🕯️');
+                const emptySub = isExamOrBreakToday
+                    ? 'ההרצאות והתרגולים בהפסקה'
+                    : 'אין שיעורים מתוזמנים';
                 timelineHtml = `
                     <div class="timeline-item">
                         <div class="timeline-item-title">
-                            <div>${dayIdx === 5 ? 'יום שישי - יום חופשי 🏖️' : 'שבת שלום ומנוחה 🕯️'}</div>
-                            <div class="timeline-item-room">אין שיעורים מתוזמנים</div>
+                            <div>${emptyTitle}</div>
+                            <div class="timeline-item-room">${emptySub}</div>
                         </div>
-                        <div class="timeline-item-time">חופשי</div>
+                        <div class="timeline-item-time">${isExamOrBreakToday ? 'בחינות' : 'חופשי'}</div>
                     </div>
                 `;
             } else {

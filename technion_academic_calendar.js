@@ -387,6 +387,42 @@
         return Date.UTC(parts[0], parts[1] - 1, parts[2]);
     }
 
+    function formatLocalYmd(dateInput) {
+        if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateInput)) {
+            return dateInput.slice(0, 10);
+        }
+        const d = (dateInput instanceof Date && !isNaN(dateInput.getTime())) ? dateInput : new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getTermPhaseForDate(dateInput) {
+        const ymd = formatLocalYmd(dateInput);
+        const dayMs = parseUtcDayMs(ymd);
+        const evs = TECHNION_DATE_EVENTS_MAP[ymd] || [];
+        const holiday = evs.some(e => e.type === 'holiday');
+        if (isNaN(dayMs)) {
+            return { ymd, phase: 'teaching', isTeachingDay: !holiday, isExamOrPrep: false, isHoliday: holiday, term: null };
+        }
+        for (let i = 0; i < ACADEMIC_TERMS.length; i++) {
+            const term = ACADEMIC_TERMS[i];
+            const startMs = parseUtcDayMs(term.start);
+            const endMs = parseUtcDayMs(term.end);
+            const examStartMs = parseUtcDayMs(term.examStart);
+            const examEndMs = parseUtcDayMs(term.examEnd);
+            if (dayMs < startMs) {
+                return { ymd, phase: 'break', isTeachingDay: false, isExamOrPrep: false, isHoliday: holiday, term: term };
+            }
+            if (dayMs >= startMs && dayMs <= endMs) {
+                return { ymd, phase: 'teaching', isTeachingDay: !holiday, isExamOrPrep: false, isHoliday: holiday, term: term };
+            }
+            if (dayMs > endMs && dayMs <= examEndMs) {
+                const inExams = dayMs >= examStartMs;
+                return { ymd, phase: inExams ? 'exams' : 'prep', isTeachingDay: false, isExamOrPrep: true, isHoliday: holiday, term: term };
+            }
+        }
+        return { ymd, phase: 'teaching', isTeachingDay: !holiday, isExamOrPrep: false, isHoliday: holiday, term: null };
+    }
+
     function getAcademicSemesterWeekInfo(refDate) {
         const d = refDate ? new Date(refDate) : new Date();
         const todayMs = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
@@ -409,7 +445,12 @@
                     totalWeeks: totalWeeks,
                     termLabel: term.name,
                     badgeText: `שבוע ${week} / ${totalWeeks}`,
-                    hintText: `סמסטר ${term.name}`
+                    hintText: `סמסטר ${term.name}`,
+                    week1Sunday: term.week1Sunday,
+                    termStart: term.start,
+                    termEnd: term.end,
+                    examStart: term.examStart,
+                    examEnd: term.examEnd
                 };
             }
             if (todayMs > endMs && todayMs <= examEndMs) {
@@ -420,7 +461,12 @@
                     totalWeeks: totalWeeks,
                     termLabel: term.name,
                     badgeText: inExams ? 'תקופת בחינות' : 'הכנה לבחינות',
-                    hintText: `סמסטר ${term.name}`
+                    hintText: `סמסטר ${term.name}`,
+                    week1Sunday: term.week1Sunday,
+                    termStart: term.start,
+                    termEnd: term.end,
+                    examStart: term.examStart,
+                    examEnd: term.examEnd
                 };
             }
             if (todayMs < week1Ms) {
@@ -431,7 +477,12 @@
                     totalWeeks: totalWeeks,
                     termLabel: term.name,
                     badgeText: 'חופשת סמסטר',
-                    hintText: `עוד ${daysUntil} ימים ל${term.name}`
+                    hintText: `עוד ${daysUntil} ימים ל${term.name}`,
+                    week1Sunday: term.week1Sunday,
+                    termStart: term.start,
+                    termEnd: term.end,
+                    examStart: term.examStart,
+                    examEnd: term.examEnd
                 };
             }
         }
@@ -441,7 +492,12 @@
             totalWeeks: 13,
             termLabel: 'טכניון',
             badgeText: 'שבוע 1 / 13',
-            hintText: 'לוח אקדמי'
+            hintText: 'לוח אקדמי',
+            week1Sunday: null,
+            termStart: null,
+            termEnd: null,
+            examStart: null,
+            examEnd: null
         };
     }
 
@@ -449,6 +505,45 @@
         RAW_SCHEDULE: RAW_ACADEMIC_SCHEDULE,
         DATE_EVENTS_MAP: TECHNION_DATE_EVENTS_MAP,
         ACADEMIC_TERMS: ACADEMIC_TERMS,
+        formatLocalYmd: formatLocalYmd,
+        getTermPhaseForDate: getTermPhaseForDate,
+        isTeachingDay: function(dateInput) {
+            return Boolean(getTermPhaseForDate(dateInput).isTeachingDay);
+        },
+        isExamPeriod: function(dateInput) {
+            return Boolean(getTermPhaseForDate(dateInput).isExamOrPrep);
+        },
+        getActiveOrUpcomingTeachingTerm: function(refDate) {
+            const ymd = formatLocalYmd(refDate);
+            const dayMs = parseUtcDayMs(ymd);
+            if (!isNaN(dayMs)) {
+                for (let i = 0; i < ACADEMIC_TERMS.length; i++) {
+                    const term = ACADEMIC_TERMS[i];
+                    if (dayMs <= parseUtcDayMs(term.examEnd)) {
+                        return term;
+                    }
+                }
+            }
+            return ACADEMIC_TERMS[2] || { name: 'חורף תשפ״ז', week1Sunday: '2026-10-25', start: '2026-10-28', end: '2027-01-28', examStart: '2027-02-01', examEnd: '2027-03-23', totalWeeks: 13 };
+        },
+        getHolidayDatesInRange: function(startYmd, endYmd, weekdayIndex = null) {
+            const start = formatLocalYmd(startYmd);
+            const end = formatLocalYmd(endYmd);
+            const hasWeekday = weekdayIndex !== undefined && weekdayIndex !== null && !isNaN(Number(weekdayIndex));
+            const targetDay = hasWeekday ? Number(weekdayIndex) : -1;
+            const out = [];
+            Object.keys(TECHNION_DATE_EVENTS_MAP).sort().forEach(dStr => {
+                if (dStr < start || dStr > end) return;
+                if (!this.isHoliday(dStr)) return;
+                if (hasWeekday) {
+                    const [y, m, day] = dStr.split('-').map(Number);
+                    const dow = new Date(y, m - 1, day).getDay();
+                    if (dow !== targetDay) return;
+                }
+                out.push(dStr);
+            });
+            return out;
+        },
         getAcademicSemesterWeekInfo: getAcademicSemesterWeekInfo,
         getEventsForDate: function(dateStr) {
             return TECHNION_DATE_EVENTS_MAP[dateStr] || [];
