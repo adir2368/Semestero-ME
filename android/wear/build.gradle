@@ -8,8 +8,8 @@ android {
         applicationId "com.technion.semestero"
         minSdkVersion 30
         targetSdkVersion 34
-        versionCode 171
-        versionName "3.2.26"
+        versionCode 172
+        versionName "3.2.27"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 

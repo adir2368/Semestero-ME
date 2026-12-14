@@ -75,10 +75,16 @@ test('P7-6: WearScheduleHelper preserves empty synced weekdays and dynamically r
     assert(wearHelper.includes('pickFirstPreferredSlot'), 'Missing ditched-aware slot selector');
 });
 
-test('P7-7: Electron main.js restricts new windows and guards will-navigate', () => {
+test('P7-7: Electron main.js restricts new windows, guards will-navigate & prevents black-screen idle freezes', () => {
+    const thinkingOrbs = fs.readFileSync(path.join(ROOT, 'thinking_orbs.js'), 'utf8');
     assert(electronMain.includes("on('will-navigate'"), 'Missing will-navigate guard');
     assert(!electronMain.includes("else {\n        return { action: 'allow' };"), 'Default allow fallback still present');
     assert(electronMain.includes("return { action: 'deny' };"), 'Missing deny fallback');
+    assert(electronMain.includes('disable-gpu-process-crash-limit'), 'Missing GPU crash limit mitigation');
+    assert(electronMain.includes('render-process-gone') && electronMain.includes('unresponsive'), 'Missing renderer crash/freeze recovery handlers');
+    assert(electronMain.includes('child-process-gone') && electronMain.includes('powerMonitor'), 'Missing GPU child-process-gone & powerMonitor handlers');
+    assert(electronMain.includes('gracefulIdleQuit'), 'Missing inactivity graceful auto-close handler');
+    assert(thinkingOrbs.includes('document.hidden'), 'thinking_orbs.js must pause animations when document.hidden');
 });
 
 test('P7-8: Guest GPA defaults neutralized and clearWidgetData pushes to Watch', () => {

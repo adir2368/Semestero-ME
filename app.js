@@ -27684,11 +27684,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.14-v3.2.26",
-    version: "3.2.26",
+    code: "REV-2026.12.14-v3.2.27",
+    version: "3.2.27",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.26: v3.2.26: עצירת הרצאות ותרגולים אוטומטית בתקופת המבחנים, בחגים ובחופשות סמסטר בלוח השנה, בייצוא ICS, בהתראות, בווידג׳טים ובשעון."
+    description: "v3.2.27: v3.2.27: סגירה אוטומטית בחוסר פעילות באפליקציית המחשב (Electron), שמירת נתונים במעבר המחשב לשינה, ומנגנון שיקום אוטומטי למניעת מסך שחור ותקיעות."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -27785,11 +27785,41 @@ function renderSettingsPage() {
     const charClassInput = document.getElementById("setting-character-class");
     const intlCheckbox = document.getElementById("setting-is-international");
     const reservistCheckbox = document.getElementById("setting-is-reservist");
+    const electronIdleSelect = document.getElementById("setting-electron-idle-close");
 
     if (displayVersion) displayVersion.textContent = `v${APP_CURRENT_REVISION.version} (${APP_CURRENT_REVISION.code})`;
     if (activeSemSelect) activeSemSelect.value = gameState.currentActiveSemester || 3;
     if (guardModeSelect) guardModeSelect.value = gameState.semesterGuardMode || "locked";
     if (charClassInput) charClassInput.value = gameState.characterClass || "סטודנט להנדסת מכונות - הטכניון";
+    if (electronIdleSelect) {
+        let savedIdle = '30';
+        try {
+            const storedIdle = localStorage.getItem('ast_electron_idle_close_min');
+            if (storedIdle !== null && ['0', '15', '30', '60', '120'].includes(String(storedIdle))) {
+                savedIdle = String(storedIdle);
+            } else if (gameState.electronIdleCloseMinutes !== undefined && ['0', '15', '30', '60', '120'].includes(String(gameState.electronIdleCloseMinutes))) {
+                savedIdle = String(gameState.electronIdleCloseMinutes);
+            }
+        } catch (e) {}
+        electronIdleSelect.value = savedIdle;
+        electronIdleSelect.onchange = (e) => {
+            const val = String(e.target.value || '30');
+            const mins = ['0', '15', '30', '60', '120'].includes(val) ? Number(val) : 30;
+            try { localStorage.setItem('ast_electron_idle_close_min', String(mins)); } catch (err) {}
+            if (window.gameState) window.gameState.electronIdleCloseMinutes = mins;
+            if (window.electronAPI && typeof window.electronAPI.setIdleCloseMinutes === 'function') {
+                window.electronAPI.setIdleCloseMinutes(mins).catch(() => {});
+            }
+            if (typeof showToastNotification === 'function') {
+                showToastNotification(
+                    mins > 0
+                        ? `🖥️ סגירה אוטומטית בחוסר פעילות עודכנה ל-${mins} דקות`
+                        : '🖥️ סגירה אוטומטית בחוסר פעילות כובתה (שיקום מסך שחור נשאר פעיל)',
+                    'info'
+                );
+            }
+        };
+    }
     if (intlCheckbox) {
         intlCheckbox.checked = Boolean(
             gameState.isInternationalStudent ||
@@ -28047,6 +28077,16 @@ function saveRevisionSection() {
         } catch (e) {}
         const miluimModalToggle = document.getElementById("miluim-active-status-toggle");
         if (miluimModalToggle) miluimModalToggle.checked = isRes;
+    }
+    const electronIdleSelect = document.getElementById("setting-electron-idle-close");
+    if (electronIdleSelect) {
+        const val = String(electronIdleSelect.value || '30');
+        const mins = ['0', '15', '30', '60', '120'].includes(val) ? Number(val) : 30;
+        gameState.electronIdleCloseMinutes = mins;
+        try { localStorage.setItem('ast_electron_idle_close_min', String(mins)); } catch (e) {}
+        if (window.electronAPI && typeof window.electronAPI.setIdleCloseMinutes === 'function') {
+            window.electronAPI.setIdleCloseMinutes(mins).catch(() => {});
+        }
     }
 
     notifyStateChanged({ tab: 'settings' });
@@ -30202,12 +30242,65 @@ setTimeout(() => {
 
 // Periodic background version check every 15 minutes while app is active
 setInterval(() => {
+    if (typeof document !== 'undefined' && document.hidden) return;
     try {
         if (typeof window.checkRemoteAppVersion === 'function') {
             window.checkRemoteAppVersion(false);
         }
     } catch (e) {}
 }, 15 * 60 * 1000);
+
+// Pre-close flush hook & throttled activity heartbeat for Electron desktop auto-close watchdog
+window.__flushBeforeElectronIdleQuit = function() {
+    try {
+        if (typeof saveState === 'function') saveState(true);
+    } catch (e) {}
+    try {
+        if (window.AuthSync && typeof window.AuthSync.syncToCloud === 'function' &&
+            typeof window.AuthSync.isLoggedIn === 'function' && window.AuthSync.isLoggedIn()) {
+            window.AuthSync.syncToCloud();
+        }
+    } catch (e) {}
+};
+
+(function initElectronLifecycleBridge() {
+    if (typeof window === 'undefined' || !window.electronAPI) return;
+    if (typeof window.electronAPI.setIdleCloseMinutes === 'function') {
+        let initialMins = 30;
+        try {
+            const raw = localStorage.getItem('ast_electron_idle_close_min');
+            if (raw !== null && ['0', '15', '30', '60', '120'].includes(String(raw))) {
+                initialMins = Number(raw);
+            }
+        } catch (e) {}
+        window.electronAPI.setIdleCloseMinutes(initialMins).catch(() => {});
+    }
+    if (typeof window.electronAPI.notifyUserActivity !== 'function') return;
+
+    let lastPingAt = 0;
+    const pingActivity = (force = false) => {
+        const now = Date.now();
+        if (!force && (now - lastPingAt) < 15000) return;
+        lastPingAt = now;
+        const pomodoroActive = Boolean(window.pomodoroState && window.pomodoroState.isRunning);
+        window.electronAPI.notifyUserActivity({ pomodoroActive }).catch(() => {});
+    };
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        ['pointerdown', 'keydown', 'wheel', 'mousemove', 'touchstart'].forEach((evt) => {
+            document.addEventListener(evt, () => pingActivity(false), { passive: true });
+        });
+    }
+    window.addEventListener('focus', () => pingActivity(true));
+    const pomoKeepalive = setInterval(() => {
+        if (window.pomodoroState && window.pomodoroState.isRunning) {
+            pingActivity(true);
+        }
+    }, 25000);
+    if (pomoKeepalive && typeof pomoKeepalive.unref === 'function') {
+        pomoKeepalive.unref();
+    }
+})();
 
 // =======================================================
 // Daily Timetable & CheeseFork Auto-Sync System
@@ -31489,8 +31582,9 @@ function setupDailyTimetable() {
     };
     window.scheduleAutoCheeseForkSync(2400);
 
-    // 4. Daily minute-ticker to keep "Happening now" / "Next up" strictly accurate
+    // 4. Daily minute-ticker to keep "Happening now" / "Next up" strictly accurate (paused while hidden)
     setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
         const timetableWorkspace = document.getElementById('timetable-workspace');
         if (timetableWorkspace && timetableWorkspace.style.display !== 'none') {
             renderTodayTimetableBanner();
@@ -33648,8 +33742,11 @@ function setupMobileNotifications() {
     });
     window.addEventListener('focus', checkAndTrigger10MinReminders);
 
-    // Periodic badge update every 60 seconds
-    setInterval(updateNotificationBadge, 60000);
+    // Periodic badge update every 60 seconds (paused while hidden)
+    setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        updateNotificationBadge();
+    }, 60000);
 
     // J. Dynamic Drawer Device Mode on Resize/Orientation
     window.addEventListener('resize', updateNotificationDrawerDeviceMode);

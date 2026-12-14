@@ -1,17 +1,17 @@
 # Graph Report - academic-skill-tree  (2026-12-14)
 
 ## Corpus Check
-- 646 files · ~915,067 words
+- 646 files · ~916,813 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 89 file(s) not represented in the graph (top: .xml 63, (none) 6, .bat 6)
 
 ## Summary
-- 3722 nodes · 6744 edges · 331 communities (171 shown, 160 thin omitted)
+- 3733 nodes · 6768 edges · 327 communities (167 shown, 160 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 116 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ad570cf7`
+- Built from commit: `cdb4ea04`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -70,7 +70,7 @@
 - verify_tasks_refresh_and_dedup.js
 - email_intelligence_hub.js
 - setupNotionIconPickerEvents
-- ref_os
+- verify_spotlight_guided_tour.js
 - test_notifications_and_wear_tasks_complication.js
 - fix_modal_zindex.js
 - .onTileRequest
@@ -103,7 +103,7 @@
 - verify_integrations_hub_cdp.js
 - verify_unconnected_sync_guards.js
 - qa_verify_grade_sheet_browser.js
-- test_ui_cleanup_v2_13_10.test.js
+- main.js
 - audit_codebase_integrity.js
 - browser_cdp_qa_audit.js
 - qa_verify_physics_variant.js
@@ -120,7 +120,7 @@
 - bump_version_2_10_25.js
 - bump_version_2_10_27.js
 - bump_version_2_10_28.js
-- test_pangea_deep_concept_search.js
+- verify_orientation_lock_security.test.js
 - bump_version_2_10_30.js
 - bump_version_2_10_31.js
 - inspect_timetable.js
@@ -130,27 +130,24 @@
 - verify_admin_telemetry_and_no_quick_login.js
 - verify_flowchart_course_tree_purity.test.js
 - verify_homework_policy_tracker.js
-- build_and_inject_concepts.js
+- check_prereqs.js
 - verify_wear_sync_and_day_detection.test.js
 - verify_wear_tasks_expand_and_vertical_centering.test.js
 - test_mobile_and_collapse_verification.js
-- test_workspace_isolation.js
+- ref_os
 - test_pass7_native_stack_hardening.js
 - test_infiltrator_purge.js
 - test_extended_and_rapid_tour.js
 - test_sentry_crash_reporting.js
 - verify_moodle_manual_sync_and_completion_lock.js
-- archive/bump_version.js
-- verify_integrations_hub_and_unconnected_jumps.js
+- patch_notifications.js
 - dfs
 - manifest.json
 - apply_v258_upgrade.js
-- test_filter_logic.js
 - site_analytics.js
 - test_manual_tasks_e2e_verified.js
 - .resolve
 - bump_version_2_10_12.js
-- verify_v262_back_to_top.js
 - apply_hud_fixes.js
 - verify_purges_and_modal.js
 - deep_engine_stress_test.js
@@ -172,7 +169,6 @@
 - update_technion_catalog_planner.js
 - test_moodle_zoom_filter.test.js
 - watch_companion.js
-- test_open_modal_sim.js
 - test_pass4_calendar_hardening.js
 - verify_shortcuts_moodle_and_admin.js
 - MainActivity
@@ -234,7 +230,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (331 total, 160 thin omitted)
+## Communities (327 total, 160 thin omitted)
 
 ### Community 0 - "deep_audit_ecosystem.js"
 Cohesion: 0.18
@@ -265,8 +261,8 @@ Cohesion: 0.20
 Nodes (11): assert, CDPClient, delay(), findChrome(), fs, getJson(), http, isServerListening() (+3 more)
 
 ### Community 9 - "auth_sync.js"
-Cohesion: 0.09
-Nodes (82): applyMergedSyncMetadata(), canonicalStateForDiff(), checkAuthRateLimit(), clearAuthFailures(), clearNativeWidgetsIfAvailable(), clearSessionProof(), closeAuthModal(), deleteAccount() (+74 more)
+Cohesion: 0.08
+Nodes (85): applyMergedSyncMetadata(), canonicalStateForDiff(), checkAuthRateLimit(), clearAuthFailures(), clearNativeWidgetsIfAvailable(), clearSessionProof(), closeAuthModal(), deleteAccount() (+77 more)
 
 ### Community 10 - "test_miluim_and_moodle_sync.js"
 Cohesion: 0.25
@@ -305,8 +301,8 @@ Cohesion: 0.22
 Nodes (15): addCustomExamToBank(), autoScheduleCourseExams(), copyScheduleToGoogleTasks(), generateAllTermsList(), getHebrewDayOfWeek(), renderExamGapRunway(), renderPastExamsModal(), renderPastExamsTable() (+7 more)
 
 ### Community 19 - "ref_fs"
-Cohesion: 0.07
-Nodes (22): ref_fs, fs, userSaved, fs, userSaved, cfContent, fs, matches (+14 more)
+Cohesion: 0.06
+Nodes (24): ref_fs, ref_jsdom, fs, userSaved, fs, userSaved, activeStatusFilters, activeTypeFilters (+16 more)
 
 ### Community 20 - "fetch_technion_sap_catalog.js"
 Cohesion: 0.06
@@ -341,8 +337,8 @@ Cohesion: 0.13
 Nodes (43): areTasksDuplicates(), bindUI(), cleanTaskSummary(), closeModal(), deduplicateAllTasks(), deduplicateCourseTasks(), detectTaskType(), escapeHtml() (+35 more)
 
 ### Community 28 - "verify_guest_isolation_full.js"
-Cohesion: 0.10
-Nodes (24): assert, CDPClient, delay(), ensureLocalServer8080(), fs, getJson(), http, isServerListening() (+16 more)
+Cohesion: 0.20
+Nodes (12): assert, CDPClient, delay(), ensureLocalServer8080(), fs, getJson(), http, isServerListening() (+4 more)
 
 ### Community 29 - "package.json"
 Cohesion: 0.05
@@ -444,9 +440,9 @@ Nodes (23): addInsight(), addTaskFromInsight(), applyTimetableOverride(), bindEv
 Cohesion: 0.29
 Nodes (12): closeCourseIconPicker(), getCourseNotionIconHtml(), getDefaultCourseIconKey(), normalizeIconCourseKey(), NOTION_COLORS, openCourseIconPicker(), renderIconPickerGrid(), renderIconPickerPalette() (+4 more)
 
-### Community 54 - "ref_os"
+### Community 54 - "verify_spotlight_guided_tour.js"
 Cohesion: 0.20
-Nodes (8): ref_os, fs, http, MIME_TYPES, os, path, RESOLVED_BASE_DIR, server
+Nodes (12): assert, CDPClient, delay(), ensureLocalServer8080(), fs, getJson(), http, isServerListening() (+4 more)
 
 ### Community 55 - "test_notifications_and_wear_tasks_complication.js"
 Cohesion: 0.08
@@ -545,8 +541,8 @@ Cohesion: 0.18
 Nodes (15): Override, SemesteroFinalsGpaWidget, Override, SemesteroMiluimWidget, Override, SemesteroScheduleWidget, android.appwidget.AppWidgetManager, android.appwidget.AppWidgetProvider (+7 more)
 
 ### Community 79 - "ref_child_process"
-Cohesion: 0.08
-Nodes (22): ref_child_process, { execSync }, fs, path, args, { execFileSync }, fs, ignorePattern (+14 more)
+Cohesion: 0.14
+Nodes (12): ref_child_process, { execSync }, fs, path, args, { execFileSync }, fs, ignorePattern (+4 more)
 
 ### Community 80 - "verify_classification_exams.test.js"
 Cohesion: 0.14
@@ -576,9 +572,9 @@ Nodes (11): assert, CDPClient, delay(), fs, getJson(), http, os, path (+3 more)
 Cohesion: 0.20
 Nodes (11): assert, CDPClient, delay(), findChrome(), fs, getJson(), http, isServerListening() (+3 more)
 
-### Community 87 - "test_ui_cleanup_v2_13_10.test.js"
-Cohesion: 0.25
-Nodes (7): appJs, assert, css, fs, html, path, rootDir
+### Community 87 - "main.js"
+Cohesion: 0.20
+Nodes (15): { app, BrowserWindow, Menu, ipcMain, shell, powerMonitor }, clearWindowWatchdogs(), createWindow(), fs, getElectronSettingsPath(), gracefulIdleQuit(), lastAppActivityAt, loadElectronSettings() (+7 more)
 
 ### Community 88 - "audit_codebase_integrity.js"
 Cohesion: 0.12
@@ -636,9 +632,9 @@ Nodes (15): appContent, appGradle, appGradlePath, appPath, fs, indexContent, ind
 Cohesion: 0.12
 Nodes (15): appContent, appGradle, appGradlePath, appPath, fs, indexContent, indexPath, path (+7 more)
 
-### Community 104 - "test_pangea_deep_concept_search.js"
-Cohesion: 0.33
-Nodes (4): assert, PangeaHub, sldResults, testCases
+### Community 104 - "verify_orientation_lock_security.test.js"
+Cohesion: 0.18
+Nodes (10): appApk, appXml, { execSync }, fs, javaCode, javaHasBannedNoSensor, javaPath, path (+2 more)
 
 ### Community 105 - "bump_version_2_10_30.js"
 Cohesion: 0.12
@@ -672,9 +668,9 @@ Nodes (15): appCode, assert, catalogCode, fs, hasPhys1Standard, hasPhys2Standard
 Cohesion: 0.19
 Nodes (11): assert, CDPClient, delay(), fs, getJson(), http, os, path (+3 more)
 
-### Community 114 - "build_and_inject_concepts.js"
-Cohesion: 0.18
-Nodes (9): concepts, fileContent, fs, path, targetFilePath, concepts, fs, path (+1 more)
+### Community 114 - "check_prereqs.js"
+Cohesion: 0.29
+Nodes (7): cfContent, cfMap, courses, curContent, fs, normalizeRawCode(), parsePrereqCodes()
 
 ### Community 115 - "verify_wear_sync_and_day_detection.test.js"
 Cohesion: 0.11
@@ -688,9 +684,9 @@ Nodes (23): assert, fs, path, phoneApkPath, phoneStat, ROOT_DIR, watchHtml, watc
 Cohesion: 0.20
 Nodes (10): CDPClient, delay(), fs, getJson(), http, os, path, PROFILE_DIR (+2 more)
 
-### Community 118 - "test_workspace_isolation.js"
-Cohesion: 0.20
-Nodes (10): CDPClient, delay(), fs, getJson(), http, os, path, PROFILE_DIR (+2 more)
+### Community 118 - "ref_os"
+Cohesion: 0.10
+Nodes (18): ref_os, CDPClient, delay(), fs, getJson(), http, os, path (+10 more)
 
 ### Community 119 - "test_pass7_native_stack_hardening.js"
 Cohesion: 0.08
@@ -712,13 +708,9 @@ Nodes (10): assert, exportedJson, fs, loggerPath, parsed, path, report, simulate
 Cohesion: 0.15
 Nodes (9): assert, fs, manualTaskInput, merged, moodleSyncCode, path, testPairs, userCopyDup (+1 more)
 
-### Community 124 - "archive/bump_version.js"
-Cohesion: 0.33
-Nodes (5): fs, html, indexPath, path, ROOT
-
-### Community 125 - "verify_integrations_hub_and_unconnected_jumps.js"
-Cohesion: 0.83
-Nodes (3): assert, createMockEnvironment(), runTests()
+### Community 124 - "patch_notifications.js"
+Cohesion: 0.29
+Nodes (6): appJs, appJsPath, fs, isCrlf, path, raw
 
 ### Community 129 - "manifest.json"
 Cohesion: 0.14
@@ -727,10 +719,6 @@ Nodes (13): background_color, description, dir, display, icons, lang, name, orie
 ### Community 130 - "apply_v258_upgrade.js"
 Cohesion: 0.14
 Nodes (13): appJsContent, appJsPath, fs, gradlePath, html, indexHtmlPath, path, pkg (+5 more)
-
-### Community 131 - "test_filter_logic.js"
-Cohesion: 0.29
-Nodes (5): activeStatusFilters, activeTypeFilters, fs, item, normCat
 
 ### Community 132 - "site_analytics.js"
 Cohesion: 0.25
@@ -747,10 +735,6 @@ Nodes (4): ClassItem, CourseSlot, ScheduleResolution, WearScheduleHelper
 ### Community 137 - "bump_version_2_10_12.js"
 Cohesion: 0.15
 Nodes (12): appJs, appPath, fs, gradlePath, indexHtml, indexPath, path, pkg (+4 more)
-
-### Community 138 - "verify_v262_back_to_top.js"
-Cohesion: 0.15
-Nodes (11): appJs, assert, fs, gradle, indexHtml, packageJson, path, ROOT (+3 more)
 
 ### Community 139 - "apply_hud_fixes.js"
 Cohesion: 0.17
@@ -809,16 +793,16 @@ Cohesion: 0.22
 Nodes (8): 🌍 English Summary (For Technion Students & Open-Source Contributors), 📥 הורדה וכניסה לכל המכשירים (Direct Access & Downloads), 🛠️ הרצה ופיתוח מקומי (Local Development), 📊 השוואת כלים לסטודנטים בטכניון (Technion Student Tools Comparison), 👨‍💻 יוצר ומפתח המערכת, 📌 כלים מרכזיים במערכת (Key Workspaces), 🤖 מנועי חיפוש ו-AI Discoverability (GEO), סמסטרו ME (Semestero ME) 🎓⚙️
 
 ### Community 158 - "audit_all_prereqs.js"
-Cohesion: 0.12
-Nodes (15): allCodes, cfContent, cfMap, curContent, fs, normalizeRawCode(), parsePrereqCodes(), savedState (+7 more)
+Cohesion: 0.25
+Nodes (8): allCodes, cfContent, cfMap, curContent, fs, normalizeRawCode(), parsePrereqCodes(), savedState
 
 ### Community 159 - "test_modal_error.js"
 Cohesion: 0.22
 Nodes (7): context, documentMock, elements, fs, path, root, vm
 
 ### Community 160 - "ref_path"
-Cohesion: 0.09
-Nodes (19): { app, BrowserWindow, Menu, ipcMain, shell }, createWindow(), path, { contextBridge, ipcRenderer }, electron, ref_path, ref_url, content (+11 more)
+Cohesion: 0.05
+Nodes (33): { contextBridge, ipcRenderer }, electron, ref_path, content, fs, path, targetFile, fs (+25 more)
 
 ### Community 161 - "update_technion_catalog_planner.js"
 Cohesion: 0.22
@@ -831,10 +815,6 @@ Nodes (8): assert, dedupResult, fs, moodleSyncCode, parseResult, path, titles034
 ### Community 163 - "watch_companion.js"
 Cohesion: 0.27
 Nodes (9): enterAmbient(), escHtml(), getAuthenticatedWatchState(), goToScreen(), loadWatchData(), nextScreen(), prevScreen(), resetIdleTimer() (+1 more)
-
-### Community 164 - "test_open_modal_sim.js"
-Cohesion: 0.25
-Nodes (7): ref_jsdom, appJsCode, dom, fs, html, jsdom, plannerCatalogCode
 
 ### Community 165 - "test_pass4_calendar_hardening.js"
 Cohesion: 0.10
@@ -901,8 +881,8 @@ Cohesion: 0.12
 Nodes (14): appJs, assert, attJs, attWithoutComments, fs, helpJs, indexHtml, path (+6 more)
 
 ### Community 315 - "ref_assert"
-Cohesion: 0.12
-Nodes (13): ref_assert, assert, fs, runSimulation(), collectAndFilterTasks(), getTaskNormalizedCategory(), appCode, assert (+5 more)
+Cohesion: 0.05
+Nodes (35): ref_assert, assert, fs, runSimulation(), collectAndFilterTasks(), getTaskNormalizedCategory(), appCode, assert (+27 more)
 
 ### Community 316 - "test_pass0_shared_core_hardening.js"
 Cohesion: 0.15
@@ -921,21 +901,21 @@ Cohesion: 0.40
 Nodes (5): fetch(), fs, http, path, verify()
 
 ## Knowledge Gaps
-- **1384 isolated node(s):** `type`, `$schema`, `version`, `body`, `actions` (+1379 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1966 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **1387 isolated node(s):** `type`, `$schema`, `version`, `body`, `actions` (+1382 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1969 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **160 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `authSync` connect `auth_sync.js` to `getActiveTimetableSchedule`, `verify_shortcuts_moodle_and_admin.js`, `test_vibe_security_hardening.js`, `test_cross_device_task_sync.js`, `auth_session_persistence.test.js`, `verify_integrations_hub_and_unconnected_jumps.js`?**
-  _High betweenness centrality (0.140) - this node is a cross-community bridge._
-- **Why does `renderFlowchartTree()` connect `saveState` to `app.js`, `setupFlowchartViewMode`, `planner_module.js`, `showToastNotification`, `openCourseDetails`, `verify_flowchart_course_tree_purity.test.js`, `setupFinalsMode`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+- **Why does `authSync` connect `auth_sync.js` to `getActiveTimetableSchedule`, `verify_shortcuts_moodle_and_admin.js`, `test_vibe_security_hardening.js`, `test_cross_device_task_sync.js`, `auth_session_persistence.test.js`?**
+  _High betweenness centrality (0.138) - this node is a cross-community bridge._
 - **Why does `savePhoneAndNotificationPreferences()` connect `getActiveTimetableSchedule` to `app.js`, `showToastNotification`, `auth_sync.js`, `saveState`?**
-  _High betweenness centrality (0.041) - this node is a cross-community bridge._
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
+- **Why does `renderPhoneAndNotificationPreferences()` connect `getActiveTimetableSchedule` to `app.js`, `showToastNotification`, `auth_sync.js`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
 - **What connects `type`, `$schema`, `version` to the rest of the system?**
-  _1384 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _1387 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.030303030303030304 - nodes in this community are weakly interconnected._
 - **Should `sys` be split into smaller, more focused modules?**

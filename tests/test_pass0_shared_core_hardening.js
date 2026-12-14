@@ -187,7 +187,17 @@ function waitForServer(timeoutMs = 5000) {
         const allowedMoodle = await ipcHandlers['fetch-moodle-feed'](null, 'https://moodle25.technion.ac.il/calendar/export_execute.php?userid=1');
         assert.strictEqual(allowedMoodle.success, true);
         assert.strictEqual(allowedMoodle.data.includes('BEGIN:VCALENDAR'), true);
-        console.log('[2/5] PASS: main.js fetch-moodle-feed SSRF allowlist verified.');
+
+        // Verify Electron idle auto-close IPC handlers register cleanly
+        assert.strictEqual(typeof ipcHandlers['electron-user-activity'], 'function', 'electron-user-activity handler must register');
+        assert.strictEqual(typeof ipcHandlers['electron-set-idle-config'], 'function', 'electron-set-idle-config handler must register');
+        assert.strictEqual(typeof ipcHandlers['electron-get-idle-config'], 'function', 'electron-get-idle-config handler must register');
+        assert.strictEqual(ipcHandlers['electron-get-idle-config']().idleCloseMinutes, 30, 'Default idle close timeout must be 30 minutes');
+        assert.strictEqual(ipcHandlers['electron-set-idle-config'](null, 60).idleCloseMinutes, 60);
+        assert.strictEqual(ipcHandlers['electron-set-idle-config'](null, 0).idleCloseMinutes, 0);
+        assert.strictEqual(ipcHandlers['electron-set-idle-config'](null, 'bad').idleCloseMinutes, 30);
+        assert.strictEqual(ipcHandlers['electron-user-activity'](null, { pomodoroActive: false }).ok, true);
+        console.log('[2/5] PASS: main.js fetch-moodle-feed SSRF allowlist & Electron idle-close IPC verified.');
 
         // 3. app.js + sentry_logger.js: APP_CURRENT_REVISION global & activeTab resolution
         const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');

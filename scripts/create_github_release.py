@@ -17,9 +17,9 @@ ZIP_PATH = os.path.join(ROOT, "Semestero-ME-Windows-x64.zip")
 
 with open(os.path.join(ROOT, "package.json"), "r", encoding="utf-8") as f:
     pkg = json.load(f)
-VERSION = pkg.get("version", "3.2.26")
+VERSION = pkg.get("version", "3.2.27")
 TAG = f"v{VERSION}"
-NAME = f"Semestero ME v{VERSION} - Stop Lectures & Tutorials During Exam Periods & Holidays"
+NAME = f"Semestero ME v{VERSION} - Electron Inactivity Auto-Close & Black-Screen Self-Healing"
 
 def get_github_token():
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
@@ -109,13 +109,14 @@ def main():
 ### 📱 2. Native Android, Galaxy Watch 8, Electron & iOS Wave (Pass 7 + v3.2.1 Hotfix)
 - **Android Bridge & Widgets**: Hardened JS bridge quoting (`JSONObject.quote`), restricted `fetchMoodleIcs` & external/download intents to Technion Moodle / `http(s)` / `mailto`, fixed widget deep-link routing (`calendar`/`curriculum`/`tasks`) with intent consumption, added widget task two-way sync, clamped class carousel index, fixed `isCoursePerpetualDitch` call, and added 7-arg → 6-arg `updateScheduleWidget` fallback for older phone APKs.
 - **Galaxy Watch 8 (`Wear OS`)**: Prevented Complication short-hour `substring(0, 5)` crash, preserved empty synced weekdays, dynamically resolved weekend next-class previews, restored all 3 Monday/Wednesday Physics 2 (`114052`) sessions in `WearScheduleHelper`, auto-healed mojibake `gpa_badge` & empty weekly schedule hours when synced, aligned Tasks Complication deduplication, and neutralized guest GPA defaults.
-- **Electron & iOS Parity**: Added `will-navigate` navigation guard in `main.js`, included `watch_companion.js` & `widgets.html` offline assets, and synced iOS Capacitor URL/version metadata (`{VERSION}` / build `171`).
+- **Electron & iOS Parity**: Added `will-navigate` navigation guard in `main.js`, included `watch_companion.js` & `widgets.html` offline assets, and synced iOS Capacitor URL/version metadata (`{VERSION}` / build `172`).
 
-### ✨ 3. `v3.2.11`–`v3.2.26` Exam Period Class Pause, Egress Optimization & Calendar Upgrades
+### ✨ 3. `v3.2.11`–`v3.2.27` Electron Idle Auto-Close & Freeze Self-Healing + Exam Period Suspension
+- **Electron Desktop Auto-Close & Black-Screen Protection (`v3.2.27`)**: Added configurable inactivity auto-close in Settings (default `30` min; saves & flushes cloud state cleanly before exit, pauses while Pomodoro runs), `powerMonitor` Windows sleep auto-quit / resume surface self-healing, `disable-gpu-process-crash-limit`, `render-process-gone` / `unresponsive` / active heartbeat watchdogs in `main.js` + `preload.js`, and paused background 60fps `thinking_orbs.js` canvas loops & timers while hidden.
 - **Exam Period & Holiday Class Suspension (`v3.2.26`)**: Automatically stops recurring weekly lectures & tutorials (and semester office hours overlays) across the Calendar Time-Grid (Week/Workweek/Day), `.ics` calendar exports (`UNTIL=20270128T235959Z` + holiday `EXDATE`s), 10-minute pre-class reminders, `07:30` Morning Briefings, Android home-screen widgets, Web Watch Companion, and Galaxy Watch 8 (`WearScheduleHelper.isExamPeriod`).
 - **Egress, Planner & Calendar Upgrades (`v3.2.21`–`v3.2.25`)**: Cut Supabase egress via `updated_at` gate & adaptive polling, highlighted active semester in emerald green, added confirmed deletion & New Event action in Day modal, full multi-day timed events, and European `DD/MM/YYYY` formatting.
 
-### 📦 4. קובצי הפצה (`v{VERSION}`, `versionCode 171`):
+### 📦 4. קובצי הפצה (`v{VERSION}`, `versionCode 172`):
 - פורסמו כל 4 קובצי ההתקנה החתומים (Android Phone, Tablet Clean, Galaxy Watch 8, Windows x64).
 """
 

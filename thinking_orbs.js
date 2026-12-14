@@ -24,6 +24,7 @@
             }, options);
 
             this.animId = null;
+            this._hiddenPollTimer = null;
             this.time = 0;
             this.init();
         }
@@ -71,23 +72,38 @@
         }
 
         start() {
+            if (typeof document !== 'undefined' && document.hidden) {
+                this.stop();
+                return;
+            }
             const render = () => {
                 if (!document.body.contains(this.canvas)) {
                     this.stop();
                     return;
                 }
+                if (typeof document !== 'undefined' && document.hidden) {
+                    this.stop();
+                    return;
+                }
 
-                // Auto-pause if container or canvas is hidden
+                // Auto-pause if container or canvas is hidden without spinning 60fps RAF layout reads
                 const rect = this.canvas.getBoundingClientRect();
                 const isVisible = rect.width > 0 && rect.height > 0 &&
                                   window.getComputedStyle(this.container).display !== 'none';
 
                 if (isVisible) {
                     this.draw();
+                    this.time += 0.03;
+                    this.animId = requestAnimationFrame(render);
+                } else {
+                    this.animId = null;
+                    this._hiddenPollTimer = setTimeout(() => {
+                        this._hiddenPollTimer = null;
+                        if (document.body.contains(this.canvas)) {
+                            this.start();
+                        }
+                    }, 500);
                 }
-
-                this.time += 0.03;
-                this.animId = requestAnimationFrame(render);
             };
 
             this.stop();
@@ -98,6 +114,10 @@
             if (this.animId) {
                 cancelAnimationFrame(this.animId);
                 this.animId = null;
+            }
+            if (this._hiddenPollTimer) {
+                clearTimeout(this._hiddenPollTimer);
+                this._hiddenPollTimer = null;
             }
         }
 
@@ -217,6 +237,22 @@
             return activeOrbs.get(key);
         }
     };
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', () => {
+            activeOrbs.forEach((orb, key) => {
+                if (!orb || !orb.canvas || !document.body.contains(orb.canvas)) {
+                    activeOrbs.delete(key);
+                    return;
+                }
+                if (document.hidden) {
+                    orb.stop();
+                } else {
+                    orb.start();
+                }
+            });
+        });
+    }
 
     window.ThinkingOrb = ThinkingOrb;
 
