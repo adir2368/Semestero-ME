@@ -635,7 +635,36 @@ console.log('  ✅ PASS: L-07 regex & PRELOADED_USER_STATE hygiene verified.\n')
     assert.deepStrictEqual(selectCalls, ['updated_at'], 'Subsequent pull after updated_at cache refresh must skip state_json again');
     strictProjectionMode = false;
 
-    console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime, pull-before-push CRDT, CheeseFork timetable preservation & zero-egress updated_at gate verified.\n');
+    // Scenario 4h (v3.2.28): Bidirectional CRDT merge for customCalendarEvents & deletion tombstones
+    const evKeep = { id: 'pe-local-new', title: 'רופא שיניים', date: '2026-12-20', endDate: '2026-12-20', startTime: '11:00', endTime: '12:00', isAllDay: false, updatedAt: 5000 };
+    const evOldEdit = { id: 'pe-shared-edit', title: 'אימון ישן', date: '2026-12-21', updatedAt: 2000 };
+    const evNewEdit = { id: 'pe-shared-edit', title: 'אימון מעודכן', date: '2026-12-21', updatedAt: 6000 };
+    const evToDelete = { id: 'pe-deleted', title: 'מבוטל', date: '2026-12-22', updatedAt: 3000 };
+    const stateA = {
+        lastModified: 6000,
+        customCalendarEvents: [evKeep, evOldEdit, evToDelete],
+        customEventGroups: [{ key: 'custom:לימוד', name: 'לימוד', icon: '📚', color: '#6366f1' }],
+        eventGroupColors: { '🔵': '#38bdf8' },
+        deletedCalendarEventTimestamps: {}
+    };
+    const stateB = {
+        lastModified: 7000,
+        customCalendarEvents: [evNewEdit],
+        customEventGroups: [],
+        eventGroupColors: { '🔵': '#0ea5e9' },
+        deletedCalendarEventTimestamps: { 'pe-deleted': 4500 }
+    };
+    const mergedAB = {};
+    const mergedBA = {};
+    AuthSync.mergeCustomCalendarState(stateA, stateB, mergedAB);
+    AuthSync.mergeCustomCalendarState(stateB, stateA, mergedBA);
+    assert.deepStrictEqual(mergedAB, mergedBA, 'mergeCustomCalendarState must be strictly commutative merge(A,B) === merge(B,A)');
+    assert(mergedAB.customCalendarEvents.some(e => e.id === 'pe-local-new'), 'Local newly added personal event must survive cloud merge');
+    assert.strictEqual(mergedAB.customCalendarEvents.find(e => e.id === 'pe-shared-edit')?.title, 'אימון מעודכן', 'Newer event edit updatedAt must win');
+    assert(!mergedAB.customCalendarEvents.some(e => e.id === 'pe-deleted'), 'Deleted event tombstone must prevent resurrection');
+    assert.strictEqual(mergedAB.deletedCalendarEventTimestamps['pe-deleted'], 4500, 'Deleted calendar tombstone must propagate cleanly');
+
+    console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime, pull-before-push CRDT, customCalendarEvents CRDT, CheeseFork timetable preservation & zero-egress updated_at gate verified.\n');
     console.log('================================================================');
     console.log('🎉 ALL CROSS-DEVICE TASK SYNC, U-06 & L-07 TESTS PASSED!');
     console.log('================================================================');

@@ -17775,6 +17775,23 @@ window.switchTab = function(tabNameOrNumber) {
         if (activeTabId === 'runway') activeTabId = 'calendar';
         else if (activeTabId === 'flowchart') activeTabId = 'curriculum';
         window.setActiveMainTab = setActiveMainTab;
+        const curCalScroll = document.querySelector('#finals-calendar-grid .cal-timegrid-scroll-x');
+        if (curCalScroll && curCalScroll.clientWidth > 0 && curCalScroll.dataset.rtlScrollReady === '1' && typeof currentCalendarViewMode !== 'undefined') {
+            window.__calTimeGridScrollState = {
+                left: curCalScroll.scrollLeft,
+                top: curCalScroll.scrollTop,
+                mode: currentCalendarViewMode
+            };
+        }
+        const curTtScroll = document.querySelector('#timetable-grid-container .cal-timegrid-scroll-x');
+        const curTtInner = document.querySelector('#timetable-grid-container .cal-timegrid-inner');
+        if (curTtScroll && curTtScroll.clientWidth > 0 && curTtScroll.dataset.rtlScrollReady === '1') {
+            window.__ttTimeGridScrollState = {
+                left: curTtScroll.scrollLeft,
+                top: curTtScroll.scrollTop,
+                singleDay: !!(curTtInner && curTtInner.classList && curTtInner.classList.contains('is-single-day-grid'))
+            };
+        }
         if (!isNavBack && window.currentActiveTab && window.currentActiveTab !== activeTabId) {
             window._tabHistoryStack.push(window.currentActiveTab);
             if (window._tabHistoryStack.length > 30) window._tabHistoryStack.shift();
@@ -17848,6 +17865,13 @@ window.switchTab = function(tabNameOrNumber) {
             if (needsRunwayRender) {
                 renderExamGapRunway();
             }
+            if (calGridEl && typeof window.bindAndRestoreTimeGridScroll === 'function') {
+                const scCal = calGridEl.querySelector('.cal-timegrid-scroll-x');
+                window.bindAndRestoreTimeGridScroll(scCal, window.__calTimeGridScrollState, 'mode', currentCalendarViewMode);
+                if (typeof requestAnimationFrame === 'function') {
+                    requestAnimationFrame(() => window.bindAndRestoreTimeGridScroll(calGridEl.querySelector('.cal-timegrid-scroll-x'), window.__calTimeGridScrollState, 'mode', currentCalendarViewMode));
+                }
+            }
             viewsDirtyState.calendar = false;
         } else if (activeTabId === 'timetable') {
             if (curriculumWorkspace) curriculumWorkspace.style.display = "none";
@@ -17856,6 +17880,15 @@ window.switchTab = function(tabNameOrNumber) {
             if (timetableWorkspace) timetableWorkspace.style.display = "flex";
             if (settingsWorkspace) settingsWorkspace.style.display = "none";
             if (typeof updateDailyTimetableFocus === 'function') updateDailyTimetableFocus();
+            const ttGridContainer = document.getElementById("timetable-grid-container");
+            if (ttGridContainer && typeof window.bindAndRestoreTimeGridScroll === 'function') {
+                const ttInnerEl = ttGridContainer.querySelector('.cal-timegrid-inner');
+                const isSingleDayNow = !!(ttInnerEl && ttInnerEl.classList && ttInnerEl.classList.contains('is-single-day-grid'));
+                window.bindAndRestoreTimeGridScroll(ttGridContainer.querySelector('.cal-timegrid-scroll-x'), window.__ttTimeGridScrollState, 'singleDay', isSingleDayNow);
+                if (typeof requestAnimationFrame === 'function') {
+                    requestAnimationFrame(() => window.bindAndRestoreTimeGridScroll(ttGridContainer.querySelector('.cal-timegrid-scroll-x'), window.__ttTimeGridScrollState, 'singleDay', isSingleDayNow));
+                }
+            }
             viewsDirtyState.timetable = false;
         } else if (activeTabId === 'settings') {
             if (curriculumWorkspace) curriculumWorkspace.style.display = "none";
@@ -20924,6 +20957,7 @@ function openAddCustomTaskModal(prefilledDate = "", defaultCategory = "personal"
     // Default category
     setTaskModalCategory(defaultCategory);
 
+    modal.dataset.openedAt = String(Date.now());
     modal.style.display = "flex";
 }
 
@@ -20960,7 +20994,7 @@ function handleCreateTaskSubmit() {
     if (!title) {
         if (titleInput) {
             titleInput.classList.add('form-input-error');
-            titleInput.focus();
+            try { titleInput.focus({ preventScroll: true }); } catch (_) { titleInput.focus(); }
             titleInput.addEventListener('input', () => titleInput.classList.remove('form-input-error'), { once: true });
         }
         const msg = currentTaskModalCategory === 'personal' ? "נא להזין שם לאירוע!" : "נא להזין שם למשימה!";
@@ -20976,7 +21010,7 @@ function handleCreateTaskSubmit() {
     if (!eventDate) {
         if (dateInput) {
             dateInput.classList.add('form-input-error');
-            dateInput.focus();
+            try { dateInput.focus({ preventScroll: true }); } catch (_) { dateInput.focus(); }
             dateInput.addEventListener('input', () => dateInput.classList.remove('form-input-error'), { once: true });
         }
         if (typeof showToastNotification === 'function') {
@@ -21011,14 +21045,17 @@ function handleCreateTaskSubmit() {
             if (typeof showToastNotification === 'function') {
                 showToastNotification("שעת הסיום מוקדמת משעת ההתחלה באותו יום — העבר תאריך סיום או עדכן שעה.", 'warning');
             }
-            if (endTimeEl) endTimeEl.focus();
+            if (endTimeEl) {
+                try { endTimeEl.focus({ preventScroll: true }); } catch (_) { endTimeEl.focus(); }
+            }
             return;
         }
 
         if (!gameState.customCalendarEvents) gameState.customCalendarEvents = [];
         const chosenIcon = currentPersonalEventIcon || "🔵";
+        const nowTs = Date.now();
         const newEv = {
-            id: `personal-ev-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+            id: `personal-ev-${nowTs}-${Math.random().toString(36).substr(2, 5)}`,
             title: title,
             date: eventDate,
             endDate: evEndDate,
@@ -21030,7 +21067,8 @@ function handleCreateTaskSubmit() {
             category: chosenIcon,
             description: descInput ? descInput.value.trim() : "",
             completed: false,
-            createdAt: new Date().toISOString()
+            createdAt: new Date(nowTs).toISOString(),
+            updatedAt: nowTs
         };
         gameState.customCalendarEvents.push(newEv);
         saveState();
@@ -25528,6 +25566,10 @@ function initUniversalOutsideClickCloser() {
             activeTarget.classList.contains('a11y-modal-overlay') ||
             activeTarget.classList.contains('privacy-modal-overlay')
         )) {
+            const openedAt = Number((activeTarget.dataset && activeTarget.dataset.openedAt) || 0);
+            if (openedAt && (Date.now() - openedAt < 360)) {
+                return;
+            }
             if (activeTarget.id === 'calendar-day-modal' && typeof closeCalendarDayModal === 'function') {
                 closeCalendarDayModal();
             } else if (activeTarget.id === 'accessibility-modal' && typeof closeAccessibilityModal === 'function') {
@@ -26070,6 +26112,8 @@ function bindTimeGridInteractiveHandlers(rootEl) {
         let grabOffsetMin = 0;
         let dragEl = null;
         let moved = false;
+        let touchScrolled = false;
+        const pressStartedAt = Date.now();
         let previewEl = null;
         let curTargetCol = origCol;
         let curStartMin = anchorMin;
@@ -26129,9 +26173,12 @@ function bindTimeGridInteractiveHandlers(rootEl) {
             const dx = mpt.clientX - startX;
             const dy = mpt.clientY - startY;
 
-            // Preserve native touch horizontal scroll on empty grid cells when swiping horizontally
-            if (me.type.startsWith('touch') && mode === 'create' && !moved && Math.abs(dx) > Math.abs(dy)) {
-                cleanupListeners();
+            // Preserve native touch scrolling (both horizontal RTL panning and vertical scrolling) on empty grid slots
+            if (isTouch && mode === 'create') {
+                if (Math.hypot(dx, dy) > 10) {
+                    touchScrolled = true;
+                    cleanupListeners();
+                }
                 return;
             }
             if (!moved && Math.hypot(dx, dy) <= 6) return;
@@ -26160,7 +26207,7 @@ function bindTimeGridInteractiveHandlers(rootEl) {
             }
         };
 
-        const onEnd = () => {
+        const onEnd = (ee) => {
             cleanupListeners();
             if (moved) {
                 window.__suppressTimeGridClick = true;
@@ -26174,6 +26221,7 @@ function bindTimeGridInteractiveHandlers(rootEl) {
                     origEvObj.startTime = sStr;
                     origEvObj.endTime = eStr;
                     origEvObj.time = `${sStr}-${eStr}`;
+                    origEvObj.updatedAt = Date.now();
                     saveState();
                     notifyStateChanged();
                     renderFinalsCalendar();
@@ -26199,6 +26247,7 @@ function bindTimeGridInteractiveHandlers(rootEl) {
                         if (dayDelta !== 0) {
                             origEvObj.date = shiftIsoDateByDays(origEvObj.date, dayDelta);
                             origEvObj.endDate = shiftIsoDateByDays(origEvObj.endDate || origEvObj.date, dayDelta);
+                            origEvObj.updatedAt = Date.now();
                             saveState();
                             notifyStateChanged();
                             renderFinalsCalendar();
@@ -26220,6 +26269,7 @@ function bindTimeGridInteractiveHandlers(rootEl) {
                     origEvObj.endTime = eStr;
                     origEvObj.time = `${sStr}-${eStr}`;
                     origEvObj.isAllDay = false;
+                    origEvObj.updatedAt = Date.now();
                     saveState();
                     notifyStateChanged();
                     renderFinalsCalendar();
@@ -26231,17 +26281,36 @@ function bindTimeGridInteractiveHandlers(rootEl) {
             if (mode === 'create') {
                 const targetDate = origCol.dataset.date;
                 if (!targetDate) return;
-                if (moved) {
+                if (isTouch) {
+                    if (touchScrolled || ee.type === 'touchcancel' || (Date.now() - pressStartedAt > 650)) return;
+                    if (ee && ee.cancelable) ee.preventDefault();
+                    const endPt = (ee && ee.changedTouches && ee.changedTouches[0]) ? ee.changedTouches[0] : pt;
+                    window.__calendarDayModalTouchOpenedAt = Date.now();
+                    window.__calendarDayModalTouchMeta = {
+                        ts: window.__calendarDayModalTouchOpenedAt,
+                        x: Number((endPt && endPt.clientX) || startX || 0),
+                        y: Number((endPt && endPt.clientY) || startY || 0)
+                    };
+                    const clickStartMin = anchorHour * 60;
+                    const clickEndMin = Math.min(23 * 60 + 59, clickStartMin + 60);
+                    openCalendarDayModal(targetDate, {
+                        startTime: minsToHHMM(clickStartMin),
+                        endTime: minsToHHMM(clickEndMin),
+                        focusTitle: false
+                    });
+                } else if (moved) {
                     openCalendarDayModal(targetDate, {
                         startTime: minsToHHMM(curStartMin),
-                        endTime: minsToHHMM(curEndMin)
+                        endTime: minsToHHMM(curEndMin),
+                        focusTitle: true
                     });
                 } else {
                     const clickStartMin = anchorHour * 60;
                     const clickEndMin = Math.min(23 * 60 + 59, clickStartMin + 60);
                     openCalendarDayModal(targetDate, {
                         startTime: minsToHHMM(clickStartMin),
-                        endTime: minsToHHMM(clickEndMin)
+                        endTime: minsToHHMM(clickEndMin),
+                        focusTitle: true
                     });
                 }
             }
@@ -26250,7 +26319,7 @@ function bindTimeGridInteractiveHandlers(rootEl) {
         document.addEventListener('mousemove', onMove);
         document.addEventListener('mouseup', onEnd);
         document.addEventListener('touchmove', onMove, { passive: false });
-        document.addEventListener('touchend', onEnd);
+        document.addEventListener('touchend', onEnd, { passive: false });
         document.addEventListener('touchcancel', onEnd);
     };
 
@@ -26259,11 +26328,45 @@ function bindTimeGridInteractiveHandlers(rootEl) {
 }
 window.bindTimeGridInteractiveHandlers = bindTimeGridInteractiveHandlers;
 
+window.__calTimeGridScrollState = window.__calTimeGridScrollState || { left: 0, top: 0, mode: '' };
+window.__ttTimeGridScrollState = window.__ttTimeGridScrollState || { left: 0, top: 0, singleDay: null };
+
+function bindAndRestoreTimeGridScroll(scrollEl, stateObj, modeKey, modeVal) {
+    if (!scrollEl || !stateObj) return;
+    if (scrollEl.dataset && scrollEl.dataset.rtlScrollTracked !== '1') {
+        scrollEl.dataset.rtlScrollTracked = '1';
+        scrollEl.addEventListener('scroll', () => {
+            if (scrollEl.clientWidth > 0 && scrollEl.dataset.rtlScrollReady === '1') {
+                stateObj.left = scrollEl.scrollLeft;
+                stateObj.top = scrollEl.scrollTop;
+                stateObj[modeKey] = modeVal;
+            }
+        }, { passive: true });
+    }
+    if (scrollEl.clientWidth > 0) {
+        if (stateObj[modeKey] === modeVal) {
+            scrollEl.scrollLeft = stateObj.left || 0;
+            scrollEl.scrollTop = stateObj.top || 0;
+        }
+        if (scrollEl.dataset) scrollEl.dataset.rtlScrollReady = '1';
+    }
+}
+window.bindAndRestoreTimeGridScroll = bindAndRestoreTimeGridScroll;
+
 // Renders the Google Calendar-style calendar (7 columns Mon-Sat in Month/Week, 5 in Workweek, Day Time-Grid)
 function renderFinalsCalendar() {
     const grid = document.getElementById("finals-calendar-grid");
     const titleEl = document.getElementById("cal-current-month-title");
     if (!grid) return;
+
+    const existingCalScrollEl = grid.querySelector ? grid.querySelector('.cal-timegrid-scroll-x') : null;
+    if (existingCalScrollEl && existingCalScrollEl.clientWidth > 0 && existingCalScrollEl.dataset.rtlScrollReady === '1') {
+        window.__calTimeGridScrollState = {
+            left: existingCalScrollEl.scrollLeft,
+            top: existingCalScrollEl.scrollTop,
+            mode: currentCalendarViewMode
+        };
+    }
 
     const viewBtnMap = {
         month: document.getElementById("btn-view-month"),
@@ -26637,6 +26740,7 @@ function renderFinalsCalendar() {
             });
         }
         grid.appendChild(dayCard);
+        bindAndRestoreTimeGridScroll(grid.querySelector('.cal-timegrid-scroll-x'), window.__calTimeGridScrollState, 'mode', currentCalendarViewMode);
         bindTimeGridInteractiveHandlers(grid);
     } else if (isWeekView || isWorkweekView) {
         if (!currentCalendarWeekStart) currentCalendarWeekStart = getSundayOfWeek(now);
@@ -26684,17 +26788,9 @@ function renderFinalsCalendar() {
             };
         });
 
-        const prevCalScrollEl = grid.querySelector ? grid.querySelector('.cal-timegrid-scroll-x') : null;
-        const prevCalScrollLeft = prevCalScrollEl ? prevCalScrollEl.scrollLeft : null;
-        const prevCalScrollTop = prevCalScrollEl ? prevCalScrollEl.scrollTop : null;
         grid.innerHTML = buildGoogleCalendarTimeGridHtml(timeGridCols, { hourHeight: 52, alldayLabel: 'דדליינים וכל היום' });
-        if (prevCalScrollLeft !== null || prevCalScrollTop !== null) {
-            const nextCalScrollEl = grid.querySelector ? grid.querySelector('.cal-timegrid-scroll-x') : null;
-            if (nextCalScrollEl) {
-                if (prevCalScrollLeft !== null) nextCalScrollEl.scrollLeft = prevCalScrollLeft;
-                if (prevCalScrollTop !== null) nextCalScrollEl.scrollTop = prevCalScrollTop;
-            }
-        }
+        const nextCalScrollEl = grid.querySelector ? grid.querySelector('.cal-timegrid-scroll-x') : null;
+        bindAndRestoreTimeGridScroll(nextCalScrollEl, window.__calTimeGridScrollState, 'mode', currentCalendarViewMode);
         alldayNodes.forEach(({ dateStr, el }) => {
             const targetSlot = grid.querySelector(`.cal-tg-allday-slot[data-slot-date="${dateStr}"]`);
             if (targetSlot && el) targetSlot.appendChild(el);
@@ -26922,6 +27018,10 @@ function createCalendarDayCell(dateStr, dayNum, isToday, itemsByDate, isOtherMon
             const peId = delBtn.dataset.peId;
             if (!peId) return;
             gameState.customCalendarEvents = (gameState.customCalendarEvents || []).filter(it => it.id !== peId);
+            if (!gameState.deletedCalendarEventTimestamps || typeof gameState.deletedCalendarEventTimestamps !== 'object') {
+                gameState.deletedCalendarEventTimestamps = {};
+            }
+            gameState.deletedCalendarEventTimestamps[String(peId)] = Date.now();
             saveState();
             notifyStateChanged();
             renderFinalsCalendar();
@@ -26939,6 +27039,7 @@ function createCalendarDayCell(dateStr, dayNum, isToday, itemsByDate, isOtherMon
             const targetEv = (gameState.customCalendarEvents || []).find(it => it.id === peId);
             if (!targetEv) return;
             targetEv.completed = !targetEv.completed;
+            targetEv.updatedAt = Date.now();
             saveState();
             notifyStateChanged();
             renderFinalsCalendar();
@@ -27035,6 +27136,17 @@ function openCalendarDayModal(dateStr, opts = {}) {
     currentSelectedDayModalDate = dateStr;
     const modal = document.getElementById("calendar-day-modal");
     if (!modal) return;
+    const openNowTs = Date.now();
+    window.__calendarDayModalOpenedAt = openNowTs;
+    modal.dataset.openedAt = String(openNowTs);
+    const safeFocus = (el) => {
+        if (!el || typeof el.focus !== 'function') return;
+        try {
+            el.focus({ preventScroll: true });
+        } catch (_) {
+            el.focus();
+        }
+    };
 
     const [y, m, d] = dateStr.split('-').map(Number);
     const dateObj = new Date(y, m - 1, d);
@@ -27136,7 +27248,9 @@ function openCalendarDayModal(dateStr, opts = {}) {
         if (newGroupRow) newGroupRow.style.display = "none";
         if (titleInput) {
             titleInput.value = editEv.title || "";
-            setTimeout(() => titleInput.focus(), 120);
+            if (opts.focusTitle !== false) {
+                setTimeout(() => safeFocus(titleInput), 120);
+            }
         }
     } else {
         currentEditingPersonalEventId = null;
@@ -27166,7 +27280,12 @@ function openCalendarDayModal(dateStr, opts = {}) {
 
         if (titleInput) {
             titleInput.value = "";
-            setTimeout(() => titleInput.focus(), 120);
+            const shouldFocusTitle = (typeof opts.focusTitle === 'boolean')
+                ? opts.focusTitle
+                : (window.innerWidth > 900);
+            if (shouldFocusTitle) {
+                setTimeout(() => safeFocus(titleInput), 120);
+            }
         }
     }
 
@@ -27189,8 +27308,17 @@ function closeCalendarDayModal() {
     currentEditingPersonalEventId = null;
     const modal = document.getElementById("calendar-day-modal");
     if (modal) {
+        if (document.activeElement && modal.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
         modal.style.display = "none";
         modal.classList.remove("active");
+    }
+    if (document.documentElement) {
+        document.documentElement.classList.remove("mobile-keyboard-open", "mobile-keyboard-cramped");
+    }
+    if (document.body) {
+        document.body.classList.remove("mobile-keyboard-open");
     }
 }
 
@@ -27340,6 +27468,10 @@ async function confirmAndDeletePersonalCalendarEvent(peId, fallbackDateStr = '')
 
     const wasEditingDeleted = String(currentEditingPersonalEventId || '') === String(peId);
     gameState.customCalendarEvents = events.filter(it => String(it.id) !== String(peId));
+    if (!gameState.deletedCalendarEventTimestamps || typeof gameState.deletedCalendarEventTimestamps !== 'object') {
+        gameState.deletedCalendarEventTimestamps = {};
+    }
+    gameState.deletedCalendarEventTimestamps[String(peId)] = Date.now();
     if (wasEditingDeleted) currentEditingPersonalEventId = null;
     saveState();
     notifyStateChanged();
@@ -27484,7 +27616,9 @@ function initCalendarDayModal() {
                     if (ngs && newGroupColorInput) {
                         renderSpectrumColorPalette(ngs, newGroupColorInput, newGroupColorInput.value || '#a855f7');
                     }
-                    if (newGroupInput) newGroupInput.focus();
+                    if (newGroupInput) {
+                        try { newGroupInput.focus({ preventScroll: true }); } catch (_) { newGroupInput.focus(); }
+                    }
                 }
             } else {
                 if (newGroupRow) newGroupRow.style.display = "none";
@@ -27530,6 +27664,7 @@ function initCalendarDayModal() {
         (gameState.customCalendarEvents || []).forEach(ev => {
             if (ev && (ev.category === grpKey || ev.icon === grpKey)) {
                 ev.color = hexColor;
+                ev.updatedAt = Date.now();
             }
         });
         saveState();
@@ -27556,8 +27691,27 @@ function initCalendarDayModal() {
     }
 
     if (modal) {
+        let dayModalMouseDownTarget = null;
         modal.addEventListener("click", (e) => {
-            if (e.target === modal) closeCalendarDayModal();
+            const meta = window.__calendarDayModalTouchMeta;
+            const openedAt = window.__calendarDayModalTouchOpenedAt || 0;
+            if (!openedAt || (Date.now() - openedAt >= 360)) return;
+            const isBackingTap = (e.target === modal);
+            const hasCoords = (e.clientX !== 0 || e.clientY !== 0);
+            const nearTouchOrigin = !!(meta && hasCoords && Math.hypot(e.clientX - meta.x, e.clientY - meta.y) <= 28 && (Date.now() - meta.ts) < 220);
+            if (isBackingTap || nearTouchOrigin) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, true);
+        modal.addEventListener("mousedown", (e) => {
+            dayModalMouseDownTarget = e.target;
+        }, true);
+        modal.addEventListener("click", (e) => {
+            if (Date.now() - (window.__calendarDayModalOpenedAt || 0) < 360) return;
+            if (e.target === modal && (!dayModalMouseDownTarget || dayModalMouseDownTarget === modal)) {
+                closeCalendarDayModal();
+            }
         });
     }
 
@@ -27580,7 +27734,9 @@ function initCalendarDayModal() {
                 if (typeof showToastNotification === 'function') {
                     showToastNotification("נא להזין כותרת לאירוע!", "warning");
                 }
-                if (titleInput) titleInput.focus();
+                if (titleInput) {
+                    try { titleInput.focus({ preventScroll: true }); } catch (_) { titleInput.focus(); }
+                }
                 return;
             }
 
@@ -27604,7 +27760,9 @@ function initCalendarDayModal() {
                 if (typeof showToastNotification === 'function') {
                     showToastNotification("שעת הסיום מוקדמת משעת ההתחלה באותו יום — העבר את תאריך הסיום למחר או תקן שעה.", "warning");
                 }
-                if (endInput) endInput.focus();
+                if (endInput) {
+                    try { endInput.focus({ preventScroll: true }); } catch (_) { endInput.focus(); }
+                }
                 return;
             }
             const recurrence = recSelect ? (recSelect.value || 'none') : 'none';
@@ -27627,6 +27785,7 @@ function initCalendarDayModal() {
             const color = (colorInput && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(colorInput.value)) ? colorInput.value : resolveEventAccentColor({ category: rawCat, icon: icon });
             const displayTime = isAllDay ? "יום שלם" : (startTime ? (endTime ? `${startTime}-${endTime}` : startTime) : "10:00");
 
+            const nowTs = Date.now();
             const payload = {
                 date: evStartDate,
                 endDate: evEndDate,
@@ -27642,7 +27801,8 @@ function initCalendarDayModal() {
                 recurrenceInterval: recurrenceInterval,
                 recurrenceUnit: recurrenceUnit,
                 reminderMinutes: reminderMinutes,
-                reminderCustom: reminderCustom
+                reminderCustom: reminderCustom,
+                updatedAt: nowTs
             };
 
             if (!gameState.customCalendarEvents) gameState.customCalendarEvents = [];
@@ -27654,7 +27814,7 @@ function initCalendarDayModal() {
                 }
             }
             if (!savedEv) {
-                savedEv = Object.assign({ id: "pe-" + Date.now(), completed: false }, payload);
+                savedEv = Object.assign({ id: "pe-" + nowTs, createdAt: new Date(nowTs).toISOString(), completed: false }, payload);
                 gameState.customCalendarEvents.push(savedEv);
             }
             if (applyGroupColorCb && applyGroupColorCb.checked) {
@@ -27667,7 +27827,7 @@ function initCalendarDayModal() {
             notifyStateChanged();
             renderFinalsCalendar();
             if (typeof renderTimetableGrid === 'function') renderTimetableGrid();
-            openCalendarDayModal(currentSelectedDayModalDate);
+            closeCalendarDayModal();
 
             if (typeof showHudToast === 'function') {
                 const actionLabel = wasEdit ? 'עודכן' : 'נשמר';
@@ -27684,11 +27844,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.14-v3.2.27",
-    version: "3.2.27",
+    code: "REV-2026.12.14-v3.2.28",
+    version: "3.2.28",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.27: v3.2.27: סגירה אוטומטית בחוסר פעילות באפליקציית המחשב (Electron), שמירת נתונים במעבר המחשב לשינה, ומנגנון שיקום אוטומטי למניעת מסך שחור ותקיעות."
+    description: "v3.2.28: תיקון מלא של הוספת אירועים בלוח השנה, במערכת השעות ובסנכרון הענן, ומניעת קפיצת התצוגה השבועית חזרה לימין (RTL)."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -31035,8 +31195,15 @@ function renderTimetableGrid() {
         const prevInnerEl = container.querySelector ? container.querySelector('.cal-timegrid-inner') : null;
         const wasSingleDay = !!(prevInnerEl && prevInnerEl.classList && prevInnerEl.classList.contains('is-single-day-grid'));
         const preserveScroll = !!(prevScrollEl && wasSingleDay === isSingleDayNow);
-        const savedScrollLeft = preserveScroll ? prevScrollEl.scrollLeft : null;
-        const savedScrollTop = preserveScroll ? prevScrollEl.scrollTop : null;
+        if (preserveScroll && prevScrollEl.clientWidth > 0 && prevScrollEl.dataset.rtlScrollReady === '1') {
+            window.__ttTimeGridScrollState = {
+                left: prevScrollEl.scrollLeft,
+                top: prevScrollEl.scrollTop,
+                singleDay: isSingleDayNow
+            };
+        } else if (!preserveScroll) {
+            window.__ttTimeGridScrollState = { left: 0, top: 0, singleDay: isSingleDayNow };
+        }
 
         container.classList.remove('timetable-cards-mode', 'is-single-day-cards');
         container.classList.add('timetable-timegrid');
@@ -31047,13 +31214,8 @@ function renderTimetableGrid() {
             alldayLabel: 'כל היום'
         });
 
-        if (preserveScroll) {
-            const nextScrollEl = container.querySelector ? container.querySelector('.cal-timegrid-scroll-x') : null;
-            if (nextScrollEl) {
-                if (savedScrollLeft !== null) nextScrollEl.scrollLeft = savedScrollLeft;
-                if (savedScrollTop !== null) nextScrollEl.scrollTop = savedScrollTop;
-            }
-        }
+        const nextScrollEl = container.querySelector ? container.querySelector('.cal-timegrid-scroll-x') : null;
+        bindAndRestoreTimeGridScroll(nextScrollEl, window.__ttTimeGridScrollState, 'singleDay', isSingleDayNow);
     }
     if (!container.dataset.ttDelegatedBound) {
         container.dataset.ttDelegatedBound = 'true';
@@ -31073,17 +31235,40 @@ function renderTimetableGrid() {
             }
             if (e.target.closest('.attendance-card-actions button, .btn-perpetual-panopto')) return;
             const actionEl = e.target.closest('[data-tt-action]');
-            if (!actionEl || !container.contains(actionEl)) return;
-            const act = actionEl.dataset.ttAction;
-            if (act === 'open-course') {
-                const code = actionEl.dataset.courseCode;
-                if (code && typeof openCourseDetails === 'function') openCourseDetails(code);
-            } else if (act === 'edit-personal') {
-                if (window.__suppressTimeGridClick) return;
-                const dStr = actionEl.dataset.date;
-                const pId = actionEl.dataset.peId || '';
+            if (actionEl && container.contains(actionEl)) {
+                const act = actionEl.dataset.ttAction;
+                if (act === 'open-course') {
+                    const code = actionEl.dataset.courseCode;
+                    if (code && typeof openCourseDetails === 'function') openCourseDetails(code);
+                } else if (act === 'edit-personal') {
+                    if (window.__suppressTimeGridClick) return;
+                    const dStr = actionEl.dataset.date;
+                    const pId = actionEl.dataset.peId || '';
+                    if (dStr && typeof openCalendarDayModal === 'function') {
+                        openCalendarDayModal(dStr, pId ? { editEventId: pId } : {});
+                    }
+                }
+                return;
+            }
+            if (e.target.closest('.cal-timegrid-event, .timetable-card, .timetable-office-hour-card, button, a, input, select')) return;
+            const emptyCol = e.target.closest('.cal-timegrid-col[data-date]');
+            if (emptyCol && container.contains(emptyCol) && !window.__suppressTimeGridClick) {
+                const dStr = emptyCol.dataset.date;
                 if (dStr && typeof openCalendarDayModal === 'function') {
-                    openCalendarDayModal(dStr, pId ? { editEventId: pId } : {});
+                    const innerEl = container.querySelector('.cal-timegrid-inner');
+                    const sHour = Number((innerEl && innerEl.dataset && innerEl.dataset.startHour) || 8);
+                    const hHeight = Number((innerEl && innerEl.dataset && innerEl.dataset.hourHeight) || 104);
+                    const rect = emptyCol.getBoundingClientRect();
+                    const relY = Math.max(0, Math.min(rect.height - 1, (e.clientY || rect.top) - rect.top));
+                    const clickedHour = Math.max(0, Math.min(23, Math.floor(sHour + relY / Math.max(1, hHeight))));
+                    const startTime = `${String(clickedHour).padStart(2, '0')}:00`;
+                    const endHourClamped = Math.min(23, clickedHour + 1);
+                    const endTime = clickedHour >= 23 ? '23:59' : `${String(endHourClamped).padStart(2, '0')}:00`;
+                    openCalendarDayModal(dStr, {
+                        startTime,
+                        endTime,
+                        focusTitle: window.innerWidth > 900
+                    });
                 }
             }
         });
@@ -31483,6 +31668,22 @@ function setupDailyTimetable() {
             applyTimetableMobileFilter(day);
         });
     });
+
+    // 2b. Quick Add Event Button on Weekly Timetable Toolbar
+    const addTimetableEvBtn = document.getElementById('btn-add-timetable-event');
+    if (addTimetableEvBtn && !addTimetableEvBtn.dataset.bound) {
+        addTimetableEvBtn.dataset.bound = 'true';
+        addTimetableEvBtn.addEventListener('click', () => {
+            const visibleTodayCol = document.querySelector('#timetable-grid-container [data-date].is-today:not(.is-hidden-day-col)');
+            const firstVisibleCol = document.querySelector('#timetable-grid-container [data-date]:not(.is-hidden-day-col)');
+            const targetDate = (visibleTodayCol && visibleTodayCol.dataset.date)
+                || (firstVisibleCol && firstVisibleCol.dataset.date)
+                || formatDateLocalYMD(new Date());
+            if (typeof openCalendarDayModal === 'function') {
+                openCalendarDayModal(targetDate, { focusTitle: window.innerWidth > 900 });
+            }
+        });
+    }
 
     // 3. Manual Sync Button (Syncs timetable & refreshes authentic locations/rooms)
     const syncBtn = document.getElementById('btn-sync-cheesefork-now');

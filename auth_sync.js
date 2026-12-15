@@ -789,6 +789,89 @@
         }
     }
 
+    function mergeCustomCalendarState(stateA, stateB, targetState) {
+        if (!targetState) return;
+        const a = stateA || {};
+        const b = stateB || {};
+
+        // 1. Merge deleted calendar event tombstones (max timestamp per event ID)
+        const delMap = {};
+        [a.deletedCalendarEventTimestamps, b.deletedCalendarEventTimestamps].forEach(src => {
+            if (!src || typeof src !== 'object') return;
+            Object.entries(src).forEach(([id, ts]) => {
+                const k = String(id || '').trim();
+                const nTs = Number(ts) || 0;
+                if (k && nTs > (delMap[k] || 0)) delMap[k] = nTs;
+            });
+        });
+        const delEntries = Object.entries(delMap).sort((x, y) => y[1] - x[1]).slice(0, 500);
+        const prunedDelMap = {};
+        delEntries.forEach(([k, v]) => { prunedDelMap[k] = v; });
+
+        // 2. Commutative LWW merge for customCalendarEvents keyed by event ID
+        const getEvTs = (ev) => {
+            if (!ev || typeof ev !== 'object') return 0;
+            const u = Number(ev.updatedAt);
+            if (u > 0 && !isNaN(u)) return u;
+            const c = ev.createdAt ? Date.parse(ev.createdAt) : 0;
+            if (c > 0 && !isNaN(c)) return c;
+            return 1;
+        };
+        const evMap = new Map();
+        const ingestList = (list) => {
+            if (!Array.isArray(list)) return;
+            list.forEach(ev => {
+                if (!ev || typeof ev !== 'object' || !ev.id) return;
+                const k = String(ev.id);
+                const ts = getEvTs(ev);
+                if ((prunedDelMap[k] || 0) >= ts) return;
+                const existing = evMap.get(k);
+                if (!existing) {
+                    evMap.set(k, JSON.parse(JSON.stringify(ev)));
+                } else {
+                    const exTs = getEvTs(existing);
+                    if (ts > exTs || (ts === exTs && JSON.stringify(ev) > JSON.stringify(existing))) {
+                        evMap.set(k, JSON.parse(JSON.stringify(ev)));
+                    }
+                }
+            });
+        };
+        ingestList(a.customCalendarEvents);
+        ingestList(b.customCalendarEvents);
+        const mergedEvents = Array.from(evMap.values()).sort((x, y) => {
+            const dCmp = String(x.date || '').localeCompare(String(y.date || ''));
+            if (dCmp !== 0) return dCmp;
+            return String(x.id || '').localeCompare(String(y.id || ''));
+        });
+
+        // 3. Union merge for customEventGroups & commutative lastModified merge for eventGroupColors
+        const groupMap = new Map();
+        [a.customEventGroups, b.customEventGroups].forEach(gList => {
+            if (!Array.isArray(gList)) return;
+            gList.forEach(g => {
+                if (!g || !g.name) return;
+                const gKey = String(g.key || `custom:${g.name}`);
+                if (!groupMap.has(gKey)) {
+                    groupMap.set(gKey, JSON.parse(JSON.stringify(g)));
+                }
+            });
+        });
+        const mergedGroups = Array.from(groupMap.values()).sort((x, y) => String(x.key || x.name).localeCompare(String(y.key || y.name)));
+
+        const aColors = (a.eventGroupColors && typeof a.eventGroupColors === 'object') ? a.eventGroupColors : {};
+        const bColors = (b.eventGroupColors && typeof b.eventGroupColors === 'object') ? b.eventGroupColors : {};
+        const aMod = Number(a.lastModified) || 0;
+        const bMod = Number(b.lastModified) || 0;
+        const mergedColors = (aMod > bMod || (aMod === bMod && JSON.stringify(aColors) >= JSON.stringify(bColors)))
+            ? Object.assign({}, bColors, aColors)
+            : Object.assign({}, aColors, bColors);
+
+        targetState.deletedCalendarEventTimestamps = prunedDelMap;
+        targetState.customCalendarEvents = mergedEvents;
+        targetState.customEventGroups = mergedGroups;
+        targetState.eventGroupColors = mergedColors;
+    }
+
     function applyMergedSyncMetadata(localState, remoteState) {
         const safeLocal = localState || {};
         const mergedCompleted = Object.assign({}, safeLocal.completedTaskRegistry || {}, remoteState.completedTaskRegistry || {});
@@ -816,6 +899,7 @@
         remoteState.deletedTaskTimestamps = tombstoneMeta.deletedTaskTimestamps;
         remoteState.revivedTaskTimestamps = tombstoneMeta.revivedTaskTimestamps;
         mergeTimetableAndIntegrations(safeLocal, remoteState);
+        mergeCustomCalendarState(safeLocal, remoteState, remoteState);
         remoteState.migrationsApplied = Object.assign({}, safeLocal.migrationsApplied || {}, remoteState.migrationsApplied || {});
         const localFilterTs = Number(safeLocal.taskFilterPreferences && safeLocal.taskFilterPreferences.updatedAt) || 0;
         const remoteFilterTs = Number(remoteState.taskFilterPreferences && remoteState.taskFilterPreferences.updatedAt) || 0;
@@ -3852,6 +3936,7 @@
                         localBased.revivedTaskTimestamps = tsMeta.revivedTaskTimestamps;
                         reconcileCompletedRegistryWithMergedCourses(localBased.courses, localBased.completedTaskRegistry);
                         mergeTimetableAndIntegrations(remoteState, localBased);
+                        mergeCustomCalendarState(remoteState, localBased, localBased);
                         finalState = localBased;
                     } else {
                         applyMergedSyncMetadata(localState, remoteState);
@@ -4095,6 +4180,7 @@
                             mergedLocal.revivedTaskTimestamps = tsMeta.revivedTaskTimestamps;
                             reconcileCompletedRegistryWithMergedCourses(mergedLocal.courses, mergedLocal.completedTaskRegistry);
                             mergeTimetableAndIntegrations(remoteSanitized, mergedLocal);
+                            mergeCustomCalendarState(remoteSanitized, mergedLocal, mergedLocal);
                             if (remoteSanitized.attendance && (!mergedLocal.attendance || (remoteSanitized.attendance.updatedAt || 0) > (mergedLocal.attendance.updatedAt || 0))) {
                                 mergedLocal.attendance = remoteSanitized.attendance;
                             }
@@ -4163,7 +4249,8 @@
         checkAuthRateLimit,
         recordAuthFailure,
         clearAuthFailures,
-        mergeCoursesPreservingTaskCompletion
+        mergeCoursesPreservingTaskCompletion,
+        mergeCustomCalendarState
     };
 
     window.AuthSync = AuthSync;

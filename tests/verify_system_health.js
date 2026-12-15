@@ -2919,6 +2919,134 @@ async function run() {
             );
         });
 
+        await test('Test 45: v3.2.28 Touch Event Creation, Modal Backdrop Guard & Zero RTL Horizontal Scroll Jump', async () => {
+            await cdp.send('Emulation.setDeviceMetricsOverride', {
+                width: 390,
+                height: 844,
+                deviceScaleFactor: 2,
+                mobile: true
+            });
+            await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+            try {
+                const prevStateMeta = await cdp.eval(`(() => {
+                    const prevEvents = Array.isArray(window.gameState?.customCalendarEvents)
+                        ? JSON.parse(JSON.stringify(window.gameState.customCalendarEvents))
+                        : [];
+                    const prevTt = (window.gameState && window.gameState.timetable)
+                        ? JSON.parse(JSON.stringify(window.gameState.timetable))
+                        : null;
+                    if (window.gameState && window.PRELOADED_USER_STATE && window.PRELOADED_USER_STATE.timetable) {
+                        window.gameState.timetable = JSON.parse(JSON.stringify(window.PRELOADED_USER_STATE.timetable));
+                    }
+                    window.closeCalendarDayModal?.();
+                    if (typeof window.setActiveMainTab === 'function') window.setActiveMainTab('calendar');
+                    if (typeof window.setCalendarViewMode === 'function') window.setCalendarViewMode('week', '2026-12-16');
+                    return { prevEvents, prevTt };
+                })()`);
+                await delay(140);
+
+                // Scroll Calendar Week view left in RTL (-240) and locate an empty slot inside column 2026-12-16
+                const tapPos = await cdp.eval(`(() => {
+                    const sc = document.querySelector('#finals-calendar-grid .cal-timegrid-scroll-x');
+                    if (sc) sc.scrollLeft = -240;
+                    const ws = document.getElementById('tasks-calendar-view-pane');
+                    if (ws) ws.scrollTop = 220;
+                    const col = document.querySelector('#finals-calendar-grid .cal-timegrid-col[data-date="2026-12-16"]');
+                    const r = col ? col.getBoundingClientRect() : null;
+                    return r ? { x: Math.round(r.left + r.width / 2), y: Math.min(730, Math.round(r.top + 380)), scLeft: sc ? sc.scrollLeft : null } : null;
+                })()`);
+
+                assert(tapPos && tapPos.x > 0 && tapPos.scLeft < 0, 'Calendar Week RTL scroll setup failed: ' + JSON.stringify(tapPos));
+
+                // Dispatch real mobile touch tap followed by compatibility mouse click (tests ghost-click shield!)
+                await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tapPos.x, y: tapPos.y }] });
+                await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: tapPos.x, y: tapPos.y, button: 'left', clickCount: 1 });
+                await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: tapPos.x, y: tapPos.y, button: 'left', clickCount: 1 });
+                await delay(200);
+
+                const res = await cdp.eval(`(async () => {
+                    const modal = document.getElementById('calendar-day-modal');
+                    const modalStayedOpenAfterTouch = Boolean(modal && getComputedStyle(modal).display !== 'none');
+                    const scBeforeSave = document.querySelector('#finals-calendar-grid .cal-timegrid-scroll-x')?.scrollLeft ?? null;
+
+                    const titleEl = document.getElementById('day-modal-event-title');
+                    if (titleEl) {
+                        titleEl.value = 'בדיקת מגע וגלילה RTL';
+                        titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                    document.getElementById('btn-save-day-event')?.click();
+                    await new Promise(r => setTimeout(r, 150));
+
+                    const savedEv = (window.gameState?.customCalendarEvents || []).find(e => e.title === 'בדיקת מגע וגלילה RTL');
+                    const modalClosedOnSave = Boolean(modal && getComputedStyle(modal).display === 'none');
+                    const scAfterSave = document.querySelector('#finals-calendar-grid .cal-timegrid-scroll-x')?.scrollLeft ?? null;
+                    const calRootXZero = window.scrollX === 0 && document.documentElement.scrollLeft === 0 && document.body.scrollLeft === 0;
+
+                    // Verify Timetable #btn-add-timetable-event exists & hidden-tab re-render preserves Timetable RTL scrollLeft
+                    window.setActiveMainTab('timetable');
+                    await new Promise(r => setTimeout(r, 120));
+                    document.querySelector('#timetable-day-selector [data-day="all"]')?.click();
+                    await new Promise(r => setTimeout(r, 120));
+                    const ttBtnExists = Boolean(document.getElementById('btn-add-timetable-event'));
+                    const ttSc1 = document.querySelector('#timetable-workspace .cal-timegrid-scroll-x');
+                    if (ttSc1) ttSc1.scrollLeft = -360;
+                    const ttSetLeft = ttSc1 ? ttSc1.scrollLeft : null;
+
+                    window.setActiveMainTab('calendar');
+                    await new Promise(r => setTimeout(r, 100));
+                    if (typeof window.renderTimetableGrid === 'function') window.renderTimetableGrid();
+                    window.setActiveMainTab('timetable');
+                    await new Promise(r => setTimeout(r, 120));
+                    const ttAfterHiddenRerender = document.querySelector('#timetable-workspace .cal-timegrid-scroll-x')?.scrollLeft ?? null;
+                    const calAfterReturn = (() => {
+                        window.setActiveMainTab('calendar');
+                        return document.querySelector('#finals-calendar-grid .cal-timegrid-scroll-x')?.scrollLeft ?? null;
+                    })();
+
+                    // Restore clean state
+                    if (window.gameState) {
+                        window.gameState.customCalendarEvents = ${JSON.stringify(prevStateMeta.prevEvents)};
+                        if (${JSON.stringify(prevStateMeta.prevTt)} === null) delete window.gameState.timetable;
+                        else window.gameState.timetable = ${JSON.stringify(prevStateMeta.prevTt)};
+                        window.saveState?.();
+                        window.renderFinalsCalendar?.();
+                        window.renderTimetableGrid?.();
+                    }
+
+                    return {
+                        modalStayedOpenAfterTouch,
+                        savedOk: Boolean(savedEv && savedEv.date === '2026-12-16'),
+                        modalClosedOnSave,
+                        calScrollKept: scBeforeSave < -50 && Math.abs(scAfterSave - scBeforeSave) <= 2,
+                        calAfterReturnKept: Math.abs(calAfterReturn - scBeforeSave) <= 2,
+                        calRootXZero,
+                        ttBtnExists,
+                        ttScrollKept: ttSetLeft < -50 && Math.abs(ttAfterHiddenRerender - ttSetLeft) <= 2,
+                        scBeforeSave,
+                        scAfterSave,
+                        calAfterReturn,
+                        ttSetLeft,
+                        ttAfterHiddenRerender
+                    };
+                })()`);
+                assert(
+                    res.modalStayedOpenAfterTouch &&
+                    res.savedOk &&
+                    res.modalClosedOnSave &&
+                    res.calScrollKept &&
+                    res.calAfterReturnKept &&
+                    res.calRootXZero &&
+                    res.ttBtnExists &&
+                    res.ttScrollKept,
+                    'v3.2.28 event creation & RTL scroll preservation test failed: ' + JSON.stringify(res)
+                );
+            } finally {
+                await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+                await cdp.send('Emulation.clearDeviceMetricsOverride');
+            }
+        });
+
     } finally {
         console.log(`\n========================================================================`);
         console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);

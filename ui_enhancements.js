@@ -3080,13 +3080,34 @@
             };
 
             const resetRootScrollDrift = () => {
-                if (!isMobileViewport()) return;
                 try {
-                    if ((window.scrollY || 0) !== 0 || (window.scrollX || 0) !== 0) {
-                        window.scrollTo(0, 0);
+                    const winX = window.scrollX || 0;
+                    const docEl = document.documentElement;
+                    const bodyEl = document.body;
+                    if (docEl && (docEl.scrollLeft || 0) !== 0) docEl.scrollLeft = 0;
+                    if (bodyEl && (bodyEl.scrollLeft || 0) !== 0) bodyEl.scrollLeft = 0;
+                    if (isMobileViewport()) {
+                        if ((window.scrollY || 0) !== 0 || winX !== 0) {
+                            window.scrollTo(0, 0);
+                        }
+                    } else if (winX !== 0) {
+                        window.scrollTo(0, window.scrollY || 0);
                     }
                 } catch (_) {}
             };
+
+            if (!window._globalHorizontalRootLockBound) {
+                window._globalHorizontalRootLockBound = true;
+                window.addEventListener('scroll', () => {
+                    if ((window.scrollX || 0) !== 0 || (document.documentElement && document.documentElement.scrollLeft !== 0) || (document.body && document.body.scrollLeft !== 0)) {
+                        resetRootScrollDrift();
+                    }
+                }, { passive: true });
+                document.addEventListener('focusin', () => {
+                    setTimeout(resetRootScrollDrift, 0);
+                    setTimeout(resetRootScrollDrift, 140);
+                }, true);
+            }
 
             let focusScrollTimerA = null;
             let focusScrollTimerB = null;

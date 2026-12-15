@@ -26,7 +26,7 @@ if (process.platform === 'win32') {
     }
 }
 
-const ignorePattern = String.raw`[\\/](dist|dist_build|backups|_backup_widgets|graphify-out|android|ios|tests|scripts|\.git|www)($|[\\/])|app_restored\.js|technion_sap_database\.js|cheesefork_courses.*\.min\.js|raw_cheesefork\.json|google_calendars_snapshot\.json|\.(zip|apk|exe|py|bat)$`;
+const ignorePattern = String.raw`[\\/](dist|dist_build|releases|backups|_backup_widgets|graphify-out|android|ios|tests|scripts|\.git|www)($|[\\/])|app_restored\.js|technion_sap_database\.js|cheesefork_courses.*\.min\.js|raw_cheesefork\.json|google_calendars_snapshot\.json|\.(zip|apk|exe|py|bat)$`;
 
 const packagerCli = path.join(ROOT, 'node_modules', '@electron', 'packager', 'bin', 'electron-packager.js');
 const legacyPackagerCli = path.join(ROOT, 'node_modules', 'electron-packager', 'bin', 'electron-packager.js');

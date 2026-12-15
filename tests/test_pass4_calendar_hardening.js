@@ -281,4 +281,24 @@ console.log('=== Running Pass 4 (tab-calendar + Unified Calendar Sync) Hardening
     console.log('✓ P4-10 Passed: Recurring classes, ICS RRULEs, alerts, widgets & watch all pause during exam periods & holidays');
 })();
 
+// P4-11: RTL scroll preservation before grid wipe, touch ghost-click shield, preventScroll focus & delete tombstone
+(() => {
+    const renderCalFn = extractFn(appJs, 'renderFinalsCalendar');
+    const clearIdx = renderCalFn.indexOf('grid.innerHTML = "";');
+    const captureIdx = renderCalFn.indexOf('existingCalScrollEl');
+    assert(captureIdx !== -1 && clearIdx !== -1 && captureIdx < clearIdx, 'renderFinalsCalendar must capture .cal-timegrid-scroll-x before clearing grid.innerHTML');
+
+    const initDayFn = extractFn(appJs, 'initCalendarDayModal');
+    assert(initDayFn.includes('__calendarDayModalTouchOpenedAt'), 'initCalendarDayModal must guard against compatibility ghost clicks right after touch open');
+    assert(initDayFn.includes('closeCalendarDayModal();') && !initDayFn.includes('openCalendarDayModal(currentSelectedDayModalDate);\n\n            if (typeof showHudToast'), 'Saving event in day modal must close modal cleanly instead of re-opening empty form');
+
+    const openDayFn = extractFn(appJs, 'openCalendarDayModal');
+    assert(openDayFn.includes('focus({ preventScroll: true })'), 'openCalendarDayModal must use preventScroll: true on focus');
+
+    const delDayFn = extractFn(appJs, 'confirmAndDeletePersonalCalendarEvent');
+    assert(delDayFn.includes('deletedCalendarEventTimestamps'), 'confirmAndDeletePersonalCalendarEvent must record CRDT deletion tombstone');
+    assert(indexHtml.includes('id="btn-add-timetable-event"'), 'Weekly Timetable must expose quick New Event button');
+    console.log('✓ P4-11 Passed: RTL pre-clear scroll capture, ghost-click guard, preventScroll focus, save close & delete tombstones verified');
+})();
+
 console.log('\nALL PASS 4 HARDENING ASSERTIONS PASSED!');
