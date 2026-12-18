@@ -271,6 +271,26 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public String getNativePackageName() {
+            try {
+                String pkg = context.getPackageName();
+                return pkg != null ? pkg : "";
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean isTabletEdition() {
+            try {
+                String pkg = context.getPackageName();
+                return pkg != null && pkg.endsWith(".tablet");
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
         public void syncAllToWatch() {
             WearSyncManager.syncAllToWatch(context);
         }

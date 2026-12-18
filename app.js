@@ -27929,14 +27929,61 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.19-v3.2.29",
-    version: "3.2.29",
+    code: "REV-2026.12.19-v3.2.30",
+    version: "3.2.30",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.29: חבילת 6 מעברי UI מתקדמים: מחיית ערכת נושא, אודומטר מספרים, הרמת גרירה, פריסת התראות, החלקת משימות וקיפול מחיקה"
+    description: "v3.2.30: תיקון עדכוני טאבלט (Semestero-ME-Tablet-Clean.apk) וזיהוי חבילת טאבלט נייטיב"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
+
+function isSemesteroTabletApkEnvironment() {
+    try {
+        if (window.SemesteroWidgetBridge) {
+            if (typeof window.SemesteroWidgetBridge.isTabletEdition === 'function') {
+                return Boolean(window.SemesteroWidgetBridge.isTabletEdition());
+            }
+            if (typeof window.SemesteroWidgetBridge.getNativePackageName === 'function') {
+                const pkg = String(window.SemesteroWidgetBridge.getNativePackageName() || '').trim();
+                if (pkg) return pkg.endsWith('.tablet');
+            }
+        }
+    } catch (_) {}
+    try {
+        const html = document.documentElement;
+        if (html && html.classList && html.classList.contains('is-tablet-device')) {
+            return true;
+        }
+    } catch (_) {}
+    try {
+        const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+        if (/Android/i.test(ua)) {
+            if (!/Mobile/i.test(ua)) return true;
+            const sw = (window.screen && window.screen.width) || 0;
+            const sh = (window.screen && window.screen.height) || 0;
+            if (Math.min(sw, sh) >= 600) return true;
+        }
+    } catch (_) {}
+    return false;
+}
+
+function getSemesteroApkFilename() {
+    return isSemesteroTabletApkEnvironment() ? 'Semestero-ME-Tablet-Clean.apk' : 'Semestero-ME.apk';
+}
+
+function getSemesteroApkDownloadUrl(version) {
+    const filename = getSemesteroApkFilename();
+    const cleanVer = String(version || '').replace(/^v/i, '').trim();
+    if (cleanVer) {
+        return `https://github.com/adir2368/Semestero-ME/releases/download/v${cleanVer}/${filename}`;
+    }
+    return `https://github.com/adir2368/Semestero-ME/releases/latest/download/${filename}`;
+}
+
+window.isSemesteroTabletApkEnvironment = isSemesteroTabletApkEnvironment;
+window.getSemesteroApkFilename = getSemesteroApkFilename;
+window.getSemesteroApkDownloadUrl = getSemesteroApkDownloadUrl;
 
 function syncApplicationVersionDOM() {
     const ver = APP_CURRENT_REVISION.version;
@@ -27975,7 +28022,17 @@ function syncApplicationVersionDOM() {
 
     const apkBtn = document.getElementById("btn-download-apk-update");
     if (apkBtn) {
-        apkBtn.href = `https://github.com/adir2368/Semestero-ME/releases/download/v${ver}/Semestero-ME.apk`;
+        apkBtn.href = getSemesteroApkDownloadUrl(ver);
+        apkBtn.setAttribute('download', getSemesteroApkFilename());
+    }
+    if (isSemesteroTabletApkEnvironment()) {
+        const tabletUrl = getSemesteroApkDownloadUrl();
+        const tabletFile = getSemesteroApkFilename();
+        document.querySelectorAll('a[download="Semestero-ME.apk"]').forEach(a => {
+            if (a.id === 'btn-download-apk-update') return;
+            a.href = tabletUrl;
+            a.setAttribute('download', tabletFile);
+        });
     }
 }
 try { syncApplicationVersionDOM(); } catch (e) {}
@@ -30007,6 +30064,14 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
 
             // Mobile Native APK notification banner (Capacitor / Android)
             const isNativeAndroid = (window.Capacitor || window.location.protocol === 'capacitor:' || /Android/i.test(navigator.userAgent));
+            const apkDownloadUrl = getSemesteroApkDownloadUrl(remoteVer);
+            const apkFilename = getSemesteroApkFilename();
+            const isTabletApk = isSemesteroTabletApkEnvironment();
+            const apkBtnUpdateModal = document.getElementById("btn-download-apk-update");
+            if (apkBtnUpdateModal) {
+                apkBtnUpdateModal.href = apkDownloadUrl;
+                apkBtnUpdateModal.setAttribute('download', apkFilename);
+            }
             if (isNativeAndroid) {
                 const dismissedApkKey = `dismissed_apk_banner_${remoteVer}`;
                 if (!sessionStorage.getItem(dismissedApkKey) && !document.getElementById('mobile-apk-update-pill')) {
@@ -30014,8 +30079,8 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     pill.id = 'mobile-apk-update-pill';
                     pill.style.cssText = 'position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 99999; background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 10px 16px; border-radius: 9999px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; font-family: inherit; direction: rtl; border: 1px solid rgba(255,255,255,0.25);';
                     pill.innerHTML = `
-                        <span>⬇️ עדכון אפליקציה חדש זמין (v${remoteVer})</span>
-                        <a href="https://github.com/adir2368/Semestero-ME/releases/download/v${remoteVer}/Semestero-ME.apk" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
+                        <span>${isTabletApk ? `⬇️ עדכון אפליקציה לטאבלט זמין (v${remoteVer})` : `⬇️ עדכון אפליקציה חדש זמין (v${remoteVer})`}</span>
+                        <a href="${apkDownloadUrl}" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
                         <button type="button" style="background: transparent; border: none; color: #fff; font-size: 1.1rem; cursor: pointer; padding: 0 4px;" onclick="sessionStorage.setItem('${dismissedApkKey}', 'true'); this.parentElement.remove();">✕</button>
                     `;
                     document.body.appendChild(pill);
@@ -30078,13 +30143,15 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
             const existingPill = document.getElementById('mobile-apk-update-pill');
             if (needsNativeApkUpgrade) {
                 const dismissedApkKey = `dismissed_apk_banner_${remoteVer}`;
+                const apkDownloadUrl = getSemesteroApkDownloadUrl(remoteVer);
+                const isTabletApk = isSemesteroTabletApkEnvironment();
                 if (!sessionStorage.getItem(dismissedApkKey) && !existingPill) {
                     const pill = document.createElement('div');
                     pill.id = 'mobile-apk-update-pill';
                     pill.style.cssText = 'position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 99999; background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 10px 16px; border-radius: 9999px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; font-family: inherit; direction: rtl; border: 1px solid rgba(255,255,255,0.25); max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center;';
                     pill.innerHTML = `
-                        <span>⬇️ נדרש עדכון APK לתיקון תצוגת המקלדת (v${remoteVer})</span>
-                        <a href="https://github.com/adir2368/Semestero-ME/releases/download/v${remoteVer}/Semestero-ME.apk" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
+                        <span>${isTabletApk ? `⬇️ נדרש עדכון APK לטאבלט לתיקון תצוגת המקלדת (v${remoteVer})` : `⬇️ נדרש עדכון APK לתיקון תצוגת המקלדת (v${remoteVer})`}</span>
+                        <a href="${apkDownloadUrl}" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
                         <button type="button" style="background: transparent; border: none; color: #fff; font-size: 1.1rem; cursor: pointer; padding: 0 4px;" onclick="sessionStorage.setItem('${dismissedApkKey}', 'true'); this.parentElement.remove();">✕</button>
                     `;
                     document.body.appendChild(pill);

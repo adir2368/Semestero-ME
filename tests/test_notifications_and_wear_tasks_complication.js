@@ -328,4 +328,69 @@ assert.strictEqual(
 );
 console.log('   ✓ PASS: Capacitor action types, inboxList & deep-linking verified.');
 
+// -------------------------------------------------------------
+// Test 7: Edition-Aware Tablet APK Update Routing
+// -------------------------------------------------------------
+console.log('\n[Test 7] Verifying Tablet Edition APK Update Routing (MainActivity.java + app.js)...');
+const mainActivityPath = path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java', 'com', 'technion', 'semestero', 'MainActivity.java');
+const mainActivityContent = fs.readFileSync(mainActivityPath, 'utf8');
+assert.strictEqual(
+    mainActivityContent.includes('public String getNativePackageName()'),
+    true,
+    'MainActivity.java must expose getNativePackageName()'
+);
+assert.strictEqual(
+    mainActivityContent.includes('public boolean isTabletEdition()'),
+    true,
+    'MainActivity.java must expose isTabletEdition()'
+);
+assert.strictEqual(
+    appJsContent.includes('function getSemesteroApkFilename()') &&
+    appJsContent.includes('function getSemesteroApkDownloadUrl(version)'),
+    true,
+    'app.js must define getSemesteroApkFilename and getSemesteroApkDownloadUrl'
+);
+assert.strictEqual(
+    appJsContent.includes('/releases/download/v${remoteVer}/Semestero-ME.apk'),
+    false,
+    'app.js must not hardcode Semestero-ME.apk in mobile APK update banners'
+);
+assert.strictEqual(
+    appJsContent.includes('/releases/download/v${ver}/Semestero-ME.apk'),
+    false,
+    'app.js must not hardcode Semestero-ME.apk in syncApplicationVersionDOM'
+);
+
+// Runtime check of resolver functions in isolated VM
+const vm = require('vm');
+const fnStart = appJsContent.indexOf('function isSemesteroTabletApkEnvironment()');
+const fnEnd = appJsContent.indexOf('window.getSemesteroApkDownloadUrl = getSemesteroApkDownloadUrl;');
+assert(fnStart !== -1 && fnEnd > fnStart, 'Could not extract tablet APK resolver functions');
+const resolverCode = appJsContent.slice(fnStart, fnEnd + 'window.getSemesteroApkDownloadUrl = getSemesteroApkDownloadUrl;'.length);
+
+const phoneCtx = {
+    window: { SemesteroWidgetBridge: { isTabletEdition: () => false }, screen: { width: 390, height: 844 } },
+    document: { documentElement: { classList: { contains: () => false } } },
+    navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 14; Mobile)' }
+};
+vm.runInNewContext(resolverCode, phoneCtx);
+assert.strictEqual(phoneCtx.getSemesteroApkFilename(), 'Semestero-ME.apk');
+assert.strictEqual(
+    phoneCtx.getSemesteroApkDownloadUrl('3.2.30'),
+    'https://github.com/adir2368/Semestero-ME/releases/download/v3.2.30/Semestero-ME.apk'
+);
+
+const tabletCtx = {
+    window: { SemesteroWidgetBridge: { isTabletEdition: () => true }, screen: { width: 1200, height: 1920 } },
+    document: { documentElement: { classList: { contains: () => false } } },
+    navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 14)' }
+};
+vm.runInNewContext(resolverCode, tabletCtx);
+assert.strictEqual(tabletCtx.getSemesteroApkFilename(), 'Semestero-ME-Tablet-Clean.apk');
+assert.strictEqual(
+    tabletCtx.getSemesteroApkDownloadUrl('3.2.30'),
+    'https://github.com/adir2368/Semestero-ME/releases/download/v3.2.30/Semestero-ME-Tablet-Clean.apk'
+);
+console.log('   ✓ PASS: Tablet Edition APK routing verified for both phone and tablet.');
+
 console.log('\n🎉 ALL MOBILE NOTIFICATIONS & WEAR OS TASKS COMPLICATION TESTS PASSED SUCCESSFULLY!\n');
