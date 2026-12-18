@@ -9206,7 +9206,7 @@ html.is-iphone .app-global-footer {
     border-radius: 8px;
     padding: 8px 10px;
     cursor: grab;
-    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -9225,9 +9225,19 @@ html.is-iphone .app-global-footer {
 }
 
 .planner-course-card.dragging {
-    opacity: 0.4;
-    transform: scale(0.96);
+    opacity: 0.92;
+    transform: scale(1.03) rotate(-0.8deg);
     border-color: #38bdf8;
+    box-shadow: 0 18px 34px rgba(2, 6, 23, 0.58), 0 0 0 1px rgba(56, 189, 248, 0.45);
+    z-index: 20;
+}
+
+.planner-course-card.drag-shift-up {
+    transform: translateY(-6px);
+}
+
+.planner-course-card.drag-shift-down {
+    transform: translateY(6px);
 }
 
 .course-card-top {
@@ -18128,6 +18138,12 @@ html.is-iphone .nav-tabs-left.has-sliding-pill .nav-tab.active {
     will-change: transform, opacity;
 }
 
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+    .ast-toast {
+        pointer-events: auto;
+    }
+}
+
 .ast-toast > * {
     position: relative;
     z-index: 1;
@@ -18140,15 +18156,29 @@ html.is-iphone .nav-tabs-left.has-sliding-pill .nav-tab.active {
 }
 
 .ast-toast[data-stack-index="1"] {
-    transform: translateY(-54px) scale(0.95);
+    transform: translateY(-14px) scale(0.95);
     opacity: 0.88;
     z-index: 999998;
 }
 
 .ast-toast[data-stack-index="2"] {
-    transform: translateY(-104px) scale(0.9);
+    transform: translateY(-26px) scale(0.9);
     opacity: 0.72;
     z-index: 999997;
+}
+
+body.ast-toast-stack-expanded .ast-toast[data-stack-index="1"] {
+    transform: translateY(-64px) scale(1);
+    opacity: 1;
+}
+
+body.ast-toast-stack-expanded .ast-toast[data-stack-index="2"] {
+    transform: translateY(-128px) scale(1);
+    opacity: 1;
+}
+
+body.ast-toast-stack-expanded .ast-toast .ast-toast-progress {
+    animation-play-state: paused !important;
 }
 
 .ast-toast.is-exiting {
@@ -22742,6 +22772,180 @@ body.a11y-stop-animations .hud-container {
 
 .day-modal-overnight-fix-btn:hover {
     background: rgba(245, 158, 11, 0.35);
+}
+
+/* ============================================================================
+   High-Craft Transitions Suite (v3.2.29)
+   #1 Dark-Mode Wipe (View Transitions API circular clip-path)
+   #2 Number Odometer (vertical digit roll)
+   #4 Drag Lift + Sibling Parting (planner_module.js)
+   #6 Toast Stack Hover-to-Expand (ast-toast-stack-expanded)
+   #7 Swipe Actions on Mobile Task Rows
+   #10 Delete Collapse on Task Rows
+   ============================================================================ */
+
+/* #1 Dark-Mode Ink Wipe */
+html.ui-theme-wiping::view-transition-old(root),
+html.ui-theme-wiping::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+html.ui-theme-wiping::view-transition-old(root) {
+    z-index: 1;
+}
+
+html.ui-theme-wiping::view-transition-new(root) {
+    z-index: 9999;
+}
+
+/* #2 Number Odometer */
+.ui-odometer {
+    display: inline-flex;
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    vertical-align: baseline;
+}
+
+.ui-odometer-static {
+    display: inline-block;
+    line-height: 1.15;
+}
+
+.ui-odometer-slot {
+    display: inline-block;
+    height: 1.15em;
+    line-height: 1.15em;
+    overflow: hidden;
+    vertical-align: bottom;
+}
+
+.ui-odometer-track {
+    display: flex;
+    flex-direction: column;
+    will-change: transform;
+}
+
+.ui-odometer-track > span {
+    display: block;
+    height: 1.15em;
+    line-height: 1.15em;
+    text-align: center;
+}
+
+.ui-odometer-track.is-roll-up {
+    animation: uiOdometerRollUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ui-odometer-track.is-roll-down {
+    animation: uiOdometerRollDown 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes uiOdometerRollUp {
+    from { transform: translateY(0%); }
+    to { transform: translateY(-50%); }
+}
+
+@keyframes uiOdometerRollDown {
+    from { transform: translateY(-50%); }
+    to { transform: translateY(0%); }
+}
+
+/* #7 Swipe Actions on Mobile Task Rows */
+#notion-tasks-table-body tr[data-task-id] {
+    position: relative;
+}
+
+#notion-tasks-table-body tr.ui-swipe-row-active {
+    z-index: 5;
+    will-change: transform;
+}
+
+#notion-tasks-table-body tr.ui-swipe-row-spring {
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ui-swipe-action-pill {
+    position: absolute;
+    top: 50%;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #fff;
+    pointer-events: none;
+    white-space: nowrap;
+    box-shadow: 0 6px 16px rgba(2, 6, 23, 0.4);
+    z-index: 10;
+    transition: filter 0.14s ease;
+}
+
+.ui-swipe-action-pill.is-complete {
+    left: -82px;
+    background: linear-gradient(135deg, #10b981, #059669);
+    transform-origin: left center;
+}
+
+.ui-swipe-action-pill.is-delete {
+    right: -76px;
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+    transform-origin: right center;
+}
+
+.ui-swipe-action-pill.is-armed {
+    filter: brightness(1.16);
+}
+
+/* #10 Delete Collapse */
+#notion-tasks-table-body tr.ui-row-collapsing {
+    opacity: 0 !important;
+    transform: scaleY(0.05) !important;
+    transform-origin: top center;
+    pointer-events: none !important;
+    transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+#notion-tasks-table-body tr.ui-row-collapsing > td {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-color: transparent !important;
+    line-height: 0 !important;
+    font-size: 0 !important;
+    overflow: hidden !important;
+    transition: padding 0.22s cubic-bezier(0.22, 1, 0.36, 1), line-height 0.22s ease, border-color 0.16s ease !important;
+}
+
+/* Reduced Motion & Accessibility Guards */
+@media (prefers-reduced-motion: reduce) {
+    .ui-odometer-track.is-roll-up,
+    .ui-odometer-track.is-roll-down {
+        animation: none !important;
+    }
+    .planner-course-card.dragging,
+    .planner-course-card.drag-shift-up,
+    .planner-course-card.drag-shift-down,
+    #notion-tasks-table-body tr.ui-swipe-row-spring,
+    #notion-tasks-table-body tr.ui-row-collapsing,
+    #notion-tasks-table-body tr.ui-row-collapsing > td {
+        transition: none !important;
+        transform: none !important;
+    }
+}
+
+body.a11y-stop-animations .ui-odometer-track.is-roll-up,
+body.a11y-stop-animations .ui-odometer-track.is-roll-down {
+    animation: none !important;
+}
+
+body.a11y-stop-animations .planner-course-card.dragging,
+body.a11y-stop-animations .planner-course-card.drag-shift-up,
+body.a11y-stop-animations .planner-course-card.drag-shift-down,
+body.a11y-stop-animations #notion-tasks-table-body tr.ui-swipe-row-spring,
+body.a11y-stop-animations #notion-tasks-table-body tr.ui-row-collapsing,
+body.a11y-stop-animations #notion-tasks-table-body tr.ui-row-collapsing > td {
+    transition: none !important;
+    transform: none !important;
 }
 
 

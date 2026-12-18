@@ -103,16 +103,86 @@
         }
 
         // Toggles
+        const runThemeWipe = (e, btn, applyFn) => {
+            const prefersReduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+            const canTransition = typeof document.startViewTransition === 'function'
+                && !currentPrefs.stopAnimations
+                && !prefersReduced;
+            if (!canTransition) {
+                applyFn();
+                return;
+            }
+            const rect = btn && typeof btn.getBoundingClientRect === 'function' ? btn.getBoundingClientRect() : null;
+            const hasClickCoords = e && typeof e.clientX === 'number' && typeof e.clientY === 'number' && (e.clientX > 0 || e.clientY > 0);
+            const x = hasClickCoords
+                ? e.clientX
+                : (rect ? rect.left + rect.width / 2 : (window.innerWidth || 1000) / 2);
+            const y = hasClickCoords
+                ? e.clientY
+                : (rect ? rect.top + rect.height / 2 : (window.innerHeight || 800) / 2);
+            const maxRadius = Math.hypot(
+                Math.max(x, (window.innerWidth || 1000) - x),
+                Math.max(y, (window.innerHeight || 800) - y)
+            );
+            const root = document.documentElement;
+            if (root && root.style) {
+                root.style.setProperty('--theme-wipe-x', `${x.toFixed(1)}px`);
+                root.style.setProperty('--theme-wipe-y', `${y.toFixed(1)}px`);
+                root.style.setProperty('--theme-wipe-r', `${Math.ceil(maxRadius)}px`);
+            }
+            if (root && root.classList) root.classList.add('ui-theme-wiping');
+            let vt;
+            try {
+                vt = document.startViewTransition(() => {
+                    applyFn();
+                });
+            } catch (_) {
+                if (root && root.classList) root.classList.remove('ui-theme-wiping');
+                applyFn();
+                return;
+            }
+            if (vt && vt.ready && typeof vt.ready.then === 'function') {
+                vt.ready.then(() => {
+                    if (root && typeof root.animate === 'function') {
+                        root.animate(
+                            {
+                                clipPath: [
+                                    `circle(0px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
+                                    `circle(${Math.ceil(maxRadius)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`
+                                ]
+                            },
+                            {
+                                duration: 460,
+                                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                                pseudoElement: '::view-transition-new(root)'
+                            }
+                        );
+                    }
+                }).catch(() => {});
+            }
+            if (vt && vt.finished && typeof vt.finished.finally === 'function') {
+                vt.finished.finally(() => {
+                    if (root && root.classList) root.classList.remove('ui-theme-wiping');
+                });
+            } else if (root && root.classList) {
+                root.classList.remove('ui-theme-wiping');
+            }
+        };
+
         const bindToggle = (id, key) => {
             const el = document.getElementById(id);
             if (el) {
-                el.addEventListener('click', () => {
+                el.addEventListener('click', (e) => {
                     const nextVal = !currentPrefs[key];
                     currentPrefs[key] = nextVal;
                     if (key === 'lightMode' && nextVal) currentPrefs.highContrast = false;
                     if (key === 'highContrast' && nextVal) currentPrefs.lightMode = false;
                     savePrefs();
-                    applyA11yClasses();
+                    if (key === 'lightMode' || key === 'highContrast') {
+                        runThemeWipe(e, el, applyA11yClasses);
+                    } else {
+                        applyA11yClasses();
+                    }
                 });
             }
         };

@@ -462,5 +462,74 @@ assert(!suppressedBtn.classList.contains('ui-confirm-pulse'), 'a11y-stop-animati
 mockDoc.body.classList.remove('a11y-stop-animations');
 
 console.log('PASS: 4. 10 UI/UX Motion & Interaction rules (confirm pulse, crossfade, FLIP, rubber-band, masks, Fitts, 0ms cmd palette) verified');
+
+// 5. Verify 6 High-Craft Transitions (v3.2.29)
+const a11ySource = fs.readFileSync(path.join(ROOT_DIR, 'accessibility.js'), 'utf8');
+const plannerSource = fs.readFileSync(path.join(ROOT_DIR, 'planner_module.js'), 'utf8');
+
+// CSS selectors + reduced-motion / a11y-stop-animations guards
+[
+    'html.ui-theme-wiping::view-transition-new(root)',
+    '.ui-odometer-track.is-roll-up',
+    '.ui-odometer-track.is-roll-down',
+    '.planner-course-card.drag-shift-up',
+    '.planner-course-card.drag-shift-down',
+    'body.ast-toast-stack-expanded .ast-toast[data-stack-index="1"]',
+    'body.ast-toast-stack-expanded .ast-toast[data-stack-index="2"]',
+    '.ui-swipe-action-pill.is-complete',
+    '.ui-swipe-action-pill.is-delete',
+    '#notion-tasks-table-body tr.ui-row-collapsing'
+].forEach((sel) => {
+    assert(cssSource.includes(sel), `styles.css missing ${sel}`);
+});
+assert(cssSource.includes('body.a11y-stop-animations .ui-odometer-track.is-roll-up'), 'Missing a11y-stop-animations guard for odometer');
+assert(cssSource.includes('body.a11y-stop-animations #notion-tasks-table-body tr.ui-row-collapsing'), 'Missing a11y-stop-animations guard for delete collapse');
+assert(cssSource.includes('scale(1.03) rotate(-0.8deg)'), 'planner-course-card.dragging should lift instead of shrink');
+
+// #1 Dark-mode wipe wiring
+assert(a11ySource.includes('document.startViewTransition'), 'accessibility.js should invoke startViewTransition for dark-mode wipe');
+assert(a11ySource.includes('::view-transition-new(root)'), 'accessibility.js should animate ::view-transition-new(root)');
+assert(a11ySource.includes('prefers-reduced-motion: reduce'), 'accessibility.js should respect prefers-reduced-motion');
+
+// #2 Number odometer runtime behavior
+assert(typeof mockWindow.UiMotionPromptsSuite.renderOdometerValue === 'function', 'renderOdometerValue must be exposed');
+const odoEl = mockDoc.createElement('span');
+mockWindow.UiMotionPromptsSuite.renderOdometerValue(odoEl, '84.50');
+assert.strictEqual(odoEl.textContent, '84.50', 'First odometer render should set plain textContent');
+mockWindow.UiMotionPromptsSuite.renderOdometerValue(odoEl, '85.20');
+assert(odoEl.innerHTML.includes('ui-odometer-slot'), 'Changed digits should render rolling odometer slots');
+assert(odoEl.innerHTML.includes('is-roll-up'), 'Increasing value should roll upward');
+mockDoc.body.classList.add('a11y-stop-animations');
+mockWindow.UiMotionPromptsSuite.renderOdometerValue(odoEl, '86.00');
+assert.strictEqual(odoEl.textContent, '86.00', 'Reduced motion should set plain textContent immediately');
+mockDoc.body.classList.remove('a11y-stop-animations');
+
+// #4 Planner drag parting wiring
+assert(plannerSource.includes('clearPlannerPartingClasses'), 'planner_module.js should clear sibling parting classes');
+assert(plannerSource.includes("'drag-shift-up'") && plannerSource.includes("'drag-shift-down'"), 'planner_module.js should toggle drag-shift-up/down');
+
+// #6 Toast stack hover-to-expand wiring
+assert(appSource.includes('ast-toast-stack-expanded'), 'app.js should toggle ast-toast-stack-expanded on hover/focus');
+assert(appSource.includes('_toastPaused'), 'app.js should pause toast dismissal timers when stack is expanded');
+
+// #7 Swipe actions & #10 Delete collapse runtime behavior
+assert(typeof mockWindow.UiMotionPromptsSuite.initTaskSwipeActions === 'function', 'initTaskSwipeActions must be exposed');
+assert(typeof mockWindow.UiMotionPromptsSuite.animateRowCollapse === 'function', 'animateRowCollapse must be exposed');
+
+let collapseDone = false;
+mockDoc.body.classList.add('a11y-stop-animations');
+const fakeRow = mockDoc.createElement('tr');
+mockWindow.UiMotionPromptsSuite.animateRowCollapse(fakeRow, () => { collapseDone = true; });
+assert(collapseDone, 'animateRowCollapse should call onDone immediately under a11y-stop-animations');
+assert(!fakeRow.classList.contains('ui-row-collapsing'), 'animateRowCollapse should skip collapse class under a11y-stop-animations');
+mockDoc.body.classList.remove('a11y-stop-animations');
+
+const liveRow = mockDoc.createElement('tr');
+let deferredDone = false;
+mockWindow.UiMotionPromptsSuite.animateRowCollapse(liveRow, () => { deferredDone = true; });
+assert(liveRow.classList.contains('ui-row-collapsing'), 'animateRowCollapse should add .ui-row-collapsing when motion is allowed');
+assert(appSource.includes('animateRowCollapse'), 'app.js delete flows should invoke animateRowCollapse');
+
+console.log('PASS: 5. 6 High-Craft Transitions (dark-mode wipe, odometer, drag lift/part, toast expand, swipe actions, delete collapse) verified');
 console.log('ALL @ui_motion_prompts TESTS PASSED!');
 

@@ -11202,11 +11202,23 @@ function updateHud() {
 
     const openTasksEl = document.getElementById("stat-open-tasks");
     if (openTasksEl) {
-        openTasksEl.innerText = gameState.openTasks !== undefined ? gameState.openTasks : 0;
+        const nextOpenTasks = gameState.openTasks !== undefined ? gameState.openTasks : 0;
+        if (window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.renderOdometerValue === 'function') {
+            window.UiMotionPromptsSuite.renderOdometerValue(openTasksEl, nextOpenTasks);
+        } else {
+            openTasksEl.innerText = nextOpenTasks;
+        }
     }
 
     const statGpa = document.getElementById("stat-gpa");
-    if (statGpa) statGpa.innerText = (gameState.gpa && gameState.gpa > 0) ? gameState.gpa.toFixed(2) : "0.00";
+    if (statGpa) {
+        const nextGpaText = (gameState.gpa && gameState.gpa > 0) ? gameState.gpa.toFixed(2) : "0.00";
+        if (window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.renderOdometerValue === 'function') {
+            window.UiMotionPromptsSuite.renderOdometerValue(statGpa, nextGpaText);
+        } else {
+            statGpa.innerText = nextGpaText;
+        }
+    }
 
     const statGpaHint = document.getElementById("stat-gpa-semesters-hint");
     if (statGpaHint) {
@@ -17344,11 +17356,22 @@ function repackAstToastStack(priorityToast = null) {
         el.dataset.stackIndex = String(idx);
         el.setAttribute('data-stack-index', String(idx));
     });
+    const visibleCount = Math.min(ordered.length, 3);
+    if (visibleCount < 2 && document.body && document.body.classList) {
+        document.body.classList.remove('ast-toast-stack-expanded');
+    }
 }
 
 function scheduleAstToastRemoval(toast, durationMs = 3500) {
     if (toast._toastHideTimer) clearTimeout(toast._toastHideTimer);
     if (toast._toastRemoveTimer) clearTimeout(toast._toastRemoveTimer);
+    if (toast.dataset) toast.dataset.durationMs = String(durationMs);
+    if (document.body && document.body.classList && document.body.classList.contains('ast-toast-stack-expanded')) {
+        toast._toastPaused = true;
+        toast._toastHideTimer = null;
+        return;
+    }
+    toast._toastPaused = false;
     toast._toastHideTimer = setTimeout(() => {
         toast.classList.add('is-exiting');
         repackAstToastStack();
@@ -17431,6 +17454,37 @@ function showToastNotification(msg, type = 'info') {
     toast.appendChild(iconSpan);
     toast.appendChild(textSpan);
     toast.appendChild(progressBar);
+    if (typeof toast.addEventListener === 'function') {
+        const expandStack = () => {
+            const activeCount = Array.from(document.querySelectorAll('.ast-toast'))
+                .filter((el) => !el.classList.contains('is-exiting')).length;
+            if (activeCount >= 2 && document.body && document.body.classList) {
+                document.body.classList.add('ast-toast-stack-expanded');
+            }
+            document.querySelectorAll('.ast-toast').forEach((el) => {
+                if (el._toastHideTimer) {
+                    clearTimeout(el._toastHideTimer);
+                    el._toastHideTimer = null;
+                }
+                el._toastPaused = true;
+            });
+        };
+        const collapseStack = () => {
+            if (document.body && document.body.classList) {
+                document.body.classList.remove('ast-toast-stack-expanded');
+            }
+            document.querySelectorAll('.ast-toast').forEach((el) => {
+                if (!el.classList.contains('is-exiting') && el._toastPaused) {
+                    el._toastPaused = false;
+                    scheduleAstToastRemoval(el, Number(el.dataset && el.dataset.durationMs) || DURATION_MS);
+                }
+            });
+        };
+        toast.addEventListener('mouseenter', expandStack);
+        toast.addEventListener('mouseleave', collapseStack);
+        toast.addEventListener('focusin', expandStack);
+        toast.addEventListener('focusout', collapseStack);
+    }
     document.body.appendChild(toast);
 
     repackAstToastStack(toast);
@@ -18747,10 +18801,21 @@ function deleteSingleTask(courseCode, taskId, skipConfirm = false) {
 
     saveState(true);
     recalculateCourseStates();
-    renderNotionTasksTable();
-    renderTasksReminderBanner();
-    renderUI();
-    showToastNotification(`🗑️ המשימה "${title}" נמחקה בהצלחה!`, 'success');
+    const rowElToCollapse = document.querySelector
+        ? Array.from(document.querySelectorAll('#notion-tasks-table-body tr[data-task-id]'))
+            .filter(tr => tr.getAttribute('data-task-id') === String(taskId) && tr.getAttribute('data-course-code') === String(courseCode))
+        : [];
+    const finishSingleDeleteRender = () => {
+        renderNotionTasksTable();
+        renderTasksReminderBanner();
+        renderUI();
+        showToastNotification(`🗑️ המשימה "${title}" נמחקה בהצלחה!`, 'success');
+    };
+    if (rowElToCollapse.length > 0 && window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.animateRowCollapse === 'function') {
+        window.UiMotionPromptsSuite.animateRowCollapse(rowElToCollapse, finishSingleDeleteRender);
+    } else {
+        finishSingleDeleteRender();
+    }
 }
 
 function deleteSelectedTasks() {
@@ -18799,10 +18864,24 @@ function deleteSelectedTasks() {
     window.selectedTasksMap.clear();
     saveState(true);
     recalculateCourseStates();
-    renderNotionTasksTable();
-    renderTasksReminderBanner();
-    renderUI();
-    showToastNotification(`🗑️ ${deletedCount} משימות נמחקו בהצלחה!`, 'success');
+    const rowsToCollapse = document.querySelectorAll
+        ? Array.from(document.querySelectorAll('#notion-tasks-table-body tr[data-task-id]')).filter(tr => {
+            const c = tr.getAttribute('data-course-code');
+            const tid = tr.getAttribute('data-task-id');
+            return !!(byCourse[c] && byCourse[c].has(tid));
+        })
+        : [];
+    const finishBulkDeleteRender = () => {
+        renderNotionTasksTable();
+        renderTasksReminderBanner();
+        renderUI();
+        showToastNotification(`🗑️ ${deletedCount} משימות נמחקו בהצלחה!`, 'success');
+    };
+    if (rowsToCollapse.length > 0 && window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.animateRowCollapse === 'function') {
+        window.UiMotionPromptsSuite.animateRowCollapse(rowsToCollapse, finishBulkDeleteRender);
+    } else {
+        finishBulkDeleteRender();
+    }
 }
 
 function bulkSetTasksStatus(newStatus) {
@@ -19464,7 +19543,13 @@ function renderNotionTasksTable() {
         const syncedOpen = getActiveOpenTasksList(Object.values(gameState.courses || {}));
         gameState.openTasks = syncedOpen.length;
         const openTasksEl = document.getElementById("stat-open-tasks");
-        if (openTasksEl) openTasksEl.innerText = gameState.openTasks;
+        if (openTasksEl) {
+            if (window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.renderOdometerValue === 'function') {
+                window.UiMotionPromptsSuite.renderOdometerValue(openTasksEl, gameState.openTasks);
+            } else {
+                openTasksEl.innerText = gameState.openTasks;
+            }
+        }
         if (!window._insideRenderRemindersBanner && typeof renderTasksReminderBanner === 'function') {
             window._insideRenderRemindersBanner = true;
             try { renderTasksReminderBanner(); } finally { window._insideRenderRemindersBanner = false; }
@@ -27844,11 +27929,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.14-v3.2.28",
-    version: "3.2.28",
+    code: "REV-2026.12.19-v3.2.29",
+    version: "3.2.29",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.28: תיקון מלא של הוספת אירועים בלוח השנה, במערכת השעות ובסנכרון הענן, ומניעת קפיצת התצוגה השבועית חזרה לימין (RTL)."
+    description: "v3.2.29: חבילת 6 מעברי UI מתקדמים: מחיית ערכת נושא, אודומטר מספרים, הרמת גרירה, פריסת התראות, החלקת משימות וקיפול מחיקה"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

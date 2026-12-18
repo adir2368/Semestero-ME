@@ -4442,11 +4442,18 @@
         });
 
         // 2. Drag End Delegation
+        const clearPlannerPartingClasses = () => {
+            document.querySelectorAll('.drag-shift-up, .drag-shift-down').forEach(el => {
+                el.classList.remove('drag-shift-up', 'drag-shift-down');
+            });
+        };
+
         plannerTab.addEventListener('dragend', (e) => {
             const card = e.target.closest('[draggable="true"]');
             if (card) card.classList.remove('dragging');
             activeDragPayload = null;
             stopEdgeAutoScroll();
+            clearPlannerPartingClasses();
             document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
         });
 
@@ -4457,6 +4464,16 @@
                 e.preventDefault();
                 if (dropZone && dropZone.classList.contains('planner-course-list')) {
                     dropZone.classList.add('drag-over');
+                    clearPlannerPartingClasses();
+                    if (typeof e.clientY === 'number') {
+                        dropZone.querySelectorAll('.planner-course-card:not(.dragging)').forEach(cardEl => {
+                            if (typeof cardEl.getBoundingClientRect !== 'function') return;
+                            const r = cardEl.getBoundingClientRect();
+                            if (!r || r.height <= 0) return;
+                            const midY = r.top + r.height / 2;
+                            cardEl.classList.add(midY <= e.clientY ? 'drag-shift-up' : 'drag-shift-down');
+                        });
+                    }
                 }
             }
             if (activeDragPayload) {
@@ -4468,12 +4485,18 @@
             const dropZone = e.target.closest('.planner-course-list, .planner-semester-col, .planner-sidebar, #planner-unassigned-dropzone');
             if (dropZone && !dropZone.contains(e.relatedTarget)) {
                 dropZone.classList.remove('drag-over');
+                if (dropZone.classList.contains('planner-course-list')) {
+                    dropZone.querySelectorAll('.drag-shift-up, .drag-shift-down').forEach(el => {
+                        el.classList.remove('drag-shift-up', 'drag-shift-down');
+                    });
+                }
             }
         });
 
         // 4. Drop Delegation
         plannerTab.addEventListener('drop', (e) => {
             stopEdgeAutoScroll();
+            clearPlannerPartingClasses();
             const semZone = e.target.closest('.planner-course-list, .planner-semester-col');
             const sidebarZone = e.target.closest('.planner-sidebar, #planner-unassigned-dropzone');
 
