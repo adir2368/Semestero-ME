@@ -635,7 +635,7 @@
                         if (lGradeTime > 0) rt.gradeUpdatedAt = lGradeTime;
                     }
                 } else {
-                    const hasExplicitReset = !!(rt.statusUpdatedAt && !rt.completed && (rt.status === 'not_started' || rt.status === 'in_progress'));
+                    const hasExplicitReset = !!(rt.statusUpdatedAt && !rt.completed && (rt.status === 'not_started' || rt.status === 'in_progress' || rt.status === 'open'));
                     if (!hasExplicitReset && !rt.completed && isTaskInCompletedRegistry(courseCode, rt, completedRegistry)) {
                         rt.completed = true;
                         rt.status = 'done';
@@ -3656,7 +3656,7 @@
                 if (!supabaseClient || !this.isLoggedIn()) return;
                 if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
                 const now = Date.now();
-                if (!forcePull && window._lastAuthResumePullAt && (now - window._lastAuthResumePullAt) < 30000) return;
+                if (!forcePull && window._lastAuthResumePullAt && (now - window._lastAuthResumePullAt) < 5000) return;
                 window._lastAuthResumePullAt = now;
                 // Re-establish realtime channel if it was dropped while device slept
                 try {
@@ -3696,16 +3696,16 @@
                     flushPendingUpload();
                 });
             }
-            // Low-egress periodic fallback check: 10 min when Realtime WebSocket is live (3 min if disconnected), gated by updated_at check (~90B)
+            // Low-egress periodic fallback check: 60s when Realtime WebSocket is live (30s if disconnected), gated by ~90B updated_at check
             if (!periodicSyncInterval && typeof setInterval === 'function') {
                 periodicSyncInterval = setInterval(() => {
                     if (typeof document !== 'undefined' && document.hidden) return;
                     if (!supabaseClient || !this.isLoggedIn()) return;
                     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-                    const minCheckGapMs = (realtimeChannelStatus === 'SUBSCRIBED') ? 600000 : 180000;
+                    const minCheckGapMs = (realtimeChannelStatus === 'SUBSCRIBED') ? 60000 : 30000;
                     if ((Date.now() - lastPullMetaCheckAt) < minCheckGapMs) return;
                     this.pullLatestStateFromCloud(false).catch(() => {});
-                }, 120000);
+                }, 30000);
                 if (periodicSyncInterval && typeof periodicSyncInterval.unref === 'function') {
                     periodicSyncInterval.unref();
                 }
@@ -3738,10 +3738,15 @@
                         },
                         (payload) => {
                             console.log('[AuthSync Realtime] Remote update received:', payload);
-                            if (payload && payload.new && payload.new.updated_at) {
-                                setCachedRemoteUpdatedAt(user.id, payload.new.updated_at);
+                            if (payload && payload.new && !payload.new.state_json) {
+                                // Large TOASTed row omitted state_json in WAL event: NEVER cache updated_at before pulling full row!
+                                this.pullLatestStateFromCloud(true).catch(() => {});
+                                return;
                             }
                             if (payload && payload.new && payload.new.state_json) {
+                                if (payload.new.updated_at) {
+                                    setCachedRemoteUpdatedAt(user.id, payload.new.updated_at);
+                                }
                                 const remoteState = sanitizeInboundState(payload.new.state_json, user.id);
                                 const remoteJson = JSON.stringify(remoteState);
 

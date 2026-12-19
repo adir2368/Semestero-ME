@@ -664,7 +664,56 @@ console.log('  ✅ PASS: L-07 regex & PRELOADED_USER_STATE hygiene verified.\n')
     assert(!mergedAB.customCalendarEvents.some(e => e.id === 'pe-deleted'), 'Deleted event tombstone must prevent resurrection');
     assert.strictEqual(mergedAB.deletedCalendarEventTimestamps['pe-deleted'], 4500, 'Deleted calendar tombstone must propagate cleanly');
 
-    console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime, pull-before-push CRDT, customCalendarEvents CRDT, CheeseFork timetable preservation & zero-egress updated_at gate verified.\n');
+    // Scenario 4i (v3.2.31): Cross-device homework sync, CheeseFork trailing underscore, & weekend timetable week
+    const authSrcRaw = fs.readFileSync(path.join(rootDir, 'auth_sync.js'), 'utf8');
+    const attSrcRaw = fs.readFileSync(path.join(rootDir, 'attendance_hub.js'), 'utf8');
+
+    // 4i-1: Realtime TOAST omission must NOT cache updated_at before pulling full row
+    const rtOmitIdx = authSrcRaw.indexOf('!payload.new.state_json');
+    assert(rtOmitIdx !== -1, 'auth_sync.js must handle realtime payload missing state_json');
+    const rtOmitSnippet = authSrcRaw.slice(rtOmitIdx, rtOmitIdx + 260);
+    assert(rtOmitSnippet.includes('pullLatestStateFromCloud(true)'), 'Missing state_json in realtime payload must force pullLatestStateFromCloud(true)');
+    assert(!rtOmitSnippet.includes('setCachedRemoteUpdatedAt'), 'Missing state_json branch must NOT cache updated_at before full pull');
+
+    // 4i-2: Explicit status='open' reset preserved against completedTaskRegistry
+    const openResetMerged = AuthSync.mergeCoursesPreservingTaskCompletion(
+        { '034053': { code: '034053', tasks: [] } },
+        { '034053': { code: '034053', tasks: [{ id: '034053_hw_3', title: 'גיליון 3', type: 'hw', status: 'open', completed: false, statusUpdatedAt: 999999 }] } },
+        { 'task_id:034053_hw_3': { completedAt: 1000 } }
+    );
+    assert.strictEqual(openResetMerged['034053'].tasks[0].completed, false, 'Explicit status=open reset must NOT be flipped back to done by completedTaskRegistry');
+    assert.strictEqual(openResetMerged['034053'].tasks[0].status, 'open', 'Explicit status=open must be preserved');
+
+    // 4i-3: notifyStateChanged refreshes HW policy strip & course modal HW section on remote apply
+    const notifyStart = appCode.indexOf('function notifyStateChanged(');
+    assert(notifyStart !== -1, 'app.js must define notifyStateChanged');
+    const notifySrc = appCode.slice(notifyStart, notifyStart + 5200);
+    assert(notifySrc.includes('renderNotionHomeworkPolicyStrip'), 'notifyStateChanged must refresh renderNotionHomeworkPolicyStrip on forceAll');
+    assert(notifySrc.includes('renderCourseModalHomeworkPolicy'), 'notifyStateChanged must refresh renderCourseModalHomeworkPolicy when course modal is open');
+
+    // 4i-4: parseCheeseForkUrl supports trailing underscore semesters (e.g. 202602_)
+    const pcfStart = appCode.indexOf('function parseCheeseForkUrl(');
+    const pcfEnd = appCode.indexOf('function cleanTechnionCourseCode(');
+    assert(pcfStart !== -1 && pcfEnd > pcfStart, 'Could not locate parseCheeseForkUrl');
+    const parseCfSrc = appCode.slice(pcfStart, pcfEnd);
+    const cfSandbox = { URL, URLSearchParams, console };
+    vm.runInNewContext(parseCfSrc, cfSandbox);
+    const parsedUnderscore = cfSandbox.parseCheeseForkUrl('https://cheesefork.cf/?semester=202602_&uid=abc123');
+    assert(parsedUnderscore && parsedUnderscore.semester === '202602_' && parsedUnderscore.uid === 'abc123', 'parseCheeseForkUrl must parse trailing underscore semester IDs');
+    assert(appCode.includes("altSemester = semester.endsWith('_')"), 'syncLiveCheeseForkData must retry alternate underscore semester on HTTP 404');
+    assert(appCode.includes("normG = (v)"), 'matchGroupSelection must normalize leading zeros in group numbers');
+
+    // 4i-5: AttendanceHub.getDefaultTimetableWeek advances Fri/Sat to upcoming Sunday teaching week
+    const getCurWeekMatch = attSrcRaw.match(/getCurrentAcademicWeek:\s*function\([^)]*\)\s*\{[\s\S]*?\n        \},/);
+    const getDefWeekMatch = attSrcRaw.match(/getDefaultTimetableWeek:\s*function\([^)]*\)\s*\{[\s\S]*?\n        \},/);
+    assert(getCurWeekMatch && getDefWeekMatch, 'attendance_hub.js must define getDefaultTimetableWeek');
+    const weekSandbox = { Date };
+    vm.runInNewContext(`const Hub = { ${getCurWeekMatch[0]}\n${getDefWeekMatch[0]} }; globalThis.__Hub = Hub;`, weekSandbox);
+    assert.strictEqual(weekSandbox.__Hub.getCurrentAcademicWeek(new Date(2026, 11, 19)), 8, 'Sat 2026-12-19 strict academic week is 8');
+    assert.strictEqual(weekSandbox.__Hub.getDefaultTimetableWeek(new Date(2026, 11, 19)), 9, 'Sat 2026-12-19 default timetable week must advance to 9 (Sun 2026-12-20)');
+    assert.strictEqual(weekSandbox.__Hub.getDefaultTimetableWeek(new Date(2026, 11, 16)), 8, 'Wed 2026-12-16 default timetable week must stay 8');
+
+    console.log('  ✅ PASS: Cross-device bidirectional statusUpdatedAt sync, dedup, dismissal lock, realtime, TOAST guard, open-reset, CheeseFork resilience, weekend timetable week, pull-before-push CRDT & zero-egress updated_at gate verified.\n');
     console.log('================================================================');
     console.log('🎉 ALL CROSS-DEVICE TASK SYNC, U-06 & L-07 TESTS PASSED!');
     console.log('================================================================');

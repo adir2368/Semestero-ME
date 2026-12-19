@@ -281,7 +281,7 @@
                 this.quotas = JSON.parse(JSON.stringify(DEFAULT_MANDATORY_QUOTAS));
             }
 
-            this.selectedWeek = Math.max(1, Math.min(13, this.getCurrentAcademicWeek()));
+            this.selectedWeek = Math.max(1, Math.min(13, typeof this.getDefaultTimetableWeek === 'function' ? this.getDefaultTimetableWeek() : this.getCurrentAcademicWeek()));
             if (typeof this.pruneOrphanedRecordsAgainstSchedule === 'function') {
                 const curSched = (typeof window !== 'undefined' && typeof window.getActiveTimetableSchedule === 'function')
                     ? window.getActiveTimetableSchedule()
@@ -560,7 +560,8 @@
         },
 
         getSelectedWeek: function() {
-            const w = Number(this.selectedWeek || this.getCurrentAcademicWeek());
+            const fallback = typeof this.getDefaultTimetableWeek === 'function' ? this.getDefaultTimetableWeek() : this.getCurrentAcademicWeek();
+            const w = Number(this.selectedWeek || fallback);
             return Math.max(1, Math.min(13, w));
         },
 
@@ -793,6 +794,17 @@
             const diffDays = Math.round((nowUtc - week1SundayUtc) / 86400000);
             const week = Math.max(1, Math.min(13, Math.floor(diffDays / 7) + 1));
             return week;
+        },
+
+        getDefaultTimetableWeek: function(refDate) {
+            const now = refDate ? new Date(refDate) : new Date();
+            const cur = this.getCurrentAcademicWeek(now);
+            const day = now.getDay();
+            // On Friday (5) or Saturday (6), advance default timetable view to the upcoming teaching week (next Sunday)
+            if (day === 5 || day === 6) {
+                return Math.max(1, Math.min(13, cur + 1));
+            }
+            return cur;
         },
 
         setCatchupStatus: function(catchupId, status) {

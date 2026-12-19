@@ -10594,6 +10594,7 @@ function notifyStateChanged(options = {}) {
         if (options.forceAll) {
             if (typeof renderFlowchartTree === 'function') renderFlowchartTree();
             if (typeof renderNotionTasksTable === 'function') renderNotionTasksTable();
+            if (typeof renderNotionHomeworkPolicyStrip === 'function') renderNotionHomeworkPolicyStrip();
             if (typeof populateNotionCourseFilter === 'function') populateNotionCourseFilter();
             if (typeof renderFinalsCalendar === 'function') renderFinalsCalendar();
             if (typeof renderExamGapRunway === 'function') renderExamGapRunway();
@@ -10634,6 +10635,9 @@ function notifyStateChanged(options = {}) {
             const activeCourse = gameState.courses[window.currentModalCourseCode];
             if (activeCourse && typeof renderModalTaskList === 'function') {
                 renderModalTaskList(activeCourse);
+            }
+            if (activeCourse && typeof renderCourseModalHomeworkPolicy === 'function') {
+                renderCourseModalHomeworkPolicy(activeCourse);
             }
         }
 
@@ -16563,19 +16567,21 @@ function parseCheeseForkUrl(url) {
             }
         } catch (_) {}
 
-        // 2. Fallback regex extraction
+        // 2. Fallback regex extraction (supports optional trailing underscore like 202602_)
         if (!semester) {
-            const semMatch = candidateUrl.match(/[?&#\/]semester=(\d{6})/i);
+            const semMatch = candidateUrl.match(/[?&#\/]semester=(\d{6}_?)/i);
             if (semMatch) semester = semMatch[1];
         }
         if (!uid) {
-            const uidMatch = candidateUrl.match(/[?&#\/]uid=([a-zA-Z0-9_-]+)/i);
+            const uidMatch = candidateUrl.match(/[?&#\/]uid=([a-zA-Z0-9_%-]+)/i);
             if (uidMatch) uid = uidMatch[1];
         }
+        try { if (semester) semester = decodeURIComponent(semester).trim(); } catch (_) {}
+        try { if (uid) uid = decodeURIComponent(uid).trim(); } catch (_) {}
 
         // 3. If uid is present without explicit semester, gracefully default to current active Technion semester
         if (uid && !semester) {
-            const curSem = (typeof gameState !== 'undefined' && gameState && gameState.timetable && /^\d{6}$/.test(String(gameState.timetable.semester || '')))
+            const curSem = (typeof gameState !== 'undefined' && gameState && gameState.timetable && /^\d{6}_?$/.test(String(gameState.timetable.semester || '')))
                 ? String(gameState.timetable.semester)
                 : '202601';
             semester = curSem;
@@ -16656,9 +16662,10 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
         throw new Error(errMsg);
     }
 
-    const { semester, uid, normalizedUrl } = parsed;
+    let { semester, uid, normalizedUrl } = parsed;
     const canonicalCfUrl = normalizedUrl || targetUrl;
-    const firestoreUrl = `https://firestore.googleapis.com/v1/projects/cheesefork-de9af/databases/(default)/documents/users/${uid}/semesters/${semester}`;
+    const buildFirestoreUrl = (semId) => `https://firestore.googleapis.com/v1/projects/cheesefork-de9af/databases/(default)/documents/users/${uid}/semesters/${semId}`;
+    let firestoreUrl = buildFirestoreUrl(semester);
 
     // Helper: Fetch live Technion SAP SLcM course catalog (exact same live catalog cheesefork.netlify.app loads)
     const fetchLiveSapSemesterCatalog = async (semCode) => {
@@ -16708,10 +16715,19 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 12000);
 
-        const [response, liveSapCatalogMap] = await Promise.all([
-            fetch(firestoreUrl, { cache: 'no-cache', signal: controller.signal }),
+        let [response, liveSapCatalogMap] = await Promise.all([
+            fetch(firestoreUrl, { signal: controller.signal }),
             fetchLiveSapSemesterCatalog(semester)
         ]);
+        if (response.status === 404) {
+            const altSemester = semester.endsWith('_') ? semester.slice(0, -1) : `${semester}_`;
+            const altResp = await fetch(buildFirestoreUrl(altSemester), { signal: controller.signal });
+            if (altResp.ok) {
+                semester = altSemester;
+                firestoreUrl = buildFirestoreUrl(altSemester);
+                response = altResp;
+            }
+        }
         clearTimeout(timeoutId);
 
         if (!response.ok) {
@@ -16781,22 +16797,40 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
         };
 
         const matchGroupSelection = (itemType, itemNumber, itemGroup, chosenGroupsByType, allChosenNumbers, totalUniqueGroups) => {
+            const normG = (v) => String(v ?? '').trim().replace(/^0+/, '') || '0';
+            const nNum = normG(itemNumber);
+            const nGrp = normG(itemGroup);
             if (Object.keys(chosenGroupsByType).length > 0) {
                 let targetGroup = chosenGroupsByType[itemType] || chosenGroupsByType[itemType.toLowerCase()];
                 if (!targetGroup && (chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'])) {
                     targetGroup = chosenGroupsByType['sport'] || chosenGroupsByType['ספורט'];
                 }
                 if (targetGroup) {
-                    return (itemNumber === targetGroup) || (itemGroup === targetGroup);
+                    const nTarget = normG(targetGroup);
+                    return (itemNumber === targetGroup) || (itemGroup === targetGroup) || (nNum === nTarget) || (nGrp === nTarget);
                 }
-                return allChosenNumbers.has(itemNumber) || allChosenNumbers.has(itemGroup);
+                if (allChosenNumbers.has(itemNumber) || allChosenNumbers.has(itemGroup)) return true;
+                for (const ch of allChosenNumbers) {
+                    const nCh = normG(ch);
+                    if (nNum === nCh || nGrp === nCh) return true;
+                }
+                return false;
             }
             return totalUniqueGroups <= 1;
         };
 
         const pushScheduleSlot = (cleanCode, courseName, itemDay, itemTime, itemType, itemGroupNum, itemLecturer, itemBuilding, itemRoom) => {
             const dayIdx = dayMap[itemDay];
-            if (dayIdx === undefined || dayIdx < 0 || dayIdx > 4 || !itemTime) return;
+            if (dayIdx === undefined || dayIdx < 0 || dayIdx > 5 || !itemTime) return;
+            if (dayIdx === 5 && !timetableDays[5]) {
+                timetableDays[5] = {
+                    dayIndex: 5,
+                    name: dayNames[5],
+                    fullName: `יום ${dayNames[5]}`,
+                    isFree: false,
+                    classes: []
+                };
+            }
             const parts = String(itemTime).split('-').map(s => s.trim());
             const startTime = parts[0] || '08:30';
             const endTime = parts[1] || '10:30';
@@ -27929,11 +27963,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.19-v3.2.30",
-    version: "3.2.30",
+    code: "REV-2026.12.19-v3.2.31",
+    version: "3.2.31",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.2.30: תיקון עדכוני טאבלט (Semestero-ME-Tablet-Clean.apk) וזיהוי חבילת טאבלט נייטיב"
+    description: "v3.2.31: תיקון סנכרון שיעורי בית בין מכשירים, תיקון סנכרון CheeseFork וקידום שבוע מערכת שעות בסופ״ש"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -31683,10 +31717,12 @@ function updateDailyTimetableFocus() {
     // 1. Render Today's dynamic live banner
     renderTodayTimetableBanner();
 
-    // 2. Mark .is-today column
+    // 2. Mark .is-today column (strictly match date when data-date is present so past/future weeks never badge today)
+    const todayStr = formatDateLocalYMD(now);
     document.querySelectorAll('.timetable-day-col').forEach(col => {
         const colDay = parseInt(col.getAttribute('data-day-col'), 10);
-        const isToday = (colDay === dayOfWeek);
+        const colDate = col.getAttribute('data-date');
+        const isToday = colDate ? (colDate === todayStr) : (colDay === dayOfWeek);
         col.classList.toggle('is-today', isToday);
 
         // Manage ⭐ היום header indicator badge
@@ -35467,6 +35503,8 @@ function reviveSheetTaskFromTombstones(courseCode, task, nowTs) {
 
 // Set Lifecycle Status for Individual Component (Digital Quiz vs Written Solution)
 function setHomeworkComponentLifecycle(courseCode, sheetIndex, compType, newStatus) {
+    const liveSt = (typeof window.getGlobalGameState === 'function' ? window.getGlobalGameState() : window.gameState) || gameState;
+    if (liveSt) { gameState = liveSt; window.gameState = liveSt; }
     if (!courseCode || !window.gameState || !window.gameState.courses) return;
     const cleanCode = (typeof cleanTechnionCourseCode === 'function') ? cleanTechnionCourseCode(courseCode) : String(courseCode).replace(/^0+/, '');
     const course = window.gameState.courses[cleanCode] || window.gameState.courses['0' + cleanCode] || window.gameState.courses[courseCode];
@@ -35545,6 +35583,8 @@ function setHomeworkComponentLifecycle(courseCode, sheetIndex, compType, newStat
 
 // Set Lifecycle Status for Entire Sheet in Single Component Courses
 function setHomeworkSheetLifecycle(courseCode, sheetIndex, newStatus) {
+    const liveSt = (typeof window.getGlobalGameState === 'function' ? window.getGlobalGameState() : window.gameState) || gameState;
+    if (liveSt) { gameState = liveSt; window.gameState = liveSt; }
     if (!courseCode || !window.gameState || !window.gameState.courses) return;
     const cleanCode = (typeof cleanTechnionCourseCode === 'function') ? cleanTechnionCourseCode(courseCode) : String(courseCode).replace(/^0+/, '');
     const course = window.gameState.courses[cleanCode] || window.gameState.courses['0' + cleanCode] || window.gameState.courses[courseCode];
@@ -35614,6 +35654,8 @@ function setHomeworkSheetLifecycle(courseCode, sheetIndex, newStatus) {
 
 // Interactive Toggle for Individual Component (Digital Quiz vs Written Solution)
 function toggleHomeworkSheetComponent(courseCode, sheetIndex, compType) {
+    const liveSt = (typeof window.getGlobalGameState === 'function' ? window.getGlobalGameState() : window.gameState) || gameState;
+    if (liveSt) { gameState = liveSt; window.gameState = liveSt; }
     if (!courseCode || !window.gameState || !window.gameState.courses) return;
     const cleanCode = (typeof cleanTechnionCourseCode === 'function') ? cleanTechnionCourseCode(courseCode) : String(courseCode).replace(/^0+/, '');
     const course = window.gameState.courses[cleanCode] || window.gameState.courses['0' + cleanCode] || window.gameState.courses[courseCode];
@@ -35687,6 +35729,8 @@ function toggleHomeworkSheetComponent(courseCode, sheetIndex, compType) {
 
 // Interactive Toggle for entire Sheet
 function toggleHomeworkSheetStatus(courseCode, sheetIndex) {
+    const liveSt = (typeof window.getGlobalGameState === 'function' ? window.getGlobalGameState() : window.gameState) || gameState;
+    if (liveSt) { gameState = liveSt; window.gameState = liveSt; }
     if (!courseCode || !window.gameState || !window.gameState.courses) return;
     const cleanCode = (typeof cleanTechnionCourseCode === 'function') ? cleanTechnionCourseCode(courseCode) : String(courseCode).replace(/^0+/, '');
     const course = window.gameState.courses[cleanCode] || window.gameState.courses['0' + cleanCode] || window.gameState.courses[courseCode];
@@ -35791,6 +35835,8 @@ function toggleHomeworkPolicyStripCollapse(e) {
 }
 
 function setHomeworkSheetGrade(courseCode, sheetIndex, compType, rawGrade) {
+    const liveSt = (typeof window.getGlobalGameState === 'function' ? window.getGlobalGameState() : window.gameState) || gameState;
+    if (liveSt) { gameState = liveSt; window.gameState = liveSt; }
     if (!courseCode || !window.gameState || !window.gameState.courses) return null;
     const cleanCode = (typeof cleanTechnionCourseCode === 'function') ? cleanTechnionCourseCode(courseCode) : String(courseCode).replace(/^0+/, '');
     const course = window.gameState.courses[cleanCode] || window.gameState.courses['0' + cleanCode] || window.gameState.courses[courseCode];
@@ -35864,6 +35910,8 @@ function setHomeworkSheetGrade(courseCode, sheetIndex, compType, rawGrade) {
 
 // Reverts an empty auto-created manual sheet placeholder back to "טרם נפתח 🔒" (and prevents cloud resurrection)
 function resetHomeworkSheetToLocked(courseCode, sheetIndex) {
+    const liveSt = (typeof window.getGlobalGameState === 'function' ? window.getGlobalGameState() : window.gameState) || gameState;
+    if (liveSt) { gameState = liveSt; window.gameState = liveSt; }
     if (!courseCode || !window.gameState || !window.gameState.courses) return false;
     const cleanCode = (typeof cleanTechnionCourseCode === 'function') ? cleanTechnionCourseCode(courseCode) : String(courseCode).replace(/^0+/, '');
     const course = window.gameState.courses[cleanCode] || window.gameState.courses['0' + cleanCode] || window.gameState.courses[courseCode];
