@@ -1,0 +1,1005 @@
+{
+ "student_name": "סטודנט לדוגמה",
+ "currentActiveSemester": 3,
+ "courses": {
+  "104041": {
+   "code": "104041",
+   "name": "חדו״א 1מ1",
+   "credits": 5,
+   "semester": 1,
+   "status": "mastered",
+   "type": "mandatory",
+   "prerequisites": [],
+   "tasks": [],
+   "grade": 80
+  },
+  "104043": {
+   "code": "104043",
+   "name": "חדו״א 2מ׳",
+   "credits": 5,
+   "semester": 2,
+   "status": "mastered",
+   "type": "mandatory",
+   "prerequisites": [
+    "104041"
+   ],
+   "tasks": [],
+   "grade": 75
+  },
+  "104065": {
+   "code": "104065",
+   "name": "אלגברה ליניארית 1מ",
+   "credits": 5,
+   "semester": 1,
+   "status": "mastered",
+   "type": "core",
+   "prerequisites": [],
+   "tasks": [],
+   "grade": 90
+  },
+  "104131": {
+   "code": "104131",
+   "name": "משוואות דיפרנציאליות רגילות",
+   "credits": 2.5,
+   "semester": 2,
+   "status": "mastered",
+   "type": "mandatory",
+   "prerequisites": [
+    "104041",
+    "104065"
+   ],
+   "tasks": [],
+   "grade": 80
+  },
+  "104228": {
+   "code": "104228",
+   "name": "משוואות דיפרנציאליות חלקיות מ׳",
+   "credits": 3,
+   "semester": 3,
+   "status": "active",
+   "type": "mandatory",
+   "prerequisites": [
+    "104043",
+    "104131"
+   ],
+   "tasks": []
+  },
+  "114032": {
+   "code": "114032",
+   "name": "מעבדה לפיזיקה 1ח׳",
+   "credits": 1,
+   "semester": 5,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "114052"
+   ],
+   "tasks": []
+  },
+  "114051": {
+   "code": "114051",
+   "name": "פיסיקה 1",
+   "credits": 2.5,
+   "semester": 1,
+   "status": "mastered",
+   "type": "mandatory",
+   "prerequisites": [],
+   "tasks": [],
+   "grade": 100
+  },
+  "114052": {
+   "code": "114052",
+   "name": "פיסיקה 2",
+   "credits": 3.5,
+   "semester": 3,
+   "status": "active",
+   "type": "mandatory",
+   "prerequisites": [
+    "114051",
+    "104041"
+   ],
+   "tasks": []
+  },
+  "125001": {
+   "code": "125001",
+   "name": "כימיה כללית",
+   "credits": 3,
+   "semester": 1,
+   "status": "mastered",
+   "type": "mandatory",
+   "prerequisites": [],
+   "tasks": [],
+   "grade": 70
+  },
+  "125013": {
+   "code": "125013",
+   "name": "מעבדה בכימיה",
+   "credits": 0.5,
+   "semester": 2,
+   "status": "mastered",
+   "type": "mandatory",
+   "prerequisites": [
+    "125001"
+   ],
+   "tasks": [],
+   "grade": 90
+  },
+  "234128": {
+   "code": "234128",
+   "name": "מבוא למחשב - שפת פייתון",
+   "credits": 4,
+   "semester": 1,
+   "status": "mastered",
+   "type": "mandatory",
+   "prerequisites": [],
+   "tasks": [],
+   "grade": 85
+  },
+  "314533": {
+   "code": "314533",
+   "name": "מבוא להנדסת חומרים מ׳",
+   "credits": 3.5,
+   "semester": 2,
+   "status": "mastered",
+   "type": "core",
+   "prerequisites": [
+    "125001"
+   ],
+   "tasks": [],
+   "grade": 85
+  },
+  "034010": {
+   "code": "034010",
+   "name": "דינמיקה",
+   "credits": 5,
+   "semester": 4,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034028",
+    "114071",
+    "114051",
+    "104043",
+    "104131"
+   ],
+   "tasks": []
+  },
+  "034028": {
+   "code": "034028",
+   "name": "מכניקת מוצקים 1",
+   "credits": 4,
+   "semester": 2,
+   "status": "mastered",
+   "type": "mandatory",
+   "prerequisites": [
+    "104041",
+    "104065",
+    "114071",
+    "114051"
+   ],
+   "tasks": [],
+   "grade": 70
+  },
+  "034030": {
+   "code": "034030",
+   "name": "תהליכי ייצור",
+   "credits": 3.5,
+   "semester": 4,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034053",
+    "034061",
+    "314533"
+   ],
+   "tasks": []
+  },
+  "034032": {
+   "code": "034032",
+   "name": "מערכות ליניאריות מ׳",
+   "credits": 4,
+   "semester": 4,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "104131",
+    "104065"
+   ],
+   "tasks": []
+  },
+  "034035": {
+   "code": "034035",
+   "name": "תרמודינמיקה 1",
+   "credits": 4,
+   "semester": 3,
+   "status": "active",
+   "type": "mandatory",
+   "prerequisites": [
+    "104043",
+    "104041"
+   ],
+   "tasks": []
+  },
+  "034040": {
+   "code": "034040",
+   "name": "מבוא לבקרה",
+   "credits": 3,
+   "semester": 5,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034032"
+   ],
+   "tasks": []
+  },
+  "034041": {
+   "code": "034041",
+   "name": "מעבר חום",
+   "credits": 4,
+   "semester": 5,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034035",
+    "034055"
+   ],
+   "tasks": []
+  },
+  "034051": {
+   "code": "034051",
+   "name": "דינמיקה ומכניקה של תנודות",
+   "credits": 3,
+   "semester": 5,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034010",
+    "034032",
+    "034053",
+    "034056",
+    "104228"
+   ],
+   "tasks": []
+  },
+  "034053": {
+   "code": "034053",
+   "name": "מכניקת מוצקים 2מ",
+   "credits": 5,
+   "semester": 3,
+   "status": "active",
+   "type": "mandatory",
+   "prerequisites": [
+    "034028",
+    "104043",
+    "104065"
+   ],
+   "tasks": []
+  },
+  "034054": {
+   "code": "034054",
+   "name": "תכן מכני 1 מ׳",
+   "credits": 4,
+   "semester": 5,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034053",
+    "034030",
+    "034061",
+    "314533"
+   ],
+   "tasks": []
+  },
+  "034055": {
+   "code": "034055",
+   "name": "תורת הזרימה 1 מורחב",
+   "credits": 5,
+   "semester": 4,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034035",
+    "104131",
+    "104228"
+   ],
+   "tasks": []
+  },
+  "034056": {
+   "code": "034056",
+   "name": "מבוא לחישוב מדעי והנדסי",
+   "credits": 4,
+   "semester": 3,
+   "status": "active",
+   "type": "mandatory",
+   "prerequisites": [
+    "234128",
+    "104131"
+   ],
+   "tasks": []
+  },
+  "034057": {
+   "code": "034057",
+   "name": "מעבדה מתקדמת בהנדסת מכונות",
+   "credits": 4,
+   "semester": 6,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034010",
+    "034053",
+    "034041",
+    "034040",
+    "034051",
+    "034058",
+    "114032"
+   ],
+   "tasks": []
+  },
+  "034058": {
+   "code": "034058",
+   "name": "הסתברות וסטטיסטיקה להנדסת מכונות",
+   "credits": 3,
+   "semester": 5,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "104043"
+   ],
+   "tasks": []
+  },
+  "034060": {
+   "code": "034060",
+   "name": "מבוא למכטרוניקה והנע חשמלי",
+   "credits": 4,
+   "semester": 6,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034032",
+    "114075",
+    "114052"
+   ],
+   "tasks": []
+  },
+  "034061": {
+   "code": "034061",
+   "name": "מבוא לגרפיקה ותכנון הנדסי",
+   "credits": 3.5,
+   "semester": 2,
+   "status": "mastered",
+   "type": "mandatory",
+   "prerequisites": [],
+   "tasks": [],
+   "grade": 95
+  },
+  "034371": {
+   "code": "034371",
+   "name": "פרויקט תכן לייצור",
+   "credits": 2.5,
+   "semester": 6,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034054",
+    "034030",
+    "034053"
+   ],
+   "tasks": []
+  },
+  "034379": {
+   "code": "034379",
+   "name": "פרויקט גמר הנדסי 1",
+   "credits": 3,
+   "semester": 7,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034371",
+    "034054",
+    "034060",
+    "034041",
+    "034040",
+    "034010"
+   ],
+   "tasks": []
+  },
+  "034380": {
+   "code": "034380",
+   "name": "פרויקט גמר הנדסי 2",
+   "credits": 3,
+   "semester": 8,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034379"
+   ],
+   "tasks": []
+  },
+  "034382": {
+   "code": "034382",
+   "name": "מתודולוגיות פיתוח הנדסי 1",
+   "credits": 0.5,
+   "semester": 7,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034054"
+   ],
+   "tasks": []
+  },
+  "034383": {
+   "code": "034383",
+   "name": "מתודולוגיות פיתוח הנדסי 2",
+   "credits": 0.5,
+   "semester": 8,
+   "status": "locked",
+   "type": "mandatory",
+   "prerequisites": [
+    "034382"
+   ],
+   "tasks": []
+  },
+  "03940805": {
+   "code": "03940805",
+   "name": "חינוך גופני - יוגה",
+   "credits": 1,
+   "semester": 3,
+   "status": "active",
+   "type": "sports",
+   "prerequisites": [],
+   "tasks": []
+  }
+ },
+ "degreePlan": [
+  {
+   "semester": 1,
+   "title": "שנה א׳ - סמסטר א׳",
+   "courses": [
+    {
+     "code": "01040041",
+     "altCode": "104041",
+     "name": "חדו\"א 1מ' 1",
+     "credits": 5,
+     "type": "mandatory"
+    },
+    {
+     "code": "01040065",
+     "altCode": "104065",
+     "name": "אלגברה 1 מ'",
+     "credits": 5,
+     "type": "mandatory"
+    },
+    {
+     "code": "01250001",
+     "altCode": "125001",
+     "name": "כימיה כללית",
+     "credits": 3,
+     "type": "mandatory"
+    },
+    {
+     "code": "02340128",
+     "altCode": "234128",
+     "name": "שפת פייתון",
+     "credits": 4,
+     "type": "mandatory"
+    },
+    {
+     "code": "01140051",
+     "altCode": "114051",
+     "name": "פיזיקה 1",
+     "credits": 2.5,
+     "type": "mandatory"
+    }
+   ]
+  },
+  {
+   "semester": 2,
+   "title": "שנה א׳ - סמסטר ב׳",
+   "courses": [
+    {
+     "code": "00340061",
+     "altCode": "034061",
+     "name": "מבוא לגרפיקה ותכנון הנדסי",
+     "credits": 3.5,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340028",
+     "altCode": "034028",
+     "name": "מכניקת מוצקים 1",
+     "credits": 4,
+     "type": "mandatory"
+    },
+    {
+     "code": "01040043",
+     "altCode": "104043",
+     "name": "חדו\"א 2מ' 1",
+     "credits": 5,
+     "type": "mandatory"
+    },
+    {
+     "code": "01040131",
+     "altCode": "104131",
+     "name": "משוואות דיפרנציאליות רגילות/ח",
+     "credits": 2.5,
+     "type": "mandatory"
+    },
+    {
+     "code": "03140533",
+     "altCode": "314533",
+     "name": "מבוא להנדסת חומרים מ'",
+     "credits": 3.5,
+     "type": "mandatory"
+    },
+    {
+     "code": "01250013",
+     "altCode": "125013",
+     "name": "מעבדה בכימיה",
+     "credits": 0.5,
+     "type": "mandatory"
+    }
+   ]
+  },
+  {
+   "semester": 3,
+   "title": "שנה ב׳ - סמסטר ג׳ (חורף נוכחי)",
+   "courses": [
+    {
+     "code": "00340053",
+     "altCode": "034053",
+     "name": "מכניקת מוצקים 2 מורחב",
+     "credits": 5,
+     "type": "mandatory"
+    },
+    {
+     "code": "01140052",
+     "altCode": "114052",
+     "name": "פיזיקה 2",
+     "credits": 3.5,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340056",
+     "altCode": "034056",
+     "name": "מבוא לחישוב מדעי והנדסי",
+     "credits": 4,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340035",
+     "altCode": "034035",
+     "name": "תרמודינמיקה 1",
+     "credits": 4,
+     "type": "mandatory"
+    },
+    {
+     "code": "01040228",
+     "altCode": "104228",
+     "name": "מד\"ח מ'",
+     "credits": 3,
+     "type": "mandatory"
+    },
+    {
+     "code": "03940805",
+     "altCode": "3940805",
+     "name": "חינוך גופני - יוגה",
+     "credits": 1,
+     "type": "sports"
+    }
+   ]
+  },
+  {
+   "semester": 4,
+   "title": "שנה ב׳ - סמסטר ד׳ (אביב)",
+   "courses": [
+    {
+     "code": "00340030",
+     "altCode": "034030",
+     "name": "תהליכי ייצור",
+     "credits": 3.5,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340010",
+     "altCode": "034010",
+     "name": "דינמיקה",
+     "credits": 5,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340055",
+     "altCode": "034055",
+     "name": "תורת הזרימה 1 מורחב",
+     "credits": 5,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340032",
+     "altCode": "034032",
+     "name": "מערכות ליניאריות",
+     "credits": 4,
+     "type": "mandatory"
+    }
+   ]
+  },
+  {
+   "semester": 5,
+   "title": "שנה ג׳ - סמסטר ה׳",
+   "courses": [
+    {
+     "code": "00340041",
+     "altCode": "034041",
+     "name": "מעבר חום",
+     "credits": 4,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340040",
+     "altCode": "034040",
+     "name": "מבוא לבקרה",
+     "credits": 3,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340054",
+     "altCode": "034054",
+     "name": "תכן מכני 1 מ'",
+     "credits": 4,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340058",
+     "altCode": "034058",
+     "name": "הסתברות וסטטיסטיקה מה' מכ'",
+     "credits": 3,
+     "type": "mandatory"
+    },
+    {
+     "code": "01140032",
+     "altCode": "114032",
+     "name": "מעב' לפיזיקה 1 ח",
+     "credits": 1,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340051",
+     "altCode": "034051",
+     "name": "דינמיקה ומכניקה של תנודות",
+     "credits": 3,
+     "type": "mandatory"
+    },
+    {
+     "code": "00350001",
+     "altCode": "035001",
+     "name": "מבוא לרובוטיקה",
+     "credits": 2.5
+    },
+    {
+     "code": "03140309",
+     "altCode": "314309",
+     "name": "תהלכי יצור ועיבוד חומרים",
+     "credits": 2.5
+    }
+   ]
+  },
+  {
+   "semester": 6,
+   "title": "שנה ג׳ - סמסטר ו׳",
+   "courses": [
+    {
+     "code": "00340060",
+     "altCode": "034060",
+     "name": "מבוא למכטרוניקה והנע חשמלי",
+     "credits": 4,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340057",
+     "altCode": "034057",
+     "name": "מעבדה מתקדמת הנ. מכונות",
+     "credits": 4,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340371",
+     "altCode": "034371",
+     "name": "פרויקט תכן לייצור",
+     "credits": 2.5,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340016",
+     "altCode": "034016",
+     "name": "תכן מכני 2",
+     "credits": 3
+    },
+    {
+     "code": "00350188",
+     "altCode": "035188",
+     "name": "תורת הבקרה",
+     "credits": 3.5
+    }
+   ]
+  },
+  {
+   "semester": 7,
+   "title": "שנה ד׳ - סמסטר ז׳",
+   "courses": [
+    {
+     "code": "00340379",
+     "altCode": "034379",
+     "name": "פרויקט גמר הנדסי 1",
+     "credits": 3,
+     "type": "final_project"
+    },
+    {
+     "code": "00340382",
+     "altCode": "034382",
+     "name": "מתודולוגיות פיתוח הנדסי 1",
+     "credits": 0.5,
+     "type": "mandatory"
+    },
+    {
+     "code": "00340401",
+     "altCode": "034401",
+     "name": "מעבדה מתקדמת לרובוטים",
+     "credits": 2.5
+    },
+    {
+     "code": "00340413",
+     "altCode": "034413",
+     "name": "מעבדה לתכן ייצור",
+     "credits": 2
+    },
+    {
+     "code": "00350022",
+     "altCode": "035022",
+     "name": "אלמנטים סופיים לאנליזה הנדסית",
+     "credits": 3
+    },
+    {
+     "code": "00350036",
+     "altCode": "035036",
+     "name": "תכן מערכות בקרה",
+     "credits": 2.5
+    },
+    {
+     "code": "00360093",
+     "altCode": "036093",
+     "name": "מכניקה של חומרים מרוכבים",
+     "credits": 3
+    }
+   ]
+  },
+  {
+   "semester": 8,
+   "title": "שנה ד׳ - סמסטר ח׳",
+   "courses": [
+    {
+     "code": "00340380",
+     "altCode": "034380",
+     "name": "פרויקט גמר הנדסי 2",
+     "credits": 3,
+     "type": "final_project"
+    },
+    {
+     "code": "00340383",
+     "altCode": "034383",
+     "name": "מתודולוגיות פיתוח הנדסי 2",
+     "credits": 0.5,
+     "type": "mandatory"
+    },
+    {
+     "code": "00360013",
+     "altCode": "036013",
+     "name": "אופטימיזציה של תהליכים",
+     "credits": 3
+    },
+    {
+     "code": "00360001",
+     "altCode": "036001",
+     "name": "שיטות אנליטיות 1",
+     "credits": 4
+    },
+    {
+     "code": "00340406",
+     "altCode": "034406",
+     "name": "מעבדה מתקדמת לבקרה ואוטומציה",
+     "credits": 2.5
+    }
+   ]
+  }
+ ],
+ "timetable": {
+  "semester": "202601",
+  "name": "סמסטר 202601",
+  "freeDays": [
+   0
+  ],
+  "dayNames": [
+   "ראשון",
+   "שני",
+   "שלישי",
+   "רביעי",
+   "חמישי",
+   "שישי",
+   "שבת"
+  ],
+  "syncedAt": "2026-12-01T11:39:56.099Z",
+  "updatedAt": 1796125196099,
+  "source": "CheeseFork Live",
+  "days": [
+   {
+    "dayIndex": 0,
+    "name": "ראשון",
+    "fullName": "יום ראשון",
+    "isFree": true,
+    "classes": []
+   },
+   {
+    "dayIndex": 1,
+    "name": "שני",
+    "fullName": "יום שני",
+    "isFree": false,
+    "classes": [
+     {
+      "courseId": "114052",
+      "courseName": "פיסיקה 2",
+      "type": "הרצאה 10",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "08:30",
+      "endTime": "10:30",
+      "duration": "שעתיים",
+      "cardClass": "timetable-card-physics"
+     },
+     {
+      "courseId": "034053",
+      "courseName": "מכניקת מוצקים 2מ",
+      "type": "הרצאה 10",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "10:30",
+      "endTime": "14:30",
+      "duration": "4 שעות",
+      "cardClass": "timetable-card-solids"
+     }
+    ]
+   },
+   {
+    "dayIndex": 2,
+    "name": "שלישי",
+    "fullName": "יום שלישי",
+    "isFree": false,
+    "classes": [
+     {
+      "courseId": "034035",
+      "courseName": "תרמודינמיקה 1",
+      "type": "הרצאה 10",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "08:30",
+      "endTime": "11:30",
+      "duration": "3 שעות",
+      "cardClass": "timetable-card-thermo"
+     },
+     {
+      "courseId": "104228",
+      "courseName": "משוואות דיפרנציאליות חלקיות מ'",
+      "type": "תרגול 23",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "12:30",
+      "endTime": "14:30",
+      "duration": "שעתיים",
+      "cardClass": "timetable-card-pde"
+     },
+     {
+      "courseId": "034056",
+      "courseName": "מבוא לחישוב מדעי והנדסי",
+      "type": "תרגול 11",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "14:30",
+      "endTime": "16:30",
+      "duration": "שעתיים",
+      "cardClass": "timetable-card-computing"
+     }
+    ]
+   },
+   {
+    "dayIndex": 3,
+    "name": "רביעי",
+    "fullName": "יום רביעי",
+    "isFree": false,
+    "classes": [
+     {
+      "courseId": "114052",
+      "courseName": "פיסיקה 2",
+      "type": "הרצאה 10",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "08:30",
+      "endTime": "09:30",
+      "duration": "שעה",
+      "cardClass": "timetable-card-physics"
+     },
+     {
+      "courseId": "114052",
+      "courseName": "פיסיקה 2",
+      "type": "תרגול 13",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "09:30",
+      "endTime": "10:30",
+      "duration": "שעה",
+      "cardClass": "timetable-card-physics"
+     },
+     {
+      "courseId": "034035",
+      "courseName": "תרמודינמיקה 1",
+      "type": "תרגול 12",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "10:30",
+      "endTime": "12:30",
+      "duration": "שעתיים",
+      "cardClass": "timetable-card-thermo"
+     },
+     {
+      "courseId": "034056",
+      "courseName": "מבוא לחישוב מדעי והנדסי",
+      "type": "הרצאה 10",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "14:30",
+      "endTime": "17:30",
+      "duration": "3 שעות",
+      "cardClass": "timetable-card-computing"
+     }
+    ]
+   },
+   {
+    "dayIndex": 4,
+    "name": "חמישי",
+    "fullName": "יום חמישי",
+    "isFree": false,
+    "classes": [
+     {
+      "courseId": "3940805",
+      "courseName": "חינוך גופני - אתלטיקה קלה",
+      "type": "יוגה 24",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "07:30",
+      "endTime": "09:00",
+      "duration": "שעה וחצי",
+      "cardClass": "timetable-card-yoga"
+     },
+     {
+      "courseId": "104228",
+      "courseName": "משוואות דיפרנציאליות חלקיות מ'",
+      "type": "הרצאה 20",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "10:30",
+      "endTime": "12:30",
+      "duration": "שעתיים",
+      "cardClass": "timetable-card-pde"
+     },
+     {
+      "courseId": "034053",
+      "courseName": "מכניקת מוצקים 2מ",
+      "type": "תרגול 21",
+      "lecturer": "מרצה לדוגמה",
+      "room": "אולם 1",
+      "startTime": "12:30",
+      "endTime": "14:30",
+      "duration": "שעתיים",
+      "cardClass": "timetable-card-solids"
+     }
+    ]
+   }
+  ]
+ }
+}

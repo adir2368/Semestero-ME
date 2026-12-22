@@ -1,0 +1,53 @@
+{
+  "appId": "com.technion.semestero",
+  "appName": "Semestero ME",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "backgroundColor": "#020617",
+  "server": {
+    "url": "https://semestero.me/Semestero-ME/",
+    "allowNavigation": [
+      "semestero.me",
+      "*.semestero.me",
+      "adir2368.github.io",
+      "*.github.io",
+      "idofangbentov.uk",
+      "*.idofangbentov.uk",
+      "technion.ac.il",
+      "*.technion.ac.il"
+    ],
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#020617",
+    "allowMixedContent": true,
+    "webContentsDebuggingEnabled": true
+  },
+  "ios": {
+    "backgroundColor": "#020617",
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile",
+    "allowsLinkPreview": false,
+    "scrollEnabled": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable",
+      "style": "DARK"
+    },
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_notification",
+      "iconColor": "#38bdf8"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "backgroundColor": "#020617",
+      "showSpinner": false,
+      "androidSplashResourceName": "splash"
+    }
+  }
+}

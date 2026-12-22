@@ -1,0 +1,61 @@
+# robots.txt for Semestero ME (סמסטרו ME)
+# Canonical URL: https://semestero.me/Semestero-ME/
+# Root Origin robots.txt: https://semestero.me/robots.txt
+
+User-agent: *
+Allow: /
+
+# Explicit AI & Generative Engine Optimization (GEO) Allow Directives
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: DuckAssistBot
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+# XML Sitemaps
+Sitemap: https://semestero.me/sitemap.xml
+Sitemap: https://semestero.me/Semestero-ME/sitemap.xml
+
+# LLM & AI Knowledge Base
+# https://semestero.me/llms.txt
+# https://semestero.me/Semestero-ME/llms.txt
+# https://semestero.me/Semestero-ME/guide.html

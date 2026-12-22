@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stops a push to main when a test fails: main is the live site, so a push reaches every student within minutes.
+# Turned on per computer with: git config core.hooksPath scripts/hooks
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = "refs/heads/main" ] || continue
+  [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
+  if [ "$local_sha" != "$(git rev-parse HEAD)" ] || [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    echo "Push stopped: check out the exact version you are pushing, with no unsaved changes, so the tests check what goes live."
+    exit 1
+  fi
+  echo "Running all tests before publishing to students (about 1-2 minutes)..."
+  node scripts/run_tests.js || { echo "Push stopped: fix the failing tests first."; exit 1; }
+done
+exit 0

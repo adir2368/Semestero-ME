@@ -1,0 +1,44 @@
+{
+  "name": "semestero-me",
+  "productName": "Semestero ME",
+  "version": "3.5.3",
+  "description": "Semestero ME - Academic Skill Tree and Degree Orchestration System",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "node scripts/pack_windows.js",
+    "build:mobile": "node scripts/build_mobile_dist.js && npx cap sync android",
+    "build:apk": "node scripts/build_mobile_dist.js && npx cap sync android && node -e \"const { execSync } = require('child_process'); const fs = require('fs'); const isWin = process.platform === 'win32'; execSync(isWin ? 'gradlew.bat :app:assembleRelease' : 'chmod +x ./gradlew && ./gradlew :app:assembleRelease', { cwd: 'android', stdio: 'inherit' }); fs.copyFileSync('android/app/build/outputs/apk/release/app-release.apk', 'Semestero-ME.apk');\"",
+    "open:android": "npx cap open android",
+    "build:ios": "node scripts/build_mobile_dist.js && npx cap sync ios",
+    "build:all": "node scripts/build_mobile_dist.js && npx cap sync",
+    "open:ios": "npx cap open ios",
+    "test": "node scripts/run_tests.js",
+    "audit": "node scripts/audit_codebase_integrity.js",
+    "sentry:report": "node scripts/inspect_crash_reports.js",
+    "version:bump": "node scripts/bump_version.js",
+    "graph:update": "graphify update ."
+  },
+  "keywords": [
+    "academic",
+    "skill-tree",
+    "rpg",
+    "curriculum",
+    "technion",
+    "notion-tasks"
+  ],
+  "author": "Antigravity",
+  "license": "MIT",
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "electron": "^29.4.6",
+    "electron-packager": "^17.1.2"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/cli": "^8.5.3",
+    "@capacitor/core": "^8.5.3",
+    "@capacitor/ios": "^8.5.3",
+    "@capacitor/local-notifications": "^8.3.1"
+  }
+}

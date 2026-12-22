@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Semestero ME · וויג'טים אינטראקטיביים למסך הבית</title>
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="theme-color" content="#000000">
+    <meta name="background-color" content="#000000">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <link rel="manifest" href="manifest.json?v=3.5.3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800;900&family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-canvas: #1c1e24;
+            --bg-card: #252834;
+            --bg-card-hover: #2b2f3e;
+            --border-card: rgba(255, 255, 255, 0.07);
+            --border-card-subtle: rgba(255, 255, 255, 0.04);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --accent-cyan: #38bdf8;
+            --accent-green: #34d399;
+            --accent-amber: #fbbf24;
+            --accent-rose: #f87171;
+            --radius-widget: 24px;
+            --font-family: 'Assistant', 'Rubik', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
+            font-family: var(--font-family);
+            line-height: 1.4;
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px);
+            overflow-x: hidden;
+        }
+
+        /* Standalone Widget Container (when loaded as individual widget via ?widget=...) */
+        body.is-standalone-widget {
+            padding: 8px;
+            background: transparent;
+            justify-content: center;
+        }
+
+        body.is-standalone-widget .tecme-navbar,
+        body.is-standalone-widget .tecme-controls-panel,
+        body.is-standalone-widget .tecme-footer-dock {
+            display: none !important;
+        }
+
+        /* Top Brand Navigation */
+        .tecme-navbar {
+            width: 100%;
+            max-width: 820px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            padding: 0 4px;
+        }
+
+        .tecme-brand-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .tecme-brand-logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            object-fit: contain;
+            background: #000;
+            padding: 2px;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+        }
+
+        .tecme-brand-title {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tecme-brand-title h1 {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #fff;
+            letter-spacing: -0.3px;
+            line-height: 1.15;
+        }
+
+        .tecme-brand-title span {
+            font-size: 0.72rem;
+            color: var(--accent-cyan);
+            font-weight: 600;
+        }
+
+        /* Action Buttons Header */
+        .tecme-nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tecme-btn-pill {
+            background: rgba(37, 40, 52, 0.9);
+            border: 1px solid var(--border-card);
+            color: var(--text-primary);
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .tecme-btn-pill:hover, .tecme-btn-pill.active {
+            background: rgba(56, 189, 248, 0.15);
+            border-color: rgba(56, 189, 248, 0.4);
+            color: var(--accent-cyan);
+        }
+
+        /* Controls Panel: Life-cycle Phase & Sizes */
+        .tecme-controls-panel {
+            width: 100%;
+            max-width: 820px;
+            background: rgba(37, 40, 52, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-card);
+            border-radius: 18px;
+            padding: 10px 14px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .tecme-seg-group {
+            display: flex;
+            align-items: center;
+            background: rgba(19, 21, 27, 0.8);
+            border-radius: 12px;
+            padding: 3px;
+            gap: 2px;
+        }
+
+        .tecme-seg-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .tecme-seg-btn.active {
+            background: #252834;
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        }
+
+        /* ========================================================
+           WIDGET CONTAINER & GRID (MATCHING TECME MOCKUP)
+        ======================================================== */
+        .tecme-widget-board {
+            width: 100%;
+            max-width: 820px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        .tecme-board-section-title {
+            font-size: 0.84rem;
+            font-weight: 800;
+            color: var(--text-muted);
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 4px;
+        }
+
+        /* Row Layouts */
+        .tecme-row-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+        }
+
+        @media (min-width: 768px) {
+            .tecme-row-s {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(170px, 195px));
+                gap: 16px;
+            }
+            .tecme-row-m {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+            }
+        }
+
+        /* Base Card Styling (Identical to TecME) */
+        .tecme-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
+            border-radius: var(--radius-widget);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+            transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+            user-select: none;
+        }
+
+        .tecme-card:hover {
+            border-color: rgba(255, 255, 255, 0.14);
+            transform: translateY(-2px);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+        }
+
+        /* --------------------------------------------------------
+           1. UP NEXT S (Small Square 2x2)
+        -------------------------------------------------------- */
+        .tecme-card-s {
+            min-height: 180px;
+            aspect-ratio: 1 / 1;
+            padding: 18px;
+        }
+
+        .tecme-s-tag {
+            align-self: flex-start;
+            font-size: 0.72rem;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: #fff;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .tecme-s-tag.today {
+            color: #f8fafc;
+        }
+
+        .tecme-s-main {
+            font-size: 1.18rem;
+            font-weight: 800;
+            color: #fff;
+            line-height: 1.25;
+            margin-bottom: 6px;
+        }
+
+        .tecme-s-sub {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--accent-rose);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .tecme-s-footer {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            margin-top: auto;
+            padding-top: 10px;
+        }
+
+        /* --------------------------------------------------------
+           2. NEXT EXAM S (Small Square 2x2)
+        -------------------------------------------------------- */
+        .tecme-exam-num-row {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            margin-bottom: 4px;
+        }
+
+        .tecme-exam-huge-num {
+            font-size: 3.4rem;
+            font-weight: 900;
+            line-height: 1;
+            letter-spacing: -1.5px;
+            color: #fff;
+        }
+
+        .tecme-exam-unit {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+
+        .tecme-exam-course {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #fff;
+            line-height: 1.2;
+            margin-bottom: 3px;
+        }
+
+        .tecme-exam-details {
+            font-size: 0.74rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .tecme-exam-dashes {
+            display: flex;
+            gap: 4px;
+            margin: 6px 0;
+        }
+
+        .tecme-dash {
+            height: 3px;
+            flex: 1;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 2px;
+        }
+
+        .tecme-dash.active {
+            background: #fff;
+        }
+
+        /* --------------------------------------------------------
+           3. SEMESTER M (Medium Wide 4x2)
+        -------------------------------------------------------- */
+        .tecme-card-m {
+            min-height: 180px;
+            padding: 22px;
+        }
+
+        .tecme-m-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 2px;
+        }
+
+        .tecme-m-title {
+            font-size: 1.35rem;
+            font-weight: 900;
+            color: #fff;
+            letter-spacing: -0.3px;
+        }
+
+        .tecme-sem-badge {
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+
+        .tecme-m-sub {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        /* Segmented Timeline Bar (Term -> Finals -> Break) */
+        .tecme-timeline-wrap {
+            margin-bottom: 16px;
+        }
+
+        .tecme-timeline-track {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .tecme-timeline-fill {
+            height: 100%;
+            background: #fff;
+            border-radius: 6px;
+            transition: width 0.4s ease;
+        }
+
+        .tecme-timeline-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        .tecme-timeline-labels span.active {
+            color: #fff;
+        }
+
+        /* Stats Split */
+        .tecme-stats-row {
+            display: flex;
+            align-items: baseline;
+            gap: 28px;
+            margin-top: auto;
+        }
+
+        .tecme-stat-col {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .tecme-stat-num {
+            font-size: 1.6rem;
+            font-weight: 900;
+            color: #fff;
+            letter-spacing: -0.5px;
+        }
+
+        .tecme-stat-desc {
+            font-size: 0.74rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        /* --------------------------------------------------------
+           4. UP NEXT L & M (Checklist Interactive Widgets)
+        -------------------------------------------------------- */
+        .tecme-card-l {
+            min-height: 380px;
+            padding: 24px;
+        }
+
+        .tecme-checklist {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin: 16px 0;
+            flex: 1;
+        }
+
+        .tecme-task-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            cursor: pointer;
+            padding: 4px 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .tecme-task-row:active {
+            transform: scale(0.99);
+        }
+
+        .tecme-task-row.is-done {
+            opacity: 0.35;
+        }
+
+        .tecme-task-row.is-done .tecme-task-name {
+            text-decoration: line-through;
+        }
+
+        .tecme-task-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .tecme-task-pill {
+            font-size: 0.72rem;
+            font-weight: 800;
+            min-width: 72px;
+            flex-shrink: 0;
+            color: var(--text-secondary);
+        }
+
+        .tecme-task-pill.missed {
+            color: var(--accent-rose);
+        }
+
+        .tecme-task-pill.today {
+            color: #fff;
+            font-weight: 900;
+        }
+
+        .tecme-task-content {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .tecme-task-name {
+            font-size: 0.94rem;
+            font-weight: 700;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tecme-task-course {
+            font-size: 0.74rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        /* Circular Checkbox (TecME Style) */
+        .tecme-circle-btn {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 2px solid var(--text-secondary);
+            background: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s ease;
+        }
+
+        .tecme-circle-btn:hover {
+            border-color: #fff;
+        }
+
+        .tecme-task-row.is-done .tecme-circle-btn {
+            background: #fff;
+            border-color: #fff;
+        }
+
+        .tecme-task-row.is-done .tecme-circle-btn::after {
+            content: "✓";
+            font-size: 0.75rem;
+            font-weight: 900;
+            color: #1c1e24;
+        }
+
+        /* Exclamation Circle for Missed */
+        .tecme-circle-btn.exclamation {
+            border-color: var(--accent-rose);
+            color: var(--accent-rose);
+            font-size: 0.78rem;
+            font-weight: 900;
+        }
+
+        .tecme-l-more {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-align: center;
+            padding: 4px 0;
+        }
+
+        /* L Footer Bar (Next test pill) */
+        .tecme-l-footer-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-top: 1px solid var(--border-card-subtle);
+            padding-top: 14px;
+            margin-top: auto;
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+        }
+
+        .tecme-l-footer-bar span.test-title {
+            color: #fff;
+            font-weight: 700;
+        }
+
+        /* Vacation Caught Up Empty State */
+        .tecme-vacation-box {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            flex: 1;
+            padding: 10px 0;
+        }
+
+        .tecme-vacation-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            font-weight: 900;
+            color: #fff;
+            margin-bottom: 12px;
+        }
+
+        .tecme-vacation-text {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #fff;
+            line-height: 1.3;
+            margin-bottom: 6px;
+        }
+
+        /* Floating / Dock Bar */
+        .tecme-footer-dock {
+            position: fixed;
+            bottom: calc(env(safe-area-inset-bottom) + 12px);
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(28, 30, 36, 0.94);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 30px;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+        }
+
+        .tecme-dock-btn {
+            background: #252834;
+            border: 1px solid var(--border-card);
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 8px 14px;
+            border-radius: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .tecme-dock-btn.primary {
+            background: #fff;
+            color: #1c1e24;
+            border-color: #fff;
+        }
+
+        .tecme-dock-btn:hover {
+            transform: scale(1.04);
+        }
+
+        /* Instructions Modal / Slide */
+        .tecme-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(8px);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .tecme-modal-backdrop.open {
+            display: flex;
+        }
+
+        .tecme-modal-card {
+            background: #252834;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 24px;
+            padding: 24px;
+            width: 100%;
+            max-width: 480px;
+            color: #fff;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+        }
+
+        .tecme-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .tecme-modal-header h3 {
+            font-size: 1.2rem;
+            font-weight: 800;
+        }
+
+        .tecme-modal-close {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .tecme-step-item {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .tecme-step-badge {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: rgba(56, 189, 248, 0.2);
+            color: var(--accent-cyan);
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .tecme-step-text {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .tecme-step-text strong {
+            color: #fff;
+        }
+
+        /* Proposed Widgets Showcase & Approval Gallery */
+        .tecme-approval-banner {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(99, 102, 241, 0.08));
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 18px;
+            padding: 16px 20px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .tecme-approval-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tecme-approval-title h2 {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        .tecme-approval-title span {
+            font-size: 0.76rem;
+            color: var(--accent-cyan);
+            font-weight: 600;
+        }
+
+        .tecme-proposed-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .tecme-proposed-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
+            border-radius: var(--radius-widget);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+            position: relative;
+            transition: all 0.2s ease;
+        }
+
+        .tecme-proposed-card:hover {
+            border-color: rgba(56, 189, 248, 0.35);
+            transform: translateY(-2px);
+        }
+
+        .tecme-proposed-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .tecme-proposed-tag {
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 12px;
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent-cyan);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+        }
+
+        .tecme-proposed-body {
+            flex: 1;
+            margin-bottom: 16px;
+        }
+
+        .tecme-proposed-name {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #fff;
+            margin-bottom: 6px;
+        }
+
+        .tecme-proposed-desc {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+            margin-bottom: 14px;
+        }
+
+        .tecme-proposed-mockup {
+            background: rgba(19, 21, 27, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 14px;
+            padding: 12px;
+            margin-bottom: 14px;
+        }
+
+        .tecme-vote-btn {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 8px 14px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            transition: all 0.2s ease;
+        }
+
+        .tecme-vote-btn:hover {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: rgba(56, 189, 248, 0.4);
+            color: var(--accent-cyan);
+        }
+
+        .tecme-vote-btn.voted {
+            background: rgba(52, 211, 153, 0.2);
+            border-color: rgba(52, 211, 153, 0.5);
+            color: #34d399;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Navigation Bar -->
+    <header class="tecme-navbar">
+        <a href="index.html" class="tecme-brand-wrap" title="חזרה לאפליקציה הראשית">
+            <img src="icon-192.png?v=3.5.3" alt="Semestero ME Logo" class="tecme-brand-logo">
+            <div class="tecme-brand-title">
+                <h1>Semestero Widgets</h1>
+                <span>recommended · vibrant</span>
+            </div>
+        </a>
+        <div class="tecme-nav-actions">
+            <button type="button" class="tecme-btn-pill" id="btn-open-install-guide">
+                <span>📱 הוסף למסך הבית</span>
+            </button>
+            <a href="index.html" class="tecme-btn-pill">
+                <span>חזרה ↗</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- Controls Bar: Life-cycle Phase & Sizes -->
+    <section class="tecme-controls-panel">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">תקופה:</span>
+            <div class="tecme-seg-group" id="group-phase">
+                <button type="button" class="tecme-seg-btn active" data-phase="term">Term (לימודים)</button>
+                <button type="button" class="tecme-seg-btn" data-phase="finals">Finals (מבחנים)</button>
+                <button type="button" class="tecme-seg-btn" data-phase="break">Break (חופשה)</button>
+            </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">תצוגה:</span>
+            <div class="tecme-seg-group" id="group-size">
+                <button type="button" class="tecme-seg-btn active" data-size="all">הכל</button>
+                <button type="button" class="tecme-seg-btn" data-size="s">S (קטן)</button>
+                <button type="button" class="tecme-seg-btn" data-size="m">M (בינוני)</button>
+                <button type="button" class="tecme-seg-btn" data-size="l">L (גדול)</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Widgets Board -->
+    <main class="tecme-widget-board" id="tecme-board">
+
+        <!-- ================= SECTION 1: SMALL WIDGETS (S) ================= -->
+        <div class="tecme-section-wrap" data-section-size="s">
+            <div class="tecme-board-section-title">
+                <span>Small Widgets (2x2)</span>
+                <span style="font-weight: 500;">Up Next S · Next Exam S</span>
+            </div>
+            <div class="tecme-row-s">
+                
+                <!-- Up Next S Widget -->
+                <div class="tecme-card tecme-card-s" id="widget-upnext-s" onclick="openWidgetDetails('upnext')">
+                    <!-- Dynamic content rendered by JS -->
+                </div>
+
+                <!-- Next Exam S Widget -->
+                <div class="tecme-card tecme-card-s" id="widget-exam-s" onclick="openWidgetDetails('exam')">
+                    <!-- Dynamic content rendered by JS -->
+                </div>
+
+                <!-- Spacer or Summary -->
+                <div class="tecme-card tecme-card-s" id="widget-summary-s" style="display: flex; flex-direction: column; justify-content: space-between;">
+                    <div class="tecme-s-tag today" style="color: var(--accent-cyan);">GPA SUMMARY</div>
+                    <div>
+                        <div class="tecme-exam-huge-num" id="stat-overall-gpa-s">85.9</div>
+                        <div style="font-size: 0.78rem; color: var(--text-secondary); font-weight: 700; margin-top: 4px;">ממוצע תואר מצטבר</div>
+                    </div>
+                    <div class="tecme-s-footer">הנדסת מכונות · הטכניון</div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ================= SECTION 2: MEDIUM WIDGETS (M) ================= -->
+        <div class="tecme-section-wrap" data-section-size="m">
+            <div class="tecme-board-section-title">
+                <span>Medium Widgets (4x2)</span>
+                <span style="font-weight: 500;">Semester M · Up Next M</span>
+            </div>
+            <div class="tecme-row-m">
+                
+                <!-- Semester M Widget -->
+                <div class="tecme-card tecme-card-m" id="widget-semester-m" onclick="openWidgetDetails('semester')">
+                    <!-- Dynamic content rendered by JS -->
+                </div>
+
+                <!-- Up Next M Widget -->
+                <div class="tecme-card tecme-card-m" id="widget-upnext-m">
+                    <!-- Dynamic content rendered by JS -->
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ================= SECTION 3: LARGE WIDGET (L) ================= -->
+        <div class="tecme-section-wrap" data-section-size="l">
+            <div class="tecme-board-section-title">
+                <span>Large Widget (4x4) — The Flagship</span>
+                <span style="font-weight: 500;">Up Next L</span>
+            </div>
+            <div>
+                <!-- Up Next L Card -->
+                <div class="tecme-card tecme-card-l" id="widget-upnext-l">
+                    <!-- Dynamic content rendered by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= SECTION 4: PROPOSED NATIVE WIDGETS GALLERY (לאישור) ================= -->
+        <div class="tecme-section-wrap" id="section-proposed-widgets" data-section-size="all" style="margin-top: 10px;">
+            <div class="tecme-approval-banner">
+                <div class="tecme-approval-title">
+                    <span style="font-size: 1.3rem;">💡</span>
+                    <div>
+                        <h2>גלריית ווידג'טים חדשים לאישור המשתמש</h2>
+                        <span>קונספטים מתקדמים לווידג'טים מובנים נוספים במסך הבית (One UI / Android)</span>
+                    </div>
+                </div>
+                <div style="font-size: 0.78rem; color: #94a3b8;">לחץ על "אשר לפיתוח" כדי לתעדף את הווידג'ט בגרסה הבאה</div>
+            </div>
+
+            <div class="tecme-proposed-grid">
+                
+                <!-- 1. Quick Technion Launchpad Dock -->
+                <div class="tecme-proposed-card">
+                    <div class="tecme-proposed-header">
+                        <span class="tecme-proposed-tag">4x1 או 2x1 · קיצורי דרך מהירים</span>
+                        <span style="font-size: 0.76rem; color: #94a3b8;">בלחיצה אחת</span>
+                    </div>
+                    <div class="tecme-proposed-body">
+                        <div class="tecme-proposed-name">🚀 דוק השקה מהיר לטכניון (Quick Launchpad)</div>
+                        <div class="tecme-proposed-desc">
+                            סרגל קיצורי דרך מהיר ישירות ממסך הבית לכל הפלטפורמות האקדמיות שסטודנט צריך 20 פעמים ביום, בלי להיכנס לדפדפן ולחפש לינקים.
+                        </div>
+                        <div class="tecme-proposed-mockup">
+                            <div style="display: flex; justify-content: space-around; align-items: center; gap: 8px;">
+                                <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;">
+                                    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">🎓</div>
+                                    <span style="font-size: 0.7rem; font-weight: 700; color: #fff;">מודל 26</span>
+                                </div>
+                                <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;">
+                                    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(248, 113, 113, 0.15); border: 1px solid rgba(248, 113, 113, 0.4); display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">🎥</div>
+                                    <span style="font-size: 0.7rem; font-weight: 700; color: #fff;">פנופטו</span>
+                                </div>
+                                <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;">
+                                    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(52, 211, 153, 0.15); border: 1px solid rgba(52, 211, 153, 0.4); display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">✨</div>
+                                    <span style="font-size: 0.7rem; font-weight: 700; color: #fff;">מחולל מערכות</span>
+                                </div>
+                                <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;">
+                                    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(251, 191, 36, 0.15); border: 1px solid rgba(251, 191, 36, 0.4); display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">➕</div>
+                                    <span style="font-size: 0.7rem; font-weight: 700; color: #fff;">משימה חדשה</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="tecme-vote-btn" onclick="toggleWidgetApproval('launchpad', this)">
+                        <span>👍 אשר לפיתוח בגרסה הבאה</span>
+                    </button>
+                </div>
+
+                <!-- 2. Miluim Academic Rights Tracker -->
+                <div class="tecme-proposed-card">
+                    <div class="tecme-proposed-header">
+                        <span class="tecme-proposed-tag" style="background: rgba(52, 211, 153, 0.15); color: #34d399; border-color: rgba(52, 211, 153, 0.3);">2x2 או 4x2 · זכויות מילואים</span>
+                        <span style="font-size: 0.76rem; color: #34d399; font-weight: 700;">🇮🇱 צו 8 פעיל</span>
+                    </div>
+                    <div class="tecme-proposed-body">
+                        <div class="tecme-proposed-name">🎖️ מעקב זכויות מילואים אקדמיות</div>
+                        <div class="tecme-proposed-desc">
+                            מעקב בזמן אמת אחר ימי שמ"פ בסמסטר, סטטוס הפשרת 2 נק"ז אקדמיות, זכאות מובטחת למועד ג' / מיוחד, ופטור מחובת נוכחות והקלטות.
+                        </div>
+                        <div class="tecme-proposed-mockup">
+                            <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;">
+                                <span style="font-size: 0.76rem; color: #94a3b8;">שירות מצטבר בסמסטר:</span>
+                                <span style="font-size: 1.2rem; font-weight: 900; color: #fff;">34 ימים</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 4px; font-size: 0.74rem;">
+                                <div style="display: flex; align-items: center; gap: 6px; color: #34d399;">
+                                    <span>✓</span> <span>זכאות ל-2 נק"ז אקדמיות (הופשרו לקורסי בחירה)</span>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 6px; color: #34d399;">
+                                    <span>✓</span> <span>מועד בחינה מיוחד מובטח (סמסטר חורף תשפ"ז)</span>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 6px; color: #38bdf8;">
+                                    <span>●</span> <span>התאמות הגשה: הארכה אוטומטית של 14 יום במטלות</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="tecme-vote-btn" onclick="toggleWidgetApproval('miluim', this)">
+                        <span>👍 אשר לפיתוח בגרסה הבאה</span>
+                    </button>
+                </div>
+
+                <!-- 3. Weekly Schedule & Windows Heatmap -->
+                <div class="tecme-proposed-card">
+                    <div class="tecme-proposed-header">
+                        <span class="tecme-proposed-tag" style="background: rgba(168, 85, 247, 0.15); color: #c084fc; border-color: rgba(168, 85, 247, 0.3);">4x2 או 4x4 · שבוע במבט על</span>
+                        <span style="font-size: 0.76rem; color: #94a3b8;">5 ימי לימוד</span>
+                    </div>
+                    <div class="tecme-proposed-body">
+                        <div class="tecme-proposed-name">🗓️ מפת שעות שבועית ומעקב חלונות</div>
+                        <div class="tecme-proposed-desc">
+                            מפת חום מוקטנת של כל השבוע האקדמי: מזהה ימים חופשיים, מסמנת חלונות בין הרצאות לתרגולים, ומדגישה את היום הנוכחי עם שעות פעילות.
+                        </div>
+                        <div class="tecme-proposed-mockup">
+                            <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; text-align: center;">
+                                <div style="background: rgba(255, 255, 255, 0.05); border-radius: 8px; padding: 6px 2px;">
+                                    <div style="font-size: 0.68rem; font-weight: 800; color: #94a3b8;">א'</div>
+                                    <div style="height: 24px; background: rgba(56, 189, 248, 0.3); border-radius: 4px; margin: 3px 0; font-size: 0.6rem; line-height: 24px; color: #fff;">08:30-14:30</div>
+                                </div>
+                                <div style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 8px; padding: 6px 2px;">
+                                    <div style="font-size: 0.68rem; font-weight: 900; color: #38bdf8;">ב' (היום)</div>
+                                    <div style="height: 24px; background: rgba(56, 189, 248, 0.6); border-radius: 4px; margin: 3px 0; font-size: 0.6rem; line-height: 24px; color: #fff; font-weight: 800;">10:30-17:30</div>
+                                </div>
+                                <div style="background: rgba(255, 255, 255, 0.05); border-radius: 8px; padding: 6px 2px;">
+                                    <div style="font-size: 0.68rem; font-weight: 800; color: #94a3b8;">ג'</div>
+                                    <div style="height: 24px; background: rgba(52, 211, 153, 0.2); border-radius: 4px; margin: 3px 0; font-size: 0.58rem; line-height: 24px; color: #34d399;">🏖️ חופשי!</div>
+                                </div>
+                                <div style="background: rgba(255, 255, 255, 0.05); border-radius: 8px; padding: 6px 2px;">
+                                    <div style="font-size: 0.68rem; font-weight: 800; color: #94a3b8;">ד'</div>
+                                    <div style="height: 24px; background: rgba(56, 189, 248, 0.3); border-radius: 4px; margin: 3px 0; font-size: 0.6rem; line-height: 24px; color: #fff;">08:30-16:30</div>
+                                </div>
+                                <div style="background: rgba(255, 255, 255, 0.05); border-radius: 8px; padding: 6px 2px;">
+                                    <div style="font-size: 0.68rem; font-weight: 800; color: #94a3b8;">ה'</div>
+                                    <div style="height: 24px; background: rgba(251, 191, 36, 0.3); border-radius: 4px; margin: 3px 0; font-size: 0.6rem; line-height: 24px; color: #fff;">07:30 🧘 יוגה</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="tecme-vote-btn" onclick="toggleWidgetApproval('schedule', this)">
+                        <span>👍 אשר לפיתוח בגרסה הבאה</span>
+                    </button>
+                </div>
+
+                <!-- 4. Finals Runway & GPA Target Gauge -->
+                <div class="tecme-proposed-card">
+                    <div class="tecme-proposed-header">
+                        <span class="tecme-proposed-tag" style="background: rgba(251, 191, 36, 0.15); color: #fbbf24; border-color: rgba(251, 191, 36, 0.3);">4x2 · יעדי הצטיינות ומבחנים</span>
+                        <span style="font-size: 0.76rem; color: #fbbf24; font-weight: 700;">🎯 יעד: 88.0</span>
+                    </div>
+                    <div class="tecme-proposed-body">
+                        <div class="tecme-proposed-name">📊 מד מסלול בחינות וממוצע יעד (GPA Runway)</div>
+                        <div class="tecme-proposed-desc">
+                            מעקב רציף לקראת מועדי א' וב': מונה ימים לספתח תקופת המבחנים, חישוב ממוצע יעד אינטראקטיבי וקצב שעות למידה שבועי (Streak).
+                        </div>
+                        <div class="tecme-proposed-mockup">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <div>
+                                    <span style="font-size: 0.72rem; color: #94a3b8;">ממוצע מצטבר קיים:</span>
+                                    <div id="proposed-runway-gpa" style="font-size: 1.4rem; font-weight: 900; color: #fff;">85.9 <span style="font-size: 0.76rem; color: #34d399; font-weight: 700;">+2.1 ליעד</span></div>
+                                </div>
+                                <div style="text-align: left;">
+                                    <span id="proposed-runway-exam-label" style="font-size: 0.72rem; color: #94a3b8;">מועד א' מוצקים 2:</span>
+                                    <div id="proposed-runway-exam-days" style="font-size: 1.4rem; font-weight: 900; color: #38bdf8;">115 <span style="font-size: 0.76rem; color: #94a3b8;">ימים</span></div>
+                                </div>
+                            </div>
+                            <div style="height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 6px; overflow: hidden; margin-top: 6px;">
+                                <div style="width: 78%; height: 100%; background: linear-gradient(90deg, #38bdf8, #34d399); border-radius: 6px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="tecme-vote-btn" onclick="toggleWidgetApproval('finals_gpa', this)">
+                        <span>👍 אשר לפיתוח בגרסה הבאה</span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- ================= SECTION 4B: BATCH 2 PROPOSED WIDGETS (סבב הצעות ב') ================= -->
+            <div class="tecme-approval-banner" style="margin-top: 32px; background: linear-gradient(135deg, rgba(236, 72, 153, 0.14), rgba(168, 85, 247, 0.09)); border-color: rgba(236, 72, 153, 0.35);">
+                <div class="tecme-approval-title">
+                    <span style="font-size: 1.35rem;">🚀</span>
+                    <div>
+                        <h2>קבוצת הצעות ב': ווידג'טים מתקדמים לאישור המשתמש (Wave 2)</h2>
+                        <span style="color: #f472b6; font-weight: 700;">מרתון למידה ופומודורו, ניווט כיתות בקמפוס, הגשות רטובות ומכ״ם אס״ט</span>
+                    </div>
+                </div>
+                <div style="font-size: 0.78rem; color: #cbd5e1;">לחץ על "אשר לפיתוח" כדי לתעדף את הווידג'טים הבאים</div>
+            </div>
+
+            <div class="tecme-proposed-grid">
+
+                <!-- 5. Pomodoro & Study Marathon Live Timer -->
+                <div class="tecme-proposed-card">
+                    <div class="tecme-proposed-header">
+                        <span class="tecme-proposed-tag" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3);">2x2 או 4x2 · ניהול זמן ומרתון למידה</span>
+                        <span style="font-size: 0.76rem; color: #fb923c; font-weight: 800;">🔥 רצף 3 ימים</span>
+                    </div>
+                    <div class="tecme-proposed-body">
+                        <div class="tecme-proposed-name">⏱️ טיימר מרתון למידה ופומודורו חי (Study Marathon & Focus)</div>
+                        <div class="tecme-proposed-desc">
+                            שליטה מלאה במרתון למידה ישירות ממסך הבית: הפעלה/עצירה של בלוקי פומודורו בלחיצה אחת, בחירת פריסטים למבחנים או מטלות, ומעקב אחר יעד 5 שעות למידה יומי.
+                        </div>
+                        <div class="tecme-proposed-mockup">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <div>
+                                    <span style="font-size: 0.72rem; color: #94a3b8;">בלוק למידה פעיל:</span>
+                                    <div style="font-size: 1.5rem; font-weight: 900; color: #38bdf8; font-variant-numeric: tabular-nums;">48:15 <span style="font-size: 0.72rem; color: #34d399; font-weight: 700;">● בריכוז</span></div>
+                                </div>
+                                <div style="display: flex; gap: 6px;">
+                                    <div style="background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 8px; padding: 4px 10px; font-size: 0.76rem; font-weight: 800; color: #fff; cursor: pointer;">⏸️ השהה</div>
+                                    <div style="background: rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 4px 8px; font-size: 0.76rem; color: #94a3b8; cursor: pointer;">🔄 איפוס</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 4px; margin-bottom: 8px;">
+                                <span style="font-size: 0.65rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8; padding: 2px 6px; border-radius: 6px; font-weight: 700;">מבחנים (50 דק')</span>
+                                <span style="font-size: 0.65rem; background: rgba(255, 255, 255, 0.05); color: #94a3b8; padding: 2px 6px; border-radius: 6px;">מטלות (25 דק')</span>
+                                <span style="font-size: 0.65rem; background: rgba(255, 255, 255, 0.05); color: #94a3b8; padding: 2px 6px; border-radius: 6px;">הפסקה (10 דק')</span>
+                            </div>
+                            <div style="font-size: 0.72rem; color: #94a3b8; display: flex; justify-content: space-between; margin-bottom: 3px;">
+                                <span>יעד מרתון יומי: 3.5 / 5.0 שעות</span>
+                                <span style="color: #34d399; font-weight: 700;">70%</span>
+                            </div>
+                            <div style="height: 5px; background: rgba(255, 255, 255, 0.1); border-radius: 5px; overflow: hidden;">
+                                <div style="width: 70%; height: 100%; background: linear-gradient(90deg, #38bdf8, #34d399); border-radius: 5px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="tecme-vote-btn" onclick="toggleWidgetApproval('pomodoro', this)">
+                        <span>👍 אשר לפיתוח בגרסה הבאה</span>
+                    </button>
+                </div>
+
+                <!-- 6. Campus Live Room Finder & Navigation -->
+                <div class="tecme-proposed-card">
+                    <div class="tecme-proposed-header">
+                        <span class="tecme-proposed-tag" style="background: rgba(168, 85, 247, 0.15); color: #c084fc; border-color: rgba(168, 85, 247, 0.3);">2x1 או 2x2 · התמצאות בקמפוס</span>
+                        <span style="font-size: 0.76rem; color: #c084fc; font-weight: 800;">🏛️ טכניון Live</span>
+                    </div>
+                    <div class="tecme-proposed-body">
+                        <div class="tecme-proposed-name">📍 כיתה קרובה וניווט מהיר בקמפוס (Campus Live Room)</div>
+                        <div class="tecme-proposed-desc">
+                            לא מחפשים יותר איפה ההרצאה הבאה: הווידג'ט מציג את הבניין, הקומה והכיתה המדויקים בזמן אמת (דנציגר, טאוב, ליידי דיוויס, אולמן) עם זמן הליכה וקישור למפה תלת-ממדית.
+                        </div>
+                        <div class="tecme-proposed-mockup">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+                                <div>
+                                    <span style="font-size: 0.72rem; color: #94a3b8;">השיעור הבא (בעוד 25 דק'):</span>
+                                    <div style="font-size: 1.15rem; font-weight: 900; color: #fff;">דנציגר 102 · מוצקים 2</div>
+                                    <div style="font-size: 0.75rem; color: #38bdf8; font-weight: 600;">קומה 1 (כניסה ליד המזכירות האקדמית)</div>
+                                </div>
+                                <div style="text-align: left;">
+                                    <span style="font-size: 0.68rem; background: rgba(52, 211, 153, 0.15); color: #34d399; padding: 2px 6px; border-radius: 6px; font-weight: 700;">הרצאה</span>
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255, 255, 255, 0.05); padding: 6px 10px; border-radius: 10px; font-size: 0.74rem;">
+                                <span style="color: #cbd5e1;">🏃 7 דקות הליכה ממעונות מזרח</span>
+                                <span style="color: #38bdf8; font-weight: 700; cursor: pointer;">🗺️ פתח מפת קמפוס ↗</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="tecme-vote-btn" onclick="toggleWidgetApproval('campus_nav', this)">
+                        <span>👍 אשר לפיתוח בגרסה הבאה</span>
+                    </button>
+                </div>
+
+                <!-- 7. ME Lab Reports & Wet Submission Tracker -->
+                <div class="tecme-proposed-card">
+                    <div class="tecme-proposed-header">
+                        <span class="tecme-proposed-tag" style="background: rgba(239, 68, 68, 0.15); color: #f87171; border-color: rgba(239, 68, 68, 0.3);">4x2 · הנדסת מכונות ומעבדות</span>
+                        <span style="font-size: 0.76rem; color: #f87171; font-weight: 800;">⚙️ מעבדה 1 + מטלאב</span>
+                    </div>
+                    <div class="tecme-proposed-body">
+                        <div class="tecme-proposed-name">🧪 מעקב הגשות רטובות ודוחות מעבדה (ME Lab & Wet HW)</div>
+                        <div class="tecme-proposed-desc">
+                            מותאם במיוחד לדרישות הנדסת מכונות בטכניון: הפרדה בין תרגילים יבשים, תרגילים רטובים (MATLAB/SolidWorks), ודוחות מעבדה עם מעקב שותפים, אחוזי ציון וקפיצה ישירה לתיבת ההגשה במודל 26.
+                        </div>
+                        <div class="tecme-proposed-mockup">
+                            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 0.74rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 8px; padding: 6px 10px;">
+                                    <div>
+                                        <strong style="color: #fff; font-size: 0.8rem;">דו״ח מעבדה 2 (מתיחה וקשיות)</strong>
+                                        <div style="color: #94a3b8; font-size: 0.7rem;">מעבדה בהנדסת מכונות 1 · שותף: רועי ק. · 15% מהציון</div>
+                                    </div>
+                                    <span style="color: #f87171; font-weight: 800;">עוד יומיים (דחוף!)</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 6px 10px;">
+                                    <div>
+                                        <strong style="color: #fff; font-size: 0.8rem;">תרגיל רטוב 3 (סימולציית MATLAB)</strong>
+                                        <div style="color: #94a3b8; font-size: 0.7rem;">פיזיקה 2מ / תרמודינמיקה · 5% מהציון</div>
+                                    </div>
+                                    <span style="color: #38bdf8; font-weight: 700;">עוד 4 ימים</span>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: flex-end; margin-top: 8px;">
+                                <span style="font-size: 0.72rem; color: #38bdf8; font-weight: 700; cursor: pointer;">📥 קפיצה למודל 26 ↗</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="tecme-vote-btn" onclick="toggleWidgetApproval('lab_wet_hw', this)">
+                        <span>👍 אשר לפיתוח בגרסה הבאה</span>
+                    </button>
+                </div>
+
+                <!-- 8. CheeseFork & ASA Exam Radar -->
+                <div class="tecme-proposed-card">
+                    <div class="tecme-proposed-header">
+                        <span class="tecme-proposed-tag" style="background: rgba(251, 191, 36, 0.15); color: #fbbf24; border-color: rgba(251, 191, 36, 0.3);">4x2 · מודיעין אקדמי ומבחנים</span>
+                        <span style="font-size: 0.76rem; color: #fbbf24; font-weight: 800;">📈 צ'יזפורק + אס״ט</span>
+                    </div>
+                    <div class="tecme-proposed-body">
+                        <div class="tecme-proposed-name">🧀 מכ״ם ביקורות אס״ט וציוני קורסים (CheeseFork & ASA Radar)</div>
+                        <div class="tecme-proposed-desc">
+                            מודיעין אקדמי חי על קורסי הסמסטר שלך: ציונים ממוצעים, אחוזי נכשלים היסטוריים, דירוג מרצים מ-CheeseFork, וקיצור דרך בלחיצה אחת להורדת מבחן מועד א' פתור אחרון מאס״ט.
+                        </div>
+                        <div class="tecme-proposed-mockup">
+                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 8px;">
+                                <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 8px;">
+                                    <div style="font-size: 0.7rem; color: #94a3b8;">מכניקת מוצקים 2</div>
+                                    <div style="font-size: 1.1rem; font-weight: 900; color: #fff;">ממוצע 71.4 <span style="font-size: 0.68rem; color: #f87171;">(18% נכשלים)</span></div>
+                                    <div style="font-size: 0.68rem; color: #38bdf8; margin-top: 2px;">מרצה: שילר ⭐ 4.8 ("מבחן הוגן")</div>
+                                </div>
+                                <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 8px;">
+                                    <div style="font-size: 0.7rem; color: #94a3b8;">חדו״א 2מ</div>
+                                    <div style="font-size: 1.1rem; font-weight: 900; color: #fff;">ממוצע 68.2 <span style="font-size: 0.68rem; color: #f87171;">(24% נכשלים)</span></div>
+                                    <div style="font-size: 0.68rem; color: #fbbf24; margin-top: 2px;">טיפ: "שאלות חוזרות מחורף 2024"</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; color: #94a3b8; background: rgba(56, 189, 248, 0.08); padding: 5px 10px; border-radius: 8px;">
+                                <span>📄 מבחן מועד א' תשפ"ו פתור מאס״ט זמין</span>
+                                <span style="color: #38bdf8; font-weight: 800; cursor: pointer;">הורד PDF ↗</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="tecme-vote-btn" onclick="toggleWidgetApproval('cheesefork_radar', this)">
+                        <span>👍 אשר לפיתוח בגרסה הבאה</span>
+                    </button>
+                </div>
+
+            </div>
+
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Bottom Action Dock -->
+    <div class="tecme-footer-dock">
+        <button type="button" class="tecme-dock-btn primary" id="btn-dock-home">
+            <span>📲 התקן כוויג'ט בטלפון</span>
+        </button>
+        <button type="button" class="tecme-dock-btn" onclick="copyCalendarFeed()">
+            <span>📅 סנכרון ליומן סמסונג</span>
+        </button>
+    </div>
+
+    <!-- Instructions Modal for Android Phone Home Screen -->
+    <div class="tecme-modal-backdrop" id="modal-install-guide">
+        <div class="tecme-modal-card">
+            <div class="tecme-modal-header" style="gap: 12px; align-items: flex-start;">
+                <h3 style="flex: 1; min-width: 0; margin: 0;">איך לשים את הוויג'ט במסך הבית של הטלפון?</h3>
+                <button type="button" class="tecme-modal-close" style="flex-shrink: 0; margin: 0;" onclick="closeInstallGuide()">&times;</button>
+            </div>
+            
+            <div class="tecme-step-item" style="border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.08); border-radius: 14px; padding: 12px;">
+                <div class="tecme-step-badge" style="background: #38bdf8; color: #000;">✨</div>
+                <div class="tecme-step-text">
+                    <strong style="color: #38bdf8; font-size: 0.95rem;">ווידג'ט אנדרואיד אמיתי ומובנה (ללא שום אפליקציה נוספת!):</strong><br>
+                    אם התקנת את אפליקציית <strong>Semestero ME</strong> באנדרואיד (קובץ ה-APK):<br>
+                    1. לחץ לחיצה ארוכה על מקום פנוי במסך הבית של הטלפון.<br>
+                    2. בחר <strong>ווידג'טים (Widgets)</strong> וחפש <strong>סמסטרו ME</strong>.<br>
+                    3. גרור למסך הבית את <strong>שיעור קרוב ומערכת שעות</strong> או <strong>משימות ובחינות</strong>.<br>
+                    הווידג'טים מתעדכנים חי ולחיצה עליהם פותחת ישירות את האפליקציה!
+                </div>
+            </div>
+
+            <div class="tecme-step-item" style="margin-top: 12px;">
+                <div class="tecme-step-badge">2</div>
+                <div class="tecme-step-text">
+                    <strong>סנכרון ישיר לוויג'ט היומן של סמסונג / גוגל:</strong><br>
+                    העתק את כתובת ה-iCal של סמסטרו ME והוסף אותה כיומן רשתי ב-Google Calendar. כל הבחינות, המועדים והמטלות יופיעו ישירות בתוך וויג'ט לוח השנה הרשמי שבתמונה שלך!
+                </div>
+            </div>
+
+            <div class="tecme-step-item" style="margin-top: 12px; opacity: 0.85;">
+                <div class="tecme-step-badge">3</div>
+                <div class="tecme-step-text">
+                    <strong>למשתמשי דפדפן Web / PWA (חלופה):</strong><br>
+                    אם אתה גולש דרך הדפדפן ורוצה וויג'ט אינטרנטי, ניתן להשתמש ב-Web Widget ולהדביק את הקישור:<br>
+                    <code style="display: block; background: #1c1e24; padding: 6px 10px; border-radius: 8px; margin-top: 6px; font-size: 0.76rem; color: #38bdf8; word-break: break-all; direction: ltr;" id="code-widget-url">https://semestero.me/Semestero-ME/widgets.html?view=l</code>
+                </div>
+            </div>
+
+            <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="tecme-btn-pill active" onclick="copyWidgetDirectUrl()">
+                    <span>📋 העתק קישור לוויג'ט</span>
+                </button>
+                <button type="button" class="tecme-btn-pill" onclick="closeInstallGuide()">
+                    <span>הבנתי, סגור</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script: Data Bridge, Interactive Checklists, and Dynamic Rendering -->
+    <script>
+        // State
+        let currentPhase = 'term'; // 'term' | 'finals' | 'break'
+        let currentSize = 'all';   // 'all' | 's' | 'm' | 'l'
+        let completedTaskIds = new Set(JSON.parse(localStorage.getItem('tecme_completed_tasks') || '[]'));
+
+        // Real Courses & Technion ME Dataset (Dynamic from live authenticated state when signed in)
+        function getTecMeData() {
+            let savedState = null;
+            let isAuth = false;
+            try {
+                const uid = (localStorage.getItem('ast_logged_in_user') || 'guest').trim();
+                const hasProof = !!localStorage.getItem('ast_auth_verified_v3');
+                isAuth = Boolean(uid && uid !== 'guest' && hasProof);
+                if (isAuth) {
+                    const key = (uid === 'adir_moshe') ? 'academic_skill_tree_save' : ('ast_user_state_' + uid);
+                    const raw = localStorage.getItem(key) || localStorage.getItem('ast_user_state_' + uid);
+                    if (raw) savedState = JSON.parse(raw);
+                }
+            } catch (e) {}
+
+            if (isAuth && savedState && savedState.courses && typeof savedState.courses === 'object') {
+                const semNum = Number(savedState.currentActiveSemester || 3);
+                const semMap = { 1: 'SEMESTER 1 (WINTER)', 2: 'SEMESTER 2 (SPRING)', 3: 'SEMESTER 3 (WINTER)', 4: 'SEMESTER 4 (SPRING)' };
+                const semName = semMap[semNum] || `SEMESTER ${semNum}`;
+
+                // Winter 2026/27 semester start ~ Oct 25, 2026 (13 weeks)
+                const now = new Date();
+                const termStart = new Date('2026-10-25T00:00:00');
+                const diffWeeks = Math.floor((now.getTime() - termStart.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1;
+                const weekNum = Math.max(1, Math.min(13, diffWeeks));
+                const weeksToFinals = Math.max(1, 14 - weekNum);
+                const timelinePctNum = Math.min(68, Math.max(8, Math.round((weekNum / 13) * 65)));
+
+                // Compute overall & most recent completed semester GPA from mastered numeric courses
+                let totalQp = 0, totalGrCr = 0;
+                const semStats = {};
+                const seenCourses = new Set();
+                const uniqueCourses = [];
+                Object.values(savedState.courses).forEach(c => {
+                    if (!c || !c.code) return;
+                    const clean = String(c.code).replace(/^0+/, '');
+                    if (seenCourses.has(clean)) return;
+                    seenCourses.add(clean);
+                    uniqueCourses.push(c);
+                    if (c.status === 'mastered' && !c.isBinaryPass && c.grade !== undefined && c.grade !== null && c.grade !== '' && !isNaN(Number(c.grade))) {
+                        const g = Number(c.grade);
+                        const cr = Number(c.credits) || 0;
+                        if (cr > 0 && g >= 55) {
+                            totalQp += g * cr;
+                            totalGrCr += cr;
+                            const s = Number(c.semester || 1);
+                            if (!semStats[s]) semStats[s] = { qp: 0, cr: 0 };
+                            semStats[s].qp += g * cr;
+                            semStats[s].cr += cr;
+                        }
+                    }
+                });
+                const overallGpaNum = totalGrCr > 0 ? (totalQp / totalGrCr) : Number(savedState.gpa || 0);
+                const latestSemKeys = Object.keys(semStats).map(Number).filter(s => semStats[s].cr > 0).sort((a, b) => b - a);
+                const recentSemGpaNum = latestSemKeys.length > 0 ? (semStats[latestSemKeys[0]].qp / semStats[latestSemKeys[0]].cr) : overallGpaNum;
+
+                // Extract active tasks & exams
+                const nowMs = Date.now();
+                const todayStartMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                const liveTasks = [];
+                const liveExams = [];
+
+                uniqueCourses.filter(c => c.status === 'active').forEach(c => {
+                    (c.tasks || []).forEach(t => {
+                        if (!t) return;
+                        const isDone = Boolean(t.completed === true || t.status === 'done' || t.status === 'completed');
+                        if (isDone) return;
+                        const isoPart = t.dueDate ? String(t.dueDate).trim().split(' ')[0] : '';
+                        const dueMs = isoPart ? new Date(isoPart + 'T23:59:59').getTime() : NaN;
+                        const dayDiff = !isNaN(dueMs) ? Math.ceil((new Date(isoPart + 'T00:00:00').getTime() - todayStartMs) / 86400000) : 999;
+
+                        if (t.type === 'exam') {
+                            if (!isNaN(dueMs) && dueMs >= todayStartMs) {
+                                const dObj = new Date(isoPart + 'T09:00:00');
+                                const fmtDate = `${String(dObj.getDate()).padStart(2, '0')}/${String(dObj.getMonth() + 1).padStart(2, '0')}/${dObj.getFullYear()}`;
+                                liveExams.push({
+                                    id: t.id || `${c.code}_ex`,
+                                    daysLeft: Math.max(0, dayDiff),
+                                    pill: `${Math.max(0, dayDiff)} days left`,
+                                    courseName: c.name || c.code,
+                                    name: c.name || c.code,
+                                    dateStr: `${String(t.title || '').includes('ב') ? 'Moed B' : 'Moed A'} · ${fmtDate}`,
+                                    details: `${String(t.title || '').includes('ב') ? 'Moed B' : 'Moed A'} · ${fmtDate}`,
+                                    dueMs: dueMs
+                                });
+                            }
+                        } else {
+                            let pill = 'Open', pillClass = 'normal', isMissed = false;
+                            if (dayDiff < 0) {
+                                pill = 'Missed'; pillClass = 'missed'; isMissed = true;
+                            } else if (dayDiff === 0) {
+                                pill = 'Today'; pillClass = 'today';
+                            } else if (dayDiff === 1) {
+                                pill = '1 day left';
+                            } else if (dayDiff < 365) {
+                                pill = `${dayDiff} days left`;
+                            }
+                            liveTasks.push({
+                                id: t.id || `${c.code}_${liveTasks.length}`,
+                                pill,
+                                pillClass,
+                                name: t.title || 'משימה',
+                                course: c.name || c.code,
+                                isMissed,
+                                dueMs: isNaN(dueMs) ? Infinity : dueMs
+                            });
+                        }
+                    });
+                });
+
+                liveTasks.sort((a, b) => a.dueMs - b.dueMs);
+                liveExams.sort((a, b) => a.dueMs - b.dueMs);
+
+                const firstExam = liveExams[0] || {
+                    daysLeft: 0,
+                    courseName: 'אין מבחנים קרובים',
+                    dateStr: 'All exams completed'
+                };
+
+                return {
+                    semesterName: semName,
+                    termWeek: `Week ${weekNum} of 13`,
+                    termSub: `Finals start in ${weeksToFinals} weeks`,
+                    timelinePct: `${timelinePctNum}%`,
+                    finalsSub: liveExams.length > 0 ? `${liveExams.length} exam sittings scheduled` : 'No pending sittings',
+                    breakSub: 'Between semesters',
+                    semesterGpa: recentSemGpaNum > 0 ? recentSemGpaNum.toFixed(2) : '0.00',
+                    overallGpa: overallGpaNum > 0 ? overallGpaNum.toFixed(2) : '0.00',
+                    nextExam: {
+                        daysLeft: firstExam.daysLeft,
+                        courseName: firstExam.courseName,
+                        dateStr: firstExam.dateStr,
+                        remainingCount: Math.max(0, liveExams.length - 1)
+                    },
+                    tasks: liveTasks,
+                    finalsExams: liveExams
+                };
+            }
+
+            return {
+                semesterName: 'SEMESTER C',
+                termWeek: 'Week 3 of 13',
+                termSub: 'Finals start in 10 weeks',
+                timelinePct: '24%',
+                finalsSub: 'The last sitting is in 6 weeks',
+                breakSub: 'SEMESTER C starts in 18 days',
+                semesterGpa: '0.0',
+                overallGpa: '0.0',
+                nextExam: {
+                    daysLeft: 115,
+                    courseName: 'מכניקת מוצקים 1',
+                    dateStr: 'Moed A · Tue 2 Feb · 09:00',
+                    remainingCount: 9
+                },
+                // Term Tasks (Guest preview sample)
+                tasks: [
+                    { id: 't1', pill: 'Missed', pillClass: 'missed', name: 'תרגיל בית 2', course: 'סטטיקה', isMissed: true },
+                    { id: 't2', pill: 'Today', pillClass: 'today', name: 'תרגיל בית 3', course: 'פיזיקה 2מ' },
+                    { id: 't3', pill: '1 day left', pillClass: 'normal', name: 'דו״ח מעבדה 2 – הגשה', course: 'מעבדה בהנדסת מכונות 1' },
+                    { id: 't4', pill: '3 days left', pillClass: 'normal', name: 'בוחן 2', course: 'חדו״א 2מ' },
+                    { id: 't5', pill: '5 days left', pillClass: 'normal', name: 'תרגיל רטוב 4', course: 'מכניקת מוצקים 1' },
+                    { id: 't6', pill: '9 days left', pillClass: 'normal', name: 'HW 4', course: 'תרמודינמיקה 1' }
+                ],
+                // Finals Exams
+                finalsExams: [
+                    { id: 'f1', pill: '2 days left', name: 'מכניקת מוצקים 1', details: 'Moed A · Tue 2 Feb · 09:00' },
+                    { id: 'f2', pill: '7 days left', name: 'תרמודינמיקה 1', details: 'Moed A · Sun 7 Feb · 13:00' },
+                    { id: 'f3', pill: '8 days left', name: 'חדו״א 2מ', details: 'Moed A · Mon 8 Feb · 09:00' },
+                    { id: 'f4', pill: '15 days left', name: 'פיזיקה 2מ', details: 'Moed A · Mon 15 Feb · 09:00' },
+                    { id: 'f5', pill: '18 days left', name: 'סטטיקה', details: 'Moed A · Thu 18 Feb · 09:00' }
+                ]
+            };
+        }
+
+        function escHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Toggle task completion
+        function toggleTask(id, event) {
+            if (event) event.stopPropagation();
+            if (completedTaskIds.has(id)) {
+                completedTaskIds.delete(id);
+            } else {
+                completedTaskIds.add(id);
+                if (navigator.vibrate) navigator.vibrate(25);
+            }
+            localStorage.setItem('tecme_completed_tasks', JSON.stringify(Array.from(completedTaskIds)));
+            renderAllWidgets();
+        }
+
+        // Render Functions
+        function renderAllWidgets() {
+            const data = getTecMeData();
+
+            const summaryGpaEl = document.getElementById('stat-overall-gpa-s');
+            if (summaryGpaEl) summaryGpaEl.textContent = data.overallGpa;
+
+            const runwayGpaEl = document.getElementById('proposed-runway-gpa');
+            if (runwayGpaEl) {
+                const overallNum = Number(data.overallGpa || 0);
+                const delta = (88.0 - overallNum);
+                const deltaStr = delta >= 0 ? `+${delta.toFixed(2)} ליעד` : `מעל היעד (${delta.toFixed(2)})`;
+                runwayGpaEl.innerHTML = `${escHtml(data.overallGpa)} <span style="font-size: 0.76rem; color: #34d399; font-weight: 700;">${escHtml(deltaStr)}</span>`;
+            }
+            const runwayExamLabelEl = document.getElementById('proposed-runway-exam-label');
+            if (runwayExamLabelEl && data.nextExam) {
+                runwayExamLabelEl.textContent = `מועד א' ${data.nextExam.courseName || 'קרוב'}:`;
+            }
+            const runwayExamDaysEl = document.getElementById('proposed-runway-exam-days');
+            if (runwayExamDaysEl && data.nextExam) {
+                runwayExamDaysEl.innerHTML = `${escHtml(data.nextExam.daysLeft ?? 0)} <span style="font-size: 0.76rem; color: #94a3b8;">ימים</span>`;
+            }
+
+            // 1. Up Next S
+            const upNextSEl = document.getElementById('widget-upnext-s');
+            if (currentPhase === 'term') {
+                const topTask = data.tasks && data.tasks[0] ? data.tasks[0] : null;
+                const missedCount = (data.tasks || []).filter(t => t.isMissed).length;
+                const otherCount = Math.max(0, (data.tasks || []).length - 1);
+                const topTag = topTask ? String(topTask.pill || 'OPEN').toUpperCase() : 'CAUGHT UP';
+                const topTagClass = topTask && topTask.pillClass === 'missed' ? 'missed' : 'today';
+                const topMain = topTask ? `${topTask.name} · ${topTask.course}` : 'אין מטלות פתוחות';
+                const topSub = missedCount > 0 ? `⚠️ ${missedCount} missed` : (topTask ? `📅 ${topTask.course}` : '✓ All tasks done');
+                const subDirAttr = (missedCount > 0 || !topTask) ? ' dir="ltr"' : '';
+                upNextSEl.innerHTML = `
+                    <div class="tecme-s-tag ${escHtml(topTagClass)}" dir="ltr">${escHtml(topTag)}</div>
+                    <div>
+                        <div class="tecme-s-main">${escHtml(topMain)}</div>
+                        <div class="tecme-s-sub"${subDirAttr}>${escHtml(topSub)}</div>
+                    </div>
+                    <div class="tecme-s-footer" dir="ltr">${otherCount > 0 ? `${otherCount} more open` : escHtml(data.termWeek)}</div>
+                `;
+            } else if (currentPhase === 'finals') {
+                const firstExam = data.nextExam || {};
+                upNextSEl.innerHTML = `
+                    <div class="tecme-s-tag" dir="ltr" style="color: var(--accent-cyan);">IN ${escHtml(firstExam.daysLeft ?? 0)} DAYS</div>
+                    <div>
+                        <div class="tecme-s-main">${escHtml(firstExam.courseName || 'אין בחינות')}</div>
+                        <div class="tecme-s-sub" dir="ltr" style="color: var(--text-secondary);">${escHtml(firstExam.dateStr || '')}</div>
+                    </div>
+                    <div class="tecme-s-footer" dir="ltr">then ${escHtml(firstExam.remainingCount ?? 0)} more sittings</div>
+                `;
+            } else {
+                upNextSEl.innerHTML = `
+                    <div class="tecme-s-tag" dir="ltr" style="color: var(--accent-green);">ACADEMIC BREAK</div>
+                    <div>
+                        <div class="tecme-s-main" dir="ltr" style="font-size: 1.05rem;">${escHtml(data.breakSub)}</div>
+                        <div class="tecme-s-sub" dir="ltr" style="color: var(--accent-green);">Nothing due ✓</div>
+                    </div>
+                    <div class="tecme-s-footer" dir="ltr">Academic break</div>
+                `;
+            }
+
+            // 2. Next Exam S
+            const examSEl = document.getElementById('widget-exam-s');
+            const examDays = String(data.nextExam ? data.nextExam.daysLeft : 0);
+            examSEl.innerHTML = `
+                <div>
+                    <div class="tecme-exam-num-row">
+                        <span class="tecme-exam-huge-num">${escHtml(examDays)}</span>
+                        <span class="tecme-exam-unit">days</span>
+                    </div>
+                    <div class="tecme-exam-course">${escHtml(data.nextExam.courseName)}</div>
+                    <div class="tecme-exam-details" dir="ltr">${escHtml(data.nextExam.dateStr)}</div>
+                    <div class="tecme-exam-dashes">
+                        <div class="tecme-dash active"></div>
+                        <div class="tecme-dash active"></div>
+                        <div class="tecme-dash"></div>
+                        <div class="tecme-dash"></div>
+                    </div>
+                </div>
+                <div class="tecme-s-footer" dir="ltr">then ${escHtml(data.nextExam.remainingCount)} more</div>
+            `;
+
+            // 3. Semester M
+            const semMEl = document.getElementById('widget-semester-m');
+            let semMTitle = data.termWeek;
+            let semMSub = data.termSub;
+            let timelinePct = data.timelinePct || '24%';
+            let activeTerm = 'active', activeFinals = '', activeBreak = '';
+
+            if (currentPhase === 'finals') {
+                semMTitle = 'Finals · day 4';
+                semMSub = data.finalsSub;
+                timelinePct = '72%';
+                activeTerm = ''; activeFinals = 'active'; activeBreak = '';
+            } else if (currentPhase === 'break') {
+                semMTitle = 'Break';
+                semMSub = data.breakSub;
+                timelinePct = '98%';
+                activeTerm = ''; activeFinals = ''; activeBreak = 'active';
+            }
+
+            semMEl.innerHTML = `
+                <div>
+                    <div class="tecme-m-header">
+                        <div class="tecme-m-title">${semMTitle}</div>
+                        <div class="tecme-sem-badge">${data.semesterName}</div>
+                    </div>
+                    <div class="tecme-m-sub">${semMSub}</div>
+
+                    <div class="tecme-timeline-wrap">
+                        <div class="tecme-timeline-track">
+                            <div class="tecme-timeline-fill" style="width: ${timelinePct};"></div>
+                        </div>
+                        <div class="tecme-timeline-labels">
+                            <span class="${activeTerm}">Term</span>
+                            <span class="${activeFinals}">Finals</span>
+                            <span class="${activeBreak}">Break</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tecme-stats-row">
+                    <div class="tecme-stat-col">
+                        <span class="tecme-stat-num">${data.semesterGpa}</span>
+                        <span class="tecme-stat-desc">this semester</span>
+                    </div>
+                    <div class="tecme-stat-col">
+                        <span class="tecme-stat-num">${data.overallGpa}</span>
+                        <span class="tecme-stat-desc">overall</span>
+                    </div>
+                </div>
+            `;
+
+            // 4. Up Next M (Top 3 items)
+            const upNextMEl = document.getElementById('widget-upnext-m');
+            if (currentPhase === 'break') {
+                upNextMEl.innerHTML = `
+                    <div class="tecme-vacation-box">
+                        <div class="tecme-vacation-icon">✓</div>
+                        <div class="tecme-vacation-text">Nothing needs attention right now — you're caught up.</div>
+                        <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px;">SEMESTER C starts in 18 days</div>
+                    </div>
+                `;
+            } else {
+                const displayTasks = (currentPhase === 'finals') ? data.finalsExams.slice(0, 3) : data.tasks.slice(0, 3);
+                const itemsHtml = displayTasks.map(t => {
+                    const isDone = completedTaskIds.has(t.id);
+                    const safeId = escHtml(t.id);
+                    return `
+                        <div class="tecme-task-row ${isDone ? 'is-done' : ''}" data-task-id="${safeId}">
+                            <div class="tecme-task-left">
+                                <span class="tecme-task-pill ${escHtml(t.pillClass || 'normal')}" dir="ltr">${escHtml(t.pill)}</span>
+                                <div class="tecme-task-content">
+                                    <span class="tecme-task-name">${escHtml(t.name)}</span>
+                                    <span class="tecme-task-course">${escHtml(t.course || t.details)}</span>
+                                </div>
+                            </div>
+                            <button type="button" class="tecme-circle-btn ${t.isMissed && !isDone ? 'exclamation' : ''}" aria-label="Toggle task">
+                                ${t.isMissed && !isDone ? '!' : ''}
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+
+                upNextMEl.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
+                        <span style="font-size: 0.82rem; font-weight: 800; color: #fff;">${currentPhase === 'finals' ? 'בחינות קרובות' : 'מטלות קרובות'}</span>
+                        <span dir="ltr" style="font-size: 0.74rem; color: var(--text-muted); font-weight: 600;">${currentPhase === 'finals' ? 'Finals · day 4' : '3 more this week'}</span>
+                    </div>
+                    <div class="tecme-checklist" style="margin: 6px 0;">
+                        ${itemsHtml}
+                    </div>
+                    <div class="tecme-s-footer" dir="ltr" style="padding-top: 4px;">${escHtml(data.termWeek)}</div>
+                `;
+                upNextMEl.querySelectorAll('.tecme-task-row[data-task-id]').forEach(row => {
+                    row.addEventListener('click', (e) => toggleTask(row.getAttribute('data-task-id'), e));
+                });
+            }
+
+            // 5. Up Next L (Flagship)
+            const upNextLEl = document.getElementById('widget-upnext-l');
+            if (currentPhase === 'break') {
+                upNextLEl.innerHTML = `
+                    <div>
+                        <div class="tecme-m-header">
+                            <div class="tecme-m-title">Break</div>
+                            <div class="tecme-sem-badge">SEMESTER B</div>
+                        </div>
+                        <div class="tecme-m-sub">SEMESTER C starts in 18 days</div>
+                        
+                        <div class="tecme-timeline-wrap" style="margin: 14px 0 20px;">
+                            <div class="tecme-timeline-track">
+                                <div class="tecme-timeline-fill" style="width: 100%;"></div>
+                            </div>
+                        </div>
+
+                        <div class="tecme-vacation-box" style="margin: 30px 0;">
+                            <div class="tecme-vacation-icon">✓</div>
+                            <div class="tecme-vacation-text">Nothing needs attention right now — you're caught up.</div>
+                            <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 8px;">SEMESTER C starts in 18 days</div>
+                        </div>
+                    </div>
+
+                    <div class="tecme-l-footer-bar">
+                        <span>🗓️ Next test: <strong style="color: #fff;">מכניקת מוצקים 1 Moed A</strong></span>
+                        <span>in 115 days</span>
+                    </div>
+                `;
+            } else {
+                const listSource = (currentPhase === 'finals') ? data.finalsExams : data.tasks;
+                const fullListHtml = listSource.map(t => {
+                    const isDone = completedTaskIds.has(t.id);
+                    const safeId = escHtml(t.id);
+                    return `
+                        <div class="tecme-task-row ${isDone ? 'is-done' : ''}" data-task-id="${safeId}">
+                            <div class="tecme-task-left">
+                                <span class="tecme-task-pill ${escHtml(t.pillClass || 'normal')}" dir="ltr">${escHtml(t.pill)}</span>
+                                <div class="tecme-task-content">
+                                    <span class="tecme-task-name">${escHtml(t.name)}</span>
+                                    <span class="tecme-task-course">${escHtml(t.course || t.details)}</span>
+                                </div>
+                            </div>
+                            <button type="button" class="tecme-circle-btn ${t.isMissed && !isDone ? 'exclamation' : ''}" aria-label="Toggle task">
+                                ${t.isMissed && !isDone ? '!' : ''}
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+
+                const headerTitle = (currentPhase === 'finals') ? 'Finals · day 4' : data.termWeek;
+                const headerSub = (currentPhase === 'finals') ? data.finalsSub : data.termSub;
+
+                upNextLEl.innerHTML = `
+                    <div>
+                        <div class="tecme-m-header">
+                            <div class="tecme-m-title" dir="ltr">${escHtml(headerTitle)}</div>
+                            <div class="tecme-sem-badge" dir="ltr">${escHtml(data.semesterName)}</div>
+                        </div>
+                        <div class="tecme-m-sub" dir="ltr">${escHtml(headerSub)}</div>
+
+                        <div class="tecme-checklist">
+                            ${fullListHtml}
+                        </div>
+
+                        <div class="tecme-l-more" dir="ltr">1 more in Semestero ME</div>
+                    </div>
+
+                    <div class="tecme-l-footer-bar" dir="ltr">
+                        <span dir="ltr">🗓️ Next test: <strong class="test-title"><bdi dir="rtl">${escHtml(data.nextExam.courseName)}</bdi> · Moed A</strong></span>
+                        <span dir="ltr">in ${escHtml(data.nextExam.daysLeft)} days</span>
+                    </div>
+                `;
+                upNextLEl.querySelectorAll('.tecme-task-row[data-task-id]').forEach(row => {
+                    row.addEventListener('click', (e) => toggleTask(row.getAttribute('data-task-id'), e));
+                });
+            }
+        }
+
+        // Handle URL parameters for standalone widget mode (e.g. from Web Widget app / Adaptive Cards)
+        function initParams() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const rawParam = (urlParams.get('w') || urlParams.get('view') || urlParams.get('widget') || urlParams.get('size') || '').trim().toLowerCase();
+
+            if (rawParam) {
+                document.body.classList.add('is-standalone-widget');
+                const sections = document.querySelectorAll('.tecme-section-wrap');
+                sections.forEach(sec => sec.style.display = 'none');
+
+                let targetSize = 'l';
+                if (['s', 'small', 'exam', 'upnext_s'].includes(rawParam)) {
+                    targetSize = 's';
+                } else if (['m', 'medium', 'semester', 'upnext_m'].includes(rawParam)) {
+                    targetSize = 'm';
+                } else if (['l', 'large', 'tasks', 'upnext_l'].includes(rawParam)) {
+                    targetSize = 'l';
+                }
+                const sec = document.querySelector(`[data-section-size="${targetSize}"]`);
+                if (sec) sec.style.display = 'block';
+            }
+        }
+
+        // Controls binding
+        document.querySelectorAll('#group-phase .tecme-seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#group-phase .tecme-seg-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentPhase = btn.dataset.phase;
+                renderAllWidgets();
+            });
+        });
+
+        document.querySelectorAll('#group-size .tecme-seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#group-size .tecme-seg-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentSize = btn.dataset.size;
+                
+                const sections = document.querySelectorAll('.tecme-section-wrap');
+                sections.forEach(sec => {
+                    if (currentSize === 'all' || sec.dataset.sectionSize === currentSize) {
+                        sec.style.display = 'block';
+                    } else {
+                        sec.style.display = 'none';
+                    }
+                });
+            });
+        });
+
+        // Modals
+        function openInstallGuide() {
+            document.getElementById('modal-install-guide').classList.add('open');
+        }
+        function closeInstallGuide() {
+            document.getElementById('modal-install-guide').classList.remove('open');
+        }
+
+        document.getElementById('btn-open-install-guide').addEventListener('click', openInstallGuide);
+        document.getElementById('btn-dock-home').addEventListener('click', openInstallGuide);
+
+        function showWidgetToast(message) {
+            let toast = document.getElementById('tecme-widget-toast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'tecme-widget-toast';
+                toast.style.cssText = 'position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.96); color: #f8fafc; border: 1px solid rgba(56, 189, 248, 0.5); padding: 10px 16px; border-radius: 10px; font-size: 0.84rem; font-weight: 600; z-index: 99999; box-shadow: 0 10px 25px rgba(0,0,0,0.5); max-width: calc(100vw - 24px); text-align: center; direction: rtl;';
+                document.body.appendChild(toast);
+            }
+            toast.textContent = message;
+            toast.style.display = 'block';
+            clearTimeout(toast._hideTimer);
+            toast._hideTimer = setTimeout(() => { toast.style.display = 'none'; }, 3500);
+        }
+
+        function copyWidgetDirectUrl() {
+            const url = `${window.location.origin}${window.location.pathname}?view=l`;
+            navigator.clipboard.writeText(url).then(() => {
+                showWidgetToast('הקישור לוויג\'ט הועתק ללוח! הדבק אותו באפליקציית Web Widget או בדפדפן.');
+            });
+        }
+
+        function copyCalendarFeed() {
+            const isAdir = (window.AuthSync && typeof window.AuthSync.isAdirActive === 'function' && window.AuthSync.isAdirActive());
+            if (isAdir) {
+                const icsUrl = localStorage.getItem('academic_skill_tree_github_raw_url') || '';
+                navigator.clipboard.writeText(icsUrl).then(() => {
+                    showWidgetToast('כתובת יומן הבחינות והמטלות (Webcal) הועתקה! הוסף אותה ב-Google Calendar או Samsung Calendar.');
+                });
+            } else {
+                showWidgetToast('סנכרון יומן אישי מופעל עבור חשבונות מחוברים בלבד. באפשרותך לייצא קובץ יומן באפליקציה הראשית.');
+            }
+        }
+
+        function openWidgetDetails(type) {
+            window.location.href = `index.html?tab=${type === 'exam' ? 'calendar' : (type === 'semester' ? 'planner' : 'tasks')}`;
+        }
+
+        function toggleWidgetApproval(id, btn) {
+            let approved = JSON.parse(localStorage.getItem('semestero_approved_widgets') || '{}');
+            approved[id] = !approved[id];
+            localStorage.setItem('semestero_approved_widgets', JSON.stringify(approved));
+            updateApprovalButtons();
+        }
+
+        function updateApprovalButtons() {
+            const approved = JSON.parse(localStorage.getItem('semestero_approved_widgets') || '{}');
+            // Approved by user (Batch 1 + Pomodoro from Wave 2)
+            const approvedIds = ['launchpad', 'miluim', 'schedule', 'finals_gpa', 'pomodoro'];
+            approvedIds.forEach(id => {
+                if (approved[id] === undefined) {
+                    approved[id] = true;
+                }
+            });
+
+            const map = {
+                launchpad: 'דוק השקה מהיר לטכניון',
+                miluim: 'מעקב זכויות מילואים אקדמיות',
+                schedule: 'מפת שעות שבועית ומעקב חלונות',
+                finals_gpa: 'מד מסלול בחינות וממוצע יעד',
+                pomodoro: 'טיימר מרתון למידה ופומודורו חי',
+                campus_nav: 'כיתה קרובה וניווט מהיר בקמפוס',
+                lab_wet_hw: 'מעקב הגשות רטובות ודוחות מעבדה',
+                cheesefork_radar: 'מכ״ם ביקורות אס״ט וציוני קורסים'
+            };
+            for (const [id, name] of Object.entries(map)) {
+                const btn = document.querySelector(`button[onclick*="'${id}'"]`);
+                if (btn) {
+                    if (approved[id]) {
+                        btn.classList.add('voted');
+                        btn.innerHTML = `<span>✓ אושר לפיתוח בגרסה הבאה! (${name})</span>`;
+                    } else {
+                        btn.classList.remove('voted');
+                        btn.innerHTML = `<span>👍 אשר לפיתוח בגרסה הבאה</span>`;
+                    }
+                }
+            }
+        }
+
+        // Initialize
+        initParams();
+        renderAllWidgets();
+        updateApprovalButtons();
+    </script>
+</body>
+</html>

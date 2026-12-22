@@ -1,0 +1,1041 @@
+/* ==============================================================================
+   Accessibility (נגישות) Menu & Toolbar Widget - Israeli IS 5568 / WCAG 2.1 AA
+   ============================================================================== */
+
+/* Floating Accessibility Button removed per user request: only clean footer button is active */
+.accessibility-trigger-btn {
+    display: none !important;
+}
+
+/* Accessibility Modal Overlay */
+.a11y-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(10, 15, 29, 0.75);
+    backdrop-filter: blur(8px);
+    z-index: 100080 !important;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+.a11y-modal-overlay.active {
+    display: flex;
+}
+
+.a11y-modal-card {
+    position: relative;
+    z-index: 100081;
+    max-height: 90vh;
+    background: #0f172a;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 18px;
+    width: 100%;
+    max-width: 440px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8), 0 0 25px rgba(56, 189, 248, 0.25);
+    color: #f8fafc;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    text-align: right;
+    direction: rtl;
+    animation: a11yFadeIn 0.25s ease-out;
+}
+@keyframes a11yFadeIn {
+    from { opacity: 0; transform: scale(0.95) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.a11y-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 22px;
+    background: rgba(30, 41, 59, 0.7);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+}
+.a11y-header h3 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #38bdf8;
+}
+.a11y-close-btn {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 1.5rem;
+    cursor: pointer;
+    line-height: 1;
+    padding: 4px;
+    transition: color 0.2s;
+}
+.a11y-close-btn:hover {
+    color: #ef4444;
+}
+
+.a11y-body {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-height: 75vh;
+    overflow-y: auto;
+}
+
+.a11y-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.a11y-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: rgba(30, 41, 59, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 12px;
+    padding: 12px 10px;
+    color: #f1f5f9;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+}
+.a11y-btn:hover {
+    background: rgba(56, 189, 248, 0.15);
+    border-color: #38bdf8;
+    color: #38bdf8;
+}
+.a11y-btn.active {
+    background: rgba(2, 132, 199, 0.35);
+    border-color: #38bdf8;
+    color: #38bdf8;
+    box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.3);
+}
+.a11y-btn-icon {
+    font-size: 1.3rem;
+}
+
+/* Accessibility Statement Box */
+.a11y-statement-box {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.15);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: #94a3b8;
+}
+.a11y-statement-box strong {
+    color: #cbd5e1;
+}
+
+.a11y-reset-btn {
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #f87171;
+    border-radius: 10px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.a11y-reset-btn:hover {
+    background: rgba(239, 68, 68, 0.3);
+    color: #ffffff;
+}
+
+/* ==============================================================================
+   Active Accessibility Modes
+   ============================================================================== */
+
+/* 1. Large Text (Scales entire UI by boosting root rem and component fonts) */
+html.a11y-large-text {
+    font-size: 125% !important;
+}
+body.a11y-large-text {
+    font-size: 1.15rem !important;
+}
+body.a11y-large-text .course-card-title,
+body.a11y-large-text .hud-stat-value,
+body.a11y-large-text .modal-header h2,
+body.a11y-large-text h1,
+body.a11y-large-text h2,
+body.a11y-large-text h3 {
+    font-size: 1.35em !important;
+}
+body.a11y-large-text p,
+body.a11y-large-text span,
+body.a11y-large-text button,
+body.a11y-large-text input,
+body.a11y-large-text label,
+body.a11y-large-text select,
+body.a11y-large-text td,
+body.a11y-large-text th {
+    font-size: 1.12em !important;
+}
+
+/* 2. High Contrast */
+body.a11y-high-contrast {
+    background-color: #000000 !important;
+    background-image: none !important;
+    color: #ffffff !important;
+}
+body.a11y-high-contrast .hud-container,
+body.a11y-high-contrast .course-card,
+body.a11y-high-contrast .modal-content,
+body.a11y-high-contrast .timetable-day-column {
+    background: #000000 !important;
+    border-color: #ffff00 !important;
+    color: #ffffff !important;
+}
+body.a11y-high-contrast a,
+body.a11y-high-contrast button {
+    border-color: #ffff00 !important;
+}
+
+/* 3. Inverted Colors / Dark Monolith */
+body.a11y-grayscale {
+    filter: grayscale(100%) !important;
+}
+
+/* 4. Highlight Links */
+body.a11y-highlight-links a,
+body.a11y-highlight-links button {
+    text-decoration: underline !important;
+    outline: 2px dashed #38bdf8 !important;
+    outline-offset: 2px !important;
+}
+
+/* 5. Readable Font */
+body.a11y-readable-font,
+body.a11y-readable-font * {
+    font-family: Arial, Helvetica, sans-serif !important;
+    letter-spacing: normal !important;
+}
+
+/* 6. Stop Animations */
+body.a11y-stop-animations * {
+    animation: none !important;
+    transition: none !important;
+}
+
+@media (max-width: 768px) {
+    .accessibility-trigger-btn {
+        bottom: 74px;
+        left: 16px;
+        width: 42px;
+        height: 42px;
+    }
+}
+
+
+/* === Pass 6 High Contrast Coverage & Light Mode (P6-8) === */
+body.a11y-high-contrast .settings-card,
+body.a11y-high-contrast .settings-control-box,
+body.a11y-high-contrast .settings-header-banner,
+body.a11y-high-contrast .a11y-modal-card,
+body.a11y-high-contrast .privacy-modal-card,
+body.a11y-high-contrast .notif-drawer-panel,
+body.a11y-high-contrast .bug-report-card-btn,
+body.a11y-high-contrast .revision-item,
+body.a11y-high-contrast .sem-dialog-card {
+    background: #000000 !important;
+    border-color: #ffff00 !important;
+    color: #ffffff !important;
+}
+
+body.a11y-high-contrast input,
+body.a11y-high-contrast select,
+body.a11y-high-contrast textarea {
+    background: #000000 !important;
+    color: #ffffff !important;
+    border-color: #ffff00 !important;
+}
+
+/* Light Mode Theme (IS 5568 / WCAG AA Compliant) */
+html.a11y-light-mode {
+    color-scheme: light !important;
+    --bg-deep: #f8fafc;
+    --bg-dark: #f1f5f9;
+    --bg-card: #ffffff;
+    --bg-panel: #ffffff;
+    --text-light: #0f172a;
+    --text-muted: #475569;
+    --border-color: #cbd5e1;
+}
+
+body.a11y-light-mode {
+    background: #f1f5f9 !important;
+    background-image: none !important;
+    color: #0f172a !important;
+}
+
+body.a11y-light-mode .hud-container,
+body.a11y-light-mode .hud-header,
+body.a11y-light-mode .hud-nav-tabs,
+body.a11y-light-mode .nav-tabs-left,
+body.a11y-light-mode .top-nav,
+body.a11y-light-mode .mobile-bottom-nav,
+body.a11y-light-mode .app-footer,
+body.a11y-light-mode .app-global-footer,
+body.a11y-light-mode .settings-header-banner,
+body.a11y-light-mode .settings-card,
+body.a11y-light-mode .settings-control-box,
+body.a11y-light-mode .revision-item,
+body.a11y-light-mode .course-card,
+body.a11y-light-mode .modal-content,
+body.a11y-light-mode .modal-card,
+body.a11y-light-mode .a11y-modal-card,
+body.a11y-light-mode .privacy-modal-card,
+body.a11y-light-mode .privacy-section-block,
+body.a11y-light-mode .notif-drawer-panel,
+body.a11y-light-mode .bug-report-card-btn,
+body.a11y-light-mode .faq-card,
+body.a11y-light-mode .shortcut-card,
+body.a11y-light-mode .tutorial-hub-card,
+body.a11y-light-mode .sem-dialog-card,
+body.a11y-light-mode .notion-tasks-container,
+body.a11y-light-mode .exam-gap-runway-card,
+body.a11y-light-mode .finals-calendar-card,
+body.a11y-light-mode .planner-rules-card,
+body.a11y-light-mode .planner-ready-section,
+body.a11y-light-mode .modal-cheesefork-section,
+body.a11y-light-mode .modal-peer-consensus-box,
+body.a11y-light-mode .modal-help-banner,
+body.a11y-light-mode .timetable-header-card,
+body.a11y-light-mode .timetable-sync-bar {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08) !important;
+}
+
+body.a11y-light-mode .hud-nav-tabs,
+body.a11y-light-mode .nav-tabs-left,
+body.a11y-light-mode .hud-header::before,
+body.a11y-light-mode .nav-tabs-left::before {
+    background: #e2e8f0 !important;
+    background-image: none !important;
+    border-color: #cbd5e1 !important;
+}
+
+body.a11y-light-mode .hud-nav-tabs .nav-tabs-left .nav-tab,
+body.a11y-light-mode .hud-nav-tabs .nav-tabs-left .nav-tab-btn,
+body.a11y-light-mode .nav-tab {
+    background: #f8fafc !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
+}
+
+body.a11y-light-mode .hud-nav-tabs .nav-tabs-left .nav-tab.active,
+body.a11y-light-mode .hud-nav-tabs .nav-tabs-left .nav-tab-btn.active,
+body.a11y-light-mode .nav-tab.active {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #0369a1 !important;
+}
+
+body.a11y-light-mode .hud-nav-tabs .nav-tabs-left .nav-tab.active *,
+body.a11y-light-mode .nav-tab.active * {
+    color: #ffffff !important;
+}
+
+body.a11y-light-mode .modal-header,
+body.a11y-light-mode .a11y-header,
+body.a11y-light-mode .privacy-modal-header,
+body.a11y-light-mode .notif-drawer-header,
+body.a11y-light-mode .modal-footer,
+body.a11y-light-mode .notion-tasks-table th {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+body.a11y-light-mode h1,
+body.a11y-light-mode h2,
+body.a11y-light-mode h3,
+body.a11y-light-mode .settings-card-title,
+body.a11y-light-mode .bug-report-card-btn .btn-title,
+body.a11y-light-mode .revision-item-title,
+body.a11y-light-mode .notif-drawer-title,
+body.a11y-light-mode .a11y-header h2,
+body.a11y-light-mode .privacy-modal-header h2,
+body.a11y-light-mode .sem-dialog-title,
+body.a11y-light-mode .finals-calendar-title,
+body.a11y-light-mode .modal-help-title,
+body.a11y-light-mode .modal-help-item-text strong,
+body.a11y-light-mode .modal-cheesefork-title {
+    color: #0f172a !important;
+}
+
+body.a11y-light-mode .bug-report-card-btn .btn-desc,
+body.a11y-light-mode .modal-help-purpose,
+body.a11y-light-mode .modal-help-item-text span,
+body.a11y-light-mode .planner-rule-row,
+body.a11y-light-mode .planner-rules-note,
+body.a11y-light-mode .hud-stat-label,
+body.a11y-light-mode .revision-item-meta,
+body.a11y-light-mode .a11y-statement-box,
+body.a11y-light-mode .a11y-statement-box *,
+body.a11y-light-mode .notif-drawer-subtitle,
+body.a11y-light-mode .sem-dialog-msg,
+body.a11y-light-mode [style*="color: #cbd5e1"],
+body.a11y-light-mode [style*="color:#cbd5e1"],
+body.a11y-light-mode [style*="color: #94a3b8"],
+body.a11y-light-mode [style*="color:#94a3b8"],
+body.a11y-light-mode [style*="color: #f8fafc"],
+body.a11y-light-mode [style*="color:#f8fafc"],
+body.a11y-light-mode [style*="color: #f1f5f9"],
+body.a11y-light-mode [style*="color:#f1f5f9"],
+body.a11y-light-mode [style*="color: #eef0f5"],
+body.a11y-light-mode [style*="color:#eef0f5"],
+body.a11y-light-mode [style*="color: #a3a9b8"],
+body.a11y-light-mode [style*="color:#a3a9b8"],
+body.a11y-light-mode [style*="color: #e9d5ff"],
+body.a11y-light-mode [style*="color:#e9d5ff"],
+body.a11y-light-mode [style*="color: #ffffff"],
+body.a11y-light-mode [style*="color:#ffffff"],
+body.a11y-light-mode [style*="color: #fff"],
+body.a11y-light-mode [style*="color:#fff"] {
+    color: #1e293b !important;
+}
+
+body.a11y-light-mode .a11y-statement-box,
+body.a11y-light-mode .modal-help-item,
+body.a11y-light-mode .planner-rule-row,
+body.a11y-light-mode .modal-schedule-item,
+body.a11y-light-mode .modal-perpetual-ditch-card,
+body.a11y-light-mode .perpetual-mode-pill,
+body.a11y-light-mode [style*="background: #0f172a"],
+body.a11y-light-mode [style*="background:#0f172a"],
+body.a11y-light-mode [style*="background: #0b1120"],
+body.a11y-light-mode [style*="background:#0b1120"],
+body.a11y-light-mode [style*="background: #0b1329"],
+body.a11y-light-mode [style*="background:#0b1329"],
+body.a11y-light-mode [style*="background: rgba(15, 23, 42"],
+body.a11y-light-mode [style*="background:rgba(15,23,42"],
+body.a11y-light-mode [style*="background: rgba(26, 30, 40"],
+body.a11y-light-mode [style*="background: rgba(30, 41, 59"],
+body.a11y-light-mode [style*="background:rgba(30,41,59"],
+body.a11y-light-mode [style*="background: rgba(0, 0, 0"],
+body.a11y-light-mode [style*="background:rgba(0,0,0"],
+body.a11y-light-mode [style*="background: rgba(0,0,0"] {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+}
+
+body.a11y-light-mode .perpetual-mode-pill {
+    background: #e2e8f0 !important;
+    color: #0f172a !important;
+    border-color: #94a3b8 !important;
+}
+
+body.a11y-light-mode .perpetual-mode-pill.active {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #0369a1 !important;
+}
+
+body.a11y-light-mode .notion-tasks-table tbody tr:hover {
+    background: #f1f5f9 !important;
+}
+
+body.a11y-light-mode .notion-course-tag.has-course-accent,
+body.a11y-light-mode .cal-event-pill.has-course-accent {
+    background: color-mix(in srgb, var(--course-accent, #38bdf8) 16%, #ffffff) !important;
+    color: #0f172a !important;
+    border-color: color-mix(in srgb, var(--course-accent, #38bdf8) 45%, #cbd5e1) !important;
+}
+
+body.a11y-light-mode .notion-open-peek-btn {
+    background: #e2e8f0 !important;
+    border-color: #94a3b8 !important;
+    color: #0f172a !important;
+    opacity: 1 !important;
+}
+
+body.a11y-light-mode .notion-open-peek-btn:hover {
+    background: #cbd5e1 !important;
+    color: #0f172a !important;
+    border-color: #0284c7 !important;
+}
+
+body.a11y-light-mode .btn-outline,
+body.a11y-light-mode .btn-ghost,
+body.a11y-light-mode .btn-secondary,
+body.a11y-light-mode .a11y-btn,
+body.a11y-light-mode .top-tab-btn,
+body.a11y-light-mode .mobile-nav-item,
+body.a11y-light-mode .btn-close-help-banner {
+    color: #0f172a !important;
+    background: #e2e8f0 !important;
+    border-color: #94a3b8 !important;
+}
+
+body.a11y-light-mode .modal-help-tip {
+    background: #fef3c7 !important;
+    border-color: #f59e0b !important;
+    color: #78350f !important;
+}
+
+body.a11y-light-mode #btn-settings-open-analytics,
+body.a11y-light-mode #btn-settings-open-site-analytics {
+    color: #0369a1 !important;
+    border-color: #0284c7 !important;
+}
+
+/* v3.2.2 Polish: Calendar Runway/Month Header, Planner Banner, Timetable Generator & Webhook Inputs */
+body.a11y-light-mode .planner-header-banner,
+body.a11y-light-mode .sync-cal-box,
+body.a11y-light-mode .planner-stat-pill {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+body.a11y-light-mode .btn-planner-mode {
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+    border-color: #94a3b8 !important;
+}
+
+body.a11y-light-mode .btn-planner-mode.active {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #0369a1 !important;
+}
+
+body.a11y-light-mode .cal-current-month,
+body.a11y-light-mode .cal-current-month bdi,
+body.a11y-light-mode .runway-title,
+body.a11y-light-mode .runway-subtitle,
+body.a11y-light-mode .setting-label,
+body.a11y-light-mode .setting-label span,
+body.a11y-light-mode .setting-label bdi {
+    color: #0f172a !important;
+}
+
+body.a11y-light-mode .btn-generator-action {
+    background: #f3e8ff !important;
+    color: #6b21a8 !important;
+    border-color: #a855f7 !important;
+}
+
+body.a11y-light-mode .btn-primary,
+body.a11y-light-mode .top-tab-btn.active,
+body.a11y-light-mode .mobile-nav-item.active,
+body.a11y-light-mode .a11y-btn.active {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #0369a1 !important;
+}
+
+body.a11y-light-mode .btn-primary [style*="color"],
+body.a11y-light-mode .a11y-btn.active [style*="color"],
+body.a11y-light-mode .top-tab-btn.active [style*="color"] {
+    color: #ffffff !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode input,
+html.a11y-light-mode body.a11y-light-mode select,
+html.a11y-light-mode body.a11y-light-mode textarea,
+html.a11y-light-mode body.a11y-light-mode #input-apps-script-webhook,
+html.a11y-light-mode body.a11y-light-mode .setting-cal-input,
+html.a11y-light-mode body.a11y-light-mode .settings-card input[type="text"],
+html.a11y-light-mode body.a11y-light-mode .settings-card input[type="number"],
+html.a11y-light-mode body.a11y-light-mode .settings-card .modal-input {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #94a3b8 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode footer,
+html.a11y-light-mode body.a11y-light-mode .app-global-footer {
+    background: #e2e8f0 !important;
+    border-top: 1px solid #cbd5e1 !important;
+    box-shadow: 0 -2px 8px rgba(15, 23, 42, 0.08) !important;
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode footer *,
+html.a11y-light-mode body.a11y-light-mode footer strong,
+html.a11y-light-mode body.a11y-light-mode footer span,
+html.a11y-light-mode body.a11y-light-mode .app-global-footer .footer-linkedin-btn,
+html.a11y-light-mode body.a11y-light-mode .app-version-badge,
+body.a11y-light-mode .a11y-btn span {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .app-global-footer .footer-linkedin-btn {
+    color: #0369a1 !important;
+    opacity: 1 !important;
+}
+
+body.a11y-light-mode .a11y-btn.active span {
+    color: #ffffff !important;
+}
+
+/* v3.2.3 High #6: Light Mode Authenticated Modals, Tables, Homework Strip & Analytics Overrides */
+html.a11y-light-mode body.a11y-light-mode #auth-modal .modal-content,
+html.a11y-light-mode body.a11y-light-mode #auth-modal [style*="background: rgba(15, 23, 42"],
+html.a11y-light-mode body.a11y-light-mode #auth-modal [style*="background: rgba(30, 41, 59"] {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode #auth-modal [style*="color: #e2e8f0"],
+html.a11y-light-mode body.a11y-light-mode #auth-modal [style*="color: #f8fafc"],
+html.a11y-light-mode body.a11y-light-mode #auth-modal [style*="color: #f1f5f9"],
+html.a11y-light-mode body.a11y-light-mode #auth-modal [style*="color: #cbd5e1"],
+html.a11y-light-mode body.a11y-light-mode #auth-modal [style*="color: #94a3b8"] {
+    color: #1e293b !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-modal,
+html.a11y-light-mode body.a11y-light-mode #modal-grade-sheet .modal-content,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-document,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-doc-header,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-header,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-date-box,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-student-info-bar,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-student-bar,
+html.a11y-light-mode body.a11y-light-mode .gs-kpi-card,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-sem-block,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-sem-header,
+html.a11y-light-mode body.a11y-light-mode #grade-sheet-sim-panel {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-header *,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-doc-header *,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-header-text h1,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-header-text h2,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-header-text h3,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-date-box *,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-student-info-bar *,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-sem-header *,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-table th,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-table td,
+html.a11y-light-mode body.a11y-light-mode .gs-kpi-card * {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-table th {
+    background: #f1f5f9 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .analytics-modal-content,
+html.a11y-light-mode body.a11y-light-mode .analytics-header-banner,
+html.a11y-light-mode body.a11y-light-mode .analytics-kpi-card,
+html.a11y-light-mode body.a11y-light-mode .analytics-panel,
+html.a11y-light-mode body.a11y-light-mode .analytics-chart-box,
+html.a11y-light-mode body.a11y-light-mode .site-analytics-modal-content,
+html.a11y-light-mode body.a11y-light-mode #site-analytics-modal .modal-content,
+html.a11y-light-mode body.a11y-light-mode #site-analytics-content [style*="background: rgba(15, 23, 42"],
+html.a11y-light-mode body.a11y-light-mode #site-analytics-content [style*="background: rgba(2, 6, 23"] {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .analytics-header-banner *,
+html.a11y-light-mode body.a11y-light-mode .analytics-kpi-label,
+html.a11y-light-mode body.a11y-light-mode .analytics-kpi-sub,
+html.a11y-light-mode body.a11y-light-mode .analytics-kpi-value,
+html.a11y-light-mode body.a11y-light-mode .analytics-panel-header h3,
+html.a11y-light-mode body.a11y-light-mode .analytics-panel-tag,
+html.a11y-light-mode body.a11y-light-mode .donut-legend-row,
+html.a11y-light-mode body.a11y-light-mode .donut-center-label,
+html.a11y-light-mode body.a11y-light-mode #legend-credits-remaining,
+html.a11y-light-mode body.a11y-light-mode #site-analytics-content [style*="color: #f1f5f9"],
+html.a11y-light-mode body.a11y-light-mode #site-analytics-content [style*="color: #f8fafc"],
+html.a11y-light-mode body.a11y-light-mode #site-analytics-content [style*="color: #94a3b8"] {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .hud-workspace,
+html.a11y-light-mode body.a11y-light-mode .app-shell,
+html.a11y-light-mode body.a11y-light-mode #settings-workspace,
+html.a11y-light-mode body.a11y-light-mode .settings-container {
+    background: #f1f5f9 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .reminder-chip,
+html.a11y-light-mode body.a11y-light-mode .reminder-chip.upcoming,
+html.a11y-light-mode body.a11y-light-mode .reminder-chip.no-date {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border-color: #94a3b8 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .reminder-chip * {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .btn-primary .moodle-badge-live {
+    background: #0f172a !important;
+    color: #ffffff !important;
+    border-color: #ffffff !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode #analytics-donut-svg circle:first-child {
+    stroke: #e2e8f0 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode #notion-hw-policy-strip,
+html.a11y-light-mode body.a11y-light-mode .course-hw-capsule,
+html.a11y-light-mode body.a11y-light-mode .modal-hw-box,
+html.a11y-light-mode body.a11y-light-mode .hw-sheet-card,
+html.a11y-light-mode body.a11y-light-mode .hw-strip-hint,
+html.a11y-light-mode body.a11y-light-mode .hw-collapsed-summary,
+html.a11y-light-mode body.a11y-light-mode #task-side-peek,
+html.a11y-light-mode body.a11y-light-mode #task-side-peek .peek-content,
+html.a11y-light-mode body.a11y-light-mode .notif-drawer-panel,
+html.a11y-light-mode body.a11y-light-mode .notif-drawer-header,
+html.a11y-light-mode body.a11y-light-mode .tasks-reminders-banner {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .hw-strip-hint {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .course-hw-capsule *,
+html.a11y-light-mode body.a11y-light-mode #notion-hw-policy-strip .hw-strip-title,
+html.a11y-light-mode body.a11y-light-mode #task-side-peek .peek-property-label,
+html.a11y-light-mode body.a11y-light-mode #task-side-peek .peek-property-value,
+html.a11y-light-mode body.a11y-light-mode .notif-drawer-title,
+html.a11y-light-mode body.a11y-light-mode .tasks-reminders-banner * {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .timetable-sync-status,
+html.a11y-light-mode body.a11y-light-mode #timetable-sync-status,
+html.a11y-light-mode body.a11y-light-mode .fc-semester-badge-rect,
+html.a11y-light-mode body.a11y-light-mode .fc-sem-year,
+html.a11y-light-mode body.a11y-light-mode .fc-sem-term,
+html.a11y-light-mode body.a11y-light-mode #tab-calendar .cal-miluim-banner,
+html.a11y-light-mode body.a11y-light-mode .fse-card,
+html.a11y-light-mode body.a11y-light-mode .planner-sidebar-card {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode #tab-calendar [style*="color: #6ee7b7"],
+html.a11y-light-mode body.a11y-light-mode #tab-calendar [style*="color: #34d399"] {
+    color: #047857 !important;
+}
+
+/* v3.2.3 Light Mode Polish: Analytics Border-Beam KPI, Grade Sheet & Tasks Controls */
+html.a11y-light-mode body.a11y-light-mode .border-beam-card,
+html.a11y-light-mode body.a11y-light-mode .border-beam-box,
+html.a11y-light-mode body.a11y-light-mode .analytics-kpi-card,
+html.a11y-light-mode body.a11y-light-mode .gs-kpi-box,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-modal-content,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-doc-footer,
+html.a11y-light-mode body.a11y-light-mode #task-side-peek .peek-actions-bar {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .border-beam-card::after,
+html.a11y-light-mode body.a11y-light-mode .border-beam-box::after {
+    background: #ffffff !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-toolbar,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-scrollable-wrap,
+html.a11y-light-mode body.a11y-light-mode .analytics-tabs-bar,
+html.a11y-light-mode body.a11y-light-mode .analytics-cat-track,
+html.a11y-light-mode body.a11y-light-mode #btn-toggle-hw-collapse {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .gs-kpi-box *,
+html.a11y-light-mode body.a11y-light-mode .analytics-kpi-card .kpi-label,
+html.a11y-light-mode body.a11y-light-mode .analytics-kpi-card .kpi-sub,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-doc-footer *,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-notes *,
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-stamp-box * {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .reminder-chip.upcoming .reminder-urgency-badge {
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    border-color: #7dd3fc !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-tool-btn:not(.primary):not(.analytics-back-btn) {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .grade-sheet-tool-btn.toggle-sim {
+    background: #f3e8ff !important;
+    color: #581c87 !important;
+    border-color: #c084fc !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .eu-date-input-wrap {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .eu-date-input-wrap.is-empty .eu-date-display-text {
+    color: #64748b !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .eu-date-icon {
+    color: #0284c7 !important;
+}
+
+html.a11y-high-contrast body.a11y-high-contrast .eu-date-input-wrap {
+    border-color: #38bdf8 !important;
+    border-width: 2px !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode #custom-task-personal-datetime-fields {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .day-modal-span-summary {
+    background: #e0f2fe !important;
+    border-color: #7dd3fc !important;
+    color: #0369a1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .day-modal-span-summary.is-warning {
+    background: #fef3c7 !important;
+    border-color: #f59e0b !important;
+    color: #92400e !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .day-modal-overnight-fix-btn {
+    background: #fde68a !important;
+    border-color: #d97706 !important;
+    color: #78350f !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode #btn-cancel-day-event-edit {
+    background: #e0f2fe !important;
+    border-color: #0284c7 !important;
+    color: #0369a1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode #btn-delete-day-event {
+    background: #fee2e2 !important;
+    border-color: #dc2626 !important;
+    color: #991b1b !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .planner-semester-col.planner-active-sem-col {
+    background: linear-gradient(180deg, #ecfdf5 0%, #f8fafc 45%) !important;
+    border: 2px solid #10b981 !important;
+    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.16) !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .planner-semester-col.planner-active-sem-col .semester-col-header {
+    background: #d1fae5 !important;
+    border-bottom-color: #6ee7b7 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .planner-semester-col.planner-active-sem-col .semester-col-title {
+    color: #065f46 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .planner-active-sem-badge {
+    background: #10b981 !important;
+    border-color: #059669 !important;
+    color: #ffffff !important;
+}
+
+
+/* ==========================================================================
+   v3.3.1 Complete Light Mode Parity (Eliminates Dark-Navy Checkerboard)
+   ========================================================================== */
+html.a11y-light-mode body.a11y-light-mode #timetable-workspace,
+html.a11y-light-mode body.a11y-light-mode .timetable-container,
+html.a11y-light-mode body.a11y-light-mode #timetable-grid-container,
+html.a11y-light-mode body.a11y-light-mode .cal-timegrid-scroll-x {
+    background: #f4f6fa !important;
+    color: #0f172a !important;
+    border-color: #d8e0ec !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode #timetable-header-card,
+html.a11y-light-mode body.a11y-light-mode #timetable-sync-bar,
+html.a11y-light-mode body.a11y-light-mode #timetable-today-banner,
+html.a11y-light-mode body.a11y-light-mode .timetable-office-hours-panel,
+html.a11y-light-mode body.a11y-light-mode .timetable-day-col,
+html.a11y-light-mode body.a11y-light-mode .cal-timegrid-col,
+html.a11y-light-mode body.a11y-light-mode .cal-timegrid-axis,
+html.a11y-light-mode body.a11y-light-mode .timetable-card,
+html.a11y-light-mode body.a11y-light-mode .timetable-slot-card,
+html.a11y-light-mode body.a11y-light-mode .v331-attendance-summary-card,
+html.a11y-light-mode body.a11y-light-mode .v331-inline-att-shell,
+html.a11y-light-mode body.a11y-light-mode .v331-study-header-card,
+html.a11y-light-mode body.a11y-light-mode .v331-study-panel,
+html.a11y-light-mode body.a11y-light-mode .btn-office-hours-toggle {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v331-lec-row,
+html.a11y-light-mode body.a11y-light-mode .v331-study-reader-bar,
+html.a11y-light-mode body.a11y-light-mode .v331-study-notes {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+html.a11y-light-mode body.a11y-light-mode .planner-semester-load,
+html.a11y-light-mode body.a11y-light-mode .semester-credits-bar,
+html.a11y-light-mode body.a11y-light-mode .v331-study-progress-track {
+    background: #e2e8f0 !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode #timetable-today-banner *,
+html.a11y-light-mode body.a11y-light-mode #timetable-header-card *,
+html.a11y-light-mode body.a11y-light-mode #timetable-sync-bar *,
+html.a11y-light-mode body.a11y-light-mode .timetable-office-hours-panel *,
+html.a11y-light-mode body.a11y-light-mode .v331-attendance-summary-card h3 {
+    color: #0f172a !important;
+}
+html.a11y-light-mode body.a11y-light-mode .timetable-header-card p,
+html.a11y-light-mode body.a11y-light-mode .v331-attendance-summary-card p,
+html.a11y-light-mode body.a11y-light-mode .cal-timegrid-axis {
+    color: #475569 !important;
+}
+
+/* ALL Degree Planner Semester Columns & Course Cards (not only active column!) */
+html.a11y-light-mode body.a11y-light-mode .planner-header-banner,
+html.a11y-light-mode body.a11y-light-mode .planner-semester-col:not(.planner-active-sem-col) {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .planner-semester-col:not(.planner-active-sem-col) .semester-col-header {
+    background: #e2e8f0 !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .planner-semester-col .semester-col-title,
+html.a11y-light-mode body.a11y-light-mode .planner-course-card,
+html.a11y-light-mode body.a11y-light-mode .planner-course-card * {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .planner-course-card {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+}
+
+/* Unified Sync Popover, Sub-Tabs & Overflow Menus in Light Mode */
+html.a11y-light-mode body.a11y-light-mode .v331-global-sync-btn {
+    background: rgba(2, 132, 199, 0.12) !important;
+    border-color: rgba(2, 132, 199, 0.45) !important;
+    color: #0284c7 !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v331-global-sync-popover,
+html.a11y-light-mode body.a11y-light-mode .v331-overflow-menu {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16) !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v331-sync-pop-header {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-bottom-color: #d8e0ec !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v331-sync-pop-item,
+html.a11y-light-mode body.a11y-light-mode .v331-overflow-item {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border-color: #e2e8f0 !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v331-sync-pop-item:hover,
+html.a11y-light-mode body.a11y-light-mode .v331-overflow-item:hover {
+    background: #e0f2fe !important;
+    border-color: #7dd3fc !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v331-subtabs-bar {
+    border-bottom-color: #cbd5e1 !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v331-subtab {
+    color: #475569 !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v331-subtab:hover {
+    color: #0f172a !important;
+    background: #e2e8f0 !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v331-subtab.active {
+    color: #0284c7 !important;
+    border-bottom-color: #0284c7 !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v331-autosave-pill {
+    color: #047857 !important;
+    background: #d1fae5 !important;
+    border-color: #6ee7b7 !important;
+}
+html.a11y-light-mode body.a11y-light-mode .notion-tasks-table tbody tr {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .v333-study-course-card {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v333-study-course-card:hover {
+    border-color: #0284c7 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .v335-reader-fullscreen {
+    background: #f4f6fa !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v335-bookmark-chip {
+    background: #ffffff !important;
+    border-color: rgba(217, 119, 6, 0.45) !important;
+}
+html.a11y-light-mode body.a11y-light-mode .v335-bookmark-open {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .v335-reader-fullscreen.v3312-true-fullscreen {
+    background: #f4f6fa !important;
+}
