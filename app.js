@@ -9627,12 +9627,10 @@ function openCourseDetails(code) {
 
     // Modal delete course listener
     const deleteCourseBtn = document.getElementById("modal-btn-delete-course");
-    deleteCourseBtn.onclick = () => {
-        if (confirm(`האם אתה בטוח שברצונך למחוק את הקורס ${course.name} (${course.code.toUpperCase()}) מהעץ?`)) {
-            document.getElementById("course-modal").classList.remove("active");
-            deleteCourse(course.code);
-        }
-    };
+    wireHoldToDelete(deleteCourseBtn, `למחוק את הקורס ${course.name} (${course.code.toUpperCase()}) ואת כל המשימות שלו?`, () => {
+        document.getElementById("course-modal").classList.remove("active");
+        deleteCourse(course.code);
+    });
 
     // Register / Activate trigger panel
     const actionBox = document.getElementById("register-action-box");
@@ -10826,16 +10824,12 @@ function renderModalTaskList(course) {
 
             // Delete task listener
             const deleteQuestBtn = row.querySelector(".btn-delete-quest");
-            deleteQuestBtn.addEventListener("click", () => {
-                if (confirm(`האם אתה בטוח שברצונך למחוק את המשימה "${task.title}" מהמסע?`)) {
-                    if (task.completed || task.status === 'done') {
-                        addXp(-task.xp);
-                    }
-                    course.tasks = course.tasks.filter(t => t.id !== task.id);
-                    saveState();
-                    renderUI();
-                    renderModalTaskList(course);
+            wireHoldToDelete(deleteQuestBtn, `למחוק את המשימה "${task.title}" מהמסע?`, () => {
+                if (task.completed || task.status === 'done') {
+                    addXp(-task.xp);
                 }
+                deleteSingleTask(course.code, task.id, true); // also records the deletion, so a sync can't bring the task back
+                renderModalTaskList(course);
             });
         }
 
@@ -12788,7 +12782,7 @@ window.switchTab = function(tabNameOrNumber) {
     if (btnBulkMove) btnBulkMove.onclick = () => openMoveTasksModal();
 
     const btnBulkDel = document.getElementById("btn-bulk-delete-tasks");
-    if (btnBulkDel) btnBulkDel.onclick = deleteSelectedTasks;
+    wireHoldToDelete(btnBulkDel, 'למחוק את המשימות שנבחרו?', () => deleteSelectedTasks(true));
 
     const btnBulkDone = document.getElementById("btn-bulk-mark-done");
     if (btnBulkDone) btnBulkDone.onclick = () => bulkSetTasksStatus('done');
@@ -12822,10 +12816,10 @@ window.switchTab = function(tabNameOrNumber) {
     };
 
     const ctxDel = document.getElementById("ctx-task-delete");
-    if (ctxDel) ctxDel.onclick = () => {
-        deleteSelectedTasks();
+    wireHoldToDelete(ctxDel, 'למחוק את המשימות שנבחרו?', () => {
         hideTaskContextMenu();
-    };
+        deleteSelectedTasks(true);
+    });
 
     // Wire Move Modal Close
     const btnMoveClose = document.getElementById("task-move-modal-close");
@@ -13283,13 +13277,81 @@ function duplicateSelectedTasks() {
     showToastNotification(`👥 ${duplicatedCount} משימות שוכפלו במקביל בהצלחה!`, 'success');
 }
 
+// ---- Hold to delete ----
+const HOLD_TO_DELETE_MS = 900;
+
+// For the keyboard, swipes and screen readers, where holding a button is not possible
+function askBeforeDelete(question, onDelete) {
+    if (window.SemesteroDialog && typeof window.SemesteroDialog.confirm === 'function') {
+        window.SemesteroDialog.confirm({ title: 'אישור מחיקה', message: question, confirmText: 'מחק', cancelText: 'ביטול', danger: true })
+            .then(ok => { if (ok) onDelete(); });
+    } else if (confirm(question)) {
+        onDelete();
+    }
+}
+
+// Pressing and holding the button deletes; a short press only explains how. Safe to call again on the same button.
+function wireHoldToDelete(btn, question, onDelete) {
+    if (!btn) return;
+    btn.onclick = null;
+    const firstTime = !btn._holdToDelete;
+    btn._holdToDelete = { question, onDelete };
+    if (!firstTime) return;
+
+    btn.classList.add('hold-to-delete');
+    btn.style.setProperty('--hold-ms', HOLD_TO_DELETE_MS + 'ms');
+    let timer = null;
+    const cancel = () => {
+        clearTimeout(timer);
+        timer = null;
+        btn.classList.remove('is-holding');
+    };
+    // The finger is still down when the item disappears: its release must not press whatever is underneath
+    const ignoreRelease = () => {
+        const swallow = (e) => { e.preventDefault(); e.stopPropagation(); };
+        document.addEventListener('click', swallow, true);
+        const stop = () => setTimeout(() => document.removeEventListener('click', swallow, true), 60);
+        ['pointerup', 'pointercancel'].forEach(type => window.addEventListener(type, stop, { once: true, capture: true }));
+    };
+
+    btn.addEventListener('pointerdown', (e) => {
+        if (btn.disabled || !e.isPrimary || e.button !== 0) return;
+        cancel();
+        btn.classList.add('is-holding');
+        timer = setTimeout(() => {
+            cancel();
+            if (!btn.isConnected || btn.disabled) return;
+            ignoreRelease();
+            btn._holdToDelete.onDelete();
+        }, HOLD_TO_DELETE_MS);
+    });
+    btn.addEventListener('pointermove', (e) => {
+        if (!timer) return;
+        const r = btn.getBoundingClientRect();
+        if (e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) cancel();
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => btn.addEventListener(type, cancel));
+    btn.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') cancel(); });
+    window.addEventListener('blur', cancel);
+    btn.addEventListener('contextmenu', (e) => { if (timer) { e.preventDefault(); e.stopPropagation(); } });
+    btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation(); // keeps an open menu open, so the button can be held
+        if (e.detail === 0) askBeforeDelete(btn._holdToDelete.question, () => btn._holdToDelete.onDelete()); // keyboard or screen reader
+        else showToastNotification('כדי למחוק, החזק את הכפתור לחוץ כשנייה.', 'info');
+    });
+}
+
 function deleteSingleTask(courseCode, taskId, skipConfirm = false) {
     const course = resolveCourseForTask(courseCode);
     if (!course || !Array.isArray(course.tasks)) return;
     const task = course.tasks.find(t => t.id === taskId);
     const title = task ? task.title : 'המשימה';
 
-    if (!skipConfirm && !confirm(`האם אתה בטוח שברצונך למחוק את "${title}"? היא לא תופיע בסנכרון הבא.`)) return;
+    if (!skipConfirm) {
+        askBeforeDelete(`למחוק את "${title}"? המשימה לא תחזור בסנכרון הבא.`, () => deleteSingleTask(courseCode, taskId, true));
+        return;
+    }
 
     if (!gameState.dismissedTaskRegistry) gameState.dismissedTaskRegistry = {};
     if (!gameState.deletedTaskIds) gameState.deletedTaskIds = [];
@@ -13333,16 +13395,15 @@ function deleteSingleTask(courseCode, taskId, skipConfirm = false) {
     }
 }
 
-function deleteSelectedTasks() {
+function deleteSelectedTasks(skipConfirm = false) {
     if (!window.selectedTasksMap || window.selectedTasksMap.size === 0) return;
     const items = Array.from(window.selectedTasksMap.values());
     const count = items.length;
 
-    const msg = count === 1
-        ? 'האם אתה בטוח שברצונך למחוק את המשימה שנבחרה?'
-        : `האם אתה בטוח שברצונך למחוק ${count} משימות שנבחרו במקביל? פעולה זו תסיר אותן מהמערכת.`;
-
-    if (!confirm(msg)) return;
+    if (skipConfirm !== true) {
+        askBeforeDelete(count === 1 ? 'למחוק את המשימה שנבחרה?' : `למחוק את ${count} המשימות שנבחרו?`, () => deleteSelectedTasks(true));
+        return;
+    }
 
     const byCourse = {};
     items.forEach(({ courseCode, taskId }) => {
@@ -14892,12 +14953,10 @@ function openTaskSidePeek(courseCode, taskId) {
         };
     }
     const peekDelBtn = document.getElementById("peek-btn-delete-task");
-    if (peekDelBtn) {
-        peekDelBtn.onclick = () => {
-            deleteSingleTask(courseCode, taskId);
-            closeTaskSidePeek();
-        };
-    }
+    wireHoldToDelete(peekDelBtn, `למחוק את "${task.title}"? המשימה לא תחזור בסנכרון הבא.`, () => {
+        closeTaskSidePeek();
+        deleteSingleTask(courseCode, taskId, true);
+    });
     
     renderPeekComments(task);
 }
@@ -22649,11 +22708,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.23-v3.5.3",
-    version: "3.5.3",
+    code: "REV-2026.12.23-v3.5.4",
+    version: "3.5.4",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.3: Personal Details Removed, and Restore Points Show Each Student's Own Average"
+    description: "v3.5.4: מחיקת קורסים ומשימות בלחיצה ארוכה במקום חלון קופץ. משימה שנמחקה מתוך חלון הקורס לא חוזרת אחרי סנכרון. בטאבלט, סרגל הפעולות של המשימות שנבחרו כבר לא מוסתר."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

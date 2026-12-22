@@ -1660,7 +1660,8 @@
 
                 const onKey = (e) => {
                     if (e.key === 'Escape') { e.preventDefault(); cancel(); }
-                    else if (e.key === 'Enter' && (fields.length <= 1 || e.target.classList.contains('sem-dialog-ok'))) {
+                    else if (e.key === 'Enter' && e.repeat) e.preventDefault(); // Enter is still held from opening this window
+                    else if (e.key === 'Enter' && !e.target.closest?.('.sem-dialog-cancel, .sem-dialog-close') && (fields.length <= 1 || e.target.classList.contains('sem-dialog-ok'))) {
                         e.preventDefault();
                         submit();
                     }

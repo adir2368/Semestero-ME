@@ -34,7 +34,7 @@ function resolveChromePath() {
 const CHROME_PATH = resolveChromePath();
 const PORT = 9880 + Math.floor(Math.random() * 100);
 const PROFILE_DIR = path.join(os.tmpdir(), `chrome_extended_tour_${Date.now()}`);
-const SERVER_PORT = 8080;
+const SERVER_PORT = 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
 const APP_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_extended_tour=${Date.now()}`;
 
 function delay(ms) {
@@ -128,7 +128,7 @@ async function runExtendedTourSuite() {
     let server = null;
     const alreadyListening = await isServerListening(SERVER_PORT);
     if (!alreadyListening) {
-        server = spawn('node', ['server.js'], { stdio: 'inherit' });
+        server = spawn(process.execPath, ['server.js'], { stdio: 'ignore', env: { ...process.env, PORT: String(SERVER_PORT) } });
         await delay(1500);
     }
 
@@ -159,6 +159,12 @@ async function runExtendedTourSuite() {
         assert(wsUrl, 'Chrome debugger WebSocket should be open');
         const cdp = new CDPClient(wsUrl);
         await cdp.connect();
+        // Waits for the app itself, because a busy computer can take longer than any fixed time
+        for (let i = 0; i < 100; i++) {
+            const ready = await cdp.eval(`document.readyState === 'complete' && !!window.AuthSync && typeof window.AuthSync.openAuthModal === 'function' && typeof gameState === 'object' && !!gameState`).catch(() => false);
+            if (ready) break;
+            await delay(200);
+        }
         await delay(2500);
 
         // 1. Verify Guest Mode freedom in Auth modal
@@ -325,7 +331,7 @@ async function runExtendedTourSuite() {
     }
 }
 
-runExtendedTourSuite().catch(err => {
+runExtendedTourSuite().then(() => process.exit(0)).catch(err => {
     console.error('❌ Extended Tour QA Failed:', err);
     process.exit(1);
 });
