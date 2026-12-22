@@ -11812,13 +11812,16 @@ function repackAstToastStack(priorityToast = null) {
     const ordered = priorityToast
         ? [priorityToast, ...active.filter((el) => el !== priorityToast)]
         : active;
+    // At most 3 at once. An error gives up its place only when all the others are errors too
+    while (ordered.length > 3) {
+        let out = ordered.length - 1;
+        while (out > 0 && ordered[out].dataset.toastType === 'error') out--;
+        const [el] = ordered.splice(out > 0 ? out : ordered.length - 1, 1);
+        if (el._toastHideTimer) clearTimeout(el._toastHideTimer);
+        if (el._toastRemoveTimer) clearTimeout(el._toastRemoveTimer);
+        el.remove();
+    }
     ordered.forEach((el, idx) => {
-        if (idx >= 3) {
-            if (el._toastHideTimer) clearTimeout(el._toastHideTimer);
-            if (el._toastRemoveTimer) clearTimeout(el._toastRemoveTimer);
-            el.remove();
-            return;
-        }
         el.dataset.stackIndex = String(idx);
         el.setAttribute('data-stack-index', String(idx));
     });
@@ -11832,6 +11835,10 @@ function scheduleAstToastRemoval(toast, durationMs = 3500) {
     if (toast._toastHideTimer) clearTimeout(toast._toastHideTimer);
     if (toast._toastRemoveTimer) clearTimeout(toast._toastRemoveTimer);
     if (toast.dataset) toast.dataset.durationMs = String(durationMs);
+    if (toast.dataset && toast.dataset.toastType === 'error') { // stays until the user closes it
+        toast._toastHideTimer = null;
+        return;
+    }
     if (document.body && document.body.classList && document.body.classList.contains('ast-toast-stack-expanded')) {
         toast._toastPaused = true;
         toast._toastHideTimer = null;
@@ -11850,7 +11857,7 @@ function scheduleAstToastRemoval(toast, durationMs = 3500) {
 function showToastNotification(msg, type = 'info') {
     const rawMsg = String(msg ?? '');
     const toastType = String(type || 'info');
-    const DURATION_MS = 3500;
+    const DURATION_MS = Math.min(10000, Math.max(3500, 1500 + rawMsg.length * 60)); // longer text needs more reading time
     const active = Array.from(document.querySelectorAll('.ast-toast'))
         .filter((el) => !el.classList.contains('is-exiting'));
 
@@ -11919,7 +11926,18 @@ function showToastNotification(msg, type = 'info') {
 
     toast.appendChild(iconSpan);
     toast.appendChild(textSpan);
-    toast.appendChild(progressBar);
+    let closeBtn = null;
+    if (toastType === 'error') {
+        toast.setAttribute('role', 'alert');
+        closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'ast-toast-close';
+        closeBtn.setAttribute('aria-label', 'סגור הודעה');
+        closeBtn.textContent = '×';
+        toast.appendChild(closeBtn);
+    } else {
+        toast.appendChild(progressBar);
+    }
     if (typeof toast.addEventListener === 'function') {
         const expandStack = () => {
             const activeCount = Array.from(document.querySelectorAll('.ast-toast'))
@@ -11950,6 +11968,13 @@ function showToastNotification(msg, type = 'info') {
         toast.addEventListener('mouseleave', collapseStack);
         toast.addEventListener('focusin', expandStack);
         toast.addEventListener('focusout', collapseStack);
+        if (closeBtn) closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toast.classList.add('is-exiting');
+            repackAstToastStack();
+            collapseStack(); // the others go on counting, since the pointer may not leave a removed message
+            setTimeout(() => toast.remove(), 300);
+        });
     }
     document.body.appendChild(toast);
 

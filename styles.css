@@ -18221,6 +18221,29 @@ body.ast-toast-stack-expanded .ast-toast .ast-toast-progress {
     animation-play-state: paused !important;
 }
 
+.ast-toast-close {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    margin: -8px 0 -8px -10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 1.3rem;
+    line-height: 1;
+    cursor: pointer;
+    pointer-events: auto; /* on phones the message itself lets taps through */
+}
+
+.ast-toast-close:hover {
+    background: rgba(148, 163, 184, 0.2);
+}
+
+.ast-toast.is-exiting .ast-toast-close {
+    pointer-events: none;
+}
+
 .ast-toast.is-exiting {
     opacity: 0 !important;
     transform: translateY(14px) scale(0.95) !important;
