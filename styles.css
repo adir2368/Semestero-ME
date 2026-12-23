@@ -26,9 +26,9 @@
     --border-color: rgba(238, 240, 245, 0.08);
     --border-hover: rgba(238, 240, 245, 0.18);
     
-    --font-header: 'Rubik', system-ui, -apple-system, sans-serif;
-    --font-body: 'Rubik', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', 'Rubik', 'Assistant', 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-header: 'Rubik', system-ui, -apple-system, 'Noto Color Emoji', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif;
+    --font-body: 'Rubik', system-ui, -apple-system, 'Noto Color Emoji', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Rubik', 'Assistant', 'IBM Plex Mono', ui-monospace, SFMono-Regular, 'Noto Color Emoji', 'Segoe UI Emoji', 'Apple Color Emoji', monospace;
     
     --shadow-main: 0 8px 24px rgba(0, 0, 0, 0.45);
     --shadow-glow-blue: 0 0 0 1px rgba(56, 189, 248, 0.25);

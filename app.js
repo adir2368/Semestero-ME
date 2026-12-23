@@ -12379,10 +12379,12 @@ window.switchTab = function(tabNameOrNumber) {
 
     window._tabHistoryStack = window._tabHistoryStack || [];
 
+    let pendingStudyTab = null;
     function setActiveMainTab(activeTabId, isNavBack = false) {
         if (activeTabId === 'runway') activeTabId = 'calendar';
         else if (activeTabId === 'flowchart') activeTabId = 'curriculum';
         window.setActiveMainTab = setActiveMainTab;
+        clearTimeout(pendingStudyTab);
         const curCalScroll = document.querySelector('#finals-calendar-grid .cal-timegrid-scroll-x');
         if (curCalScroll && curCalScroll.clientWidth > 0 && curCalScroll.dataset.rtlScrollReady === '1' && typeof currentCalendarViewMode !== 'undefined') {
             window.__calTimeGridScrollState = {
@@ -12552,7 +12554,14 @@ window.switchTab = function(tabNameOrNumber) {
     if (tabTasks) tabTasks.addEventListener("click", () => setActiveMainTab('tasks'));
     if (tabCalendar) tabCalendar.addEventListener("click", () => setActiveMainTab('calendar'));
     if (tabTimetable) tabTimetable.addEventListener("click", () => setActiveMainTab('timetable'));
-    if (tabStudy) tabStudy.addEventListener("click", () => setActiveMainTab('study'));
+    // Drawing this page for the first time takes a moment on a phone. The tab is marked first, so a tap is answered at once.
+    if (tabStudy) tabStudy.addEventListener("click", () => {
+        if (window.currentActiveTab === 'study') return setActiveMainTab('study');
+        [tabCurriculum, tabPlanner, tabTasks, tabTimetable, tabSettings].forEach(tab => tab && tab.classList.remove("active"));
+        tabStudy.classList.add("active");
+        clearTimeout(pendingStudyTab);
+        pendingStudyTab = setTimeout(() => setActiveMainTab('study'), 34);
+    });
     if (tabSettings) tabSettings.addEventListener("click", () => setActiveMainTab('settings'));
     
     // 3. Filter Change Listeners & Popover Setup
@@ -17320,13 +17329,14 @@ const BASE_FLOWCHART_WIDTH = 1560;
 const BASE_FLOWCHART_HEIGHT = 1540;
 const FLOWCHART_ZOOM_MULTIPLIER = 1.15;
 
+// Reading window.innerWidth makes the browser lay out the whole page at once, so it comes last here.
 function isMobileView() {
     return (
-        window.innerWidth <= 768 ||
         (window.screen && Math.min(window.screen.width, window.screen.height) < 600) ||
         document.documentElement.classList.contains('is-mobile-device') ||
         document.documentElement.classList.contains('is-iphone') ||
-        (typeof navigator !== 'undefined' && /iPhone|iPod|Android/i.test(navigator.userAgent))
+        (typeof navigator !== 'undefined' && /iPhone|iPod|Android/i.test(navigator.userAgent)) ||
+        window.innerWidth <= 768
     );
 }
 
@@ -17416,7 +17426,8 @@ function setupFlowchartViewMode() {
     currentViewMode = 'flowchart';
     if (btnFlowchart) btnFlowchart.classList.add("active");
     if (fcViewport) fcViewport.style.display = 'flex';
-    initFlowchartZoom();
+    // The zoom needs the page's measurements. Waiting for the first frame lets the rest of the start finish without them.
+    requestAnimationFrame(initFlowchartZoom);
 }
 
 function initFlowchartZoom() {
@@ -18560,7 +18571,7 @@ function setupFinalsMode() {
     // Re-render calendar cleanly when crossing Desktop <-> Mobile header breakpoint
     if (!window.__calResizeBound) {
         window.__calResizeBound = true;
-        let lastCalMobileState = window.innerWidth <= 768;
+        let lastCalMobileState = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 768px)').matches : window.innerWidth <= 768;
         let calResizeTimer = null;
         window.addEventListener("resize", () => {
             const isNowMobile = window.innerWidth <= 768;
@@ -25558,6 +25569,8 @@ function getDefaultTimetableDayFilter() {
         const html = (typeof document !== 'undefined') ? document.documentElement : null;
         const isTablet = !!(html && html.classList && html.classList.contains('is-tablet-device'));
         if (isTablet) return 'all';
+        // Runs while the app opens: a phone is known without laying out the page.
+        if (html && html.classList && html.classList.contains('is-mobile-device') && window.screen && window.screen.width > 0 && window.screen.width < 768) return 'today';
         const vw = (typeof window !== 'undefined' && window.innerWidth > 0) ? window.innerWidth : 1280;
         return vw < 768 ? 'today' : 'all';
     } catch (e) {
@@ -26743,7 +26756,9 @@ function applyTimetableMobileFilter(filter, skipRender = false) {
 function setupDailyTimetable() {
     // 1. Apply responsive default (Weekly 'all' on Desktop & Tablet, Single-Day 'today' on Phones) and render
     currentMobileDayFilter = getDefaultTimetableDayFilter();
-    updateDailyTimetableFocus();
+    // The timetable tab draws itself when it is opened, so while it is hidden this can wait until the app is on the screen.
+    if (window.currentActiveTab === 'timetable' || !('requestIdleCallback' in window)) updateDailyTimetableFocus();
+    else window.requestIdleCallback(updateDailyTimetableFocus, { timeout: 1500 });
 
     // 2. Day Selector listeners
     document.querySelectorAll('#timetable-day-selector .day-tab-pill').forEach(pill => {

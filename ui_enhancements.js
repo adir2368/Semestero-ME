@@ -2514,8 +2514,11 @@
             if (!badge || this.getReducedMotion()) return;
             const rawText = (badge.textContent || '').trim();
             if (!rawText || rawText === '0') return;
-            badge.classList.remove('is-bumping');
-            void badge.offsetWidth;
+            // Restarting a running animation needs a layout of the page. Starting one does not.
+            if (badge.classList.contains('is-bumping')) {
+                badge.classList.remove('is-bumping');
+                void badge.offsetWidth;
+            }
             badge.classList.add('is-bumping');
             if (badge._uiMotionBumpTimer) clearTimeout(badge._uiMotionBumpTimer);
             badge._uiMotionBumpTimer = setTimeout(() => {
@@ -2523,8 +2526,10 @@
             }, 660);
             const bellBtn = document.getElementById('btn-notification-bell');
             if (bellBtn) {
-                bellBtn.classList.remove('is-ringing');
-                void bellBtn.offsetWidth;
+                if (bellBtn.classList.contains('is-ringing')) {
+                    bellBtn.classList.remove('is-ringing');
+                    void bellBtn.offsetWidth;
+                }
                 bellBtn.classList.add('is-ringing');
                 if (bellBtn._uiMotionRingTimer) clearTimeout(bellBtn._uiMotionRingTimer);
                 bellBtn._uiMotionRingTimer = setTimeout(() => {
