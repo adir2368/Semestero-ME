@@ -25378,3 +25378,15 @@ body.a11y-light-mode .auth-match { color: #b91c1c; }
 body.a11y-light-mode .auth-match[data-match="true"] { color: #166534; }
 body.a11y-light-mode #auth-form-message:not(:empty) { color: #b91c1c; }
 body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
+
+/* Polls from Moodle, above the task list */
+.moodle-polls { margin: 0 0 12px; padding: 10px 14px; border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; }
+.moodle-polls[hidden] { display: none; }
+.moodle-polls h3 { margin: 0 0 6px; font-size: 0.9rem; }
+.moodle-polls h3 small { font-weight: 400; opacity: 0.7; margin-inline-start: 6px; }
+.moodle-poll { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+.moodle-poll-text { flex: 1 1 200px; min-width: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+.moodle-poll-text span { display: block; font-size: 0.78rem; opacity: 0.75; }
+.moodle-poll-text a { color: inherit; }
+.moodle-poll-buttons { display: flex; gap: 8px; }
+.moodle-poll-buttons .btn { min-height: 40px; min-width: 64px; }

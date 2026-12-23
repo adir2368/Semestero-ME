@@ -4075,7 +4075,7 @@ function _loadSavedStateImpl() {
             });
             // Automatically clean any duplicate tasks and consolidate modified information
             if (window.MoodleSync && typeof window.MoodleSync.deduplicateCourseTasks === 'function') {
-                window.MoodleSync.deduplicateCourseTasks(c);
+                window.MoodleSync.deduplicateCourseTasks(c, gameState);
             }
         });
     }
@@ -4423,7 +4423,7 @@ function _loadSavedStateImpl() {
                         });
                     }
                     if (window.MoodleSync && typeof window.MoodleSync.deduplicateCourseTasks === 'function' && gameState.courses['034053']) {
-                        const dedupRes = window.MoodleSync.deduplicateCourseTasks(gameState.courses['034053']);
+                        const dedupRes = window.MoodleSync.deduplicateCourseTasks(gameState.courses['034053'], gameState);
                         if (dedupRes && dedupRes.removedCount > 0) changed = true;
                     }
                     return changed;
@@ -13884,7 +13884,38 @@ function getTaskNormalizedCategory(type, taskObj = null) {
 }
 window.getTaskNormalizedCategory = getTaskNormalizedCategory;
 
+// ---- Polls from Moodle ----
+// Kept apart from the tasks, so they never touch the homework tracker, the open task count, XP or reminders.
+function setMoodlePollChoice(id, choice) {
+    const poll = gameState.moodlePolls && gameState.moodlePolls[id];
+    if (!poll) return;
+    const before = poll.choice || 'ask';
+    poll.choice = choice;
+    saveState();
+    renderMoodlePolls();
+    if (choice === 'ignore') offerUndo(`ההצבעה "${poll.title}" הוסרה`, () => { if (gameState.moodlePolls[id]) gameState.moodlePolls[id].choice = before; }, `ההצבעה "${poll.title}" חזרה`);
+}
+
+function renderMoodlePolls() {
+    const box = document.getElementById('moodle-polls');
+    if (!box) return;
+    const polls = Object.values(gameState.moodlePolls || {}).filter(p => p && p.choice !== 'ignore' && p.dueTimestamp > Date.now())
+        .sort((a, b) => (a.choice === 'keep') - (b.choice === 'keep') || a.dueTimestamp - b.dueTimestamp);
+    box.hidden = polls.length === 0;
+    box.innerHTML = polls.length === 0 ? '' : '<h3>הצבעות מהמודל <small>לא נספרות כמשימות</small></h3>' + polls.map(p => {
+        const course = Object.values(gameState.courses || {}).find(c => c && c.code === p.courseCode);
+        const name = COURSE_SHORT_NAMES[p.courseCode] || (course && course.name) || p.courseCode;
+        const date = new Date(p.dueTimestamp).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const title = /^https?:\/\//i.test(p.url || '') ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.title)}</a>` : escapeHtml(p.title);
+        const button = (choice, text) => `<button type="button" class="btn btn-xs btn-outline" data-poll-id="${escapeHtml(p.id)}" data-choice="${choice}">${text}</button>`;
+        return `<div class="moodle-poll"><div class="moodle-poll-text"><strong>${title}</strong><span>${escapeHtml(name)} · עד ${escapeHtml(date)}</span></div>
+            <div class="moodle-poll-buttons">${p.choice === 'keep' ? button('ignore', 'הסר') : button('ignore', 'התעלם') + button('keep', 'שמור')}</div></div>`;
+    }).join('');
+    box.onclick = e => { const b = e.target.closest('[data-choice]'); if (b) setMoodlePollChoice(b.dataset.pollId, b.dataset.choice); };
+}
+
 function renderNotionTasksTable() {
+    renderMoodlePolls();
     if (typeof renderNotionHomeworkPolicyStrip === 'function') renderNotionHomeworkPolicyStrip();
     const tableBody = document.getElementById("notion-tasks-table-body");
     if (!tableBody) return;
@@ -22815,11 +22846,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.23-v3.5.7",
-    version: "3.5.7",
+    code: "REV-2026.12.23-v3.5.8",
+    version: "3.5.8",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.7: לחיצה קצרה על כפתור מחיקה כבר לא יכולה למחוק כשהמכשיר נתקע לרגע."
+    description: "v3.5.8: הצבעות מהמודל כבר לא נספרות כמשימות: אתה בוחר אם לשמור או להתעלם מכל אחת. שעות קבלה מהמודל כבר לא מופיעות כמשימה."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
