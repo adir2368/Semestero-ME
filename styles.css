@@ -25390,3 +25390,6 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
 .moodle-poll-text a { color: inherit; }
 .moodle-poll-buttons { display: flex; gap: 8px; }
 .moodle-poll-buttons .btn { min-height: 40px; min-width: 64px; }
+
+/* A phone app has no separate windows. The full screen button does the same job and keeps the controls. */
+.is-phone-app #v338-study-popout-btn, .is-phone-app #pangea-reader-popout-btn { display: none !important; }

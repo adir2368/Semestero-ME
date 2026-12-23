@@ -24871,6 +24871,17 @@ async function fetchLatestRemoteVersion(isManualCheck = false) {
     return candidates[0];
 }
 
+// The phone app has one window. A "new window" on these sites would replace Semestero itself, without its buttons and
+// without its back handling (they are allowed in capacitor.config.json), so they open in the phone's browser.
+const isPhoneApp = () => Boolean(window.Capacitor && (typeof window.Capacitor.isNativePlatform !== 'function' || window.Capacitor.isNativePlatform()));
+if (isPhoneApp()) document.documentElement.classList.add('is-phone-app');
+document.addEventListener('click', e => {
+    const link = isPhoneApp() && e.target.closest && e.target.closest('a[target="_blank"][href]');
+    if (!link || e.defaultPrevented || !/^https?:$/.test(link.protocol) || !/(^|\.)(idofangbentov\.uk|technion\.ac\.il|semestero\.me|github\.io)$/i.test(link.hostname)) return;
+    e.preventDefault();
+    window.openExternalUrlOrBrowser(link.href);
+});
+
 window.openExternalUrlOrBrowser = function(url) {
     if (!url) return;
     try {

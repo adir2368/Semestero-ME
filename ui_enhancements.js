@@ -4868,6 +4868,7 @@ ${closeTag}`;
                     return;
                 }
                 const openCleanPangeaPopup = (rawUrl) => {
+                    if (document.documentElement.classList.contains('is-phone-app')) { window.openExternalUrlOrBrowser(window.unwrapCleanPangeaUrl(rawUrl)); return; }
                     const url = window.buildCleanPangeaProxyUrl((rawUrl && String(rawUrl).trim()) || 'https://idofangbentov.uk/');
                     const availW = (window.screen && window.screen.availWidth) || 1280;
                     const availH = (window.screen && window.screen.availHeight) || 900;

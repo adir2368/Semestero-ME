@@ -103,6 +103,10 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    // The phone app sends every outside request through one address, /_capacitor_http_interceptor_?u=<real address>.
+    // Caching ignores the part after ?, so the first answer would be returned for all of them.
+    if (url.pathname.startsWith('/_capacitor_')) return;
+
     const isAppCode = event.request.mode === 'navigate' || 
                       url.pathname.endsWith('.html') || 
                       url.pathname.endsWith('.js') || 
