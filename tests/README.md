@@ -60,26 +60,34 @@ They expect an old version number, a certain weekday, a screen that has since mo
 - `verify_v2415_miluim_disclaimer.js`
 - `verify_v262_back_to_top.js`
 
-## Logs in to the live server (1)
+## Log in to the live server (3)
 
-Needs the owner's real password. Don't run it.
+They need the owner's real password. Don't run them. The last two got no further than the login here.
 
 - `verify_zero_default_account_and_apk_security.js`
-
-## Fail, cause not traced yet (13)
-
-Each one needs a look: the test may be outdated, or the app may have a fault.
-
-- `new_features_validation_test.js`
-- `qa_verify_grade_sheet_browser.js`
-- `qa_verify_planner_interactive_restore_and_collapse.js`
-- `test_attendance_and_perpetual_ditch.test.js`
-- `test_pass0_shared_core_hardening.js`
-- `test_pass3_tasks_moodle_hardening.js`
 - `verify_admin_telemetry_and_no_quick_login.js`
-- `verify_integrations_hub_and_unconnected_jumps.js`
 - `verify_integrations_hub_cdp.js`
+
+## Pass once the app is served on port 8080 (3)
+
+They don't start `server.js` themselves.
+
 - `verify_local_miluim_and_moodle.js`
 - `verify_pre_anchor_and_clean_ui.js`
-- `verify_tasks_multi_select_and_actions.js`
 - `verify_unconnected_sync_guards.js`
+
+## Fail because of one outdated detail (7)
+
+Each was traced on 2026-12-23 and passed in a scratch copy once that detail was changed or removed. None showed a fault in the app.
+
+- `new_features_validation_test.js`: expects the text `webcal://` in `app.js`; the calendar link is now read from saved settings
+- `qa_verify_grade_sheet_browser.js`: expects an average of 88 to 90; 38.5 credits at 82.60 and 73.5 at 90 give 87.46, as the app shows
+- `qa_verify_planner_interactive_restore_and_collapse.js`: waits 2.5 seconds for Chrome, which is too short on a slow computer
+- `test_attendance_and_perpetual_ditch.test.js`: its fake button lacks `style.setProperty`, which hold-to-delete uses
+- `test_pass3_tasks_moodle_hardening.js`: expects an older form of the reserve-duty label, and sample data that was removed from `preloaded_user_state.js`
+- `verify_integrations_hub_and_unconnected_jumps.js`: expects an older message after saving the CheeseFork link
+- `verify_tasks_multi_select_and_actions.js`: deletes without the hold-to-delete confirmation, and doesn't wait for the rows to leave
+
+## Checks something that was replaced (1)
+
+- `test_pass0_shared_core_hardening.js`: expects the visit counter to write to the table directly; since v3.5.1 it calls `sem_track`
