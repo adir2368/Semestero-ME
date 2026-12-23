@@ -1736,6 +1736,9 @@
                 const dismissed = sessionStorage.getItem('ast_auth_prompt_dismissed') === 'true';
                 if (!isQaTest && !dismissed && !this.isLoggedIn()) {
                     setTimeout(() => {
+                        // The student may have been faster: opening again would redraw the window and clear what was typed
+                        const alreadyOpen = document.getElementById('auth-modal')?.classList.contains('active');
+                        if (alreadyOpen || this.isLoggedIn() || sessionStorage.getItem('ast_auth_prompt_dismissed') === 'true') return;
                         this.openAuthModal('login');
                     }, 1000);
                 }
