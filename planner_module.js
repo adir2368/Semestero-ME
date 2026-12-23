@@ -1093,8 +1093,7 @@
             let changed = false;
 
             // 1. Purge accidental duplicate courses and purged courses from gameState.courses
-            const PURGED_TREE_CODES = new Set(['035044', '035026', '35026']);
-            QA_INFILTRATOR_CODES.forEach(code => PURGED_TREE_CODES.add(code));
+            const PURGED_TREE_CODES = new Set(isAdirAuthenticated() ? ['035044', '035026', '35026', ...QA_INFILTRATOR_CODES] : []); // owner only
             Object.keys(global.gameState.courses).forEach(key => {
                 if (PURGED_TREE_CODES.has(key)) {
                     delete global.gameState.courses[key];
@@ -1215,7 +1214,7 @@
                             }
                         }
                     } else {
-                        if (c.code === '00350026' || c.code === '035026' || c.code === '35026') return;
+                        if (isAdirSync && (c.code === '00350026' || c.code === '035026' || c.code === '35026')) return; // the owner is exempt
 
                         // Normalize key to 6-digit course code
                         let normCode = c.altCode || c.code;
@@ -1518,6 +1517,7 @@
                 return true;
             } catch (e) {
                 console.error('[Planner] Failed to save plan:', e);
+                if (global.AuthSync && typeof global.AuthSync.warnSaveFailed === 'function') global.AuthSync.warnSaveFailed();
                 return false;
             }
         };

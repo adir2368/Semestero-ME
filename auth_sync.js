@@ -1289,7 +1289,7 @@
         const effectiveUid = targetUid || (typeof localStorage !== 'undefined' ? localStorage.getItem(SESSION_USER_KEY) : 'guest') || 'guest';
         const isAdirTarget = (effectiveUid === 'adir_moshe' && hasValidSessionProof('adir_moshe'));
 
-        const isTargetAdir = isAdirTarget || !targetUid || targetUid === 'adir_moshe';
+        const isTargetAdir = isAdirTarget || effectiveUid === 'adir_moshe';
         if (isTargetAdir) {
             const targets = [
                 '03240269', '3240269',
@@ -1933,7 +1933,15 @@
                 }
             } catch (e) {
                 console.error('[AuthSync] Failed to save state locally:', e);
+                this.warnSaveFailed();
             }
+        },
+
+        // Tells the student that a change was not saved, at most once every 30 seconds. The change stays in memory and the next save tries again.
+        warnSaveFailed() {
+            if (this._saveWarningAt && Date.now() - this._saveWarningAt < 30000) return;
+            this._saveWarningAt = Date.now();
+            this._notifyFeedback('⚠️ השינוי לא נשמר: שטח האחסון בדפדפן מלא או חסום. כדאי לייצא גיבוי JSON בהגדרות לפני סגירת האפליקציה.', 'error');
         },
 
         // Helper for non-blocking auth feedback

@@ -3670,85 +3670,6 @@ function loadSavedState() {
 function _loadSavedStateImpl() {
     let loadedFromAuthSync = false;
 
-    // Comprehensive self-healing cleanup for accidental QA test courses across ALL storage keys
-    try {
-        const INFILTRATORS = [
-            '03240269', '3240269',
-            '03940800', '3940800', '0394800', '394800',
-            '03940808', '3940808', '0394808', '394808'
-        ];
-        const isForbiddenSem4 = (c) => {
-            if (!c) return false;
-            const code = String(c.code || '');
-            const alt = String(c.altCode || '');
-            if (INFILTRATORS.includes(code) || INFILTRATORS.includes(alt)) return true;
-            if (c.type === 'sports' || c.list === 'SPORTS') return true;
-            if (code.startsWith('0394') || code.startsWith('394')) return true;
-            if (code.startsWith('0324') || code.startsWith('324')) return true;
-            return false;
-        };
-
-        for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (!k) continue;
-            const raw = localStorage.getItem(k);
-            if (raw && (raw.includes('03240269') || raw.includes('03940800') || raw.includes('03940808') || raw.includes('394800') || raw.includes('394808'))) {
-                try {
-                    const parsed = JSON.parse(raw);
-                    let touched = false;
-
-                    // Case A: parsed is directly an Array of semesters (e.g. DegreePlanner customPlan)
-                    if (Array.isArray(parsed)) {
-                        parsed.forEach(s => {
-                            if (s && s.semester === 4 && Array.isArray(s.courses)) {
-                                const origLen = s.courses.length;
-                                s.courses = s.courses.filter(c => !isForbiddenSem4(c));
-                                if (s.courses.length !== origLen) touched = true;
-                            }
-                        });
-                    }
-
-                    // Case B: parsed has semesters array
-                    if (parsed && Array.isArray(parsed.semesters)) {
-                        parsed.semesters.forEach(s => {
-                            if (s && s.semester === 4 && Array.isArray(s.courses)) {
-                                const origLen = s.courses.length;
-                                s.courses = s.courses.filter(c => !isForbiddenSem4(c));
-                                if (s.courses.length !== origLen) touched = true;
-                            }
-                        });
-                    }
-
-                    // Case C: parsed has degreePlan array
-                    if (parsed && Array.isArray(parsed.degreePlan)) {
-                        parsed.degreePlan.forEach(s => {
-                            if (s && s.semester === 4 && Array.isArray(s.courses)) {
-                                const origLen = s.courses.length;
-                                s.courses = s.courses.filter(c => !isForbiddenSem4(c));
-                                if (s.courses.length !== origLen) touched = true;
-                            }
-                        });
-                    }
-
-                    // Case D: parsed has courses object
-                    if (parsed && parsed.courses) {
-                        INFILTRATORS.forEach(c => {
-                            if (parsed.courses[c] && !parsed.courses[c].grade) {
-                                delete parsed.courses[c];
-                                touched = true;
-                            }
-                        });
-                    }
-
-                    if (touched) {
-                        localStorage.setItem(k, JSON.stringify(parsed));
-                        console.log(`[StorageSelfHeal] Purged infiltrators from localStorage key: ${k}`);
-                    }
-                } catch (e) {}
-            }
-        }
-    } catch (e) {}
-
     if (window.AuthSync && typeof window.AuthSync.init === 'function') {
         window.AuthSync.init();
         const userState = window.AuthSync.loadActiveUserState();
@@ -3922,7 +3843,15 @@ function _loadSavedStateImpl() {
     gameState.isFinalsMode = false;
 
     // 1. Purge canceled / user-removed courses & deduplicate any accidental 8-digit courses
-    const PURGED_APP_CODES = ['035044', '035026', '35026'];
+    // The owner is exempt from these two courses. For every other student they are normal courses.
+    const EXEMPT_CODES = ['035044', '035026', '35026'];
+    const PURGED_APP_CODES = isAdirForRecovery ? EXEMPT_CODES : [];
+    if (!gameState.migrationsApplied) gameState.migrationsApplied = {};
+    if (!isAdirForRecovery && !gameState.migrationsApplied.unmark_exempt_courses_v354) {
+        // Older versions marked them as removed for everybody
+        if (Array.isArray(gameState.removedCourses)) gameState.removedCourses = gameState.removedCourses.filter(code => !EXEMPT_CODES.includes(code));
+        gameState.migrationsApplied.unmark_exempt_courses_v354 = true;
+    }
     if (gameState.courses) {
         PURGED_APP_CODES.forEach(code => {
             if (gameState.courses[code]) {
@@ -3946,10 +3875,6 @@ function _loadSavedStateImpl() {
             delete gameState.courses['114076'];
             delete gameState.courses['01140076'];
         }
-
-        // Lock Chemistry Lab (125013) strictly to Semester 2
-        if (gameState.courses['125013']) gameState.courses['125013'].semester = 2;
-        if (gameState.courses['01250013']) gameState.courses['01250013'].semester = 2;
 
         // Deduplicate any 8-digit codes that have a 6-digit counterpart
         Object.keys(gameState.courses).forEach(key => {
@@ -4015,7 +3940,8 @@ function _loadSavedStateImpl() {
     // Guarantee 034028 (מכניקת מוצקים 1) and all core courses exist in gameState.courses
     if (gameState.courses) {
         const isAdirCourseCheck = (window.AuthSync && typeof window.AuthSync.isAdirActive === 'function' && window.AuthSync.isAdirActive());
-        if (!gameState.courses['034028']) {
+        const solidsRemoved = Array.isArray(gameState.removedCourses) && gameState.removedCourses.some(code => ['034028', '34028', '00340028'].includes(String(code)));
+        if (!gameState.courses['034028'] && !solidsRemoved) {
             if (isAdirCourseCheck && typeof PRELOADED_USER_STATE !== 'undefined' && PRELOADED_USER_STATE.courses && PRELOADED_USER_STATE.courses['034028']) {
                 gameState.courses['034028'] = JSON.parse(JSON.stringify(PRELOADED_USER_STATE.courses['034028']));
             } else if (typeof SAMPLE_ME_DEGREE !== 'undefined' && SAMPLE_ME_DEGREE['034028']) {
@@ -4085,10 +4011,6 @@ function _loadSavedStateImpl() {
                 delete gameState.courses['01140075'];
                 delete gameState.courses['114078'];
             }
-
-            // Lock Chemistry Lab (125013) to Semester 2
-            if (gameState.courses['125013']) gameState.courses['125013'].semester = 2;
-            if (gameState.courses['01250013']) gameState.courses['01250013'].semester = 2;
         }
     }
 
@@ -4121,9 +4043,6 @@ function _loadSavedStateImpl() {
             if (!c.tasks) return;
             // Remove redundant/duplicate tasks
             c.tasks = c.tasks.filter(t => t.id !== 'task-moed-b-1786656028960' && t.id !== '034035_h1');
-            if (c.code === '034035' || c.code === '34035') {
-                c.tasks = c.tasks.filter(t => t.id !== '034035_h1' && !(t.title && /תרגיל|מטלה|גיליון|גליון|hw/i.test(t.title)));
-            }
             c.tasks.forEach(t => {
                 if (t.title) {
                     t.title = t.title.replace(/\s*\(קרב בוס\)/g, "")
@@ -4589,6 +4508,15 @@ function _loadSavedStateImpl() {
             }
         }
 
+        // Older versions gave every student a copy of the owner's sheet 2 in 034056. Remove it only if nobody touched it and Moodle did not confirm it.
+        if (!(window.AuthSync && typeof window.AuthSync.isAdirActive === 'function' && window.AuthSync.isAdirActive())) {
+            const sheet = { id: 'task_moodle_30390', moodleUid: '30390@moodle26.technion.ac.il', moodleEventId: '30390', title: 'גיליון שיעורי בית 2', type: 'hw', xp: 50, dueDate: '2026-12-06 23:59', dueTimestamp: 1796594340000, status: 'not_started', completed: false, source: 'moodle' };
+            const isUntouchedCopy = t => !!t && Object.keys(sheet).every(k => t[k] === sheet[k]) &&
+                Object.keys(t).every(k => k in sheet || !t[k] || (Array.isArray(t[k]) && t[k].length === 0));
+            const sciComp = gameState.courses && gameState.courses['034056'];
+            if (sciComp && Array.isArray(sciComp.tasks)) sciComp.tasks = sciComp.tasks.filter(t => !isUntouchedCopy(t));
+        }
+
         // Universal v3.1.16 migration: unblock 034056 sheet 2 (30390) & manual sheet IDs, seed active 034056 sheet 2 if missing, and prune optional 104228 written sheets
         if (!gameState.migrationsApplied) gameState.migrationsApplied = {};
         if (!gameState.migrationsApplied.restore_034056_sheets_and_pde_electronic_v3116) {
@@ -4616,7 +4544,9 @@ function _loadSavedStateImpl() {
                 });
             }
             const c034056 = gameState.courses && (gameState.courses['034056'] || gameState.courses['34056'] || gameState.courses['00340056']);
-            if (c034056 && c034056.status === 'active') {
+            // Only the owner's course had this sheet. Other students must not get a task they never had.
+            const isOwnerForSheet = !!(window.AuthSync && typeof window.AuthSync.isAdirActive === 'function' && window.AuthSync.isAdirActive());
+            if (isOwnerForSheet && c034056 && c034056.status === 'active') {
                 if (!Array.isArray(c034056.tasks)) c034056.tasks = [];
                 const hasSheet2 = c034056.tasks.some(t => t && (
                     String(t.moodleEventId || '') === '30390' ||
@@ -4934,11 +4864,7 @@ function saveState(skipNotify = false) {
         }
     } catch (err) {
         console.error("Failed to save state to localStorage:", err);
-        if (err && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || (err.message && err.message.toLowerCase().includes('quota')))) {
-            if (typeof showHudToast === 'function') {
-                showHudToast('⚠️ שטח האחסון בדפדפן מלא (QuotaExceeded)! מומלץ לייצא גיבוי JSON בהגדרות.', 'error');
-            }
-        }
+        if (window.AuthSync && typeof window.AuthSync.warnSaveFailed === 'function') window.AuthSync.warnSaveFailed();
     }
     if (!isBootLoading && typeof triggerCloudGistSyncDebounced === "function") {
         triggerCloudGistSyncDebounced();
@@ -17467,7 +17393,8 @@ function renderFlowchartTree() {
         semesterCourses[r.sem] = [];
     });
 
-    const PURGED_FLOWCHART_CODES = new Set([
+    const isOwnerTree = !!(window.AuthSync && typeof window.AuthSync.isAdirActive === 'function' && window.AuthSync.isAdirActive());
+    const PURGED_FLOWCHART_CODES = new Set(!isOwnerTree ? [] : [ // hidden for the owner only
         '035026', '35026', '035044',
         '03240269', '3240269',
         '03940800', '3940800', '0394800', '394800',
