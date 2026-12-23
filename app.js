@@ -13372,6 +13372,15 @@ function askBeforeDelete(question, onDelete) {
     }
 }
 
+// Resolves once the browser itself answers (not only this page) and a finger lifted in the meantime has been reported
+function browserIsResponding() {
+    const frame = () => new Promise(done => requestAnimationFrame(done));
+    return Promise.resolve()
+        .then(() => navigator.locks.request('semestero-hold-to-delete', { mode: 'shared' }, () => {}))
+        .catch(() => {}) // not supported here: the frames below still count
+        .then(frame).then(frame);
+}
+
 // Pressing and holding the button deletes; a short press only explains how. Safe to call again on the same button.
 function wireHoldToDelete(btn, question, onDelete) {
     if (!btn) return;
@@ -13382,10 +13391,10 @@ function wireHoldToDelete(btn, question, onDelete) {
 
     btn.classList.add('hold-to-delete');
     btn.style.setProperty('--hold-ms', HOLD_TO_DELETE_MS + 'ms');
-    let timer = null;
+    let timer = null, press = null;
     const cancel = () => {
-        clearTimeout(timer);
-        timer = null;
+        cancelAnimationFrame(timer);
+        timer = press = null;
         btn.classList.remove('is-holding');
     };
     // The finger is still down when the item disappears: its release must not press whatever is underneath
@@ -13400,12 +13409,24 @@ function wireHoldToDelete(btn, question, onDelete) {
         if (btn.disabled || !e.isPrimary || e.button !== 0) return;
         cancel();
         btn.classList.add('is-holding');
-        timer = setTimeout(() => {
-            cancel();
-            if (!btn.isConnected || btn.disabled) return;
-            ignoreRelease();
-            btn._holdToDelete.onDelete();
-        }, HOLD_TO_DELETE_MS);
+        // Only time with a moving screen counts. While the browser is frozen it can't report that the finger was lifted,
+        // and with a plain timer a short tap could then delete.
+        let held = 0, last = performance.now();
+        const thisPress = press = {};
+        const step = () => {
+            const now = performance.now();
+            held += Math.min(now - last, 50);
+            last = now;
+            if (held < HOLD_TO_DELETE_MS) { timer = requestAnimationFrame(step); return; }
+            browserIsResponding().then(() => {
+                if (press !== thisPress) return; // lifted or moved away after all
+                cancel();
+                if (!btn.isConnected || btn.disabled) return;
+                ignoreRelease();
+                btn._holdToDelete.onDelete();
+            });
+        };
+        timer = requestAnimationFrame(step);
     });
     btn.addEventListener('pointermove', (e) => {
         if (!timer) return;
@@ -22794,11 +22815,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.23-v3.5.6",
-    version: "3.5.6",
+    code: "REV-2026.12.23-v3.5.7",
+    version: "3.5.7",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.6: אחרי מחיקת קורס או משימה מופיע לכמה שניות כפתור \"ביטול\" שמחזיר אותם."
+    description: "v3.5.7: לחיצה קצרה על כפתור מחיקה כבר לא יכולה למחוק כשהמכשיר נתקע לרגע."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

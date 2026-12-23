@@ -49,7 +49,7 @@ appCode = appCode.replace(
 );
 if (customDesc) {
     appCode = appCode.replace(
-        /description:\s*"v\d+\.\d+\.\d+:[^"]*"/,
+        /description:\s*"v\d+\.\d+\.\d+:(?:[^"\\]|\\.)*"/,
         `description: "v${newVer}: ${customDesc.replace(/"/g, '\\"')}"`
     );
 } else {
