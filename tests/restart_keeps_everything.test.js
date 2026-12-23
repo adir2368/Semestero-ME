@@ -160,6 +160,35 @@ const problems = (before, after, shown) => {
         console.log(found.length ? '✗' : '✓', 'backup,', name); found.forEach(f => { console.log('   ', f); failures.push(f); }); await app.close();
     });
 
+    // The same course code covers several sports: nobody's group may turn into yoga on Thursday 07:30
+    for (const [name, type, room, end, isYoga] of [['athletics', 'אתלטיקה 25', 'אצטדיון הטכניון', '08:30', false], ['yoga 24', 'יוגה 24', 'מרכז הספורט', '09:00', true]]) checks.push(async () => {
+        const s = base(), title = isYoga ? 'חינוך גופני - יוגה' : 'חינוך גופני - אתלטיקה קלה';
+        s.courses['03940805'].name = title; s.degreePlan = plan({ 3: [planItem('03940805', title, 'sports', 'SPORTS')] });
+        s.timetable = { days: [0, 1, 2, 3, 4].map(n => ({ dayIndex: n, name: 'יום', classes: n === 4 ? [{ courseId: '03940805', courseName: title, type, lecturer: 'מדריך', room, startTime: '07:30', endTime: '08:30' }] : [] })) };
+        const app = await newStudent(s), found = [];
+        const got = JSON.parse(await app.ev(`(async () => {
+            const cls = gameState.timetable.days.flatMap(d => d.classes).find(c => c.courseId === '03940805');
+            const hub = window.AttendanceHub; hub.records = { r1: { courseId: '03940805', courseName: ${JSON.stringify(title)}, dayIndex: 4, startTime: '07:30', room: ${JSON.stringify(room)}, slotKey: 'manual_r1', type: ${JSON.stringify(type)} } };
+            hub.loadFromGameState({ records: JSON.parse(JSON.stringify(hub.records)) });
+            TimetableGenerator.open(); await new Promise(r => setTimeout(r, 500)); const studio = document.getElementById('modal-timetable-generator').textContent;
+            return JSON.stringify({ end: cls && cls.endTime, record: Object.values(hub.records).map(r => r.courseName), locked: /עוגן:[^•]*•/.test(studio), coach: studio.includes('בן-איש • ') || studio.includes('קבוצה 05'), chip: document.getElementById('ttg-active-anchors-list').textContent.replace(/\\s+/g, ' ').trim() });
+        })()`));
+        if (got.end !== end) found.push(`the class should end at ${end}, got ${got.end}`);
+        if (got.record.some(n => n !== title)) found.push(`the attendance name became ${got.record}`);
+        if (!got.chip.includes('חמישי 07:30') || got.chip.includes('יוגה') !== isYoga) found.push(`the locked group is shown as "${got.chip}"`);
+        console.log(found.length ? '✗' : '✓', 'sport group,', name); found.forEach(f => { console.log('   ', f); failures.push(f); }); await app.close();
+    });
+    // A student without a timetable must not see the built-in weekly schedule
+    checks.push(async () => {
+        const s = base(); delete s.timetable; const app = await newStudent(s);
+        const shown = await app.ev(`(async () => {
+            const frame = document.createElement('iframe'); frame.src = '/watch.html'; document.body.appendChild(frame); await new Promise(r => { frame.onload = r; });
+            const w = frame.contentWindow, RealDate = w.Date, thursday = new RealDate('2026-12-31T06:00:00').getTime(); // half an hour before the yoga class
+            w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [thursday])); } static now() { return thursday; } };
+            w.refreshWatchData(); return ['w-class-title', 'w-class-time', 'w-class-lecturer'].map(id => w.document.getElementById(id).textContent.trim()).join(' | '); })()`);
+        const ok = !/יוגה|בן-איש|07:30/.test(shown); console.log(ok ? '✓' : '✗', 'watch screen without a timetable:', shown); if (!ok) failures.push('watch screen'); await app.close();
+    });
+
     // Full storage: the student must be told that the change was not saved, and the next save must work once there is room
     checks.push(async () => {
     const app = await newStudent(base()); const full = JSON.parse(await app.ev(`(async () => {

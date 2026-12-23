@@ -418,7 +418,10 @@
                 }
                 Object.keys(this.records || {}).forEach(k => {
                     const rec = this.records[k];
-                    if (rec && String(rec.courseId || '').replace(/^0+/, '') === '3940805') {
+                    // The code covers several sports: rename only when this student's class is really yoga
+                    const isYoga = rec && String(rec.courseId || '').replace(/^0+/, '') === '3940805' && ((curSched && curSched.days) || []).some(d =>
+                        ((d && d.classes) || []).some(c => c && String(c.courseId || '').replace(/^0+/, '') === '3940805' && /יוגה/.test(c.type || '')));
+                    if (isYoga) {
                         if (rec.courseName !== 'חינוך גופני - יוגה') { rec.courseName = 'חינוך גופני - יוגה'; modified = true; }
                         if (!rec.room || rec.room.includes('אתלטיקה') || rec.room.includes('חינוך גופני')) { rec.room = 'מרכז הספורט'; modified = true; }
                     }

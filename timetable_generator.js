@@ -350,22 +350,16 @@
             name: 'חינוך גופני (יוגה)',
             credits: 1.0,
             cardClass: 'timetable-card-yoga',
-            isAnchor: true,
-            anchorGroupId: '24',
-            anchorNote: 'עוגן במערכת: יוגה (יום חמישי 07:30-09:00)',
             slots: [
                 {
                     slotType: 'sport',
                     slotName: 'אימון',
-                    isAnchor: true,
-                    anchorGroupId: '24',
                     options: [
                         {
                             groupId: '24',
                             sportName: 'יוגה',
                             lecturer: 'שלומית בן-איש',
                             room: 'מרכז הספורט',
-                            isAnchor: true,
                             meetings: [
                                 { dayIndex: 4, dayName: 'חמישי', startTime: '07:30', endTime: '09:00', duration: 'שעה וחצי', room: 'מרכז הספורט' }
                             ]
@@ -568,26 +562,44 @@
 
     };
 
-    // Master System Anchors (Only applied when that course is enrolled/selected by the user)
-    const SYSTEM_ANCHORS = {
-        '03940805_sport': {
-            slotKey: '03940805_sport',
-            courseCode: '03940805',
-            courseName: 'חינוך גופני (יוגה)',
-            slotType: 'sport',
-            slotName: 'אימון',
-            groupId: '24',
-            lecturer: 'שלומית בן-איש',
-            title: 'יוגה (חמישי 07:30)',
-            isFixed: false,
-            timeDesc: 'חמישי 07:30-09:00'
-        }
-    };
-
     const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
     function normalizeCodeKey(code) {
         return String(code || '').trim().replace(/^0+/, '');
+    }
+
+    // The sport group this student chose (from the timetable, otherwise from the degree plan), or null.
+    // One course code covers several sports, so no group may be assumed.
+    function getStudentSportGroup(course) {
+        const slot = course && (course.slots || []).find(s => s.slotType === 'sport');
+        const state = global.gameState;
+        if (!slot || !state) return null;
+        const clean = normalizeCodeKey(course.code);
+        let chosen = null;
+        ((state.timetable && Array.isArray(state.timetable.days)) ? state.timetable.days : []).forEach(d => {
+            const cls = !chosen && ((d && d.classes) || []).find(c => c && normalizeCodeKey(c.courseId) === clean && c.startTime && c.endTime);
+            if (cls) chosen = { dayIndex: Number(d.dayIndex), startTime: cls.startTime, endTime: cls.endTime, room: cls.room, lecturer: cls.lecturer, name: cls.type };
+        });
+        (Array.isArray(state.degreePlan) ? state.degreePlan : []).forEach(sem => {
+            const item = !chosen && ((sem && sem.courses) || []).find(c => c && normalizeCodeKey(c.code) === clean && c.scheduleSlot && c.scheduleSlot.startTime && c.scheduleSlot.endTime);
+            if (item) chosen = Object.assign({}, item.scheduleSlot, { dayIndex: Number(item.scheduleSlot.dayIndex), name: item.selectedClub });
+        });
+        if (!chosen || !(chosen.dayIndex >= 0 && chosen.dayIndex <= 6)) return null;
+
+        // Same day and hour is not enough: another sport can meet at the same time
+        const name = String(chosen.name || '');
+        const groupNumber = (name.match(/\d+/) || [])[0];
+        const isSameGroup = o => groupNumber ? String(o.groupId) === groupNumber : Boolean(o.sportName && name.includes(o.sportName));
+        const option = slot.options.find(o => isSameGroup(o) && (o.meetings || []).some(m => m.dayIndex === chosen.dayIndex && m.startTime === chosen.startTime)) || {
+            groupId: 'שלי',
+            sportName: chosen.name || course.name,
+            lecturer: chosen.lecturer || 'סגל',
+            room: chosen.room || '',
+            meetings: [{ dayIndex: chosen.dayIndex, dayName: DAY_NAMES[chosen.dayIndex], startTime: chosen.startTime, endTime: chosen.endTime, room: chosen.room || '' }]
+        };
+        const label = option.sportName || course.name;
+        const when = `${DAY_NAMES[chosen.dayIndex]} ${chosen.startTime}`;
+        return { slotKey: `${course.code}_sport`, courseCode: course.code, courseName: course.name, groupId: String(option.groupId), lecturer: option.lecturer, option, label, when, summary: `${label} (${when} • ${option.lecturer})` };
     }
 
     const CHEESEFORK_GROUPS_CACHE_KEY = 'ast_cheesefork_groups_cache_v1';
@@ -964,7 +976,7 @@
     /**
      * Core Algorithm: Generates all conflict-free timetable combinations.
      * Uses depth-first backtracking with early pruning.
-     * Supports both global system anchors (e.g. Yoga) and student-defined dynamic anchors (lecturers/TAs).
+     * Supports both the student's own sport group and student-defined dynamic anchors (lecturers/TAs).
      */
     function generateTimetableCombinations(selectedCodes, preferences = {}) {
         const catalog = Object.assign({}, TECH_COURSE_GROUPS_CATALOG);
@@ -974,7 +986,7 @@
         const requiredSlots = [];
         const validCodes = (selectedCodes && selectedCodes.length > 0)
             ? selectedCodes
-            : ['034056', '034053', '034035', '104228', '114052', '03940805'];
+            : ['034056', '034053', '034035', '104228', '114052'];
 
         validCodes.forEach(code => {
             const cleanCode = code.replace(/^0+/, '');
@@ -983,20 +995,19 @@
 
             cInfo.slots.forEach(slot => {
                 if (slot.options && slot.options.length > 0) {
-                    let eligibleOptions = slot.options;
+                    // The sport group the student already chose. It may be one that the built-in list does not have.
+                    const ownSport = slot.slotType === 'sport' ? getStudentSportGroup(cInfo) : null;
+                    const slotOptions = (ownSport && !slot.options.includes(ownSport.option)) ? [...slot.options, ownSport.option] : slot.options;
+                    let eligibleOptions = slotOptions;
 
                     // Slot key for granular anchoring (e.g. '034053_lecture' vs '034053_tutorial')
                     const slotKey = `${cInfo.code}_${slot.slotType}`;
                     const cleanSlotKey = `${cleanCode}_${slot.slotType}`;
 
-                    // In Technion sport registration, students enroll into ONE specific sport section
-                    // with a fixed, unmovable time. It acts as a hard system anchor in the schedule.
-                    const isSystemSportAnchor = Boolean(cInfo.isAnchor || slot.isAnchor || slot.slotType === 'sport');
-
                     // Check for active anchors:
                     // 1. Direct preferences.anchorGroups by slotKey ('034053_lecture') or courseCode ('034053')
                     // 2. preferences.userAnchors map
-                    // 3. Static catalog / system anchor (Yoga = 24)
+                    // 3. The student's own sport group, unless the caller already decided which groups are locked
                     let targetAnchorId = null;
                     if (preferences.anchorGroups) {
                         targetAnchorId = preferences.anchorGroups[slotKey]
@@ -1010,13 +1021,13 @@
                             targetAnchorId = userAnchor.groupId;
                         }
                     }
-                    if (!targetAnchorId) {
-                        targetAnchorId = slot.anchorGroupId || (isSystemSportAnchor ? '24' : null);
+                    if (!targetAnchorId && ownSport && !preferences.anchorGroups) {
+                        targetAnchorId = ownSport.groupId;
                     }
 
                     const isSlotAnchored = Boolean(targetAnchorId);
                     if (targetAnchorId) {
-                        const matched = slot.options.filter(o => String(o.groupId) === String(targetAnchorId));
+                        const matched = slotOptions.filter(o => String(o.groupId) === String(targetAnchorId));
                         if (matched.length > 0) {
                             eligibleOptions = matched;
                         }
@@ -1135,7 +1146,7 @@
                     if (startMin < earliestStart) earliestStart = startMin;
                     if (endMin > latestEnd) latestEnd = endMin;
 
-                    const isClassAnchor = Boolean(item.isAnchor || opt.isAnchor || item.slotType === 'sport');
+                    const isClassAnchor = Boolean(item.isAnchor || opt.isAnchor);
                     days[m.dayIndex].classes.push({
                         courseId: item.courseCode,
                         courseName: item.courseName,
@@ -1492,17 +1503,18 @@
             }
         },
 
+        // The student's own sport groups, for selected courses that were not released
+        getActiveSportGroups: function () {
+            const catalog = Object.values(TECH_COURSE_GROUPS_CATALOG);
+            return (this.selectedCourses || [])
+                .map(code => getStudentSportGroup(catalog.find(c => normalizeCodeKey(c.code) === normalizeCodeKey(code))))
+                .filter(g => g && !(this.disabledSystemAnchors && this.disabledSystemAnchors[g.slotKey]));
+        },
+
         getActiveAnchorGroups: function () {
             const map = {};
-            const selectedClean = new Set((this.selectedCourses || []).map(c => normalizeCodeKey(c)));
-            // 1. Optional sport/system anchor ONLY when that course is actually selected by the user and not unlocked
-            Object.values(SYSTEM_ANCHORS).forEach(a => {
-                const aClean = normalizeCodeKey(a.courseCode);
-                if (selectedClean.has(aClean) && !(this.disabledSystemAnchors && this.disabledSystemAnchors[a.slotKey])) {
-                    map[a.slotKey] = String(a.groupId);
-                    map[a.courseCode] = String(a.groupId);
-                }
-            });
+            // 1. The student's own sport group, unless released
+            this.getActiveSportGroups().forEach(g => { map[g.slotKey] = g.groupId; });
             // 2. User-chosen anchors
             if (this.userAnchors) {
                 Object.entries(this.userAnchors).forEach(([key, val]) => {
@@ -1515,13 +1527,8 @@
         },
 
         isSlotAnchored: function (slotKey, groupId) {
-            const sysAnchor = SYSTEM_ANCHORS[slotKey];
-            if (sysAnchor && !(this.disabledSystemAnchors && this.disabledSystemAnchors[slotKey])) {
-                const isSelected = (this.selectedCourses || []).some(c => normalizeCodeKey(c) === normalizeCodeKey(sysAnchor.courseCode));
-                if (isSelected && (!groupId || String(sysAnchor.groupId) === String(groupId))) {
-                    return true;
-                }
-            }
+            const sport = this.getActiveSportGroups().find(g => g.slotKey === slotKey);
+            if (sport && (!groupId || sport.groupId === String(groupId))) return true;
             if (this.userAnchors && this.userAnchors[slotKey]) {
                 return !groupId || String(this.userAnchors[slotKey].groupId) === String(groupId);
             }
@@ -1532,7 +1539,10 @@
             const slotKey = `${courseCode}_${slotType}`;
 
             // Allow toggling optional system sport anchor if user chooses to unlock/flex
-            if (SYSTEM_ANCHORS[slotKey]) {
+            const ownSport = getStudentSportGroup(Object.values(TECH_COURSE_GROUPS_CATALOG).find(c => c.code === courseCode));
+            if (ownSport && ownSport.slotKey === slotKey && ownSport.groupId === String(groupId)) {
+                delete this.userAnchors[slotKey];
+                this.saveAnchors();
                 if (!this.disabledSystemAnchors) this.disabledSystemAnchors = {};
                 this.disabledSystemAnchors[slotKey] = !this.disabledSystemAnchors[slotKey];
                 this.computeAndRender();
@@ -1742,18 +1752,16 @@
             let totalAnchors = 0;
 
             // 1. Optional sport anchor (only when selected and not unlocked)
-            const isYogaSelected = this.selectedCourses.some(c => normalizeCodeKey(c) === '3940805')
-                && !(this.disabledSystemAnchors && this.disabledSystemAnchors['03940805_sport']);
-            if (isYogaSelected) {
+            this.getActiveSportGroups().forEach(sport => {
                 totalAnchors++;
                 html += `
                     <span class="ttg-anchor-chip is-system-anchor" style="background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45); color: #fbbf24; font-size: 0.74rem; font-weight: 700; padding: 3px 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px;" title="עוגן מערכתי קבוע (רישום לקבוצת יוגה בלבד)">
                         <span>🔒</span>
-                        <span>יוגה (חמישי 07:30 • שלומית בן-איש)</span>
+                        <span>${escHtml(sport.summary)}</span>
                         <span style="font-size: 0.65rem; background: rgba(0,0,0,0.25); padding: 1px 5px; border-radius: 4px;">קבוע</span>
                     </span>
                 `;
-            }
+            });
 
             // 2. Custom user anchors
             const customKeys = Object.keys(this.userAnchors || {});
@@ -1829,9 +1837,9 @@
 
                 const courseAnchors = Object.values(this.userAnchors || {}).filter(a => normalizeCodeKey(a.courseCode) === clean);
                 let anchorChipBadge = '';
-                const sysAnchor = SYSTEM_ANCHORS[`${c.code}_sport`];
-                if (sysAnchor && !(this.disabledSystemAnchors && this.disabledSystemAnchors[sysAnchor.slotKey])) {
-                    anchorChipBadge = `<span style="background: rgba(245, 158, 11, 0.22); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); padding: 1px 6px; border-radius: 4px; font-weight: 800; font-size: 0.68rem;" title="${escHtml(c.anchorNote || 'עוגן במערכת')}">⚓ עוגן (חמישי 07:30)</span>`;
+                const sport = this.getActiveSportGroups().find(g => normalizeCodeKey(g.courseCode) === clean);
+                if (sport) {
+                    anchorChipBadge = `<span style="background: rgba(245, 158, 11, 0.22); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); padding: 1px 6px; border-radius: 4px; font-weight: 800; font-size: 0.68rem;" title="${escHtml(sport.summary)}">⚓ עוגן (${escHtml(sport.when)})</span>`;
                 } else if (courseAnchors.length > 0) {
                     const aNames = courseAnchors.map(a => escHtml(a.lecturer)).join(', ');
                     anchorChipBadge = `<span style="background: rgba(56, 189, 248, 0.22); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); padding: 1px 6px; border-radius: 4px; font-weight: 800; font-size: 0.68rem;" title="מרצה מעוגן: ${aNames}">⚓ ${aNames}</span>`;
@@ -1880,9 +1888,8 @@
             let html = '';
             let totalLocked = 0;
 
-            const isYogaSelected = (this.selectedCourses || []).some(c => normalizeCodeKey(c) === '3940805')
-                && !(this.disabledSystemAnchors && this.disabledSystemAnchors['03940805_sport']);
-            if (isYogaSelected) totalLocked++;
+            const sportGroups = this.getActiveSportGroups();
+            totalLocked += sportGroups.length;
 
             const customAnchors = Object.values(this.userAnchors || {});
             totalLocked += customAnchors.length;
@@ -1891,7 +1898,7 @@
                 const item = catalog[code] || Object.values(catalog).find(c => normalizeCodeKey(c.code) === normalizeCodeKey(code)) || ensureCourseCatalogEntry(catalog, code);
                 if (!item) return;
 
-                const isYoga = (normalizeCodeKey(item.code) === '3940805');
+                const sport = sportGroups.find(g => normalizeCodeKey(g.courseCode) === normalizeCodeKey(item.code));
 
                 html += `
                     <div class="ttg-pre-anchor-card" style="background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
@@ -1904,11 +1911,11 @@
                         </div>
                 `;
 
-                if (isYoga && !(this.disabledSystemAnchors && this.disabledSystemAnchors['03940805_sport'])) {
+                if (sport) {
                     html += `
                         <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 6px; padding: 8px 10px; font-size: 0.76rem; color: #fbbf24; display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-                            <span>🔒 <strong>עוגן:</strong> קבוצה 05 • שלומית בן-איש (חמישי 07:30)</span>
-                            <button type="button" class="btn btn-xs ttg-btn-release-yoga" data-course="03940805" data-slottype="sport" data-group="24" data-lecturer="שלומית בן-איש" data-coursename="${escHtml(item.name)}" style="background:rgba(255,255,255,0.08);color:#fde68a;border:none;border-radius:4px;padding:2px 6px;cursor:pointer;">שחרר</button>
+                            <span>🔒 <strong>עוגן:</strong> ${escHtml(sport.summary)}</span>
+                            <button type="button" class="btn btn-xs ttg-btn-release-sport" data-course="${escHtml(sport.courseCode)}" data-slottype="sport" data-group="${escHtml(sport.groupId)}" data-lecturer="${escHtml(sport.lecturer)}" data-coursename="${escHtml(item.name)}" style="background:rgba(255,255,255,0.08);color:#fde68a;border:none;border-radius:4px;padding:2px 6px;cursor:pointer;">שחרר</button>
                         </div>
                     `;
                 } else if (item.slots && item.slots.length > 0) {
@@ -1944,7 +1951,7 @@
 
             grid.innerHTML = html;
 
-            grid.querySelectorAll('.ttg-btn-release-yoga').forEach(btn => {
+            grid.querySelectorAll('.ttg-btn-release-sport').forEach(btn => {
                 btn.onclick = () => {
                     this.toggleAnchor(
                         btn.dataset.course,
@@ -1957,7 +1964,7 @@
             });
 
             if (badge) {
-                badge.innerText = `${totalLocked} ${totalLocked === 1 ? 'עוגן פעיל' : 'עוגנים פעילים'}${isYogaSelected ? ' (כולל יוגה)' : ''}`;
+                badge.innerText = `${totalLocked} ${totalLocked === 1 ? 'עוגן פעיל' : 'עוגנים פעילים'}${sportGroups.length ? ' (כולל ספורט)' : ''}`;
             }
 
             // Sync selections to userAnchors on change
@@ -2090,16 +2097,14 @@
                     ? `<span style="background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 700;">🧘 קצב שפוי (ללא מרתונים)</span>`
                     : `<span style="background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 700;">⚠️ ${current.daysWithoutBreaksCount} ימים רצופים</span>`;
 
-                const isYogaSelected = this.selectedCourses.some(c => normalizeCodeKey(c) === '3940805')
-                    && !(this.disabledSystemAnchors && this.disabledSystemAnchors['03940805_sport']);
                 let anchorsBadgeList = '';
-                if (isYogaSelected) {
+                this.getActiveSportGroups().forEach(sport => {
                     anchorsBadgeList += `
                         <span style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 700;">
-                            ⚓ עוגן: יוגה (חמישי 07:30)
+                            ⚓ עוגן: ${escHtml(`${sport.label} (${sport.when})`)}
                         </span>
                     `;
-                }
+                });
                 Object.values(this.userAnchors || {}).forEach(a => {
                     const shortName = a.courseName ? a.courseName.split(' ')[0] : a.courseCode;
                     anchorsBadgeList += `
@@ -2336,8 +2341,7 @@
 
             // Detailed Breakdown Card
             if (breakdownCard) {
-                const isYogaSelected = this.selectedCourses.some(c => normalizeCodeKey(c) === '3940805')
-                    && !(this.disabledSystemAnchors && this.disabledSystemAnchors['03940805_sport']);
+                const sportGroups = this.getActiveSportGroups();
                 const groupList = current.selection.map(s => {
                     const isTut = (s.slotName && (s.slotName.includes('תרגול') || s.slotName.includes('מעבדה')));
                     const isSport = (s.slotName && (s.slotName.includes('אימון') || s.slotName.includes('ספורט') || s.courseCode === '03940805'));
@@ -2346,7 +2350,7 @@
                     const slotKey = s.slotKey || `${s.courseCode}_${s.slotType}`;
                     const isAnchored = this.isSlotAnchored(slotKey, s.option.groupId);
 
-                    const anchorPillBtn = isSport
+                    const anchorPillBtn = sportGroups.some(g => g.slotKey === slotKey)
                         ? `<span style="font-size: 0.68rem; background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); padding: 1px 6px; border-radius: 4px; font-weight: 700;">🔒 עוגן קבוע</span>`
                         : `
                             <button type="button" class="ttg-breakdown-anchor-btn ${isAnchored ? 'is-anchored' : ''}"
@@ -2373,7 +2377,7 @@
                 }).join(' ');
 
                 const allActiveAnchors = [];
-                if (isYogaSelected) allActiveAnchors.push('יוגה (חמישי 07:30 • שלומית בן-איש)');
+                sportGroups.forEach(g => allActiveAnchors.push(escHtml(g.summary)));
                 Object.values(this.userAnchors || {}).forEach(a => {
                     allActiveAnchors.push(escHtml(`${a.courseName} (${a.lecturer}, קב' ${a.groupId})`));
                 });

@@ -3512,7 +3512,8 @@ function enrichTimetableWithAuthenticRooms(timetable) {
                 }
             }
             if (cleanCode === '3940805' || cleanCode === '03940805' || cleanCode === '394800') {
-                if (day.dayIndex === 4 && c.startTime === '07:30' && c.endTime === '08:30') {
+                // Only yoga group 24 ends at 09:00. Other groups with this code keep their own hours.
+                if (/יוגה\s*24/.test(c.type || '') && day.dayIndex === 4 && c.startTime === '07:30' && c.endTime === '08:30') {
                     c.endTime = '09:00';
                     c.duration = 'שעה וחצי';
                     enrichedCount++;
