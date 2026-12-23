@@ -100,7 +100,34 @@
     // --------------------------------------------------------------------------
     // Helper: Code Normalization
     // --------------------------------------------------------------------------
+    // Equivalent codes depend only on the codes and on the fixed catalogue tables, so each answer is
+    // kept until one of those tables is replaced. Callers always get their own copy of the list.
+    const normalizedCodesCache = new Map();
+    const prereqCodesCache = new Map();
+    let codeCacheSources = [];
+    function rememberCodes(cache, code, altCode, compute) {
+        const catalog = global.PLANNER_CATALOG;
+        const sources = [global.getTechnionCourseCodeVariants, catalog && catalog.SEASONAL_COURSE_MAPPINGS, catalog && catalog.PREREQ_EQUIVALENT_FAMILIES];
+        if (sources.some((s, i) => s !== codeCacheSources[i])) {
+            normalizedCodesCache.clear();
+            prereqCodesCache.clear();
+            codeCacheSources = sources;
+        }
+        const key = (code ? String(code) : '') + '\n' + (altCode ? String(altCode) : '');
+        let codes = cache.get(key);
+        if (!codes) {
+            codes = compute(code, altCode);
+            if (cache.size > 20000) cache.clear();
+            cache.set(key, codes);
+        }
+        return codes.slice();
+    }
+
     function getNormalizedCodes(code, altCode) {
+        return rememberCodes(normalizedCodesCache, code, altCode, computeNormalizedCodes);
+    }
+
+    function computeNormalizedCodes(code, altCode) {
         const codes = (typeof global !== 'undefined' && typeof global.getTechnionCourseCodeVariants === 'function')
             ? global.getTechnionCourseCodeVariants(code, altCode)
             : [];
@@ -182,6 +209,10 @@
 
     // Prerequisite-only equivalence expansion (Physics variants, seasonal twins, old/new ME & Math course numbers)
     function getPrereqMatchCodes(code, altCode) {
+        return rememberCodes(prereqCodesCache, code, altCode, computePrereqMatchCodes);
+    }
+
+    function computePrereqMatchCodes(code, altCode) {
         const base = getNormalizedCodes(code, altCode);
         const set = new Set(base);
         const families = (global.PLANNER_CATALOG && Array.isArray(global.PLANNER_CATALOG.PREREQ_EQUIVALENT_FAMILIES))
@@ -205,7 +236,17 @@
         return Array.from(set);
     }
 
+    // Course details can change when the Technion catalogue syncs, so they are remembered only while
+    // one drawing of the plan is running (see renderSemesterColumns).
+    let drawLookups = null;
     function lookupCatalogOrCheeseForkCourse(code, altCode) {
+        if (!drawLookups) return findCatalogOrCheeseForkCourse(code, altCode);
+        const key = (code ? String(code) : '') + '\n' + (altCode ? String(altCode) : '');
+        if (!drawLookups.has(key)) drawLookups.set(key, findCatalogOrCheeseForkCourse(code, altCode));
+        return drawLookups.get(key);
+    }
+
+    function findCatalogOrCheeseForkCourse(code, altCode) {
         const variants = getNormalizedCodes(code, altCode);
         // Tier 1: Live Technion SAP catalog when available
         if (global.SapSyncEngine && typeof global.SapSyncEngine.lookupCourse === 'function') {
@@ -3474,6 +3515,15 @@
     }
 
     function renderSemesterColumns(plan, courseSemMap) {
+        drawLookups = new Map();
+        try {
+            drawSemesterColumns(plan, courseSemMap);
+        } finally {
+            drawLookups = null;
+        }
+    }
+
+    function drawSemesterColumns(plan, courseSemMap) {
         const container = document.getElementById('planner-semesters-container');
         if (!container) return;
 

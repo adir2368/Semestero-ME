@@ -43,7 +43,12 @@
      * Supports 5-digit ('34053'), 6-digit ('034053', '104041'), 7-digit ('0940202', '1040041'),
      * stripped-8 ('340053'), and standard 8-digit ('00340053', '01040041') forms.
      */
+    const codeVariantsCache = new Map();
     function getTechnionCourseCodeVariants(code, altCode) {
+        // The answer depends only on the two codes, and the planner asks thousands of times per draw.
+        const cacheKey = (code ? String(code) : '') + '\n' + (altCode ? String(altCode) : '');
+        const known = codeVariantsCache.get(cacheKey);
+        if (known) return known.slice();
         const codes = [];
         const add = (v) => {
             if (v) codes.push(v);
@@ -96,7 +101,10 @@
         };
         process(code);
         process(altCode);
-        return Array.from(new Set(codes)).filter(Boolean);
+        const variants = Array.from(new Set(codes)).filter(Boolean);
+        if (codeVariantsCache.size > 20000) codeVariantsCache.clear();
+        codeVariantsCache.set(cacheKey, variants);
+        return variants.slice();
     }
 
     function setButtonLoading(target, isLoading, loadingText) {

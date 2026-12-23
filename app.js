@@ -2875,7 +2875,35 @@ let currentSelectedCourse = null;
 let editingCourseCode = null;
 
 // Initialize app
+// Marks <body> while a window, the task side panel or the selected-tasks bar is open. styles.css used
+// body:has(...) for this, which cost about half a second of startup on a phone-speed processor.
+function watchOpenWindows() {
+    const body = document.body;
+    if (!body || typeof MutationObserver === 'undefined') return;
+    const overlays = document.getElementsByClassName('modal-overlay');
+    const backdrops = document.getElementsByClassName('modal-backdrop');
+    const bulkBars = document.getElementsByClassName('tasks-bulk-actions-bar');
+    const isActive = el => !!el && el.classList.contains('active');
+    const styled = (el, display) => (el.getAttribute('style') || '').includes('display: ' + display);
+    const some = (list, test) => Array.prototype.some.call(list, test);
+    const mark = (name, on) => { if (body.classList.contains(name) !== on) body.classList.toggle(name, on); };
+    const update = () => {
+        const overlayOpen = some(overlays, el => isActive(el) || styled(el, 'flex'));
+        mark('sem-modal-open', overlayOpen ||
+            some(backdrops, el => isActive(el) || styled(el, 'flex')) ||
+            isActive(document.getElementById('course-comparison-modal')) ||
+            isActive(document.getElementById('academic-faq-modal')));
+        mark('sem-focus-window', overlayOpen ||
+            some(overlays, el => styled(el, 'block')) ||
+            isActive(document.getElementById('peek-overlay')));
+        mark('sem-bulk-open', some(bulkBars, isActive));
+    };
+    new MutationObserver(update).observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+    update();
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+    watchOpenWindows();
     // Hide widgets unless running in native phone app directly downloaded to device
     const isDirectPhoneApp = Boolean(
         typeof window !== 'undefined' && (
@@ -4934,7 +4962,8 @@ function notifyStateChanged(options = {}) {
                 if (typeof renderFinalsCalendar === 'function') renderFinalsCalendar();
                 if (typeof renderExamGapRunway === 'function') renderExamGapRunway();
             } else if (currentTab === 'curriculum') {
-                if (typeof renderFlowchartTree === 'function') renderFlowchartTree();
+                // While the saved state is loading, renderUI() draws the map right after.
+                if (!window._isInitialBootLoading && typeof renderFlowchartTree === 'function') renderFlowchartTree();
             } else if (currentTab === 'timetable') {
                 if (typeof updateDailyTimetableFocus === 'function') updateDailyTimetableFocus();
                 if (typeof renderTodayTimetableBanner === 'function') renderTodayTimetableBanner();
@@ -15142,7 +15171,9 @@ function setupNotionWorkspaceSubviews() {
     if (gameState.isFinalsMode && typeof window.setActiveMainTab === 'function') {
         window.setActiveMainTab('calendar');
     }
-    renderExamGapRunway();
+    // The exam countdown is on the calendar screen, which draws it when it opens. Drawing it here also
+    // loaded the 3.8 MB course catalogue during startup.
+    viewsDirtyState.calendar = true;
 }
 
 // Retrieves all active degree courses with upcoming exam dates (filters out past/completed exams & deduplicates across tasks + pastExamsBank)
@@ -17290,12 +17321,13 @@ const BASE_FLOWCHART_HEIGHT = 1540;
 const FLOWCHART_ZOOM_MULTIPLIER = 1.15;
 
 function isMobileView() {
+    // innerWidth makes the browser lay out the whole page first, so it is checked last.
     return (
-        window.innerWidth <= 768 ||
         (window.screen && Math.min(window.screen.width, window.screen.height) < 600) ||
         document.documentElement.classList.contains('is-mobile-device') ||
         document.documentElement.classList.contains('is-iphone') ||
-        (typeof navigator !== 'undefined' && /iPhone|iPod|Android/i.test(navigator.userAgent))
+        (typeof navigator !== 'undefined' && /iPhone|iPod|Android/i.test(navigator.userAgent)) ||
+        window.innerWidth <= 768
     );
 }
 
@@ -25516,6 +25548,10 @@ function getDefaultTimetableDayFilter() {
         const html = (typeof document !== 'undefined') ? document.documentElement : null;
         const isTablet = !!(html && html.classList && html.classList.contains('is-tablet-device'));
         if (isTablet) return 'all';
+        // Same width as innerWidth, without making the browser lay out the page while it is still loading.
+        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+            return window.matchMedia('(max-width: 767.98px)').matches ? 'today' : 'all';
+        }
         const vw = (typeof window !== 'undefined' && window.innerWidth > 0) ? window.innerWidth : 1280;
         return vw < 768 ? 'today' : 'all';
     } catch (e) {

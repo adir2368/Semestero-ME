@@ -869,26 +869,11 @@ body {
     z-index: 100050 !important;
 }
 
-/* Headless UI Primitive Ergonomics (ADR-075) - Background Scroll Lock on Active Dialogs */
+/* Headless UI Primitive Ergonomics (ADR-075) - Background Scroll Lock on Active Dialogs.
+   The sem-* classes on <body> are set by watchOpenWindows() in app.js. Do not go back to
+   body:has(...): the browser then searches the whole page after almost every change. */
 body.modal-open,
-body:has(.modal-overlay.active),
-body:has(.modal-overlay[style*="display: flex"]),
-body:has(.modal-backdrop.active),
-body:has(.modal-backdrop[style*="display: flex"]),
-body:has(#course-comparison-modal.active),
-body:has(#academic-faq-modal.active) {
-    overflow: hidden !important;
-    touch-action: none;
-}
-
-/* Headless UI Primitive Ergonomics (ADR-075) - Background Scroll Lock on Active Dialogs */
-body.modal-open,
-body:has(.modal-overlay.active),
-body:has(.modal-overlay[style*="display: flex"]),
-body:has(.modal-backdrop.active),
-body:has(.modal-backdrop[style*="display: flex"]),
-body:has(#course-comparison-modal.active),
-body:has(#academic-faq-modal.active) {
+body.sem-modal-open.sem-modal-open {
     overflow: hidden !important;
     touch-action: none;
 }
@@ -21619,10 +21604,10 @@ html:is(.is-mobile-device, .is-iphone) .tasks-bulk-actions-bar {
     }
 }
 
-body:has(.tasks-bulk-actions-bar.active) #tasks-table-view-pane {
+body.sem-bulk-open.sem-bulk-open #tasks-table-view-pane {
     padding-bottom: 92px !important;
 }
-html:is(.is-mobile-device, .is-iphone) body:has(.tasks-bulk-actions-bar.active) #tasks-table-view-pane {
+html:is(.is-mobile-device, .is-iphone) body.sem-bulk-open.sem-bulk-open #tasks-table-view-pane {
     padding-bottom: 160px !important;
 }
 
@@ -22540,10 +22525,7 @@ body[data-active-tab="tasks"] .btn-back-to-top {
     transition: filter 0.22s ease;
 }
 
-body:has(.modal-overlay.active) > .hud-container,
-body:has(.modal-overlay[style*="display: flex"]) > .hud-container,
-body:has(.modal-overlay[style*="display: block"]) > .hud-container,
-body:has(#peek-overlay.active) > .hud-container {
+body.sem-focus-window.sem-focus-window > .hud-container {
     filter: brightness(0.68) saturate(0.75);
 }
 
