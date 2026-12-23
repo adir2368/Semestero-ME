@@ -6974,6 +6974,7 @@ function handleAddCourseSubmit(e) {
         }
     }
 
+    let applyPrereqMoves = () => {}; // approved by the student below, applied only after every check has passed
     if (missingCatalogPrereqs.length > 0 || tooLateExistingPrereqs.length > 0) {
         if (semester <= 1) {
             const msg = `לא ניתן לשבץ את "${name}" בסמסטר 1 כאשר חסרים קורסי קדם שחייבים להילקח בסמסטר מוקדם יותר.`;
@@ -6993,26 +6994,28 @@ function handleAddCourseSubmit(e) {
             if (typeof showToastNotification === 'function') showToastNotification('השיבוץ בוטל — הקורסים לא שונו.', 'info');
             return;
         }
-        missingCatalogPrereqs.forEach(cfCourse => {
-            const cfCode = cfCourse.code;
-            if (!gameState.courses[cfCode]) {
-                gameState.courses[cfCode] = {
-                    code: cfCode,
-                    altCode: cfCourse.altCode || '',
-                    name: cfCourse.name,
-                    credits: cfCourse.credits || 3,
-                    semester: targetEarlierSem,
-                    prerequisites: cfCourse.prereqs || [],
-                    status: 'available',
-                    type: cfCourse.type || 'elective',
-                    tasks: []
-                };
-            }
-            if (!prerequisites.includes(cfCode)) prerequisites.push(cfCode);
-        });
-        tooLateExistingPrereqs.forEach(pCourse => {
-            pCourse.semester = targetEarlierSem;
-        });
+        missingCatalogPrereqs.forEach(c => { if (!prerequisites.includes(c.code)) prerequisites.push(c.code); });
+        applyPrereqMoves = () => {
+            missingCatalogPrereqs.forEach(cfCourse => {
+                const cfCode = cfCourse.code;
+                if (!gameState.courses[cfCode]) {
+                    gameState.courses[cfCode] = {
+                        code: cfCode,
+                        altCode: cfCourse.altCode || '',
+                        name: cfCourse.name,
+                        credits: cfCourse.credits || 3,
+                        semester: targetEarlierSem,
+                        prerequisites: cfCourse.prereqs || [],
+                        status: 'available',
+                        type: cfCourse.type || 'elective',
+                        tasks: []
+                    };
+                }
+            });
+            tooLateExistingPrereqs.forEach(pCourse => {
+                pCourse.semester = targetEarlierSem;
+            });
+        };
     }
 
     // Downstream dependent courses check: cannot move prerequisite past courses depending on it
@@ -7056,6 +7059,20 @@ function handleAddCourseSubmit(e) {
         }
     }
 
+    // The planner has stricter rules than this form. Ask it before anything changes.
+    // Completed courses are a record of the past, and saving without a new semester is not a move: neither is refused.
+    const formCourseKey = editingCourseCode || [code, ...(typeof getTechnionCourseCodeVariants === 'function' ? getTechnionCourseCodeVariants(code, null) : [])]
+        .find(k => gameState.courses[k]);
+    const formCourse = formCourseKey ? gameState.courses[formCourseKey] : null;
+    const plannerMove = (formCourse && window.DegreePlanner && typeof window.DegreePlanner.checkCourseMove === 'function')
+        ? window.DegreePlanner.checkCourseMove(formCourseKey, semester)
+        : { valid: true };
+    const isSemesterChange = formCourse && (Number(formCourse.semester) === 9 ? 2.5 : Number(formCourse.semester)) !== semester;
+    if (!plannerMove.valid && isSemesterChange && initialStatus !== 'mastered') {
+        showToastNotification(`❌ חסימת שיבוץ: ${plannerMove.message}`, 'error');
+        return;
+    }
+
     if (editingCourseCode) {
         const oldCode = editingCourseCode;
         if (code !== oldCode && gameState.courses[code]) {
@@ -7069,6 +7086,7 @@ function handleAddCourseSubmit(e) {
         }
 
         const courseObj = gameState.courses[oldCode];
+        applyPrereqMoves();
         
         // If code changed, perform renaming
         if (code !== oldCode) {
@@ -7122,7 +7140,7 @@ function handleAddCourseSubmit(e) {
         }
         stampCourseEdit(courseObj);
 
-        if (window.DegreePlanner && typeof window.DegreePlanner.setCourseSemester === 'function') {
+        if (plannerMove.valid && window.DegreePlanner && typeof window.DegreePlanner.setCourseSemester === 'function') {
             window.DegreePlanner.setCourseSemester(code, semester);
         }
 
@@ -7132,6 +7150,7 @@ function handleAddCourseSubmit(e) {
         }
     } else {
         // Normal Add logic
+        applyPrereqMoves();
         // The same course may be stored under its 6- or 8-digit code (e.g. 234128 / 02340128)
         const existingKey = [code, ...(typeof getTechnionCourseCodeVariants === 'function' ? getTechnionCourseCodeVariants(code, null) : [])]
             .find(k => gameState.courses[k]);
@@ -7169,7 +7188,7 @@ function handleAddCourseSubmit(e) {
                 existingCourse.status = initialStatus;
             }
 
-            if (window.DegreePlanner && typeof window.DegreePlanner.setCourseSemester === 'function') {
+            if (plannerMove.valid && window.DegreePlanner && typeof window.DegreePlanner.setCourseSemester === 'function') {
                 window.DegreePlanner.setCourseSemester(existingKey, semester);
             }
 
@@ -8921,6 +8940,19 @@ function openCourseDetails(code) {
                 }
                 return;
             }
+        }
+
+        // The planner has stricter rules than the checks above. Ask it before anything changes
+        const plannerMove = (window.DegreePlanner && typeof window.DegreePlanner.checkCourseMove === 'function')
+            ? window.DegreePlanner.checkCourseMove(course.code, newSem)
+            : { valid: true };
+        if (!plannerMove.valid) {
+            showToastNotification(`❌ חסימת שיבוץ: ${plannerMove.message}`, 'error');
+            if (semesterSelect) {
+                const cur = Number(course.semester) === 9 ? 2.5 : Number(course.semester || 1);
+                semesterSelect.value = String(cur);
+            }
+            return;
         }
 
         course.semester = newSem;
