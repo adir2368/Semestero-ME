@@ -22906,11 +22906,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.23-v3.5.8",
-    version: "3.5.8",
+    code: "REV-2026.12.23-v3.5.9",
+    version: "3.5.9",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.8: הצבעות מהמודל כבר לא נספרות כמשימות: אתה בוחר אם לשמור או להתעלם מכל אחת. שעות קבלה מהמודל כבר לא מופיעות כמשימה."
+    description: "v3.5.9: כפתורי המסכים (מפה, מעקב למידה, משימות ועוד) מגיבים מיד ללחיצה, והמסך נפתח אחריהם. מתכנן התואר נפתח מהר יותר בפעם השנייה."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
