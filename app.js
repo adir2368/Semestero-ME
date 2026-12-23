@@ -5913,24 +5913,36 @@ function findCheeseForkCourse(query) {
             }
         }
 
-        // 2. Exact or normalized name match (ignoring Hebrew quotes & hyphens)
-        const normQ = q.replace(/["'״׳`]/g, '').trim();
-        const byName = (cheeseForkList || []).find(c => {
-            const cLower = c.name.toLowerCase();
-            if (cLower === q) return true;
-            const cNorm = cLower.replace(/["'״׳`]/g, '').trim();
-            return cNorm === normQ;
-        });
-        if (byName) return byName;
-
-        // 3. Substring match for codes with length >= 5
-        if (cleanDigits.length >= 5) {
-            const byCodeSub = (cheeseForkList || []).find(c => c.rawNum.includes(cleanDigits) || c.code6.includes(cleanDigits));
-            if (byCodeSub) return byCodeSub;
+        // Steps 2 and 3 read the whole catalogue, so each answer is kept until the catalogue changes
+        if (cheeseForkScans.list !== cheeseForkList || cheeseForkScans.size !== cheeseForkMap.size || cheeseForkScans.answers.size > 5000) {
+            cheeseForkScans = { list: cheeseForkList, size: cheeseForkMap.size, answers: new Map() };
         }
+        if (!cheeseForkScans.answers.has(q)) cheeseForkScans.answers.set(q, scanCheeseForkList(q, cleanDigits));
+        const scanned = cheeseForkScans.answers.get(q);
+        if (scanned) return scanned;
     }
 
     return findPlannerCatalogCourseFallback(query);
+}
+
+let cheeseForkScans = { list: null, size: 0, answers: new Map() };
+function scanCheeseForkList(q, cleanDigits) {
+    // 2. Exact or normalized name match (ignoring Hebrew quotes & hyphens)
+    const normQ = q.replace(/["'״׳`]/g, '').trim();
+    const byName = (cheeseForkList || []).find(c => {
+        const cLower = c.name.toLowerCase();
+        if (cLower === q) return true;
+        const cNorm = cLower.replace(/["'״׳`]/g, '').trim();
+        return cNorm === normQ;
+    });
+    if (byName) return byName;
+
+    // 3. Substring match for codes with length >= 5
+    if (cleanDigits.length >= 5) {
+        const byCodeSub = (cheeseForkList || []).find(c => c.rawNum.includes(cleanDigits) || c.code6.includes(cleanDigits));
+        if (byCodeSub) return byCodeSub;
+    }
+    return null;
 }
 
 function searchCheeseForkCourses(query, maxResults = 8) {
@@ -12408,12 +12420,12 @@ window.switchTab = function(tabNameOrNumber) {
 
     window._tabHistoryStack = window._tabHistoryStack || [];
 
-    let pendingStudyTab = null;
+    let cancelPendingTab = () => {};
     function setActiveMainTab(activeTabId, isNavBack = false) {
         if (activeTabId === 'runway') activeTabId = 'calendar';
         else if (activeTabId === 'flowchart') activeTabId = 'curriculum';
         window.setActiveMainTab = setActiveMainTab;
-        clearTimeout(pendingStudyTab);
+        cancelPendingTab();
         const curCalScroll = document.querySelector('#finals-calendar-grid .cal-timegrid-scroll-x');
         if (curCalScroll && curCalScroll.clientWidth > 0 && curCalScroll.dataset.rtlScrollReady === '1' && typeof currentCalendarViewMode !== 'undefined') {
             window.__calTimeGridScrollState = {
@@ -12578,20 +12590,26 @@ window.switchTab = function(tabNameOrNumber) {
     window.setActiveMainTab = setActiveMainTab;
     window.setTasksSubview = (view) => setActiveMainTab(view === 'calendar' ? 'calendar' : (view === 'timetable' ? 'timetable' : 'tasks'));
 
-    if (tabCurriculum) tabCurriculum.addEventListener("click", () => setActiveMainTab('curriculum'));
-    if (tabPlanner) tabPlanner.addEventListener("click", () => setActiveMainTab('planner'));
-    if (tabTasks) tabTasks.addEventListener("click", () => setActiveMainTab('tasks'));
+    // Building a screen can take a second on a phone. A tapped tab is marked and shown first, so the tap is
+    // answered at once, and tapping another tab meanwhile skips the screen that is no longer wanted.
+    // Clicks made by code still switch immediately.
+    const openTabFromTap = (tabId, tab, event) => {
+        if (window.currentActiveTab === tabId || (event && !event.isTrusted && tabId !== 'study')) return setActiveMainTab(tabId);
+        cancelPendingTab();
+        [tabCurriculum, tabPlanner, tabTasks, tabTimetable, tabStudy, tabSettings].forEach(other => other && other.classList.toggle("active", other === tab));
+        let waiting = true;
+        const open = () => { if (waiting) setActiveMainTab(tabId); };
+        const fallback = setTimeout(open, 150); // no frames are drawn while the app is in the background
+        cancelPendingTab = () => { waiting = false; clearTimeout(fallback); };
+        requestAnimationFrame(() => setTimeout(open, 0));
+    };
+    if (tabCurriculum) tabCurriculum.addEventListener("click", (e) => openTabFromTap('curriculum', tabCurriculum, e));
+    if (tabPlanner) tabPlanner.addEventListener("click", (e) => openTabFromTap('planner', tabPlanner, e));
+    if (tabTasks) tabTasks.addEventListener("click", (e) => openTabFromTap('tasks', tabTasks, e));
     if (tabCalendar) tabCalendar.addEventListener("click", () => setActiveMainTab('calendar'));
-    if (tabTimetable) tabTimetable.addEventListener("click", () => setActiveMainTab('timetable'));
-    // Drawing this page for the first time takes a moment on a phone. The tab is marked first, so a tap is answered at once.
-    if (tabStudy) tabStudy.addEventListener("click", () => {
-        if (window.currentActiveTab === 'study') return setActiveMainTab('study');
-        [tabCurriculum, tabPlanner, tabTasks, tabTimetable, tabSettings].forEach(tab => tab && tab.classList.remove("active"));
-        tabStudy.classList.add("active");
-        clearTimeout(pendingStudyTab);
-        pendingStudyTab = setTimeout(() => setActiveMainTab('study'), 34);
-    });
-    if (tabSettings) tabSettings.addEventListener("click", () => setActiveMainTab('settings'));
+    if (tabTimetable) tabTimetable.addEventListener("click", (e) => openTabFromTap('timetable', tabTimetable, e));
+    if (tabStudy) tabStudy.addEventListener("click", (e) => openTabFromTap('study', tabStudy, e));
+    if (tabSettings) tabSettings.addEventListener("click", (e) => openTabFromTap('settings', tabSettings, e));
     
     // 3. Filter Change Listeners & Popover Setup
     const filterCourse = document.getElementById("filter-course");

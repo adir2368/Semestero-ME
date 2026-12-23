@@ -44,5 +44,10 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
         return { kept, missing: check({}), placed: check({ '999002': 1 }), missingAgain: check({}) }; })()`);
     assert.deepStrictEqual(codes, { kept: true, missing: false, placed: true, missingAgain: false });
     console.log('✓ remembered course codes stay correct, and prerequisites follow the plan');
+
+    const search = await ev(`(async () => { await ensureCheeseForkDatabase(); const sample = findCheeseForkCourse('01040041') || findCheeseForkCourse('104041'), twice = q => [findCheeseForkCourse(q), findCheeseForkCourse(q)].map(c => c ? c.name : null);
+        return { known: !!sample, byName: twice(sample.name).every(n => n === sample.name), unknown: twice('no such course at all') }; })()`);
+    assert.deepStrictEqual(search, { known: true, byName: true, unknown: [null, null] });
+    console.log('✓ remembered catalogue searches give the same answer again');
     stop(0);
 })().catch(e => { console.error('✗', e.message); stop(1); });

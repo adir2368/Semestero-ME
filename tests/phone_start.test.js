@@ -63,6 +63,18 @@ const task = (id, title, extra) => ({ id, title, type: 'hw', source: 'manual', s
         await ev(`setActiveMainTab('curriculum'); document.getElementById('tab-study').click(); document.getElementById('tab-tasks').click()`); await wait(700);
         assert.equal(await ev('currentActiveTab'), 'tasks'); assert.equal(await ev(`document.getElementById('tab-study').classList.contains('active')`), false);
     });
+    await step('a finger tap marks every main tab before its screen is built', async () => {
+        await ev(`setActiveMainTab('settings'); window.order = []; new MutationObserver(() => { const t = document.querySelector('.nav-tab.active'); if (t) order.push([t.id, currentActiveTab]); }).observe(document.querySelector('.nav-tabs-left'), { subtree: true, attributes: true, attributeFilter: ['class'] })`); await wait(400);
+        const screens = { study: 'study-workspace', tasks: 'notion-tasks-workspace', timetable: 'timetable-workspace', planner: 'planner-workspace', curriculum: 'curriculum-tree-workspace', settings: 'settings-workspace' }; let before = 'settings';
+        for (const [name, screen] of Object.entries(screens)) {
+            const at = JSON.parse(await ev(`(() => { order.length = 0; const b = document.getElementById('tab-${name}'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return JSON.stringify({ x, y, free: b.contains(document.elementFromPoint(x, y)) }); })()`));
+            assert(at.free, `something covers the ${name} tab`);
+            await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] }); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            for (let i = 0; i < 100 && await ev('currentActiveTab') !== name; i++) await wait(100); await wait(300);
+            assert.deepEqual(await ev('order[0]'), ['tab-' + name, before], `${name} was not marked first`);
+            assert(await ev(`currentActiveTab === '${name}' && document.getElementById('${screen}').offsetHeight > 0`), `${name} did not open`); before = name;
+        }
+    });
     await step('the timetable is ready when it is opened', async () => { await ev(`document.getElementById('tab-timetable').click()`); await wait(700); assert(await ev(`document.querySelectorAll('#timetable-grid-container [data-date]').length > 0`)); });
     await step('the symbols have a named font, so the phone does not search for each one', async () => { for (const name of ['--font-body', '--font-header', '--font-mono']) assert.match(await ev(`getComputedStyle(document.documentElement).getPropertyValue('${name}')`), /Noto Color Emoji/); });
     console.log(problems.length ? `${problems.length} start checks failed` : 'Phone start tests passed'); await stop(problems.length ? 1 : 0);
