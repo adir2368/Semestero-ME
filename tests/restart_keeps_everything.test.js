@@ -128,6 +128,38 @@ const problems = (before, after, shown) => {
         console.log(ok ? '✓' : '✗', `old invented task, ${name}: ${there ? 'kept' : 'removed'}`); if (!ok) failures.push(name); await app.close();
     });
 
+    // Restoring a backup must change the course list and the degree plan together, and it must stay that way
+    const labIn = (semester, extra = {}) => {
+        const s = base(); s.degreePlan = plan({ [semester]: [planItem('01250013', 'מעבדה בכימיה')], ...extra });
+        Object.assign(s.courses['125013'], { semester, status: 'available', grade: null, tasks: [] }); return s;
+    };
+    const importFile = async (ev, state) => ev(`(async () => {
+        window.SemesteroDialog.confirm = async () => true; document.getElementById('tab-settings')?.click();
+        const files = new DataTransfer(); files.items.add(new File([${JSON.stringify(JSON.stringify(state))}], 'backup.json', { type: 'application/json' }));
+        const input = document.getElementById('input-import-revision-file'); input.files = files.files; input.onchange({ target: input }); await new Promise(r => setTimeout(r, 1500));
+    })()`);
+    const restoreSnapshot = async (ev, state) => ev(`(async () => {
+        window.SemesteroDialog.confirm = async () => true; gameState.revisions = [{ id: 'rev-test', name: 'גיבוי', timestamp: new Date().toISOString(), stateSnapshot: ${JSON.stringify(state)} }];
+        await restoreRevisionById('rev-test'); await new Promise(r => setTimeout(r, 1500));
+    })()`);
+    const noPlan = labIn(3); delete noPlan.degreePlan;
+    const swimming = { 5: [planItem('03940801', 'שחייה', 'sports', 'SPORTS')] }; // in the plan before the restore, not in the backup
+    for (const [name, restore, backup, swimStays] of [['imported file', importFile, labIn(3), false], ['imported file without a plan', importFile, noPlan, true], ['saved revision', restoreSnapshot, labIn(3), false]]) checks.push(async () => {
+        const current = labIn(2, swimming); current.courses['03940801'] = course('03940801', 'שחייה', 5, { type: 'sports' });
+        const app = await newStudent(current), found = [];
+        const look = async when => {
+            const s = await app.saved(), live = JSON.parse(await app.ev(`JSON.stringify(DegreePlanner.getCustomPlan())`));
+            const where = (p, code) => (p || []).filter(x => (x.courses || []).some(c => c.code === code)).map(x => x.semester).join();
+            const got = { list: s.courses['125013'].semester, plan: where(s.degreePlan, '01250013'), planner: where(live, '01250013') };
+            if (got.list !== 3 || got.plan !== '3' || got.planner !== '3') found.push(`${when}: the lab should be in semester 3, got ${JSON.stringify(got)}`);
+            if (!!where(live, '03940801') !== swimStays) found.push(`${when}: swimming should ${swimStays ? 'stay in' : 'leave'} the plan`);
+        };
+        await restore(app.ev, backup); await look('after the restore');
+        await app.ev(`document.getElementById('tab-planner').click()`); await wait(500); await app.ev(`document.getElementById('tab-curriculum').click()`); await look('after opening the planner');
+        await app.restart(); await look('after a restart');
+        console.log(found.length ? '✗' : '✓', 'backup,', name); found.forEach(f => { console.log('   ', f); failures.push(f); }); await app.close();
+    });
+
     // Full storage: the student must be told that the change was not saved, and the next save must work once there is room
     checks.push(async () => {
     const app = await newStudent(base()); const full = JSON.parse(await app.ev(`(async () => {

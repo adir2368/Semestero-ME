@@ -23399,6 +23399,18 @@ async function createNewRevisionSnapshot() {
     showToastNotification(`רוויזיה "${newRev.name}" נוצרה בהצלחה!`, 'success');
 }
 
+// Replace everything with a backup, but keep the revision list.
+// The planner holds its own copy of the plan, so it must switch too: otherwise its next save moves courses back.
+function replaceStateFromBackup(backupState) {
+    const revisions = gameState.revisions || [];
+    gameState = backupState;
+    gameState.revisions = revisions;
+    window.gameState = gameState;
+    if (window.DegreePlanner && typeof window.DegreePlanner.adoptRestoredState === 'function') {
+        window.DegreePlanner.adoptRestoredState();
+    }
+}
+
 // Restore a revision by ID
 async function restoreRevisionById(rId) {
     ensureBaselineRevisions();
@@ -23418,9 +23430,7 @@ async function restoreRevisionById(rId) {
     if (!confirmed) return;
 
     if (target.stateSnapshot) {
-        const savedRevs = JSON.parse(JSON.stringify(gameState.revisions));
-        gameState = JSON.parse(JSON.stringify(target.stateSnapshot));
-        gameState.revisions = savedRevs; // retain revisions history
+        replaceStateFromBackup(JSON.parse(JSON.stringify(target.stateSnapshot)));
         notifyStateChanged({ tab: 'settings' });
         showToastNotification(`רוויזיה "${target.name}" שוחזרה בהצלחה!`, 'success');
     } else {
@@ -23671,9 +23681,7 @@ function setupSettingsPageButtons() {
                         })
                         : true;
                     if (confirmed) {
-                        const revs = gameState.revisions || [];
-                        gameState = imported;
-                        gameState.revisions = revs;
+                        replaceStateFromBackup(imported);
                         recalculateCourseStates();
                         saveState();
                         renderUI();

@@ -6042,6 +6042,18 @@
                 this.resetToCleanSyllabus();
             }
         },
+        // After a backup replaced gameState: use its plan. A backup without a plan keeps the current one, updated to the restored semesters.
+        adoptRestoredState: function() {
+            const restored = global.gameState;
+            if (!restored) return;
+            if (Array.isArray(restored.degreePlan) && restored.degreePlan.length > 0) {
+                this.adoptPlanFromState(restored.degreePlan, restored.degreePlanUnassigned);
+            } else if (customPlan) {
+                syncAllCoursesFromGameState();
+                saveCustomPlan(true);
+                renderDegreePlanner();
+            }
+        },
         resetToCleanSyllabus: function() {
             if (!global.PLANNER_CATALOG) return;
             try {
