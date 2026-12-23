@@ -118,6 +118,7 @@ const helpers = `
             state.degreePlan.find(s => s.semester === semester).courses.push(course); state.courses[code].semester = semester;
         }
     };
+    const notDone = code => state => { Object.assign(state.courses[code], { status: 'available', grade: null }); }; // a prerequisite in semester 2 that is not completed
     const agree = action => `(async () => { window.confirm = text => { window.asked = text; return true; }; const shown = await ${action}; return window.asked ? shown : ['the form did not ask']; })()`;
     const checks = {
         'empty list: before its prerequisite': refused(`moveInWindow('036710', 4)`, { change: robotics }),
@@ -132,10 +133,17 @@ const helpers = `
         // 034382 is taught in winter only, so semester 6 is refused, but its prerequisite could move
         'edit form: refused after the student agreed to move prerequisites': refused(agree(`editInForm('034382', el => { el('course-semester').value = '6'; })`), { change: put({ '034054': 7 }, ['034371', '034379', '034380']) }),
         'edit form: a prerequisite would have to go to a semester that is over': refused(`editInForm('034051', el => { el('course-semester').value = '4'; })`), // 034010 is taught in spring only
-        'course window: Physics 2 to semester 1': refused(`moveInWindow('114052', 1)`, { also: async app => (await app.ev('window.selectShows')) === '3' || !(await app.ev('window.selectShows')) ? [] : ['the list still shows the refused semester'] }),
-        'course window: Linear Systems to semester 1': refused(`moveInWindow('034032', 1)`),
-        'edit form: Physics 2 to semester 1': refused(`editInForm('114052', el => { el('course-semester').value = '1'; })`),
-        'add form: Linear Systems again, in semester 1': refused(`addInForm('034032', 'מערכות ליניאריות', 1)`),
+        'course window: Physics 2 to semester 1': refused(`moveInWindow('114052', 1)`, { change: notDone('104043'), also: async app => (await app.ev('window.selectShows')) === '3' || !(await app.ev('window.selectShows')) ? [] : ['the list still shows the refused semester'] }),
+        'course window: Linear Systems to semester 1': refused(`moveInWindow('034032', 1)`, { change: notDone('104131') }),
+        'edit form: Physics 2 to semester 1': refused(`editInForm('114052', el => { el('course-semester').value = '1'; })`, { change: notDone('104043') }),
+        'add form: Linear Systems again, in semester 1': refused(`addInForm('034032', 'מערכות ליניאריות', 1)`, { change: notDone('104131') }),
+        'ACCEPT a course nobody knows, without the live catalogue: says that it was not checked': async () => {
+            const app = await open(null, synced('099999', 'קורס לא מוכר', 5)), out = [];
+            const note = await app.ev(`DegreePlanner.setCourseSemester('099999', 6), (document.getElementById('planner-active-toast') || {}).innerText || ''`);
+            if (!note.includes('לא ניתן היה לבדוק')) out.push(`no notice: "${note}"`);
+            if (!(await app.placed()).courses.includes('099999 in 6')) out.push('the course did not move');
+            await app.close(); return out;
+        },
         'planner function: a planned course': refused(`(async () => DegreePlanner.setCourseSemester('034380', 1) === false ? ['❌'] : ['✓'])()`),
         'planner function: a course that has no semester yet': refused(`(async () => DegreePlanner.setCourseSemester('034057', 1) === false ? ['❌'] : ['✓'])()`, { unplaced: '034057' }),
         'edit form: a prerequisite that cannot move earlier': refused(`editInForm('034379', el => { el('course-semester').value = '6'; })`),

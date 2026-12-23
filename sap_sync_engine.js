@@ -1053,6 +1053,7 @@
         buildCatalogMapFromArray,
         getSemesterCatalogMap,
         lookupCourse,
+        hasCatalog: () => memoryCatalogMaps.size > 0,
         reconcileStateWithSap,
         resetTaskToSapOfficial,
         addOptionalSapMidtermTask,
