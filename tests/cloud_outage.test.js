@@ -17,7 +17,7 @@ const changeAll = s => Object.values(changes).forEach(([change]) => change(s));
 const missing = s => Object.keys(changes).filter(k => { try { return !changes[k][1](s); } catch (e) { return true; } });
 
 (async () => {
-    const names = ['open', 'restart', 'oldver', 'order', 'both', 'quiet', 'restore', 'remote'];
+    const names = ['undo', 'open', 'restart', 'oldver', 'order', 'both', 'quiet', 'restore', 'remote'];
     const cloud = await createCloudDb({ students: names.map(n => ({ id: 'st_' + n, name: 'S ' + n, email: n + '@x.com', password: 'pass-' + n, state: copy(start) })) }); await cloud.close();
     const row = async n => (await cloud.db.query('select state_json, updated_at from public.user_states where user_id=$1', ['st_' + n])).rows[0];
     const login = async n => { const d = device(cloud); assert.equal(await d.A.loginWithPassword(n + '@x.com', 'pass-' + n), true); return d; };
@@ -27,6 +27,14 @@ const missing = s => Object.keys(changes).filter(k => { try { return !changes[k]
     const arrives = async (n, extra = () => true) => { let s; for (let i = 0; i < 60; i++) { s = (await row(n)).state_json; if (!missing(s).length && extra(s)) return; await wait(200); } assert.fail('Never reached the cloud: ' + missing(s)); };
     const settled = async n => { let last = 0, since = Date.now(); while (Date.now() - since < 3000) { const t = (await row(n)).updated_at.getTime(); if (t !== last) { last = t; since = Date.now(); } await wait(150); } return last; };
     const tests = {
+        async 'a restored Moodle task survives when the deletion already reached the cloud'() {
+            const t = { id: 'm1', title: 'גיליון 1', source: 'moodle', moodleUid: '9@m', moodleEventId: '9', completed: false }, there = s => s.courses['104032'].tasks.some(x => x.id === 'm1');
+            const a = await login('undo'), b = await login('undo'); await a.edit(s => s.courses['104032'].tasks.push(t)); await b.A.pullLatestStateFromCloud(false); assert(there(b.win.gameState));
+            await a.edit(s => { s.courses['104032'].tasks = []; const at = Date.now(); s.deletedTaskIds = ['m1', '9', '9@m']; s.deletedTaskTimestamps = { m1: at, 9: at, '9@m': at }; s.dismissedTaskRegistry = { 'task_id:m1': { dismissedAt: at }, 'moodle_event:9': { dismissedAt: at }, 'moodle_uid:9@m': { dismissedAt: at } }; });
+            await b.A.pullLatestStateFromCloud(false); assert(!there(b.win.gameState), 'the deletion did not arrive'); await wait(20);
+            await a.edit(s => { s.courses['104032'].tasks = [t]; const at = Date.now(); s.deletedTaskIds = []; s.deletedTaskTimestamps = {}; s.dismissedTaskRegistry = {}; s.revivedTaskTimestamps = { m1: at, 9: at, '9@m': at }; });
+            await a.A.pullLatestStateFromCloud(false); assert(there(a.win.gameState), 'gone on the same device'); assert(there((await row('undo')).state_json), 'gone in the cloud'); await b.A.pullLatestStateFromCloud(false); assert(there(b.win.gameState), 'gone on the other device');
+        },
         async 'app left open: waiting changes upload by themselves'() {
             const d = await login('open'); assert.equal(d.A.getSyncStatus().state, 'synced'); d.net.status = 402; await d.edit(changeAll); const s = d.A.getSyncStatus(); assert.equal(s.state, 'down'); assert.equal(s.waiting, true); assert.equal(d.A.isLoggedIn(), true); assert(d.A.getCloudToken());
             assert.equal(d.messages.filter(m => /לא זמין כרגע/.test(m)).length, 1, 'one notice'); await d.A.syncNow(); assert(!/סונכרנו/.test(d.messages.at(-1)));

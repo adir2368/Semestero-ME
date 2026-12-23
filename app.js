@@ -5199,16 +5199,17 @@ function recalculateCourseStates() {
                 if (!t) return false;
                 if (t.id && RETIRED_SEED_TASK_IDS.has(String(t.id))) return false;
                 const tid = t.id ? String(t.id) : '';
-                const manualRevTs = t.source === 'manual' ? Math.max(Number(revTsMap[tid] || 0), Number(t.statusUpdatedAt || 0)) : 0;
+                const revivedTs = Math.max(Number(revTsMap[tid] || 0), t.source === 'manual' ? Number(t.statusUpdatedAt || 0) : 0);
+                const isStillDeleted = id => deletedIdsSet.has(String(id)) && !(revivedTs > Number(delTsMap[String(id)] || 0));
                 if (tid && deletedIdsSet.has(tid)) {
-                    if (manualRevTs > Number(delTsMap[tid] || 0)) {
+                    if (!isStillDeleted(tid)) {
                         gameState.deletedTaskIds = (gameState.deletedTaskIds || []).filter(id => String(id) !== tid);
                     } else {
                         return false;
                     }
                 }
-                if (t.moodleUid && deletedIdsSet.has(String(t.moodleUid))) return false;
-                if (t.moodleEventId && deletedIdsSet.has(String(t.moodleEventId))) return false;
+                if (t.moodleUid && isStillDeleted(t.moodleUid)) return false;
+                if (t.moodleEventId && isStillDeleted(t.moodleEventId)) return false;
                 if (window.MoodleSync && typeof window.MoodleSync.isTaskDismissedInRegistry === 'function' && window.MoodleSync.isTaskDismissedInRegistry(course.code, t)) {
                     return false;
                 }
@@ -11619,8 +11620,79 @@ async function importFromCheesefork(url) {
     }
 }
 
+// ---- Undo after deleting ----
+// Puts back only what the deletion removed, so anything changed in the meantime stays as it is.
+const activeAccountId = () => { try { return window.AuthSync.isLoggedIn() ? window.AuthSync.getActiveUser().id : 'guest'; } catch (e) { return 'guest'; } };
+
+function offerUndo(message, restore, restoredMessage) {
+    const account = activeAccountId();
+    showToastNotification(message, 'success', { action: { text: 'ביטול', run: () => {
+        if (activeAccountId() !== account) return; // never restore into another account
+        restore();
+        recalculateCourseStates();
+        saveState();
+        renderNotionTasksTable();
+        renderTasksReminderBanner();
+        renderUI();
+        const modal = document.getElementById('course-modal'), shown = document.getElementById('modal-course-code').innerText;
+        const open = modal.classList.contains('active') && Object.values(gameState.courses).find(c => c && String(c.code).toUpperCase() === shown);
+        if (open) renderModalTaskList(open);
+        showToastNotification(restoredMessage, 'success');
+    } } });
+}
+
+// removed: [{ courseCode, task, index }]
+function restoreDeletedTasks(removed) {
+    removed.forEach(({ courseCode, task, index }) => {
+        const course = resolveCourseForTask(courseCode);
+        if (!course) return;
+        if (!Array.isArray(course.tasks)) course.tasks = [];
+        reviveSheetTaskFromTombstones(course.code || courseCode, task); // a newer mark than the deletion, so a sync keeps the task
+        if (!course.tasks.some(t => t.id === task.id)) course.tasks.splice(Math.min(index, course.tasks.length), 0, task);
+    });
+}
+
+function captureCourseBeforeDelete() {
+    const copy = v => JSON.parse(JSON.stringify(v === undefined ? null : v));
+    const hub = window.AttendanceHub, planner = window.DegreePlanner;
+    const readPlan = () => planner && planner.getCustomPlan && planner.getCustomPlan() ? { semesters: copy(planner.getCustomPlan()), unassigned: copy(planner.getUnassignedCourses()) || [] } : null;
+    const before = { courses: { ...gameState.courses }, removed: [...(gameState.removedCourses || [])], plan: readPlan(), records: { ...((hub && hub.records) || {}) }, catchup: [...((hub && hub.catchupQueue) || [])],
+        prerequisites: Object.fromEntries(Object.entries(gameState.courses).map(([k, c]) => [k, [...((c && c.prerequisites) || [])]])) };
+    return () => { // call after the deletion; returns the function that puts everything back
+        const gone = Object.keys(before.courses).filter(k => !gameState.courses[k]);
+        const marks = (gameState.removedCourses || []).filter(k => !before.removed.includes(k));
+        const links = Object.keys(gameState.courses).map(k => [k, (before.prerequisites[k] || []).filter(p => !(gameState.courses[k].prerequisites || []).includes(p))]).filter(([, lost]) => lost.length);
+        const records = Object.keys(before.records).filter(k => !hub.records[k]);
+        const catchup = before.catchup.filter(item => !hub.catchupQueue.includes(item));
+        const after = readPlan();
+        const lostItems = (was, now) => was.map((item, index) => ({ item, index })).filter(({ item }) => !now.some(c => c.code === item.code));
+        const planItems = !before.plan || !after ? [] : before.plan.semesters.flatMap(sem => lostItems(sem.courses || [], (after.semesters.find(s => s.semester === sem.semester) || {}).courses || []).map(x => ({ ...x, semester: sem.semester })))
+            .concat(lostItems(before.plan.unassigned, after.unassigned));
+        return () => {
+            gameState.removedCourses = (gameState.removedCourses || []).filter(k => !marks.includes(k));
+            gone.forEach(k => { if (!gameState.courses[k]) gameState.courses[k] = before.courses[k]; });
+            links.forEach(([k, lost]) => { const c = gameState.courses[k]; if (c) c.prerequisites = [...new Set([...(c.prerequisites || []), ...lost])]; });
+            const plan = planItems.length ? readPlan() : null;
+            if (plan) {
+                const isThere = code => plan.semesters.some(s => (s.courses || []).some(c => c.code === code)) || plan.unassigned.some(c => c.code === code);
+                planItems.forEach(({ item, index, semester }) => {
+                    const sem = plan.semesters.find(s => s.semester === semester), list = sem ? (sem.courses = sem.courses || []) : plan.unassigned;
+                    if (!isThere(item.code)) list.splice(Math.min(index, list.length), 0, item);
+                });
+                planner.adoptPlanFromState(plan.semesters, plan.unassigned);
+            }
+            if (records.length || catchup.length) {
+                records.forEach(k => { if (!hub.records[k]) hub.records[k] = before.records[k]; });
+                hub.catchupQueue.push(...catchup);
+                hub.save();
+            }
+        };
+    };
+}
+
 function deleteCourse(code) {
     if (!code) return;
+    const afterDelete = captureCourseBeforeDelete();
     const clean = String(code).replace(/^0+/, '');
     const course = gameState.courses[code] || gameState.courses[clean] || gameState.courses['0' + clean];
 
@@ -11682,6 +11754,9 @@ function deleteCourse(code) {
         saveState();
         renderUI();
     }
+
+    const name = (course && course.name) || code;
+    if (course) offerUndo(`🗑️ הקורס "${name}" נמחק`, afterDelete(), `הקורס "${name}" שוחזר`);
 }
 
 function completeAllTasks(course) {
@@ -11774,6 +11849,8 @@ function repackAstToastStack(priorityToast = null) {
     const ordered = priorityToast
         ? [priorityToast, ...active.filter((el) => el !== priorityToast)]
         : active;
+    // A message with a button (undo) stays in front, so another message can't cover the button
+    ordered.sort((a, b) => Number(!!b._toastAction) - Number(!!a._toastAction));
     // At most 3 at once. An error gives up its place only when all the others are errors too
     while (ordered.length > 3) {
         let out = ordered.length - 1;
@@ -11816,15 +11893,17 @@ function scheduleAstToastRemoval(toast, durationMs = 3500) {
     }, durationMs);
 }
 
-function showToastNotification(msg, type = 'info') {
+// options.action = { text, run }: a button in the message, for example undo. The message then stays at least 8 seconds.
+function showToastNotification(msg, type = 'info', options) {
+    const action = (options && options.action) || null;
     const rawMsg = String(msg ?? '');
     const toastType = String(type || 'info');
-    const DURATION_MS = Math.min(10000, Math.max(3500, 1500 + rawMsg.length * 60)); // longer text needs more reading time
+    const DURATION_MS = Math.min(10000, Math.max(action ? 8000 : 3500, 1500 + rawMsg.length * 60)); // longer text needs more reading time
     const active = Array.from(document.querySelectorAll('.ast-toast'))
         .filter((el) => !el.classList.contains('is-exiting'));
 
-    const matched = active.find(
-        (el) => el.dataset && el.dataset.rawMsg === rawMsg && el.dataset.toastType === toastType
+    const matched = action ? null : active.find( // every undo button belongs to its own deletion
+        (el) => !el._toastAction && el.dataset && el.dataset.rawMsg === rawMsg && el.dataset.toastType === toastType
     );
 
     if (matched) {
@@ -11889,6 +11968,16 @@ function showToastNotification(msg, type = 'info') {
     toast.appendChild(iconSpan);
     toast.appendChild(textSpan);
     let closeBtn = null;
+    let actionBtn = null;
+    if (action) {
+        toast._toastAction = true;
+        toast.setAttribute('role', 'status');
+        actionBtn = document.createElement('button');
+        actionBtn.type = 'button';
+        actionBtn.className = 'ast-toast-action';
+        actionBtn.textContent = action.text;
+        toast.appendChild(actionBtn);
+    }
     if (toastType === 'error') {
         toast.setAttribute('role', 'alert');
         closeBtn = document.createElement('button');
@@ -11930,12 +12019,18 @@ function showToastNotification(msg, type = 'info') {
         toast.addEventListener('mouseleave', collapseStack);
         toast.addEventListener('focusin', expandStack);
         toast.addEventListener('focusout', collapseStack);
-        if (closeBtn) closeBtn.addEventListener('click', (e) => {
+        const closeToast = (e) => {
             e.stopPropagation();
             toast.classList.add('is-exiting');
             repackAstToastStack();
             collapseStack(); // the others go on counting, since the pointer may not leave a removed message
             setTimeout(() => toast.remove(), 300);
+        };
+        if (closeBtn) closeBtn.addEventListener('click', closeToast);
+        if (actionBtn) actionBtn.addEventListener('click', (e) => {
+            if (toast.classList.contains('is-exiting')) return; // a double tap runs it once
+            closeToast(e);
+            action.run();
         });
     }
     document.body.appendChild(toast);
@@ -13360,6 +13455,7 @@ function deleteSingleTask(courseCode, taskId, skipConfirm = false) {
         window.MoodleSync.markTaskDismissedInRegistry(course.code || courseCode, task);
     }
 
+    const removedTasks = task ? [{ courseCode, task, index: course.tasks.indexOf(task) }] : [];
     course.tasks = course.tasks.filter(t => t.id !== taskId);
     if (window.selectedTasksMap) window.selectedTasksMap.delete(`${courseCode}:::${taskId}`);
 
@@ -13373,7 +13469,7 @@ function deleteSingleTask(courseCode, taskId, skipConfirm = false) {
         renderNotionTasksTable();
         renderTasksReminderBanner();
         renderUI();
-        showToastNotification(`🗑️ המשימה "${title}" נמחקה בהצלחה!`, 'success');
+        offerUndo(`🗑️ המשימה "${title}" נמחקה`, () => restoreDeletedTasks(removedTasks), `המשימה "${title}" שוחזרה`);
     };
     if (rowElToCollapse.length > 0 && window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.animateRowCollapse === 'function') {
         window.UiMotionPromptsSuite.animateRowCollapse(rowElToCollapse, finishSingleDeleteRender);
@@ -13399,6 +13495,7 @@ function deleteSelectedTasks(skipConfirm = false) {
     });
 
     let deletedCount = 0;
+    const removedTasks = [];
     const bulkDelNow = Date.now();
     if (!gameState.deletedTaskTimestamps) gameState.deletedTaskTimestamps = {};
     Object.keys(byCourse).forEach(cCode => {
@@ -13406,8 +13503,9 @@ function deleteSelectedTasks(skipConfirm = false) {
         if (!course || !Array.isArray(course.tasks)) return;
         const set = byCourse[cCode];
         if (!gameState.deletedTaskIds) gameState.deletedTaskIds = [];
-        course.tasks.forEach(t => {
+        course.tasks.forEach((t, index) => {
             if (set.has(t.id)) {
+                removedTasks.push({ courseCode: cCode, task: t, index });
                 [t.id, t.moodleEventId, t.moodleUid].filter(Boolean).forEach(rawId => {
                     const sid = String(rawId);
                     if (!gameState.deletedTaskIds.includes(sid)) gameState.deletedTaskIds.push(sid);
@@ -13438,7 +13536,7 @@ function deleteSelectedTasks(skipConfirm = false) {
         renderNotionTasksTable();
         renderTasksReminderBanner();
         renderUI();
-        showToastNotification(`🗑️ ${deletedCount} משימות נמחקו בהצלחה!`, 'success');
+        offerUndo(deletedCount === 1 ? '🗑️ המשימה נמחקה' : `🗑️ ${deletedCount} משימות נמחקו`, () => restoreDeletedTasks(removedTasks), deletedCount === 1 ? 'המשימה שוחזרה' : `${deletedCount} משימות שוחזרו`);
     };
     if (rowsToCollapse.length > 0 && window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.animateRowCollapse === 'function') {
         window.UiMotionPromptsSuite.animateRowCollapse(rowsToCollapse, finishBulkDeleteRender);
