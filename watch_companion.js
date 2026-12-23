@@ -239,7 +239,10 @@
         let nextClass = null;
 
         // Read authentic schedule dynamically from live state or localStorage if available
-        let activeSchedule = TECHNION_SCHEDULE;
+        // The built-in schedule is the owner's own. Everybody else without a timetable gets an empty one.
+        let isOwner = false;
+        try { isOwner = localStorage.getItem('ast_logged_in_user') === 'adir_moshe'; } catch (e) {}
+        let activeSchedule = isOwner ? TECHNION_SCHEDULE : {};
         try {
             let timetableObj = (state && state.timetable && Array.isArray(state.timetable.days)) ? state.timetable : null;
             if (!timetableObj) {

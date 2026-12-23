@@ -32,7 +32,7 @@ assert.ok(appJs.includes('opts && opts.standalone === true'), 'P5-2: PanoptoTrac
 // P5-3: HTML / JS attribute escaping & no raw inline onclick injection in Pass 5 views
 assert.ok(!ttgJs.includes("onclick=\"window.TimetableGenerator.studio.toggleAnchor("), 'P5-3: timetable_generator must not emit inline Yoga onclick handler');
 assert.ok(ttgJs.includes('function escHtml('), 'P5-3: timetable_generator must define escHtml');
-assert.ok(ttgJs.includes('ttg-btn-release-yoga'), 'P5-3: timetable_generator must bind Yoga release button via class');
+assert.ok(ttgJs.includes('ttg-btn-release-sport'), 'P5-3: timetable_generator must bind the sport release button via class');
 assert.ok(appJs.includes('data-tt-action="open-pangea"'), 'P5-3: app.js timetable grid must delegate Pangea opens via data-tt-action');
 assert.ok(!appJs.includes('const onclickAttr = c.personalId'), 'P5-3: app.js timetable grid must not build raw inline onclickAttr');
 assert.ok(attJs.includes('const escHtml =') && attJs.includes('const encArg ='), 'P5-3: attendance_hub must define escHtml and encArg');

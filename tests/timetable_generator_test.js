@@ -31,6 +31,8 @@ console.log('  ✅ PASS: Collision detection accurately identifies overlapping i
 // 2. Test Combinations Generation for Core Semester 3 Courses
 console.log('\n🔍 [TEST 2] Testing Combinatorial Solution Generation...');
 const coreCourses = ['034056', '034053', '034035', '104228', '114052', '03940805'];
+// This student chose yoga group 24, so it must stay locked
+global.gameState = { timetable: { days: [{ dayIndex: 4, classes: [{ courseId: '03940805', type: 'יוגה 24', startTime: '07:30', endTime: '09:00' }] }] } };
 const options = generateTimetableCombinations(coreCourses, { sortBy: 'freeDays' });
 
 console.log(`  📊 Found ${options.length} valid conflict-free timetable options across 6 courses!`);
