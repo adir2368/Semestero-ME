@@ -22794,11 +22794,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.23-v3.5.5",
-    version: "3.5.5",
+    code: "REV-2026.12.23-v3.5.6",
+    version: "3.5.6",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.5: קורס כבר לא נעלם מתכנון התואר כשאי אפשר להעביר אותו לסמסטר אחר, ומוצגת הסיבה. גרירת משימה הצידה כבר לא מסמנת אותה כבוצעה ולא מוחקת אותה. בחלון הקורס רואים את השם המלא של כל משימה."
+    description: "v3.5.6: אחרי מחיקת קורס או משימה מופיע לכמה שניות כפתור \"ביטול\" שמחזיר אותם."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
