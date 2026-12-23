@@ -22930,11 +22930,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.23-v3.5.10",
-    version: "3.5.10",
+    code: "REV-2026.12.23-v3.5.11",
+    version: "3.5.11",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.10: מתכנן התואר בודק עכשיו קורסי קדם גם בקורסים שסונכרנו מצ׳יזפורק. כשמאשרים להקדים קורסי קדם, הם באמת עוברים בתוכנית, לסמסטר שבו הם נלמדים."
+    description: "v3.5.11: חלון ההתחברות כבר לא מוחק את מה שהקלדת אם פתחת אותו מיד כשהאפליקציה עלתה, ולא נפתח שוב אחרי שסגרת אותו."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
