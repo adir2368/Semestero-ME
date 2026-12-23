@@ -1357,6 +1357,7 @@ body:has(#academic-faq-modal.active) {
 .quest-row {
     position: relative;
     display: flex;
+    flex-wrap: wrap; /* the date, grade and status move below the title when there is no room beside it */
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -1397,7 +1398,10 @@ body:has(#academic-faq-modal.active) {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex: 1;
+    flex: 1 1 240px;
+    min-width: 0;
+}
+.quest-main + div {
     min-width: 0;
 }
 .quest-icon {
@@ -1407,9 +1411,8 @@ body:has(#academic-faq-modal.active) {
 .quest-title {
     font-size: 0.9rem;
     color: var(--text-light);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
 }
 .quest-date-picker {
     background: transparent;
@@ -1428,6 +1431,7 @@ body:has(#academic-faq-modal.active) {
 }
 /* Notion status badge select */
 .quest-status-select {
+    max-width: 100%;
     font-size: 0.75rem;
     font-weight: 600;
     padding: 4px 10px;
@@ -22857,7 +22861,6 @@ body.a11y-stop-animations .hud-container {
    #2 Number Odometer (vertical digit roll)
    #4 Drag Lift + Sibling Parting (planner_module.js)
    #6 Toast Stack Hover-to-Expand (ast-toast-stack-expanded)
-   #7 Swipe Actions on Mobile Task Rows
    #10 Delete Collapse on Task Rows
    ============================================================================ */
 
@@ -22929,51 +22932,6 @@ html.ui-theme-wiping::view-transition-new(root) {
     to { transform: translateY(0%); }
 }
 
-/* #7 Swipe Actions on Mobile Task Rows */
-#notion-tasks-table-body tr[data-task-id] {
-    position: relative;
-}
-
-#notion-tasks-table-body tr.ui-swipe-row-active {
-    z-index: 5;
-    will-change: transform;
-}
-
-#notion-tasks-table-body tr.ui-swipe-row-spring {
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ui-swipe-action-pill {
-    position: absolute;
-    top: 50%;
-    padding: 5px 12px;
-    border-radius: 999px;
-    font-size: 0.76rem;
-    font-weight: 800;
-    color: #fff;
-    pointer-events: none;
-    white-space: nowrap;
-    box-shadow: 0 6px 16px rgba(2, 6, 23, 0.4);
-    z-index: 10;
-    transition: filter 0.14s ease;
-}
-
-.ui-swipe-action-pill.is-complete {
-    left: -82px;
-    background: linear-gradient(135deg, #10b981, #059669);
-    transform-origin: left center;
-}
-
-.ui-swipe-action-pill.is-delete {
-    right: -76px;
-    background: linear-gradient(135deg, #ef4444, #dc2626);
-    transform-origin: right center;
-}
-
-.ui-swipe-action-pill.is-armed {
-    filter: brightness(1.16);
-}
-
 /* #10 Delete Collapse */
 #notion-tasks-table-body tr.ui-row-collapsing {
     opacity: 0 !important;
@@ -23002,7 +22960,6 @@ html.ui-theme-wiping::view-transition-new(root) {
     .planner-course-card.dragging,
     .planner-course-card.drag-shift-up,
     .planner-course-card.drag-shift-down,
-    #notion-tasks-table-body tr.ui-swipe-row-spring,
     #notion-tasks-table-body tr.ui-row-collapsing,
     #notion-tasks-table-body tr.ui-row-collapsing > td {
         transition: none !important;
@@ -23018,7 +22975,6 @@ body.a11y-stop-animations .ui-odometer-track.is-roll-down {
 body.a11y-stop-animations .planner-course-card.dragging,
 body.a11y-stop-animations .planner-course-card.drag-shift-up,
 body.a11y-stop-animations .planner-course-card.drag-shift-down,
-body.a11y-stop-animations #notion-tasks-table-body tr.ui-swipe-row-spring,
 body.a11y-stop-animations #notion-tasks-table-body tr.ui-row-collapsing,
 body.a11y-stop-animations #notion-tasks-table-body tr.ui-row-collapsing > td {
     transition: none !important;

@@ -2877,129 +2877,6 @@
             }, 380);
         },
 
-        // #7 Swipe Actions for Mobile Task Rows (right = complete, left = delete)
-        initTaskSwipeActions(rootDoc = document) {
-            if (!rootDoc || typeof rootDoc.getElementById !== 'function') return;
-            const tbody = rootDoc.getElementById('notion-tasks-table-body');
-            if (!tbody || typeof tbody.addEventListener !== 'function') return;
-            if (tbody.dataset && tbody.dataset.uiSwipeBound === '1') return;
-            if (tbody.dataset) tbody.dataset.uiSwipeBound = '1';
-
-            let activeRow = null;
-            let activePill = null;
-            let startX = 0;
-            let startY = 0;
-            let locked = null; // 'x' | 'y' | null
-            let currentDx = 0;
-
-            const cleanupPill = () => {
-                if (activePill && typeof activePill.remove === 'function') {
-                    activePill.remove();
-                }
-                activePill = null;
-            };
-
-            const resetRow = (row, animate) => {
-                if (!row) return;
-                if (animate) {
-                    row.classList.add('ui-swipe-row-spring');
-                }
-                row.style.transform = '';
-                row.classList.remove('ui-swipe-row-active');
-                cleanupPill();
-                if (animate) {
-                    setTimeout(() => {
-                        row.classList.remove('ui-swipe-row-spring');
-                    }, 260);
-                }
-            };
-
-            tbody.addEventListener('touchstart', (e) => {
-                if (this.getReducedMotion()) return;
-                if (!e.touches || e.touches.length !== 1) return;
-                const tgt = e.target;
-                if (tgt && typeof tgt.closest === 'function' && tgt.closest('input, button, select, textarea, a')) return;
-                const row = tgt && typeof tgt.closest === 'function' ? tgt.closest('tr[data-task-id]') : null;
-                if (!row) return;
-                activeRow = row;
-                startX = e.touches[0].clientX;
-                startY = e.touches[0].clientY;
-                locked = null;
-                currentDx = 0;
-                row.classList.remove('ui-swipe-row-spring');
-            }, { passive: true });
-
-            tbody.addEventListener('touchmove', (e) => {
-                if (!activeRow || !e.touches || e.touches.length !== 1) return;
-                const dx = e.touches[0].clientX - startX;
-                const dy = e.touches[0].clientY - startY;
-                if (!locked) {
-                    if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-                        locked = 'x';
-                        activeRow.classList.add('ui-swipe-row-active');
-                    } else if (Math.abs(dy) > 12) {
-                        locked = 'y';
-                        activeRow = null;
-                        return;
-                    } else {
-                        return;
-                    }
-                }
-                if (locked !== 'x') return;
-                if (e.cancelable && typeof e.preventDefault === 'function') e.preventDefault();
-
-                const rawAbs = Math.abs(dx);
-                const damped = rawAbs <= 80 ? rawAbs : 80 + (rawAbs - 80) * 0.32;
-                const clamped = Math.min(108, damped);
-                currentDx = dx >= 0 ? clamped : -clamped;
-                activeRow.style.transform = `translate3d(${currentDx.toFixed(1)}px, 0, 0)`;
-
-                const isComplete = currentDx > 0;
-                const progress = Math.min(1, Math.abs(currentDx) / 78);
-                if (!activePill) {
-                    activePill = rootDoc.createElement('div');
-                    activePill.className = 'ui-swipe-action-pill';
-                    activeRow.appendChild(activePill);
-                }
-                activePill.className = `ui-swipe-action-pill ${isComplete ? 'is-complete' : 'is-delete'}${progress >= 1 ? ' is-armed' : ''}`;
-                activePill.textContent = isComplete ? '✓ הושלם' : '🗑️ מחק';
-                activePill.style.transform = `translateY(-50%) scaleX(${(0.4 + 0.6 * progress).toFixed(3)})`;
-                activePill.style.opacity = `${Math.max(0.25, progress).toFixed(2)}`;
-            }, { passive: false });
-
-            const finishSwipe = () => {
-                if (!activeRow) return;
-                const row = activeRow;
-                const dx = currentDx;
-                const courseCode = row.getAttribute('data-course-code');
-                const taskId = row.getAttribute('data-task-id');
-                activeRow = null;
-                locked = null;
-                currentDx = 0;
-
-                if (Math.abs(dx) >= 78 && courseCode && taskId) {
-                    resetRow(row, true);
-                    if (dx > 0 && typeof window.toggleTaskStatusInState === 'function') {
-                        window.toggleTaskStatusInState(courseCode, taskId, 'done');
-                    } else if (dx < 0 && typeof window.deleteSingleTask === 'function') {
-                        window.deleteSingleTask(courseCode, taskId);
-                    }
-                } else {
-                    resetRow(row, true);
-                }
-            };
-
-            tbody.addEventListener('touchend', finishSwipe, { passive: true });
-            tbody.addEventListener('touchcancel', () => {
-                if (!activeRow) return;
-                const row = activeRow;
-                activeRow = null;
-                locked = null;
-                currentDx = 0;
-                resetRow(row, true);
-            }, { passive: true });
-        },
-
         // #10 Delete Collapse: smoothly fold task row(s) before re-rendering list
         animateRowCollapse(rowEls, onDone) {
             const done = typeof onDone === 'function' ? onDone : () => {};
@@ -3021,7 +2898,6 @@
             this.observeBadge(rootDoc);
             this.observeOriginClicks(rootDoc);
             this.initEdgeRubberBand(rootDoc);
-            this.initTaskSwipeActions(rootDoc);
         }
     };
 

@@ -476,8 +476,6 @@ const plannerSource = fs.readFileSync(path.join(ROOT_DIR, 'planner_module.js'), 
     '.planner-course-card.drag-shift-down',
     'body.ast-toast-stack-expanded .ast-toast[data-stack-index="1"]',
     'body.ast-toast-stack-expanded .ast-toast[data-stack-index="2"]',
-    '.ui-swipe-action-pill.is-complete',
-    '.ui-swipe-action-pill.is-delete',
     '#notion-tasks-table-body tr.ui-row-collapsing'
 ].forEach((sel) => {
     assert(cssSource.includes(sel), `styles.css missing ${sel}`);
@@ -512,8 +510,7 @@ assert(plannerSource.includes("'drag-shift-up'") && plannerSource.includes("'dra
 assert(appSource.includes('ast-toast-stack-expanded'), 'app.js should toggle ast-toast-stack-expanded on hover/focus');
 assert(appSource.includes('_toastPaused'), 'app.js should pause toast dismissal timers when stack is expanded');
 
-// #7 Swipe actions & #10 Delete collapse runtime behavior
-assert(typeof mockWindow.UiMotionPromptsSuite.initTaskSwipeActions === 'function', 'initTaskSwipeActions must be exposed');
+// #10 Delete collapse runtime behavior
 assert(typeof mockWindow.UiMotionPromptsSuite.animateRowCollapse === 'function', 'animateRowCollapse must be exposed');
 
 let collapseDone = false;
@@ -530,6 +527,6 @@ mockWindow.UiMotionPromptsSuite.animateRowCollapse(liveRow, () => { deferredDone
 assert(liveRow.classList.contains('ui-row-collapsing'), 'animateRowCollapse should add .ui-row-collapsing when motion is allowed');
 assert(appSource.includes('animateRowCollapse'), 'app.js delete flows should invoke animateRowCollapse');
 
-console.log('PASS: 5. 6 High-Craft Transitions (dark-mode wipe, odometer, drag lift/part, toast expand, swipe actions, delete collapse) verified');
+console.log('PASS: 5. 5 High-Craft Transitions (dark-mode wipe, odometer, drag lift/part, toast expand, delete collapse) verified');
 console.log('ALL @ui_motion_prompts TESTS PASSED!');
 

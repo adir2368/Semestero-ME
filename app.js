@@ -13235,7 +13235,7 @@ function duplicateSelectedTasks() {
 // ---- Hold to delete ----
 const HOLD_TO_DELETE_MS = 900;
 
-// For the keyboard, swipes and screen readers, where holding a button is not possible
+// For the keyboard and screen readers, where holding a button is not possible
 function askBeforeDelete(question, onDelete) {
     if (window.SemesteroDialog && typeof window.SemesteroDialog.confirm === 'function') {
         window.SemesteroDialog.confirm({ title: 'אישור מחיקה', message: question, confirmText: 'מחק', cancelText: 'ביטול', danger: true })

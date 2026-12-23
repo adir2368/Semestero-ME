@@ -1,0 +1,80 @@
+// On a phone: dragging a task sideways must not complete or delete it, and the course window must show every task's title.
+const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
+const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
+const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
+if (!chrome) { console.log('SKIPPED: Chrome not found'); process.exit(0); }
+let browser, closeBrowser = async () => {}; const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sem-cards-'));
+const stop = async code => { closeBrowser(); await wait(1500); if (browser) browser.kill(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} process.exit(code); };
+
+const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_student_state.json'), 'utf8'));
+const task = (id, title, extra) => ({ id, title, type: 'hw', source: 'manual', status: 'not_started', completed: false, dueDate: '2027-01-10', xp: 50, ...extra });
+Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', 'גיליון 7'), task('c2', 'HW 8 - Normal Stresses under Bending', { status: 'submitted', completed: true }),
+    task('c3', 'הגשה 4 - חוק ראשון למערכות פתוחות ומחזורי קירור (עד לתאריך 4/1)', { status: 'done', completed: true, grade: 95 }), task('c4', 'מועד א', { type: 'exam' })] });
+
+(async () => {
+    const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml' };
+    const server = http.createServer((q, s) => {
+        const file = decodeURIComponent(q.url.split('?')[0]);
+        if (file === '/blank') { s.writeHead(200, { 'content-type': 'text/html' }); return s.end('<title>blank</title>'); }
+        fs.readFile(path.join(ROOT, file), (e, b) => { s.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' }); s.end(e ? '' : b); });
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const site = `http://127.0.0.1:${server.address().port}`, port = 11100 + process.pid % 300;
+    browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+    let version; for (let i = 0; i < 60 && !version; i++) { await wait(300); try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch {} }
+    const ws = new WebSocket(version.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pending = {};
+    ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { pending[d.id](d.result || { failed: d.error }); delete pending[d.id]; } };
+    const command = (method, params = {}, sessionId) => new Promise(r => { pending[++id] = r; ws.send(JSON.stringify({ id, method, params, sessionId })); });
+    closeBrowser = () => command('Browser.close');
+    const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }); const send = (method, params) => command(method, params, sessionId);
+    const ev = async e => {
+        const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true });
+        if (r.failed || r.exceptionDetails) throw new Error(JSON.stringify(r.failed || (r.exceptionDetails.exception || {}).description || r.exceptionDetails.text));
+        return r.result.value;
+    };
+    const size = async (width, height) => { await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 900 }); await wait(400); };
+    const picture = async name => { if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
+
+    await size(390, 844); await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*'] }); await send('Network.setBypassServiceWorker', { bypass: true });
+    await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
+    await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
+    await send('Page.navigate', { url: site + '/index.html' }); let ready = false;
+    for (let i = 0; i < 200 && !ready; i++) { await wait(200); ready = await ev(`location.pathname === '/index.html' && document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses`).catch(() => false); }
+    assert(ready, 'The app did not start'); await wait(2500);
+    const problems = [];
+
+    // 1. Drag a task row sideways, both ways
+    await ev(`setActiveMainTab('tasks')`); await wait(700);
+    const tasks = () => ev(`JSON.stringify(Object.values(gameState.courses).flatMap(c => (c.tasks || []).map(t => c.code + ' ' + t.id + ' ' + t.status)).sort())`), before = await tasks();
+    for (const [way, dx] of [['right', 200], ['left', -200]]) {
+        const at = await ev(`(() => { const row = document.querySelector('#notion-tasks-table-body tr[data-task-id]'); if (!row) return null; row.scrollIntoView({ block: 'center' }); for (let e = row; e; e = e.parentElement) e.scrollLeft = 0; const r = row.getBoundingClientRect();
+            for (let x = 40; x < 350; x += 5) for (const y of [r.top + 6, r.top + r.height / 2]) { const el = document.elementFromPoint(x, y); if (el && row.contains(el) && !el.closest('input, button, select, textarea, a')) return { x, y }; } return null; })()`);
+        assert(at, 'No task row to drag'); const x = 195 - dx / 2; // the row fills the width, so any free height works
+        const free = await ev(`!document.elementFromPoint(${x}, ${at.y}).closest('input, button, select, textarea, a')`), from = free ? x : at.x;
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y: at.y }] });
+        for (let i = 1; i <= 10; i++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + dx * i / 10, y: at.y }] }); await wait(20); }
+        if (await ev(`!!document.querySelector('.ui-swipe-action-pill') || [...document.querySelectorAll('#notion-tasks-table-body tr')].some(r => r.style.transform)`)) problems.push(`dragging a task to the ${way} moves it and offers an action`);
+        await picture('drag-' + way);
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(500);
+        if (await ev(`[...document.querySelectorAll('.semestero-dialog-overlay, [role=alertdialog]')].some(e => e.offsetParent)`)) problems.push(`dragging a task to the ${way} opened a question`);
+        if (await tasks() !== before) problems.push(`dragging a task to the ${way} changed the tasks`);
+    }
+
+    // 2. Task titles in the course window
+    for (const [width, height] of [[344, 882], [390, 844], [768, 1024], [1366, 768]]) {
+        await size(width, height); await ev(`openCourseDetails('034035')`); await wait(400);
+        await ev(`[...document.querySelectorAll('#course-modal button')].filter(b => b.offsetParent && b.textContent.includes('פתח הכל')).forEach(b => b.click()); document.querySelector('#modal-questline-container .quest-row').scrollIntoView({ block: 'center' })`); await wait(300); await picture('course-' + width);
+        const bad = await ev(`[...document.querySelectorAll('#modal-questline-container .quest-row')].flatMap(row => {
+            const out = [], title = row.querySelector('.quest-title'), t = title.getBoundingClientRect(), r = row.getBoundingClientRect(), icon = row.querySelector('.quest-icon').getBoundingClientRect(), name = title.textContent;
+            if (t.width < 20 || title.scrollWidth > title.clientWidth + 1 && getComputedStyle(title).overflow === 'hidden') out.push(name + ': title is cut (' + Math.round(t.width) + ' px)');
+            for (const el of row.querySelectorAll('label, input, select, button')) { const b = el.getBoundingClientRect(); if (!b.width) continue;
+                for (const [what, o] of [['icon', icon], ['title', t]]) if (b.left < o.right - 1 && b.right > o.left + 1 && b.top < o.bottom - 1 && b.bottom > o.top + 1) out.push(name + ': ' + what + ' covers ' + (el.className || el.tagName));
+                if (b.left < r.left - 1 || b.right > r.right + 1) out.push(name + ': ' + (el.className || el.tagName) + ' sticks out'); }
+            return out; })`);
+        const count = await ev(`document.querySelectorAll('#modal-questline-container .quest-row').length`); if (count < 4 || !(await ev(`!!document.querySelector('#modal-questline-container .quest-row').offsetWidth`))) problems.push(`${width} px: the tasks are not shown`);
+        bad.forEach(b => problems.push(`${width} px: ${b}`));
+    }
+    problems.forEach(p => console.log('✗', p)); console.log(problems.length ? `${problems.length} problems` : 'All checks passed'); await stop(problems.length ? 1 : 0);
+})().catch(async e => { console.error(e); await stop(1); });
