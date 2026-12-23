@@ -18,7 +18,8 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
     ws.onmessage = e => { const d = JSON.parse(e.data); if (waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); } };
     const send = (method, params = {}) => new Promise(r => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
     const ev = async expression => { const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text); return result.result.value; };
-    await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*'] });
+    await send('Page.enable'); await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*'] });
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); } catch (e) {}` }); // the login window opens by itself one second after the start, or later on a slow computer
     await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html` });
     for (let i = 0; i < 150 && !await ev(`document.readyState === 'complete' && !!window.DegreePlanner && Object.keys(gameState?.courses || {}).length > 0 && !!document.getElementById('peek-overlay')`).catch(() => false); i++) await wait(200);
 

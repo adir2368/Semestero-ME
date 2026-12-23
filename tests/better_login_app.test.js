@@ -45,7 +45,8 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
     const shot = async n => { if (shots) fs.writeFileSync(`${shots}/${n}.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
     const fill = (i, v) => ev(`(()=>{const e=document.getElementById('${i}');e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('input',{bubbles:true}))})()`); const submit = i => ev(`document.getElementById('${i}').form.requestSubmit()`); const msg = () => ev(`document.getElementById('auth-form-message').textContent`);
     const ok = async (name, fn) => { await fn(); console.log('✓', name); };
-    await send('Runtime.enable'); await send('Page.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*supabase.co*' }] }); await send('Page.navigate', { url: base }); await wait(6000); await until(`document.readyState==='complete' && typeof AuthSync==='object' && typeof gameState==='object'`, 'app loaded');
+    await send('Runtime.enable'); await send('Page.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*supabase.co*' }] }); await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); } catch (e) {}` }); // the login window opens by itself one second after the start, or later on a slow computer
+    await send('Page.navigate', { url: base }); await wait(6000); await until(`document.readyState==='complete' && typeof AuthSync==='object' && typeof gameState==='object'`, 'app loaded');
     await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed','true');localStorage.setItem('ast_onboarding_shown','true');document.querySelectorAll('.modal-overlay.active').forEach(m=>m.classList.remove('active'));true`);
 
     await ok('the eye button shows and hides the password without submitting', async () => {
