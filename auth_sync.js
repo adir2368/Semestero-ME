@@ -600,7 +600,7 @@
                 if (!val) return false;
                 const s = String(val);
                 if (!deletedSet.has(s)) return false;
-                if (task.source === 'manual' && revTs > Number((deletedTimestamps && deletedTimestamps[s]) || 0)) return false;
+                if (revTs > Number((deletedTimestamps && deletedTimestamps[s]) || 0)) return false; // restored after the deletion
                 return true;
             };
             if (isDeletedById(task.id)) return true;
@@ -615,7 +615,7 @@
             const checkReg = (k) => {
                 const entry = dismissedRegistry[k];
                 if (!entry) return false;
-                if (task.source === 'manual' && revTs > Number(entry.dismissedAt || 0)) return false;
+                if (revTs > Number(entry.dismissedAt || 0)) return false;
                 return true;
             };
             if (task.id && checkReg('task_id:' + String(task.id))) return true;

@@ -751,7 +751,7 @@
                     if (!val) return false;
                     const s = String(val);
                     if (!window.gameState.deletedTaskIds.includes(s)) return false;
-                    if (task.source === 'manual' && revivedTs > Number(deletedTsMap[s] || 0)) return false;
+                    if (revivedTs > Number(deletedTsMap[s] || 0)) return false;
                     return true;
                 };
                 if (checkId(task.id)) return true;
@@ -767,7 +767,7 @@
                     const entry = window.gameState.dismissedTaskRegistry[keys[i]];
                     if (entry) {
                         const disTs = Number(entry.dismissedAt || 0);
-                        if (task.source === 'manual' && revivedTs > disTs) continue;
+                        if (revivedTs > disTs) continue;
                         return true;
                     }
                 }

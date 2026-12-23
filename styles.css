@@ -18236,11 +18236,32 @@ body.ast-toast-stack-expanded .ast-toast .ast-toast-progress {
     pointer-events: auto; /* on phones the message itself lets taps through */
 }
 
+.ast-toast-action {
+    flex: none;
+    min-width: 64px;
+    height: 40px;
+    margin: -6px 0;
+    padding: 0 14px;
+    border: 1px solid rgba(56, 189, 248, 0.6);
+    border-radius: 8px;
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+    pointer-events: auto; /* on phones the message itself lets taps through */
+}
+
+.ast-toast-action:hover {
+    background: rgba(56, 189, 248, 0.28);
+}
+
 .ast-toast-close:hover {
     background: rgba(148, 163, 184, 0.2);
 }
 
-.ast-toast.is-exiting .ast-toast-close {
+.ast-toast.is-exiting .ast-toast-close,
+.ast-toast.is-exiting .ast-toast-action {
     pointer-events: none;
 }
 
