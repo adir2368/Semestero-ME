@@ -6109,101 +6109,67 @@
             saveCustomPlan(true);
             renderDegreePlanner();
         },
-        setCourseSemester: function(code, targetSemester) {
-            if (!code) return false;
+        // Can this course move to this semester? Changes nothing.
+        checkCourseMove: function(code, targetSemester) {
             if (!customPlan) initPlannerState();
             let semNum = parseFloat(targetSemester);
-            if (isNaN(semNum) || semNum < 1) return false;
+            if (!code || !customPlan || isNaN(semNum) || semNum < 1) return { valid: false, message: '' };
             if (semNum === 9) semNum = 2.5;
 
             const cKeys = new Set(getNormalizedCodes(code, code));
-            let foundCourse = null;
-
-            // 1. Remove from wherever it was in customPlan
-            customPlan.forEach(sem => {
-                sem.courses = (sem.courses || []).filter(x => {
-                    const xKeys = getNormalizedCodes(x.code, x.altCode);
-                    if (xKeys.some(k => cKeys.has(k))) {
-                        foundCourse = x;
-                        return false;
-                    }
-                    return true;
-                });
-            });
-
-            // 2. Remove from unassignedCourses if present
-            if (unassignedCourses) {
-                unassignedCourses = unassignedCourses.filter(u => {
-                    const uKeys = getNormalizedCodes(u.code, u.altCode);
-                    if (uKeys.some(k => cKeys.has(k))) {
-                        if (!foundCourse) foundCourse = u;
-                        return false;
-                    }
-                    return true;
-                });
+            const isThis = x => getNormalizedCodes(x.code, x.altCode).some(k => cKeys.has(k));
+            let course = null;
+            customPlan.forEach(sem => (sem.courses || []).forEach(x => { if (isThis(x)) course = x; }));
+            if (!course) course = (unassignedCourses || []).find(isThis) || resolveCourseObject(code);
+            if (!course) {
+                console.warn('[DegreePlanner.checkCourseMove] Course could not be resolved:', code);
+                return { valid: false, message: `הקורס ${code} לא נמצא` };
             }
+            const refuse = message => ({ valid: false, message, course, semester: semNum });
 
-            // If not found in customPlan, reconstruct from resolveCourseObject, gameState or catalog
-            if (!foundCourse) {
-                foundCourse = resolveCourseObject(code);
+            const planWithoutCourse = customPlan.map(sem => ({ ...sem, courses: (sem.courses || []).filter(x => !isThis(x)) }));
+            const activeMap = buildCourseSemesterMap(planWithoutCourse);
+            // The credit rule reads the active plan, and the course must not count towards its own requirement
+            const realPlan = customPlan;
+            let prereqCheck;
+            try {
+                customPlan = planWithoutCourse;
+                prereqCheck = checkPrerequisites(course, semNum, activeMap);
+            } finally {
+                customPlan = realPlan;
             }
-            if (!foundCourse) {
-                const fromState = global.gameState && global.gameState.courses && (global.gameState.courses[code] || global.gameState.courses[code.replace(/^0+/, '')]);
-                if (fromState) {
-                    foundCourse = {
-                        code: fromState.code,
-                        altCode: fromState.altCode || fromState.code,
-                        name: fromState.name,
-                        credits: fromState.credits,
-                        type: fromState.type || 'elective',
-                        prereqs: fromState.prerequisites || []
-                    };
-                } else if (global.PLANNER_CATALOG && global.PLANNER_CATALOG.ALL_COURSES_MAP) {
-                    const cat = global.PLANNER_CATALOG.ALL_COURSES_MAP[code] || global.PLANNER_CATALOG.ALL_COURSES_MAP[code.replace(/^0+/, '')];
-                    if (cat) foundCourse = { ...cat };
-                }
-            }
-
-            if (!foundCourse) {
-                console.warn('[DegreePlanner.setCourseSemester] Course could not be resolved:', code);
-                return false;
-            }
-
-            // Strict prerequisite and dependent validation
-            const activeMap = buildCourseSemesterMap(customPlan);
-            const prereqCheck = checkPrerequisites(foundCourse, semNum, activeMap);
             if (!prereqCheck.valid) {
-                console.warn(`[DegreePlanner.setCourseSemester] Prerequisite validation failed for ${foundCourse.name}:`, prereqCheck.missing);
-                if (typeof showPlannerToast === 'function') {
-                    showPlannerToast(`❌ לא ניתן לשבץ את "${foundCourse.name}" בסמסטר ${semNum}: קורסי קדם חסרים (${prereqCheck.missing.join(', ')})`, true);
-                }
-                saveCustomPlan(true);
-                return false;
+                return refuse(`לא ניתן לשבץ את "${course.name}" בסמסטר ${semNum}: קורסי קדם חסרים (${prereqCheck.missing.join(', ')})`);
             }
-            const depViolations = getDownstreamDependentViolations(foundCourse, semNum, customPlan);
-            if (depViolations.length > 0) {
-                const dep = depViolations[0];
-                console.warn(`[DegreePlanner.setCourseSemester] Dependent course violation for ${foundCourse.name}:`, dep);
-                if (typeof showPlannerToast === 'function') {
-                    showPlannerToast(`❌ לא ניתן להעביר את "${foundCourse.name}" לסמסטר ${semNum}: הקורס "${dep.dependentCourse.name}" משובץ בסמסטר ${dep.dependentSemester} ותלוי בו כקדם!`, true);
-                }
-                saveCustomPlan(true);
-                return false;
+            const dep = getDownstreamDependentViolations(course, semNum, planWithoutCourse)[0];
+            if (dep) {
+                return refuse(`לא ניתן להעביר את "${course.name}" לסמסטר ${semNum}: הקורס "${dep.dependentCourse.name}" משובץ בסמסטר ${dep.dependentSemester} ותלוי בו כקדם!`);
             }
-
-            // Term and summer offering validation
             const isIntl = !!(global.gameState && global.gameState.isInternationalStudent);
             if (global.PLANNER_CATALOG && typeof global.PLANNER_CATALOG.isCourseOfferedInSemester === 'function') {
-                const termCheck = global.PLANNER_CATALOG.isCourseOfferedInSemester(foundCourse.code, foundCourse, semNum, isIntl);
+                const termCheck = global.PLANNER_CATALOG.isCourseOfferedInSemester(course.code, course, semNum, isIntl);
                 if (!termCheck.offered) {
-                    console.warn(`[DegreePlanner.setCourseSemester] Term restriction violation for ${foundCourse.name}:`, termCheck.note);
-                    if (typeof showPlannerToast === 'function') {
-                        showPlannerToast(`❌ לא ניתן לשבץ את "${foundCourse.name}" בסמסטר ${semNum}: ${termCheck.note || 'הקורס אינו מוצע בסמסטר זה'}`, true);
-                    }
-                    saveCustomPlan(true);
-                    return false;
+                    return refuse(`לא ניתן לשבץ את "${course.name}" בסמסטר ${semNum}: ${termCheck.note || 'הקורס אינו מוצע בסמסטר זה'}`);
                 }
             }
+            return { valid: true, message: '', course, semester: semNum };
+        },
+        setCourseSemester: function(code, targetSemester) {
+            // Check first: a refused move must leave the plan exactly as it was
+            const move = this.checkCourseMove(code, targetSemester);
+            if (!move.valid) {
+                console.warn('[DegreePlanner.setCourseSemester] Move refused:', move.message);
+                if (move.message && typeof showPlannerToast === 'function') showPlannerToast(`❌ ${move.message}`, true);
+                return false;
+            }
+            const foundCourse = move.course;
+            const semNum = move.semester;
+
+            // Remove the course from its old place
+            const cKeys = new Set(getNormalizedCodes(code, code));
+            const isOther = x => !getNormalizedCodes(x.code, x.altCode).some(k => cKeys.has(k));
+            customPlan.forEach(sem => { sem.courses = (sem.courses || []).filter(isOther); });
+            if (unassignedCourses) unassignedCourses = unassignedCourses.filter(isOther);
 
             let targetSemObj = customPlan.find(s => s.semester === semNum);
             if (!targetSemObj) {
