@@ -7016,6 +7016,7 @@ function handleAddCourseSubmit(e) {
         }
     }
 
+    let planAfterMoves; // the plan with the prerequisites in their new semesters. Undefined: nothing moves
     let applyPrereqMoves = () => {}; // approved by the student below, applied only after every check has passed
     if (missingCatalogPrereqs.length > 0 || tooLateExistingPrereqs.length > 0) {
         if (semester <= 1) {
@@ -7025,12 +7026,33 @@ function handleAddCourseSubmit(e) {
             return;
         }
         const targetEarlierSem = Math.max(1, Math.floor(semester) - 1);
+        // Find the latest earlier semester that the planner accepts (some courses are taught in one term only), but not one that is already over
+        const firstSem = Math.min(targetEarlierSem, Number(gameState.currentActiveSemester) || 1);
+        const planner = (window.DegreePlanner && typeof window.DegreePlanner.previewCourseMove === 'function') ? window.DegreePlanner : null;
+        const newSemesters = new Map();
+        const earliestFirst = [...tooLateExistingPrereqs].sort((a, b) => Number(a.semester) - Number(b.semester));
+        for (const c of [...missingCatalogPrereqs, ...earliestFirst]) {
+            let preview = { valid: true }, reason = '', target = targetEarlierSem;
+            if (planner) {
+                for (; target >= firstSem; target--) {
+                    preview = planner.previewCourseMove(c.code, target, planAfterMoves);
+                    if (preview.valid) break;
+                    reason = reason || preview.message;
+                }
+            }
+            if (!preview.valid) {
+                showToastNotification(`❌ חסימת שיבוץ: ${reason}`, 'error');
+                return;
+            }
+            planAfterMoves = preview.plan;
+            newSemesters.set(c.code, target);
+        }
         const promptLines = [
-            ...missingCatalogPrereqs.map(c => `➕ ${c.name} (${c.code}) — הוספה לסמסטר ${targetEarlierSem}`),
-            ...tooLateExistingPrereqs.map(c => `↔️ ${c.name} (${c.code}) — העברה מסמסטר ${c.semester} לסמסטר ${targetEarlierSem}`)
+            ...missingCatalogPrereqs.map(c => `➕ ${c.name} (${c.code}) — הוספה לסמסטר ${newSemesters.get(c.code)}`),
+            ...tooLateExistingPrereqs.map(c => `↔️ ${c.name} (${c.code}) — העברה מסמסטר ${c.semester} לסמסטר ${newSemesters.get(c.code)}`)
         ];
         const ok = (typeof window !== 'undefined' && typeof window.confirm === 'function')
-            ? window.confirm(`לשיבוץ הקורס "${name}" בסמסטר ${semester} חסרים/מאוחרים קורסי הקדם הבאים:\n\n${promptLines.join('\n')}\n\nהאם ברצונך לשבץ את הקדמים בסמסטר קודם (סמסטר ${targetEarlierSem})?`)
+            ? window.confirm(`לשיבוץ הקורס "${name}" בסמסטר ${semester} חסרים/מאוחרים קורסי הקדם הבאים:\n\n${promptLines.join('\n')}\n\nהאם ברצונך לשבץ את הקדמים בסמסטרים האלה?`)
             : false;
         if (!ok) {
             if (typeof showToastNotification === 'function') showToastNotification('השיבוץ בוטל — הקורסים לא שונו.', 'info');
@@ -7046,7 +7068,7 @@ function handleAddCourseSubmit(e) {
                         altCode: cfCourse.altCode || '',
                         name: cfCourse.name,
                         credits: cfCourse.credits || 3,
-                        semester: targetEarlierSem,
+                        semester: newSemesters.get(cfCode),
                         prerequisites: cfCourse.prereqs || [],
                         status: 'available',
                         type: cfCourse.type || 'elective',
@@ -7055,8 +7077,10 @@ function handleAddCourseSubmit(e) {
                 }
             });
             tooLateExistingPrereqs.forEach(pCourse => {
-                pCourse.semester = targetEarlierSem;
+                pCourse.semester = newSemesters.get(pCourse.code);
+                stampCourseEdit(pCourse);
             });
+            if (planner) newSemesters.forEach((target, prereqCode) => planner.setCourseSemester(prereqCode, target));
         };
     }
 
@@ -7107,7 +7131,7 @@ function handleAddCourseSubmit(e) {
         .find(k => gameState.courses[k]);
     const formCourse = formCourseKey ? gameState.courses[formCourseKey] : null;
     const plannerMove = (formCourse && window.DegreePlanner && typeof window.DegreePlanner.checkCourseMove === 'function')
-        ? window.DegreePlanner.checkCourseMove(formCourseKey, semester)
+        ? window.DegreePlanner.checkCourseMove(formCourseKey, semester, planAfterMoves)
         : { valid: true };
     const isSemesterChange = formCourse && (Number(formCourse.semester) === 9 ? 2.5 : Number(formCourse.semester)) !== semester;
     if (!plannerMove.valid && isSemesterChange && initialStatus !== 'mastered') {

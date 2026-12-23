@@ -1723,6 +1723,20 @@
         return ast;
     }
 
+    // The prerequisite codes of a course. An empty list means "not known" (CheeseFork sync saves courses that way), so the catalogue
+    // decides. The app's own catalogue comes first: it leaves out pre-courses on purpose, for example before Physics 1.
+    function getPrereqList(course, catMeta = lookupCatalogOrCheeseForkCourse(course.code, course.altCode)) {
+        const own = [course.prereqs, course.prerequisites].find(list => Array.isArray(list) && list.length > 0);
+        if (own) return own;
+        const map = (global.PLANNER_CATALOG && global.PLANNER_CATALOG.ALL_COURSES_MAP) || {};
+        const key = getNormalizedCodes(course.code, course.altCode).find(k => map[k]);
+        if (key) return map[key].prereqs || [];
+        const text = String(course.prereqsRaw || (catMeta && catMeta.prereqsRaw) || '');
+        if (text.includes('או')) return []; // alternatives: checkPrerequisites reads the text itself
+        if (catMeta && Array.isArray(catMeta.prereqs) && catMeta.prereqs.length > 0) return catMeta.prereqs;
+        return text.match(/\d{5,8}/g) || [];
+    }
+
     function checkPrerequisites(course, semesterNum, courseSemMap) {
         if (!course) {
             return { valid: true, missing: [], missingCodes: [], missingDetails: [], hasCreditsGateViolation: false };
@@ -1739,9 +1753,7 @@
         });
 
         const selfMatchSet = new Set(getPrereqMatchCodes(course.code, course.altCode));
-        const rawPrereqs = Array.isArray(course.prereqs)
-            ? course.prereqs
-            : (Array.isArray(course.prerequisites) ? course.prerequisites : (catMeta && Array.isArray(catMeta.prereqs) ? catMeta.prereqs : []));
+        const rawPrereqs = getPrereqList(course, catMeta);
         const rawPrereqGroups = Array.isArray(course.prereqGroups)
             ? course.prereqGroups
             : (catMeta && Array.isArray(catMeta.prereqGroups) ? catMeta.prereqGroups : []);
@@ -2237,7 +2249,7 @@
                     if (cKeys.some(k => courseCodes.has(k))) return; // Ignore self
                     if (isCourseCompleted(c.code, c.altCode)) return;
 
-                    const prereqs = c.prereqs || c.prerequisites || [];
+                    const prereqs = getPrereqList(c);
                     const dependsOnThis = prereqs.some(p => {
                         const normP = getNormalizedCodes(p, p);
                         return normP.some(k => courseCodes.has(k));
@@ -6160,16 +6172,17 @@
             renderDegreePlanner();
         },
         // Can this course move to this semester? Changes nothing.
-        checkCourseMove: function(code, targetSemester) {
+        checkCourseMove: function(code, targetSemester, plan) {
             if (!customPlan) initPlannerState();
+            if (!plan) plan = customPlan;
             let semNum = parseFloat(targetSemester);
-            if (!code || !customPlan || isNaN(semNum) || semNum < 1) return { valid: false, message: '' };
+            if (!code || !plan || isNaN(semNum) || semNum < 1) return { valid: false, message: '' };
             if (semNum === 9) semNum = 2.5;
 
             const cKeys = new Set(getNormalizedCodes(code, code));
             const isThis = x => getNormalizedCodes(x.code, x.altCode).some(k => cKeys.has(k));
             let course = null;
-            customPlan.forEach(sem => (sem.courses || []).forEach(x => { if (isThis(x)) course = x; }));
+            plan.forEach(sem => (sem.courses || []).forEach(x => { if (isThis(x)) course = x; }));
             if (!course) course = (unassignedCourses || []).find(isThis) || resolveCourseObject(code);
             if (!course) {
                 console.warn('[DegreePlanner.checkCourseMove] Course could not be resolved:', code);
@@ -6177,7 +6190,7 @@
             }
             const refuse = message => ({ valid: false, message, course, semester: semNum });
 
-            const planWithoutCourse = customPlan.map(sem => ({ ...sem, courses: (sem.courses || []).filter(x => !isThis(x)) }));
+            const planWithoutCourse = plan.map(sem => ({ ...sem, courses: (sem.courses || []).filter(x => !isThis(x)) }));
             const activeMap = buildCourseSemesterMap(planWithoutCourse);
             // The credit rule reads the active plan, and the course must not count towards its own requirement
             const realPlan = customPlan;
@@ -6203,6 +6216,17 @@
                 }
             }
             return { valid: true, message: '', course, semester: semNum };
+        },
+        // Checks one move and returns the plan as it would look afterwards, so that the next move can be checked against it. Changes nothing.
+        previewCourseMove: function(code, targetSemester, plan) {
+            const move = this.checkCourseMove(code, targetSemester, plan);
+            if (!move.valid) return move;
+            const cKeys = new Set(getNormalizedCodes(code, code));
+            const after = (plan || customPlan).map(sem => ({ ...sem, courses: (sem.courses || []).filter(x => !getNormalizedCodes(x.code, x.altCode).some(k => cKeys.has(k))) }));
+            const target = after.find(s => Number(s.semester) === move.semester);
+            if (target) target.courses.push(move.course);
+            else after.push({ semester: move.semester, isSummer: move.semester % 1 !== 0, courses: [move.course] });
+            return { ...move, plan: after };
         },
         setCourseSemester: function(code, targetSemester) {
             // Check first: a refused move must leave the plan exactly as it was

@@ -1,4 +1,5 @@
 // Moves courses to semesters the planner refuses, and checks that nothing changes: not the plan, not the course list, and not after a reload.
+// Also: courses saved with an empty prerequisite list are still checked, and prerequisites really move when the student agrees.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -50,8 +51,8 @@ const helpers = `
     closeBrowser = () => command('Browser.close');
 
     // Each check gets a separate browser session with its own storage
-    const open = async unplaced => {
-        const state = student(); state.degreePlanUnassigned = [];
+    const open = async (unplaced, change) => {
+        const state = student(); state.degreePlanUnassigned = []; if (change) change(state);
         for (const s of unplaced ? state.degreePlan : []) s.courses = s.courses.filter(c => { if (![c.code, c.altCode].includes(unplaced)) return true; state.degreePlanUnassigned.push(c); return false; });
         if (unplaced) { assert.strictEqual(state.degreePlanUnassigned.length, 1); state.courses[unplaced].semester = 0; }
         const { browserContextId } = await command('Target.createBrowserContext');
@@ -62,7 +63,7 @@ const helpers = `
             if (r.failed || r.exceptionDetails) throw new Error(JSON.stringify(r.failed || (r.exceptionDetails.exception || {}).description || r.exceptionDetails.text));
             return r.result.value;
         };
-        await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*'] });
+        await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*', ...(!change || process.env.LIVE_CATALOGUE ? [] : ['*cheesefork.cf*', '*technion-sap-info-fetcher*'])] }); // the live catalogue changes, so the result would too
         await send('Network.setBypassServiceWorker', { bypass: true });
         const reload = async () => {
             await ev('window.beforeReload = true'); await send('Page.navigate', { url: site + '/index.html' }); let ready = false;
@@ -72,14 +73,15 @@ const helpers = `
         };
         await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
         await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
+        if (change) await ev(`localStorage.setItem('atlas_me_custom_degree_plan_v2_guest', ${JSON.stringify(JSON.stringify({ semesters: state.degreePlan, unassigned: [] }))})`);
         await reload();
         return { ev, reload, placed: () => ev('placed()'), close: () => command('Target.disposeBrowserContext', { browserContextId }) };
     };
     const changes = (before, after) => ['plan', 'unplaced', 'courses'].flatMap(part => after[part].filter(x => !before[part].includes(x)).map(x => `${part} now has "${x}"`).concat(before[part].filter(x => !after[part].includes(x)).map(x => `${part} lost "${x}"`)));
 
     // action: runs in the page and returns the messages the student saw
-    const refused = (action, { unplaced, also } = {}) => async () => {
-        const app = await open(unplaced), before = await app.placed(), out = [];
+    const refused = (action, { unplaced, also, change } = {}) => async () => {
+        const app = await open(unplaced, change), before = await app.placed(), out = [];
         const shown = await app.ev(action);
         if (shown.some(m => m.includes('✓'))) out.push(`said it worked: ${shown.join(' | ')}`);
         if (!shown.some(m => m.includes('❌') || m.includes('לא ניתן'))) out.push('did not say why it was refused');
@@ -89,8 +91,8 @@ const helpers = `
         out.push(...changes(before, await app.placed()).map(c => `after reload: ${c}`)); if (also) out.push(...await also(app));
         await app.close(); return out;
     };
-    const accepted = (action, expected) => async () => {
-        const app = await open(), out = [], shown = await app.ev(action), check = async when => {
+    const accepted = (action, expected, change) => async () => {
+        const app = await open(null, change), out = [], shown = await app.ev(action), check = async when => {
             const now = await app.placed();
             for (const [code, semester] of Object.entries(expected)) {
                 if (!now.courses.includes(`${code} in ${semester}`)) out.push(`${when}: ${code} is not in semester ${semester} of the course list`);
@@ -101,14 +103,42 @@ const helpers = `
         await check('right away'); await app.reload(); await check('after reload'); if (out.length) out.push('messages: ' + shown.join(' | '));
         await app.close(); return out;
     };
+    // A course from CheeseFork: saved with an empty prerequisite list, although the catalogue says it needs others
+    const synced = (code, name, semester) => state => {
+        const eight = '0' + code.slice(0, 3) + '0' + code.slice(3);
+        state.courses[code] = { code, name, credits: 2, semester, status: 'active', syncedFromCheeseFork: true, prerequisites: [], type: 'elective', tasks: [] };
+        state.degreePlan.find(s => s.semester === semester).courses.push({ code: eight, altCode: code, name, credits: 2, type: 'elective', prereqs: [] });
+    };
+    const robotics = synced('036710', 'רובוטיקה מודולרית', 5); // needs Linear Systems 034032 (semester 4)
+    const polymers = synced('036109', 'חומרים לא מסודרים', 6); // needs 034035, 034053 and 034058 (semester 5)
+    const put = (semesters, without = []) => state => { // other semesters for some courses, and some courses not in the plan at all
+        for (const s of state.degreePlan) s.courses = s.courses.filter(c => !without.includes(c.altCode)); for (const code of without) delete state.courses[code];
+        for (const [code, semester] of Object.entries(semesters)) {
+            const from = state.degreePlan.find(s => s.courses.some(c => c.altCode === code)), [course] = from.courses.splice(from.courses.findIndex(c => c.altCode === code), 1);
+            state.degreePlan.find(s => s.semester === semester).courses.push(course); state.courses[code].semester = semester;
+        }
+    };
+    const agree = action => `(async () => { window.confirm = text => { window.asked = text; return true; }; const shown = await ${action}; return window.asked ? shown : ['the form did not ask']; })()`;
     const checks = {
+        'empty list: before its prerequisite': refused(`moveInWindow('036710', 4)`, { change: robotics }),
+        'empty list: its prerequisite moves after it': refused(`(async () => DegreePlanner.setCourseSemester('034058', 7) === false ? ['❌'] : ['✓'])()`, { change: polymers }),
+        'ACCEPT empty list: after its prerequisite': accepted(`moveInWindow('036710', 6)`, { '036710': 6 }, robotics),
+        'ACCEPT Physics 1: the pre-course in the catalogue text is not required': async () => {
+            const app = await open(), answer = await app.ev(`['114051', '114071'].map(code => DegreePlanner.checkCourseMove(code, 1).message).join('')`); await app.close(); return answer ? [answer] : [];
+        },
+        'ACCEPT edit form: the prerequisite moves too': accepted(agree(`editInForm('034040', el => { el('course-semester').value = '4'; })`), { '034040': 4, '034032': 3 }, put({})),
+        // 034010 is taught in spring only, so it must skip semester 7
+        'ACCEPT edit form: the prerequisite goes to a semester in which it is taught': accepted(agree(`editInForm('034051', el => {})`), { '034051': 8, '034010': 6 }, state => { put({ '034010': 8, '034051': 8 }, ['034379', '034380', '035001'])(state); state.courses['034057'].status = 'mastered'; }),
+        // 034382 is taught in winter only, so semester 6 is refused, but its prerequisite could move
+        'edit form: refused after the student agreed to move prerequisites': refused(agree(`editInForm('034382', el => { el('course-semester').value = '6'; })`), { change: put({ '034054': 7 }, ['034371', '034379', '034380']) }),
+        'edit form: a prerequisite would have to go to a semester that is over': refused(`editInForm('034051', el => { el('course-semester').value = '4'; })`), // 034010 is taught in spring only
         'course window: Physics 2 to semester 1': refused(`moveInWindow('114052', 1)`, { also: async app => (await app.ev('window.selectShows')) === '3' || !(await app.ev('window.selectShows')) ? [] : ['the list still shows the refused semester'] }),
         'course window: Linear Systems to semester 1': refused(`moveInWindow('034032', 1)`),
         'edit form: Physics 2 to semester 1': refused(`editInForm('114052', el => { el('course-semester').value = '1'; })`),
         'add form: Linear Systems again, in semester 1': refused(`addInForm('034032', 'מערכות ליניאריות', 1)`),
         'planner function: a planned course': refused(`(async () => DegreePlanner.setCourseSemester('034380', 1) === false ? ['❌'] : ['✓'])()`),
         'planner function: a course that has no semester yet': refused(`(async () => DegreePlanner.setCourseSemester('034057', 1) === false ? ['❌'] : ['✓'])()`, { unplaced: '034057' }),
-        'edit form: refused after the student agreed to move prerequisites': refused(`(async () => { window.confirm = () => { window.asked = true; return true; }; const shown = await editInForm('034040', el => { el('course-semester').value = '4'; }); return window.asked ? shown : ['the form did not ask']; })()`),
+        'edit form: a prerequisite that cannot move earlier': refused(`editInForm('034379', el => { el('course-semester').value = '6'; })`),
         'ACCEPT course window': accepted(`moveInWindow('034058', 4)`, { '034058': 4 }),
         'ACCEPT edit form': accepted(`editInForm('034058', el => { el('course-semester').value = '4'; })`, { '034058': 4 }),
         'edit form: a new name without a move': async () => {
