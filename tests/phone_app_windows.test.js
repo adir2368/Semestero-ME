@@ -64,6 +64,11 @@ const task = (id, title, extra) => ({ id, title, type: 'hw', source: 'manual', s
         await ev(`(() => { for (const [id, u] of [['m', 'https://moodle26.technion.ac.il/x'], ['o', 'https://example.com/'], ['f', 'https://nottechnion.ac.il/']]) { const a = document.createElement('a'); a.id = 'test-' + id; a.href = u; a.target = '_blank'; document.body.append(a); } window.addEventListener('click', e => { window.lastPrevented = e.defaultPrevented; e.preventDefault(); }); })()`);
         await click('#test-m'); assert.equal(await ev('lastPrevented'), true); await click('#test-o'); assert.equal(await ev('lastPrevented'), false); await click('#test-f'); assert.equal(await ev('lastPrevented'), false); assert.equal((await out())[0].length, 2);
     });
-    await step('the back action stays inside Semestero', async () => { assert.equal(await ev('window.handleMobileBackAction()'), true); assert.equal(await ev('location.pathname'), '/index.html'); });
+    await step('back goes from the page list to the chapter, the chapter list, the course list and then out of the tracker', async () => {
+        const where = () => ev(`(() => { const on = s => { const e = document.querySelector(s); return !!e && !e.hidden && e.getBoundingClientRect().width > 0; }; return currentActiveTab !== 'study' ? 'other tab' : on('#v340-reader-side-checklist') ? 'page list' : on('#v331-study-iframe') ? 'chapter' : on('#v333-study-back-to-courses') ? 'chapters' : on('.v333-study-course-card') ? 'courses' : '?'; })()`);
+        await click('#v340-toggle-side-checklist'); await wait(400); const seen = [await where()];
+        for (let i = 0; i < 4; i++) { assert.equal(await ev('window.handleMobileBackAction()'), true); await wait(500); seen.push(await where()); }
+        assert.deepEqual(seen, ['page list', 'chapter', 'chapters', 'courses', 'other tab']); assert.equal(await ev('location.pathname'), '/index.html');
+    });
     console.log(problems.length ? `${problems.length} window checks failed` : 'Phone window tests passed'); await stop(problems.length ? 1 : 0);
 })().catch(e => { console.error('✗', e.message); stop(1); });

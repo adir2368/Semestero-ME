@@ -2114,6 +2114,17 @@
                 return true;
             }
 
+            // J2. Study tracker: page list -> previous page or chapter list -> course list. Same as its own buttons.
+            if (window.currentActiveTab === 'study') {
+                for (const id of ['v342-side-checklist-backdrop', 'v331-study-back', 'v333-study-back-to-courses']) {
+                    const button = document.getElementById(id);
+                    if (button && !button.hidden && this.isElementVisible(button)) {
+                        button.click();
+                        return true;
+                    }
+                }
+            }
+
             // K. If No Modal is Open -> Navigate to Previous Tab
             while (window._tabHistoryStack && window._tabHistoryStack.length > 0) {
                 const prevTab = window._tabHistoryStack.pop();
@@ -4857,9 +4868,8 @@ ${closeTag}`;
                         return;
                     }
                     const entry = { url: window.unwrapCleanPangeaUrl(op.dataset.v331OpenUrl), title: op.dataset.v331OpenTitle, code: st.courseCode, scrollY: null };
-                    st.history = (st.history || []).slice(0, st.histIdx + 1);
-                    st.history.push(entry);
-                    st.histIdx = st.history.length - 1;
+                    st.history = [entry]; // opened from the list, so one step back is the list
+                    st.histIdx = 0;
                     st.viewMode = 'reader';
                     st.readerFullscreen = false;
                     st.sideChecklistCollapsed = true;
