@@ -26,9 +26,9 @@
     --border-color: rgba(238, 240, 245, 0.08);
     --border-hover: rgba(238, 240, 245, 0.18);
     
-    --font-header: 'Rubik', system-ui, -apple-system, sans-serif;
-    --font-body: 'Rubik', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', 'Rubik', 'Assistant', 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-header: 'Rubik', system-ui, -apple-system, 'Noto Color Emoji', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif;
+    --font-body: 'Rubik', system-ui, -apple-system, 'Noto Color Emoji', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Rubik', 'Assistant', 'IBM Plex Mono', ui-monospace, SFMono-Regular, 'Noto Color Emoji', 'Segoe UI Emoji', 'Apple Color Emoji', monospace;
     
     --shadow-main: 0 8px 24px rgba(0, 0, 0, 0.45);
     --shadow-glow-blue: 0 0 0 1px rgba(56, 189, 248, 0.25);
@@ -25360,3 +25360,18 @@ body.a11y-light-mode .auth-match { color: #b91c1c; }
 body.a11y-light-mode .auth-match[data-match="true"] { color: #166534; }
 body.a11y-light-mode #auth-form-message:not(:empty) { color: #b91c1c; }
 body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
+
+/* Polls from Moodle, above the task list */
+.moodle-polls { margin: 0 0 12px; padding: 10px 14px; border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; }
+.moodle-polls[hidden] { display: none; }
+.moodle-polls h3 { margin: 0 0 6px; font-size: 0.9rem; }
+.moodle-polls h3 small { font-weight: 400; opacity: 0.7; margin-inline-start: 6px; }
+.moodle-poll { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+.moodle-poll-text { flex: 1 1 200px; min-width: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+.moodle-poll-text span { display: block; font-size: 0.78rem; opacity: 0.75; }
+.moodle-poll-text a { color: inherit; }
+.moodle-poll-buttons { display: flex; gap: 8px; }
+.moodle-poll-buttons .btn { min-height: 40px; min-width: 64px; }
+
+/* A phone app has no separate windows. The full screen button does the same job and keeps the controls. */
+.is-phone-app #v338-study-popout-btn, .is-phone-app #pangea-reader-popout-btn { display: none !important; }

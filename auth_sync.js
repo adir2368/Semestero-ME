@@ -1569,6 +1569,7 @@
             };
             Object.values(state.courses).forEach(course => {
                 if (!course || !Array.isArray(course.tasks) || course.tasks.length === 0) return;
+                if (window.MoodleSync && typeof window.MoodleSync.rememberPollTasks === 'function') window.MoodleSync.rememberPollTasks(state, course);
                 course.tasks = course.tasks.filter(t => !isPlaceholderTask(t) && !isLectureOrZoomLink(t));
             });
         }

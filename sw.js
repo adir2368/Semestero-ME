@@ -1,5 +1,5 @@
-// Service Worker for Academic Skill Tree (Semestero ME) - v3.5.7
-const CACHE_NAME = 'semestero-me-v3.5.7';
+// Service Worker for Academic Skill Tree (Semestero ME) - v3.5.8
+const CACHE_NAME = 'semestero-me-v3.5.8';
 
 const STATIC_ASSETS = [
     './',
@@ -102,6 +102,10 @@ self.addEventListener('fetch', (event) => {
     if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.hostname.includes('supabase.co') || url.hostname.includes('google.com') || url.hostname.includes('technion.ac.il') || url.protocol.startsWith('chrome-extension')) {
         return;
     }
+
+    // The phone app sends every outside request through one address, /_capacitor_http_interceptor_?u=<real address>.
+    // Caching ignores the part after ?, so the first answer would be returned for all of them.
+    if (url.pathname.startsWith('/_capacitor_')) return;
 
     const isAppCode = event.request.mode === 'navigate' || 
                       url.pathname.endsWith('.html') || 

@@ -4103,7 +4103,7 @@ function _loadSavedStateImpl() {
             });
             // Automatically clean any duplicate tasks and consolidate modified information
             if (window.MoodleSync && typeof window.MoodleSync.deduplicateCourseTasks === 'function') {
-                window.MoodleSync.deduplicateCourseTasks(c);
+                window.MoodleSync.deduplicateCourseTasks(c, gameState);
             }
         });
     }
@@ -4451,7 +4451,7 @@ function _loadSavedStateImpl() {
                         });
                     }
                     if (window.MoodleSync && typeof window.MoodleSync.deduplicateCourseTasks === 'function' && gameState.courses['034053']) {
-                        const dedupRes = window.MoodleSync.deduplicateCourseTasks(gameState.courses['034053']);
+                        const dedupRes = window.MoodleSync.deduplicateCourseTasks(gameState.courses['034053'], gameState);
                         if (dedupRes && dedupRes.removedCount > 0) changed = true;
                     }
                     return changed;
@@ -12408,10 +12408,12 @@ window.switchTab = function(tabNameOrNumber) {
 
     window._tabHistoryStack = window._tabHistoryStack || [];
 
+    let pendingStudyTab = null;
     function setActiveMainTab(activeTabId, isNavBack = false) {
         if (activeTabId === 'runway') activeTabId = 'calendar';
         else if (activeTabId === 'flowchart') activeTabId = 'curriculum';
         window.setActiveMainTab = setActiveMainTab;
+        clearTimeout(pendingStudyTab);
         const curCalScroll = document.querySelector('#finals-calendar-grid .cal-timegrid-scroll-x');
         if (curCalScroll && curCalScroll.clientWidth > 0 && curCalScroll.dataset.rtlScrollReady === '1' && typeof currentCalendarViewMode !== 'undefined') {
             window.__calTimeGridScrollState = {
@@ -12581,7 +12583,14 @@ window.switchTab = function(tabNameOrNumber) {
     if (tabTasks) tabTasks.addEventListener("click", () => setActiveMainTab('tasks'));
     if (tabCalendar) tabCalendar.addEventListener("click", () => setActiveMainTab('calendar'));
     if (tabTimetable) tabTimetable.addEventListener("click", () => setActiveMainTab('timetable'));
-    if (tabStudy) tabStudy.addEventListener("click", () => setActiveMainTab('study'));
+    // Drawing this page for the first time takes a moment on a phone. The tab is marked first, so a tap is answered at once.
+    if (tabStudy) tabStudy.addEventListener("click", () => {
+        if (window.currentActiveTab === 'study') return setActiveMainTab('study');
+        [tabCurriculum, tabPlanner, tabTasks, tabTimetable, tabSettings].forEach(tab => tab && tab.classList.remove("active"));
+        tabStudy.classList.add("active");
+        clearTimeout(pendingStudyTab);
+        pendingStudyTab = setTimeout(() => setActiveMainTab('study'), 34);
+    });
     if (tabSettings) tabSettings.addEventListener("click", () => setActiveMainTab('settings'));
     
     // 3. Filter Change Listeners & Popover Setup
@@ -13913,7 +13922,38 @@ function getTaskNormalizedCategory(type, taskObj = null) {
 }
 window.getTaskNormalizedCategory = getTaskNormalizedCategory;
 
+// ---- Polls from Moodle ----
+// Kept apart from the tasks, so they never touch the homework tracker, the open task count, XP or reminders.
+function setMoodlePollChoice(id, choice) {
+    const poll = gameState.moodlePolls && gameState.moodlePolls[id];
+    if (!poll) return;
+    const before = poll.choice || 'ask';
+    poll.choice = choice;
+    saveState();
+    renderMoodlePolls();
+    if (choice === 'ignore') offerUndo(`ההצבעה "${poll.title}" הוסרה`, () => { if (gameState.moodlePolls[id]) gameState.moodlePolls[id].choice = before; }, `ההצבעה "${poll.title}" חזרה`);
+}
+
+function renderMoodlePolls() {
+    const box = document.getElementById('moodle-polls');
+    if (!box) return;
+    const polls = Object.values(gameState.moodlePolls || {}).filter(p => p && p.choice !== 'ignore' && p.dueTimestamp > Date.now())
+        .sort((a, b) => (a.choice === 'keep') - (b.choice === 'keep') || a.dueTimestamp - b.dueTimestamp);
+    box.hidden = polls.length === 0;
+    box.innerHTML = polls.length === 0 ? '' : '<h3>הצבעות מהמודל <small>לא נספרות כמשימות</small></h3>' + polls.map(p => {
+        const course = Object.values(gameState.courses || {}).find(c => c && c.code === p.courseCode);
+        const name = COURSE_SHORT_NAMES[p.courseCode] || (course && course.name) || p.courseCode;
+        const date = new Date(p.dueTimestamp).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const title = /^https?:\/\//i.test(p.url || '') ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.title)}</a>` : escapeHtml(p.title);
+        const button = (choice, text) => `<button type="button" class="btn btn-xs btn-outline" data-poll-id="${escapeHtml(p.id)}" data-choice="${choice}">${text}</button>`;
+        return `<div class="moodle-poll"><div class="moodle-poll-text"><strong>${title}</strong><span>${escapeHtml(name)} · עד ${escapeHtml(date)}</span></div>
+            <div class="moodle-poll-buttons">${p.choice === 'keep' ? button('ignore', 'הסר') : button('ignore', 'התעלם') + button('keep', 'שמור')}</div></div>`;
+    }).join('');
+    box.onclick = e => { const b = e.target.closest('[data-choice]'); if (b) setMoodlePollChoice(b.dataset.pollId, b.dataset.choice); };
+}
+
 function renderNotionTasksTable() {
+    renderMoodlePolls();
     if (typeof renderNotionHomeworkPolicyStrip === 'function') renderNotionHomeworkPolicyStrip();
     const tableBody = document.getElementById("notion-tasks-table-body");
     if (!tableBody) return;
@@ -17320,8 +17360,8 @@ const BASE_FLOWCHART_WIDTH = 1560;
 const BASE_FLOWCHART_HEIGHT = 1540;
 const FLOWCHART_ZOOM_MULTIPLIER = 1.15;
 
+// Reading window.innerWidth makes the browser lay out the whole page at once, so it comes last here.
 function isMobileView() {
-    // innerWidth makes the browser lay out the whole page first, so it is checked last.
     return (
         (window.screen && Math.min(window.screen.width, window.screen.height) < 600) ||
         document.documentElement.classList.contains('is-mobile-device') ||
@@ -17417,7 +17457,8 @@ function setupFlowchartViewMode() {
     currentViewMode = 'flowchart';
     if (btnFlowchart) btnFlowchart.classList.add("active");
     if (fcViewport) fcViewport.style.display = 'flex';
-    initFlowchartZoom();
+    // The zoom needs the page's measurements. Waiting for the first frame lets the rest of the start finish without them.
+    requestAnimationFrame(initFlowchartZoom);
 }
 
 function initFlowchartZoom() {
@@ -18561,7 +18602,7 @@ function setupFinalsMode() {
     // Re-render calendar cleanly when crossing Desktop <-> Mobile header breakpoint
     if (!window.__calResizeBound) {
         window.__calResizeBound = true;
-        let lastCalMobileState = window.innerWidth <= 768;
+        let lastCalMobileState = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 768px)').matches : window.innerWidth <= 768;
         let calResizeTimer = null;
         window.addEventListener("resize", () => {
             const isNowMobile = window.innerWidth <= 768;
@@ -22847,11 +22888,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.23-v3.5.7",
-    version: "3.5.7",
+    code: "REV-2026.12.23-v3.5.8",
+    version: "3.5.8",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.7: לחיצה קצרה על כפתור מחיקה כבר לא יכולה למחוק כשהמכשיר נתקע לרגע."
+    description: "v3.5.8: הצבעות מהמודל כבר לא נספרות כמשימות: אתה בוחר אם לשמור או להתעלם מכל אחת. שעות קבלה מהמודל כבר לא מופיעות כמשימה."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -24872,6 +24913,17 @@ async function fetchLatestRemoteVersion(isManualCheck = false) {
     return candidates[0];
 }
 
+// The phone app has one window. A "new window" on these sites would replace Semestero itself, without its buttons and
+// without its back handling (they are allowed in capacitor.config.json), so they open in the phone's browser.
+const isPhoneApp = () => Boolean(window.Capacitor && (typeof window.Capacitor.isNativePlatform !== 'function' || window.Capacitor.isNativePlatform()));
+if (isPhoneApp()) document.documentElement.classList.add('is-phone-app');
+document.addEventListener('click', e => {
+    const link = isPhoneApp() && e.target.closest && e.target.closest('a[target="_blank"][href]');
+    if (!link || e.defaultPrevented || !/^https?:$/.test(link.protocol) || !/(^|\.)(idofangbentov\.uk|technion\.ac\.il|semestero\.me|github\.io)$/i.test(link.hostname)) return;
+    e.preventDefault();
+    window.openExternalUrlOrBrowser(link.href);
+});
+
 window.openExternalUrlOrBrowser = function(url) {
     if (!url) return;
     try {
@@ -25548,10 +25600,8 @@ function getDefaultTimetableDayFilter() {
         const html = (typeof document !== 'undefined') ? document.documentElement : null;
         const isTablet = !!(html && html.classList && html.classList.contains('is-tablet-device'));
         if (isTablet) return 'all';
-        // Same width as innerWidth, without making the browser lay out the page while it is still loading.
-        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-            return window.matchMedia('(max-width: 767.98px)').matches ? 'today' : 'all';
-        }
+        // Runs while the app opens: a phone is known without laying out the page.
+        if (html && html.classList && html.classList.contains('is-mobile-device') && window.screen && window.screen.width > 0 && window.screen.width < 768) return 'today';
         const vw = (typeof window !== 'undefined' && window.innerWidth > 0) ? window.innerWidth : 1280;
         return vw < 768 ? 'today' : 'all';
     } catch (e) {
@@ -26737,7 +26787,9 @@ function applyTimetableMobileFilter(filter, skipRender = false) {
 function setupDailyTimetable() {
     // 1. Apply responsive default (Weekly 'all' on Desktop & Tablet, Single-Day 'today' on Phones) and render
     currentMobileDayFilter = getDefaultTimetableDayFilter();
-    updateDailyTimetableFocus();
+    // The timetable tab draws itself when it is opened, so while it is hidden this can wait until the app is on the screen.
+    if (window.currentActiveTab === 'timetable' || !('requestIdleCallback' in window)) updateDailyTimetableFocus();
+    else window.requestIdleCallback(updateDailyTimetableFocus, { timeout: 1500 });
 
     // 2. Day Selector listeners
     document.querySelectorAll('#timetable-day-selector .day-tab-pill').forEach(pill => {

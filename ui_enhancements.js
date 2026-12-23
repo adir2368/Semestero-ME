@@ -2114,6 +2114,17 @@
                 return true;
             }
 
+            // J2. Study tracker: page list -> previous page or chapter list -> course list. Same as its own buttons.
+            if (window.currentActiveTab === 'study') {
+                for (const id of ['v342-side-checklist-backdrop', 'v331-study-back', 'v333-study-back-to-courses']) {
+                    const button = document.getElementById(id);
+                    if (button && !button.hidden && this.isElementVisible(button)) {
+                        button.click();
+                        return true;
+                    }
+                }
+            }
+
             // K. If No Modal is Open -> Navigate to Previous Tab
             while (window._tabHistoryStack && window._tabHistoryStack.length > 0) {
                 const prevTab = window._tabHistoryStack.pop();
@@ -2503,8 +2514,11 @@
             if (!badge || this.getReducedMotion()) return;
             const rawText = (badge.textContent || '').trim();
             if (!rawText || rawText === '0') return;
-            badge.classList.remove('is-bumping');
-            void badge.offsetWidth;
+            // Restarting a running animation needs a layout of the page. Starting one does not.
+            if (badge.classList.contains('is-bumping')) {
+                badge.classList.remove('is-bumping');
+                void badge.offsetWidth;
+            }
             badge.classList.add('is-bumping');
             if (badge._uiMotionBumpTimer) clearTimeout(badge._uiMotionBumpTimer);
             badge._uiMotionBumpTimer = setTimeout(() => {
@@ -2512,8 +2526,10 @@
             }, 660);
             const bellBtn = document.getElementById('btn-notification-bell');
             if (bellBtn) {
-                bellBtn.classList.remove('is-ringing');
-                void bellBtn.offsetWidth;
+                if (bellBtn.classList.contains('is-ringing')) {
+                    bellBtn.classList.remove('is-ringing');
+                    void bellBtn.offsetWidth;
+                }
                 bellBtn.classList.add('is-ringing');
                 if (bellBtn._uiMotionRingTimer) clearTimeout(bellBtn._uiMotionRingTimer);
                 bellBtn._uiMotionRingTimer = setTimeout(() => {
@@ -4857,9 +4873,8 @@ ${closeTag}`;
                         return;
                     }
                     const entry = { url: window.unwrapCleanPangeaUrl(op.dataset.v331OpenUrl), title: op.dataset.v331OpenTitle, code: st.courseCode, scrollY: null };
-                    st.history = (st.history || []).slice(0, st.histIdx + 1);
-                    st.history.push(entry);
-                    st.histIdx = st.history.length - 1;
+                    st.history = [entry]; // opened from the list, so one step back is the list
+                    st.histIdx = 0;
                     st.viewMode = 'reader';
                     st.readerFullscreen = false;
                     st.sideChecklistCollapsed = true;
@@ -4868,6 +4883,7 @@ ${closeTag}`;
                     return;
                 }
                 const openCleanPangeaPopup = (rawUrl) => {
+                    if (document.documentElement.classList.contains('is-phone-app')) { window.openExternalUrlOrBrowser(window.unwrapCleanPangeaUrl(rawUrl)); return; }
                     const url = window.buildCleanPangeaProxyUrl((rawUrl && String(rawUrl).trim()) || 'https://idofangbentov.uk/');
                     const availW = (window.screen && window.screen.availWidth) || 1280;
                     const availH = (window.screen && window.screen.availHeight) || 900;

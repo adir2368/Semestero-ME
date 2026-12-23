@@ -1214,7 +1214,53 @@
             return /^[0-9a-zA-Z]+_(h\d+|p\d+|ex)$/.test(String(task.id || ''));
         },
 
+        // ---- Polls and office hours ----
+        // Polls are never tasks: they live in gameState.moodlePolls, and each student decides whether to keep or ignore them.
+        isPollItem(title, url = '', rawBlock = '') {
+            const t = String(title || '').trim();
+            if (/מילואי|3010|צו\s*8/i.test(t)) return false;
+            if (/^(?:יש\s+להגיש|הגשת|תרגיל|גי?ליון|מטל[הת]|עבודת|מעבד|פרויקט|שאלון\s*hw|hw|homework|webwork|assignment|lab|project)/i.test(t)) return false;
+            if (/הרשמ|רישום|שיבוץ|קבוצ|sign[\s-]?up|registration/i.test(t)) return false; // choosing a group has a real deadline
+            if (/(?:^|[^א-ת])ה?(?:הצבעה|הצבעות|הצביעו|משאל)(?![א-ת])/.test(t) || /\b(?:poll|vote|voting|doodle)\b/i.test(t)) return true;
+            if (/(?:^|[^א-ת])ה?סקר(?![א-ת])/.test(t)) return !/סקר\s+(?:סדנאות|הוראה|ספרות|שוק)|שאלונים\s+מותנים|הגש|מטל|תרגיל|גי?ליון|דו["״]?ח|פרויקט|מעבד/.test(t);
+            const isChoice = /\/mod\/choice\//i.test(String(url || '') + String(rawBlock || ''));
+            return isChoice && !/תרגיל|מטל|הגש|בוחן|מבחן|בחינ|גי?ליון|פרויקט|מעבד|homework|assignment|quiz|exam|lab|project/i.test(t);
+        },
+
+        isOfficeHoursItem(title) {
+            const t = String(title || '');
+            return /שע(?:ות|ת)\s+ה?קבלה|office\s+hours?/i.test(t) && !/תרגיל|גי?ליון|הגש|בוחן|מבחן|בחינ|homework|\bhw/i.test(t);
+        },
+
+        // Moodle lists a poll twice, when it opens and when it closes. Only the closing date matters.
+        isOpeningNotice(title) {
+            return /(?:נפתח[הת]?|נפתחו|opens?)\)?$|^נפתח|^פתיחת|תאריך תחילת|מועד פתיחת/i.test(String(title || '').trim());
+        },
+
+        // Keeps an earlier choice. Returns true if something changed.
+        rememberPoll(state, courseCode, poll) {
+            if (!state || this.isOpeningNotice(poll.title)) return false;
+            const due = Number(poll.dueTimestamp) || Date.parse(String(poll.dueDate || '').replace(' ', 'T')) || 0;
+            if (!due || due < Date.now()) return false;
+            const title = this.cleanTaskSummary(poll.title).replace(/\s*[-–]?\s*\(?(?:נסגר[הת]?|נסגרו|closes?)\)?$/i, '').trim() || poll.title;
+            const id = poll.moodleEventId ? `event_${poll.moodleEventId}` : `${courseCode}_${title}`;
+            if (!state.moodlePolls || typeof state.moodlePolls !== 'object') state.moodlePolls = {};
+            const known = state.moodlePolls[id];
+            if (known && known.title === title && known.dueTimestamp === due) return false;
+            state.moodlePolls[id] = Object.assign({}, known, { id, courseCode, title, dueTimestamp: due, url: poll.moodleUrl || (known && known.url) || '' });
+            if (!known && (poll.completed || poll.status === 'done' || poll.status === 'submitted')) state.moodlePolls[id].choice = 'ignore';
+            return true;
+        },
+
+        // Polls that an older version saved as tasks. The caller removes them from the task list.
+        rememberPollTasks(state, course) {
+            (course && Array.isArray(course.tasks) ? course.tasks : []).forEach(t => {
+                if (t && t.source !== 'manual' && this.isPollItem(t.title, t.moodleUrl || t.url || '')) this.rememberPoll(state, course.code, t);
+            });
+        },
+
         isNonActionableTaskItem(title, url = '', rawBlock = '') {
+            if (this.isPollItem(title, url, rawBlock) || this.isOfficeHoursItem(title)) return true;
             const t = String(title || '').trim();
             const u = String(url || '').trim();
             const b = String(rawBlock || '');
@@ -1278,11 +1324,12 @@
             return false;
         },
 
-        deduplicateCourseTasks(course) {
+        deduplicateCourseTasks(course, state = window.gameState) {
             if (!course || !Array.isArray(course.tasks) || course.tasks.length === 0) {
                 return { tasks: course ? (course.tasks || []) : [], removedCount: 0 };
             }
 
+            this.rememberPollTasks(state, course); // while the app starts, window.gameState is still the empty state
             const deduped = [];
             let removedCount = 0;
 
@@ -1496,6 +1543,7 @@
             let updatedCount = 0;
             let removedDuplicatesCount = 0;
             let syncedTotal = 0;
+            let pollsChanged = false;
 
             if (!window.gameState || !window.gameState.courses) {
                 throw new Error('נתוני הקורסים של האפליקציה טרם נטענו.');
@@ -1516,7 +1564,8 @@
 
                 // Filtering non-actionable events (Zoom, lecture/recording links, Panopto, Meet/Teams, attendance, opening notices)
                 if (!summary) continue;
-                if (this.isNonActionableTaskItem(summary, '', block)) {
+                const isPoll = this.isPollItem(summary, '', block);
+                if (!isPoll && this.isNonActionableTaskItem(summary, '', block)) {
                     continue;
                 }
 
@@ -1565,7 +1614,7 @@
                     continue;
                 }
 
-                syncedTotal++;
+                if (!isPoll) syncedTotal++;
 
                 // Format display date in local Israel timezone (prevents UTC midnight -1 day shift)
                 const pad2 = (n) => String(n).padStart(2, '0');
@@ -1636,6 +1685,11 @@
 
                 // Skip events that the user explicitly deleted / dismissed from this course
                 if (this.isTaskDismissedInRegistry(targetCourse.code, incomingMock)) {
+                    continue;
+                }
+
+                if (isPoll) {
+                    if (this.rememberPoll(window.gameState, targetCourse.code, incomingMock)) pollsChanged = true;
                     continue;
                 }
 
@@ -1754,7 +1808,7 @@
             removedDuplicatesCount += dedupReport.removedCount;
 
             // If changes were made, re-evaluate app state and render UI
-            if (newCount > 0 || updatedCount > 0 || removedDuplicatesCount > 0) {
+            if (newCount > 0 || updatedCount > 0 || removedDuplicatesCount > 0 || pollsChanged) {
                 if (typeof window.recalculateCourseStates === 'function') {
                     window.recalculateCourseStates();
                 }
