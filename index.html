@@ -1294,10 +1294,11 @@
 
                         <div class="bug-report-card-btn" id="card-btn-bug-report">
                             <div class="btn-title">
-                                <span>🐛 דיווח על תקלה / שינוי במודל</span>
+                                <span>🐛 דיווח על תקלה</span>
+                                <span class="analytics-badge-v2" id="bug-report-new-count" style="font-size: 0.6rem; padding: 2px 6px;" hidden></span>
                             </div>
                             <div class="btn-desc">
-                                סנכרון המודל או CheeseFork נשבר? מבנה נתונים השתנה? דווח בלחיצה אחת ישירות למפתח.
+                                משהו לא עובד? כתוב מה קרה, והדיווח יגיע ישירות למפתח. בלי חשבון GitHub ובלי מייל.
                             </div>
                             <div style="margin-top: 8px;">
                                 <button type="button" class="btn btn-xs btn-outline" id="btn-open-bug-report" style="border-color: #f59e0b; color: #fbbf24; font-weight: 600;">
@@ -2367,6 +2368,7 @@
             </div>
             <div class="footer-left-version" style="display: inline-flex; align-items: center; gap: 8px;">
                 <button type="button" class="app-version-badge" onclick="window.openPrivacyPolicyModal()" title="מדיניות פרטיות והגנת מידע" style="cursor: pointer;">🔒 פרטיות</button>
+                <button type="button" class="app-version-badge" onclick="window.openBugReportModal()" title="דיווח על תקלה" style="cursor: pointer;">🐛 דיווח</button>
                 <button type="button" class="app-version-badge" id="btn-accessibility-trigger" onclick="window.openAccessibilityModal()" title="הצהרת נגישות והתאמות" aria-label="פתח תפריט נגישות והתאמות" style="cursor: pointer;">♿ נגישות</button>
                 <button type="button" class="app-version-badge" id="footer-version-badge" title="לחץ לבדיקת עדכונים ורענון המערכת (v3.5.10)" aria-label="בדיקת עדכוני גרסה ורענון המערכת" style="cursor: pointer;">v3.5.10</button>
             </div>
@@ -4645,46 +4647,40 @@
         <div class="modal-content" style="max-width: 600px; background: #0f172a; border: 1px solid rgba(245, 158, 11, 0.35);">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 12px;">
                 <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.22rem; color: #f8fafc;">
-                    <span>🐛</span> <span>דיווח על תקלה / שינוי במערכות הטכניון</span>
+                    <span>🐛</span> <span>דיווח על תקלה</span>
                 </h2>
                 <button type="button" class="modal-close" id="btn-close-bug-report-modal">&times;</button>
             </div>
             <div class="modal-body" style="padding-top: 14px; font-size: 0.88rem; line-height: 1.6; color: #cbd5e1;">
-                <p style="margin-top: 0;">
-                    סנכרון המודל או ה-CheeseFork הפסיק לעבוד? נתקלת בבאג בחישוב הממוצע או בתצוגה? נשמח לדיווח כדי שנוכל לתקן מיד!
+                <section id="bug-report-inbox" class="bug-report-inbox" hidden>
+                    <h3>📥 דיווחים מסטודנטים</h3>
+                    <ul id="bug-report-inbox-list" class="bug-report-list"></ul>
+                    <button type="button" class="btn btn-xs btn-ghost" id="btn-bug-report-handled">הצג גם דיווחים שטופלו</button>
+                </section>
+
+                <label class="bug-report-label" for="bug-report-area">איפה זה קרה?</label>
+                <select id="bug-report-area" class="bug-report-field"></select>
+
+                <label class="bug-report-label" for="bug-report-text">מה ניסית לעשות, ומה קרה במקום?</label>
+                <textarea id="bug-report-text" class="bug-report-field" rows="5" maxlength="4000" placeholder="לדוגמה: סימנתי קורס כהושלם ולחצתי על שמור, אבל החלון לא נסגר והקורס נשאר בתהליך."></textarea>
+
+                <label class="bug-report-check" id="bug-report-name-row"><input type="checkbox" id="bug-report-with-name" checked> <span>צרף את השם והאימייל שלי, כדי שהמפתח יוכל לחזור אליי</span></label>
+                <label class="bug-report-check"><input type="checkbox" id="bug-report-attach" checked> <span>צרף מידע טכני (גרסה, סוג מכשיר ושגיאות אחרונות, בלי ציונים וקורסים)</span></label>
+                <details>
+                    <summary>מה בדיוק יצורף?</summary>
+                    <pre class="diagnostics-code-box" id="diagnostics-preview-box"></pre>
+                </details>
+
+                <button type="button" class="btn btn-primary bug-report-send" id="btn-send-bug-report">שלח דיווח</button>
+                <p id="bug-report-message" class="bug-report-message" role="status"></p>
+                <p id="bug-report-fallback" hidden>
+                    דחוף? אפשר גם <a href="mailto:adir2368@gmail.com?subject=Semestero%20ME%20-%20%D7%93%D7%99%D7%95%D7%95%D7%97%20%D7%A2%D7%9C%20%D7%AA%D7%A7%D7%9C%D7%94" id="btn-open-email-report">לשלוח מייל</a>.
                 </p>
 
-                <div class="bug-report-grid">
-                    <a href="https://github.com/adir2368/Semestero-ME/issues/new" target="_blank" rel="noopener noreferrer" class="bug-report-card-btn" id="btn-open-github-issue">
-                        <div class="btn-title">
-                            <span>🌐</span>
-                            <span>פתח פנייה ב-GitHub Issues</span>
-                        </div>
-                        <div class="btn-desc">
-                            הדרך המומלצת והמהירה ביותר למעקב אחרי סטטוס התיקון ישירות במאגר הקוד.
-                        </div>
-                    </a>
-
-                    <a href="mailto:adir2368@gmail.com?subject=Semestero%20ME%20-%20%D7%93%D7%99%D7%95%D7%95%D7%97%20%D7%A2%D7%9C%20%D7%AA%D7%A7%D7%9C%D7%94" class="bug-report-card-btn" id="btn-open-email-report">
-                        <div class="btn-title">
-                            <span>✉️</span>
-                            <span>שלח מייל ישיר למפתח</span>
-                        </div>
-                        <div class="btn-desc">
-                            פנייה בדוא״ל לאדיר משה עם פירוט התקלה או צילום מסך.
-                        </div>
-                    </a>
-                </div>
-
-                <div style="margin-top: 12px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <span style="font-size: 0.8rem; font-weight: 700; color: #94a3b8;">📋 מידע דיאגנוסטי למפתח (להעתקה וצירוף לדיווח):</span>
-                        <button type="button" class="btn btn-xs btn-outline" id="btn-copy-diagnostics" style="font-size: 0.72rem; padding: 2px 8px; border-color: #38bdf8; color: #38bdf8;">
-                            📋 העתק לוח
-                        </button>
-                    </div>
-                    <pre class="diagnostics-code-box" id="diagnostics-preview-box">טוען נתוני דיאגנוסטיקה...</pre>
-                </div>
+                <section id="bug-report-mine" hidden>
+                    <h3>הדיווחים שלי</h3>
+                    <ul id="bug-report-mine-list" class="bug-report-list"></ul>
+                </section>
             </div>
             <div class="modal-footer" style="padding: 12px 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; justify-content: flex-end;">
                 <button type="button" class="btn btn-ghost btn-sm" id="btn-close-bug-modal-bottom">סגור</button>
@@ -4911,7 +4907,14 @@
                 <div class="privacy-section-block">
                     <h3>💻 1. עקרון השמירה המקומית (Local-First)</h3>
                     <p>
-                        כל הנתונים האישיים והאקדמיים שאתה מזין — תוכנית התואר, ציונים, דירוגי עומס אישיים, מערכת שעות ומשימות — נשמרים ישירות בזיכרון המקומי של הדפדפן שלך (<code>localStorage</code>) במכשירך בלבד. כל עוד אינך מחובר לחשבון, שום מידע אישי אינו נשלח לשום שרת חיצוני.
+                        כל הנתונים האישיים והאקדמיים שאתה מזין — תוכנית התואר, ציונים, דירוגי עומס אישיים, מערכת שעות ומשימות — נשמרים ישירות בזיכרון המקומי של הדפדפן שלך (<code>localStorage</code>) במכשירך בלבד. כל עוד אינך מחובר לחשבון, שום מידע אישי אינו נשלח לשום שרת חיצוני, מלבד דיווח על תקלה שבחרת לשלוח בעצמך.
+                    </p>
+                </div>
+
+                <div class="privacy-section-block">
+                    <h3>🐛 דיווח על תקלה</h3>
+                    <p>
+                        דיווח נשלח רק כשלוחצים על "שלח דיווח". נשמרים הטקסט שכתבת, ואם בחרת בכך גם השם והאימייל שלך ומידע טכני שמוצג לפני השליחה. רק המפתח רואה אותם. דיווח שטופל נמחק אחרי שנה, ומחיקת החשבון מוחקת את הדיווחים ששמך מצורף אליהם.
                     </p>
                 </div>
 
@@ -4974,6 +4977,7 @@
 
     <script defer src="ui_enhancements.js?v=3.5.10"></script>
     <script defer src="accessibility.js?v=3.5.10"></script>
+    <script defer src="bug_report.js?v=3.5.10"></script>
     <script defer src="app.js?v=3.5.10"></script>
     <script defer src="ai_render.js?v=3.5.10"></script>
     <script defer src="ai_assistant.js?v=3.5.10"></script>

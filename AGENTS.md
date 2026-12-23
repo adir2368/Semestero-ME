@@ -67,9 +67,9 @@ Since v3.5.1 (ADR-186) the app never touches the `user_states` table directly. I
 
 | Role | Cloud access | Local storage |
 |---|---|---|
-| **Guest** | Sign-up, login and anonymous usage counters (`sem_track`) only | `ast_user_state_guest` |
+| **Guest** | Sign-up, login, anonymous usage counters (`sem_track`) and bug reports (`sem_report_bug`, `sem_report_status`) only | `ast_user_state_guest` |
 | **Student** | Own record only, through `sem_load` / `sem_save` with a session token | `ast_user_state_<uid>` |
-| **Owner (`adir_moshe`)** | Own record, plus `sem_admin_stats` and `sem_admin_set_password` | `academic_skill_tree_save` |
+| **Owner (`adir_moshe`)** | Own record, plus `sem_admin_stats`, `sem_admin_set_password`, `sem_admin_reports` and `sem_admin_update_report` | `academic_skill_tree_save` |
 
 ### Strict Engineering Guards:
 1. **No direct table access from the app.** Never use `.from('user_states')`, `/rest/v1/user_states` or Realtime on it, and never add a policy or grant that opens the table to `anon` or `authenticated`.

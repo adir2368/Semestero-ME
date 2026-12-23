@@ -21,6 +21,7 @@ const FILES_TO_COPY = [
     'sentry_logger.js',
     'utils.js',
     'app.js',
+    'bug_report.js',
     'preloaded_user_state.js',
     'styles.css',
     'planner_module.js',
