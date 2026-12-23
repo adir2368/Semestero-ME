@@ -18,7 +18,10 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
     const send = (method, params = {}) => new Promise(r => { pending[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
     const ev = async e => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result.value;
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html` }); await wait(6000);
+    await send('Network.enable'); await send('Network.setBypassServiceWorker', { bypass: true }); await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `navigator.serviceWorker.register = () => new Promise(() => {})` }); // on a first visit it reloads the page once, back to the map
+    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html` });
+    // Waits for the app itself: a fixed time was too short on a slow computer
+    let ready = false; for (let i = 0; i < 300 && !ready; i++) { await wait(200); ready = await ev(`document.readyState === 'complete' && typeof window.setActiveMainTab === 'function' && Object.keys(gameState?.courses || {}).length > 0`); } assert(ready, 'The app did not start'); await wait(1500);
     await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed','true'); localStorage.setItem('ast_onboarding_shown','true'); document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active')); document.getElementById('tab-study').click()`); await wait(1000);
     // A new visitor has few courses, so make the list taller than the screen
     const before = await ev(`(() => { const f = document.createElement('div'); f.style.cssText = 'height:1500px;flex:none'; document.getElementById('v331-study-container').appendChild(f); const w = document.getElementById('study-workspace'), hit = document.elementFromPoint(195, 600); return { screen: w.clientHeight, content: w.scrollHeight, overflow: getComputedStyle(w).overflowY, touching: hit && (hit.tagName + '#' + hit.id + '.' + hit.className), insideList: w.contains(hit) }; })()`);
