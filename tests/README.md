@@ -2,6 +2,8 @@
 
 `npm test` runs the list in `scripts/run_tests.js`. The files below are not in that list. They were sorted on 2026-12-23 against v3.5.10, without internet. Nothing was deleted.
 
+A test that opens a browser must take its port from `process.env.TEST_PORT`. The runner gives each test ten ports of its own, from that number up. Two tests with the same port end up in one browser and fail at random.
+
 ## Pass today, but stop passing between 60 and 200 days from 2026-12-23 (3)
 
 They contain fixed dates. Make the dates relative, then add them to the list.

@@ -16,7 +16,7 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
         if (isNext && /\.(html|js|json)$/.test(name)) body = body.toString('utf8').split(NOW).join(NEXT);
         s.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' }); s.end(body);
     });
-    await new Promise(r => server.listen(0, '127.0.0.1', r)); const site = `http://127.0.0.1:${server.address().port}`, port = 13700 + process.pid % 300;
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const site = `http://127.0.0.1:${server.address().port}`, port = +process.env.TEST_PORT || 13700 + process.pid % 300;
     browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', '--window-size=412,892', '--proxy-server=127.0.0.1:9', '--proxy-bypass-list=127.0.0.1',
         '--user-agent=Mozilla/5.0 (Linux; Android 16; SM-S928B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', 'about:blank'], { stdio: 'ignore' });
     let page; for (let i = 0; i < 60 && !page; i++) { await wait(300); try { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }

@@ -11,7 +11,7 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
 (async () => {
     const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
     const server = http.createServer((q, s) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, b) => { s.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); s.end(e ? '' : b); }); });
-    await new Promise(r => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/index.html`; const dport = 9800 + process.pid % 400;
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/index.html`; const dport = +process.env.TEST_PORT || 9800 + process.pid % 400;
     browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + dport, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'sem-login-start-')), '--no-first-run', '--window-size=420,860', 'about:blank'], { stdio: 'ignore' });
     let t; for (let i = 0; i < 40 && !t; i++) { await wait(300); try { t = (await (await fetch(`http://127.0.0.1:${dport}/json`)).json()).find(x => x.type === 'page'); } catch {} }
     const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const cb = {};
