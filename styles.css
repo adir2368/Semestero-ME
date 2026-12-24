@@ -21175,6 +21175,17 @@ body:not([data-active-tab="settings"]) .app-global-footer {
 body[data-active-tab="settings"] .app-global-footer {
     display: flex;
 }
+/* Tablets have room for it on every screen: their workspaces already keep space for it above the menu.
+   Must stay above the keyboard rule below, which has the same weight and hides it while typing. */
+@media screen and (min-width: 600px) and (min-height: 600px) and (any-pointer: coarse) {
+    body[data-active-tab] .app-global-footer {
+        display: flex !important;
+    }
+}
+/* The large lecture reader uses the whole height, so the line would cover its last rows. */
+body.is-large-reader[data-active-tab="study"] .app-global-footer {
+    display: none !important;
+}
 html.mobile-keyboard-open .app-global-footer,
 body.mobile-keyboard-open .app-global-footer {
     display: none !important;
