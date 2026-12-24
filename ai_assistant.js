@@ -1813,16 +1813,16 @@ Return JSON strictly in this schema:
         }
 
         // Tool 4: Timetable sync actions
-        const ttActions = document.querySelector('#timetable-sync-bar .timetable-sync-actions');
-        if (ttActions && !document.getElementById('v340-ai-tt-btn')) {
+        const ttMenu = document.getElementById('v331-tt-overflow-menu');
+        if (ttMenu && !document.getElementById('v340-ai-tt-btn')) {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.id = 'v340-ai-tt-btn';
-            btn.className = 'btn-sync-action v340-ai-only-when-connected';
-            btn.style.cssText = 'border-color:rgba(167,139,250,0.55); color:#c4b5fd;';
-            btn.textContent = '✨ יועץ מערכת';
+            btn.className = 'v331-overflow-item v340-ai-only-when-connected';
+            btn.setAttribute('role', 'menuitem');
+            btn.innerHTML = '<span>✨ יועץ מערכת</span><small>המלצות AI לפי ההעדפות שלך</small>';
             btn.addEventListener('click', openTimetableAdvisor);
-            ttActions.appendChild(btn);
+            ttMenu.insertBefore(btn, ttMenu.children[1] || null);
         }
 
         // Tool 5: Course grade section

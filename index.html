@@ -29,10 +29,11 @@
         })();
     </script>
     <!-- Sentry SDK & Autonomous Crash Reporting Engine -->
-    <script src="sentry_logger.js?v=3.5.19"></script>
-    <script src="utils.js?v=3.5.19"></script>
-    <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.5.19">
-    <link rel="manifest" href="manifest.json?v=3.5.19">
+    <script src="sentry_logger.js?v=3.5.20"></script>
+    <script src="utils.js?v=3.5.20"></script>
+    <script defer src="tap_feedback.js?v=3.5.20"></script>
+    <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3.5.20">
+    <link rel="manifest" href="manifest.json?v=3.5.20">
     <title>Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר | הטכניון (סמסטרו)</title>
     <meta name="description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
     <meta name="keywords" content="Semestero ME, Semestero, סמסטרו, סמסטרו ME, הטכניון, הנדסת מכונות, עץ קורסים, מחשבון ממוצע, תכנון תואר, חישוב ממוצע הטכניון, Technion, Mechanical Engineering, מודל טכניון">
@@ -44,8 +45,8 @@
     <meta property="og:url" content="https://semestero.me/Semestero-ME/">
     <meta property="og:title" content="Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר אקדמי | הטכניון">
     <meta property="og:description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
-    <meta property="og:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=3.5.19">
-    <meta property="og:image:secure_url" content="https://semestero.me/Semestero-ME/og-preview.png?v=3.5.19">
+    <meta property="og:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=3.5.20">
+    <meta property="og:image:secure_url" content="https://semestero.me/Semestero-ME/og-preview.png?v=3.5.20">
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -58,18 +59,18 @@
     <meta name="twitter:url" content="https://semestero.me/Semestero-ME/">
     <meta name="twitter:title" content="Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר אקדמי | הטכניון">
     <meta name="twitter:description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
-    <meta name="twitter:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=3.5.19">
+    <meta name="twitter:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=3.5.20">
     <!-- Google & Bing Site Verification -->
     <meta name="google-site-verification" content="x6ltFZxiwqA-OEpSqCrG4E9O8-it6d-7-Pu5YvVvt-c">
     <meta name="google-site-verification" content="gHPsEngg21senAVyljBoLil8QvKYE_NXv-_TcgXRNoc">
     <meta name="msvalidate.01" content="60181300D7D39A031CF2770ADB794B19">
 
-    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3.5.19">
-    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=3.5.19">
-    <link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=3.5.19">
-    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=3.5.19">
-    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=3.5.19">
-    <link rel="shortcut icon" href="favicon.ico?v=3.5.19">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3.5.20">
+    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=3.5.20">
+    <link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=3.5.20">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=3.5.20">
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=3.5.20">
+    <link rel="shortcut icon" href="favicon.ico?v=3.5.20">
     <!-- Resource Hints & Critical Asset Preload for High Performance (LCP & Latency Optimization) -->
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
     <link rel="dns-prefetch" href="https://asxpbepuvhbafsjlogag.supabase.co">
@@ -77,10 +78,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Rubik:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
-    <link rel="preload" as="image" href="icon_small.webp?v=3.5.19" type="image/webp" fetchpriority="high">
+    <link rel="preload" as="image" href="icon_small.webp?v=3.5.20" type="image/webp" fetchpriority="high">
 
-    <link rel="stylesheet" href="styles.css?v=3.5.19">
-    <link rel="stylesheet" href="accessibility.css?v=3.5.19">
+    <link rel="stylesheet" href="styles.css?v=3.5.20">
+    <link rel="stylesheet" href="accessibility.css?v=3.5.20">
 
     <!-- Schema.org Structured Data for Google Search Site Name & WebApplication -->
     <script type="application/ld+json">
@@ -385,7 +386,7 @@
         <symbol id="i-reserve" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16.5V13a9 9 0 0 1 18 0v3.5h-3.5L15.5 13h-7l-2 3.5z"/><path d="M7 16.5c.6 2.5 2.5 4 5 4s4.4-1.5 5-4"/></g></symbol>
     </svg>
     <!-- Not deferred: turns emoji into the icons above while the page is still loading -->
-    <script src="icons.js?v=3.5.19"></script>
+    <script src="icons.js?v=3.5.20"></script>
     <noscript>
         <section style="max-width:920px;margin:24px auto;padding:24px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:14px;font-family:sans-serif;line-height:1.6;">
             <h2>Semestero ME (סמסטרו) — מתכנן תואר, מחשבון ממוצע, עץ קורסים וסנכרון Moodle ו-CheeseFork לסטודנטים בטכניון</h2>
@@ -403,8 +404,8 @@
             <div class="hud-top-right-bar" id="hud-top-right-bar">
                 <div class="hud-logo" style="display: flex; align-items: center; gap: 12px;">
                     <picture>
-                        <source srcset="icon_small.webp?v=3.5.19" type="image/webp">
-                        <img src="icon_small.png?v=3.5.19" alt="סמסטרו ME - סמל המערכת" class="hud-brand-logo-img" width="44" height="44" style="width: 44px; height: 44px; object-fit: contain; border-radius: 8px; flex-shrink: 0;" loading="eager" fetchpriority="high" decoding="async">
+                        <source srcset="icon_small.webp?v=3.5.20" type="image/webp">
+                        <img src="icon_small.png?v=3.5.20" alt="סמסטרו ME - סמל המערכת" class="hud-brand-logo-img" width="44" height="44" style="width: 44px; height: 44px; object-fit: contain; border-radius: 8px; flex-shrink: 0;" loading="eager" fetchpriority="high" decoding="async">
                     </picture>
                     <div class="hud-logo-text-col" style="display: flex; flex-direction: column; justify-content: center;">
                         <span class="degree-title-text" style="font-size: 1.125rem; font-weight: 600; letter-spacing: 0; color: #eef0f5; font-family: 'Rubik', sans-serif; line-height: 1.2;">Semestero <span style="color: #38bdf8; font-weight: 600;">ME</span></span>
@@ -423,7 +424,7 @@
                         <span class="char-title" id="char-title" style="display: none;">הנדסת מכונות (B.Sc.)</span>
                         <span class="char-level" id="char-level">0.0% הושלמו</span>
                     </div>
-                    <div class="xp-bar-container" id="hud-xp-bar-container" title="התקדמות נק״ז בתואר - לחץ לפתיחת מרכז נתונים וביצועים (v3.5.19)">
+                    <div class="xp-bar-container" id="hud-xp-bar-container" title="התקדמות נק״ז בתואר - לחץ לפתיחת מרכז נתונים וביצועים (v3.5.20)">
                         <div class="xp-bar-fill" id="xp-bar-fill" style="width: 0%;"></div>
                         <span class="xp-text" id="xp-text" style="direction: ltr; unicode-bidi: isolate;"><bdi dir="ltr">0.0 / 157.5</bdi> נק״ז</span>
                     </div>
@@ -514,7 +515,7 @@
             </div>
 
             <div class="hud-stats">
-                <div class="stat-item" id="stat-item-completed-courses" role="button" tabindex="0" title="השבוע הנוכחי בסמסטר האקדמי - לחץ לפתיחת דוח וניתוח נוכחות (v3.5.19)" style="cursor: pointer;" onclick="if(window.AttendanceHub && typeof window.AttendanceHub.openModal === 'function') window.AttendanceHub.openModal('stats'); else if(typeof window.setActiveMainTab === 'function') window.setActiveMainTab('calendar');">
+                <div class="stat-item" id="stat-item-completed-courses" role="button" tabindex="0" title="השבוע הנוכחי בסמסטר האקדמי - לחץ לפתיחת דוח וניתוח נוכחות (v3.5.20)" style="cursor: pointer;" onclick="if(window.AttendanceHub && typeof window.AttendanceHub.openModal === 'function') window.AttendanceHub.openModal('stats'); else if(typeof window.setActiveMainTab === 'function') window.setActiveMainTab('calendar');">
                     <span class="stat-label" id="stat-semester-week-label">שבוע בסמסטר:</span>
                     <span class="stat-value" id="stat-semester-week">שבוע <bdi dir="ltr">4/13</bdi></span>
                     <div class="stat-gpa-sub" id="stat-semester-week-hint" style="font-size: 0.62rem; color: #38bdf8; margin-top: 2px; direction: rtl; font-weight: 600;"></div>
@@ -524,7 +525,7 @@
                     <span class="stat-label">משימות פתוחות:</span>
                     <span class="stat-value" id="stat-open-tasks">0</span>
                 </div>
-                <div class="stat-item" id="stat-item-gpa" title="ממוצע תואר וממוצעי סמסטרים שהושלמו - לחץ לפתיחת מרכז ביצועים ונתוני תואר (v3.5.19)" style="cursor: pointer;">
+                <div class="stat-item" id="stat-item-gpa" title="ממוצע תואר וממוצעי סמסטרים שהושלמו - לחץ לפתיחת מרכז ביצועים ונתוני תואר (v3.5.20)" style="cursor: pointer;">
                     <span class="stat-label">ממוצע תואר:</span>
                     <span class="stat-value" id="stat-gpa">0.00</span>
                     <div class="stat-gpa-sub" id="stat-gpa-semesters-hint" style="font-size: 0.62rem; color: #38bdf8; margin-top: 2px; direction: rtl; font-weight: 600;"></div>
@@ -1042,13 +1043,13 @@
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding: 10px 14px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px;">
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <span style="font-size: 0.82rem; color: #94a3b8;">גרסת מערכת פעילה:</span>
-                            <span style="font-weight: 700; color: #38bdf8; font-family: monospace; font-size: 0.88rem;" id="display-system-version">v3.5.19</span>
+                            <span style="font-weight: 700; color: #38bdf8; font-family: monospace; font-size: 0.88rem;" id="display-system-version">v3.5.20</span>
                         </div>
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <button type="button" class="btn btn-xs" id="btn-force-update-app" onclick="if(window.forceUpdateApp) { window.forceUpdateApp(); } else { window.location.reload(true); }" style="background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #38bdf8; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.76rem; font-weight: 700;">
                                 🔄 רענן גרסה ונקה מטמון
                             </button>
-                            <span class="app-version-badge" style="font-size: 0.66rem; background: rgba(15, 23, 42, 0.6); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc;">v3.5.19 פעילה</span>
+                            <span class="app-version-badge" style="font-size: 0.66rem; background: rgba(15, 23, 42, 0.6); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc;">v3.5.20 פעילה</span>
                         </div>
                     </div>
 
@@ -1132,15 +1133,24 @@
                     </div>
                 </div>
 
+                <!-- Section: sync with the computer over the home Wi-Fi. wifi_sync.js fills it, and shows it only in the apps -->
+                <div class="settings-card" id="settings-card-wifi" hidden>
+                    <div class="settings-card-header">
+                        <div class="settings-card-title"><span>🔄 סנכרון בין הטלפון למחשב ב-Wi-Fi</span></div>
+                    </div>
+                    <div id="wifi-sync-content"></div>
+                </div>
+
                 <!-- Section: What's New? Changelog Card (מה חדש?) -->
                 <div class="settings-card" id="settings-card-whats-new" style="border-color: rgba(56, 189, 248, 0.35); background: #0b1329;">
                     <div class="settings-card-header" style="border-bottom: 1px solid rgba(56, 189, 248, 0.2); padding-bottom: 10px; margin-bottom: 14px;">
                         <div class="settings-card-title" style="color: #38bdf8; font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
                             <span>📢</span> <span>מה חדש?</span>
                         </div>
-                        <span class="app-version-badge" style="font-size: 0.65rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">גרסה אחרונה v3.5.19</span>
+                        <span class="app-version-badge" style="font-size: 0.65rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">גרסה אחרונה v3.5.20</span>
                     </div>
                     <ul class="whats-new-list" data-keep-emoji style="list-style-type: disc; padding-right: 22px; margin: 0; color: #e2e8f0; font-size: 0.88rem; line-height: 1.85;">
+                        <li><strong>v3.5.20 (24/12/2026):</strong> כל כפתור מגיב ללחיצה: הוא נלחץ מעט פנימה, וסימן ✓ קצר מופיע כשמשהו נשמר. שינוי שלא נשמר חוזר לאחור עם הודעה. מעל מערכת השעות יש שלושה כפתורים ברורים, וכל השאר נמצא בתפריט ״עוד״ עם הסבר. בטלפון איטי, הרמת האצבע אחרי מחיקה בהחזקה כבר לא לוחצת על הכפתור שמתחת. סנכרון חדש בין הטלפון למחשב ב-Wi-Fi של הבית, גם כשהענן לא זמין: בהגדרות במחשב לוחצים ״חבר טלפון״, ומקלידים בטלפון את הקוד. צריך להתקין את הגרסה החדשה בשני המכשירים.</li>
                         <li><strong>v3.5.19 (24/12/2026):</strong> בטלפון: משיכת מסך המשימות למטה מרעננת, והרטט בהחלקה נמשך עד שמרימים את האצבע. במערכת השעות השעות נשארות צמודות לצד ימין, ו״היום״ עובד גם בשישי ובשבת, עם כפתור קטן שמראה כמה משימות פתוחות ופותח את לוח המשימות. סימוני נוכחות מופיעים מיד, ומערכת השעות קריאה במצב בהיר. מעקב הלמידה מציג גם התקדמות שסומנה במכשיר אחר, אחרי סנכרון.</li>
                         <li><strong>v3.5.18 (24/12/2026):</strong> לוח המשימות בטלפון נבנה מחדש: המשימות מסודרות לפי תאריך הגשה ונכנסות לרוחב המסך, ולחיצה על משימה פותחת את הפרטים והקישורים. החלקה ימינה מסמנת בוצע והחלקה שמאלה מסמנת התחלתי, עם ביטול ורטט שמתגבר (אפשר לכבות בהגדרות). הסנכרון והרענון נמצאים בכפתור שלוש הנקודות.</li>
                         <li><strong>v3.5.17 (24/12/2026):</strong> בכל מסכי האפליקציה יש אייקונים אחידים במקום אימוג׳י, והם נראים אותו דבר בכל מכשיר.</li>
@@ -1412,7 +1422,7 @@
                         <div class="bug-report-card-btn" id="card-btn-check-update">
                             <div class="btn-title">
                                 <span>🔄 בדיקת עדכוני גרסה</span>
-                                <span class="app-version-badge" style="font-size: 0.64rem;">v3.5.19</span>
+                                <span class="app-version-badge" style="font-size: 0.64rem;">v3.5.20</span>
                             </div>
                             <div class="btn-desc">
                                 בדיקה ישירה מול שרתי GitHub אם קיימת גרסה חדשה יותר להורדה או רענון.
@@ -1966,8 +1976,8 @@
                         <div style="display: flex; align-items: center; gap: 14px;">
                             <div style="width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(15, 23, 42, 0.95) 100%); border: 2px solid #38bdf8; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 16px rgba(56, 189, 248, 0.45); flex-shrink: 0; overflow: hidden;">
                                 <picture>
-                                    <source srcset="adir_avatar_small.webp?v=3.5.19" type="image/webp">
-                                    <img src="adir_avatar_small.png?v=3.5.19" alt="אדיר משה - סמל אישי" width="52" height="52" style="width: 100%; height: 100%; object-fit: contain; padding: 4px; filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.4));" loading="lazy" decoding="async">
+                                    <source srcset="adir_avatar_small.webp?v=3.5.20" type="image/webp">
+                                    <img src="adir_avatar_small.png?v=3.5.20" alt="אדיר משה - סמל אישי" width="52" height="52" style="width: 100%; height: 100%; object-fit: contain; padding: 4px; filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.4));" loading="lazy" decoding="async">
                                 </picture>
                             </div>
                             <div>
@@ -2452,20 +2462,23 @@
                         <button type="button" class="btn-sync-action" id="btn-add-timetable-event" title="אירוע חדש" aria-label="אירוע חדש" style="background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.5); color: #38bdf8;">➕ הוסף אירוע</button>
                         <button type="button" class="btn-sync-action btn-calendar-action v331-dup-hidden" id="btn-export-timetable-ics" onclick="if(window.CalendarSyncEngine) window.CalendarSyncEngine.openCalendarSyncModal(); else exportTimetableToICS();" title="סנכרן ליומן הטלפון" aria-label="סנכרן ליומן הטלפון">📲</button>
                         <button type="button" class="btn-sync-action v331-dup-hidden" id="btn-open-gcal-manager" onclick="openGoogleCalendarManagerModal()" title="ניהול לו״ז ביומן Google" aria-label="ניהול לו״ז ביומן Google">🗓️</button>
-                        <button type="button" class="btn-sync-action btn-generator-action" id="btn-open-timetable-generator" title="מחולל מערכות שעות" aria-label="מחולל מערכות שעות">🎛 מחולל מערכת</button>
+                        <button type="button" class="btn-sync-action btn-generator-action v331-dup-hidden" id="btn-open-timetable-generator" title="מחולל מערכות שעות" aria-label="מחולל מערכות שעות">🎛 מחולל מערכת</button>
                         <button type="button" class="btn-sync-action v331-dup-hidden" id="btn-export-timetable-png" title="שמור כתמונה (PNG)" aria-label="שמור כתמונה">📸</button>
                         <a href="https://cheesefork.netlify.app/" target="_blank" rel="noopener noreferrer" class="btn-sync-action btn-cheesefork-action v331-dup-hidden" id="btn-open-cheesefork" onclick="openCheeseFork(event)" title="פתח ב-CheeseFork" aria-label="פתח ב-CheeseFork" style="text-decoration: none;">🧀</a>
-                        <button type="button" class="btn-sync-action btn-attendance-hub-action" id="btn-open-attendance-hub-timetable" onclick="if(window.AttendanceHub) window.AttendanceHub.openModal();" title="נוכחות והשלמות" aria-label="נוכחות והשלמות" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.4); color: #34d399;">🙋 נוכחות</button>
-                        <button type="button" class="btn-sync-action btn-office-hours-toggle" id="btn-toggle-office-hours-timetable" onclick="if(window.toggleOfficeHoursTimetable) window.toggleOfficeHoursTimetable();" title="הצג/הסתר שעות קבלה" aria-label="שעות קבלה">🗣️ שעות קבלה</button>
+                        <button type="button" class="btn-sync-action btn-attendance-hub-action v331-dup-hidden" id="btn-open-attendance-hub-timetable" onclick="if(window.AttendanceHub) window.AttendanceHub.openModal();" title="נוכחות והשלמות" aria-label="נוכחות והשלמות" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.4); color: #34d399;">🙋 נוכחות</button>
+                        <button type="button" class="btn-sync-action btn-office-hours-toggle v331-dup-hidden" id="btn-toggle-office-hours-timetable" onclick="if(window.toggleOfficeHoursTimetable) window.toggleOfficeHoursTimetable();" title="הצג/הסתר שעות קבלה" aria-label="שעות קבלה">🗣️ שעות קבלה</button>
                         <button type="button" class="btn-sync-action btn-timetable-view-toggle" id="btn-toggle-timetable-view-mode" onclick="if(window.toggleTimetableViewMode) window.toggleTimetableViewMode();" title="החלף תצוגה (לו״ז שעות / כרטיסיות)" aria-label="החלף תצוגה"><span id="timetable-view-mode-icon">🗂️</span> <span id="timetable-view-mode-label">תצוגה</span></button>
                         <button type="button" class="btn-sync-action v331-dup-hidden" id="btn-manage-integrations-timetable" onclick="window.openConnectModal('cheesefork')" title="חיבורים" aria-label="חיבורים">⚙️</button>
                         <div class="v331-overflow-wrap">
-                            <button type="button" class="btn-sync-action" id="btn-tt-overflow-toggle" aria-expanded="false" aria-haspopup="true" title="ייצוא וקישורים נוספים" aria-label="עוד פעולות">⋯ עוד</button>
+                            <button type="button" class="btn-sync-action" id="btn-tt-overflow-toggle" aria-expanded="false" aria-haspopup="true" title="כלים, ייצוא וחיבורים" aria-label="עוד פעולות">⋯ עוד</button>
                             <div class="v331-overflow-menu" id="v331-tt-overflow-menu" hidden role="menu">
-                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-export-timetable-png" role="menuitem">📸 שמור מערכת כתמונה (PNG)</button>
-                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-open-cheesefork" role="menuitem">🧀 פתח ב-CheeseFork</button>
-                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-open-gcal-manager" role="menuitem">🗓️ ניהול לו״ז ביומן Google</button>
-                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-manage-integrations-timetable" role="menuitem">⚙️ הגדרות חיבור CheeseFork</button>
+                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-open-timetable-generator" role="menuitem"><span>🎛 מחולל מערכת</span><small>מרכיב מערכות אפשריות בלי התנגשויות</small></button>
+                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-toggle-office-hours-timetable" role="menuitemcheckbox" aria-checked="false"><span>🗣️ שעות קבלה</span><small>מציג או מסתיר אותן בתוך המערכת</small></button>
+                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-export-timetable-png" role="menuitem"><span>📸 שמור כתמונה</span><small>תמונה של המערכת, לשמירה או לשליחה</small></button>
+                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-export-timetable-ics" role="menuitem"><span>📲 סנכרון ליומן הטלפון</span><small>קובץ שמתאים ל-Samsung, ל-Apple ול-Google</small></button>
+                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-open-gcal-manager" role="menuitem"><span>🗓️ ניהול ביומן Google</span><small>עריכה ומחיקה של שיעורים שכבר ביומן</small></button>
+                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-open-cheesefork" role="menuitem"><span>🧀 פתח את CheeseFork</span><small>האתר שבו בונים את המערכת</small></button>
+                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-manage-integrations-timetable" role="menuitem"><span>⚙️ חיבור ל-CheeseFork</span><small>כדי שהמערכת תתעדכן משם</small></button>
                             </div>
                         </div>
                     </div>
@@ -2523,7 +2536,7 @@
         <!-- App Global Footer (Developer Credit & Version) -->
         <footer class="app-global-footer">
             <div class="footer-credit-content">
-                <span class="credit-text" style="display: inline-flex; align-items: center; gap: 5px;">by <strong>Adir Moshe</strong> <picture><source srcset="adir_avatar_small.webp?v=3.5.19" type="image/webp"><img src="adir_avatar_small.png?v=3.5.19" alt="Adir" width="15" height="15" style="width: 15px; height: 15px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.5));" loading="lazy" decoding="async"></picture></span>
+                <span class="credit-text" style="display: inline-flex; align-items: center; gap: 5px;">by <strong>Adir Moshe</strong> <picture><source srcset="adir_avatar_small.webp?v=3.5.20" type="image/webp"><img src="adir_avatar_small.png?v=3.5.20" alt="Adir" width="15" height="15" style="width: 15px; height: 15px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.5));" loading="lazy" decoding="async"></picture></span>
                 <a href="https://www.linkedin.com/in/adir-moshe?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" class="footer-linkedin-btn" title="Adir Moshe on LinkedIn" aria-label="Adir Moshe LinkedIn Profile">
                     <svg class="linkedin-svg-icon" viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
                         <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.25c-.9 0-1.63.73-1.63 1.63s.73 1.63 1.63 1.63 1.63-.73 1.63-1.63c-.01-.9-.74-1.63-1.63-1.63Z"/>
@@ -2533,7 +2546,7 @@
             <div class="footer-left-version" style="display: inline-flex; align-items: center; gap: 8px;">
                 <button type="button" class="app-version-badge" onclick="window.openPrivacyPolicyModal()" title="מדיניות פרטיות והגנת מידע" style="cursor: pointer;">🔒 פרטיות</button>
                 <button type="button" class="app-version-badge" id="btn-accessibility-trigger" onclick="window.openAccessibilityModal()" title="הצהרת נגישות והתאמות" aria-label="פתח תפריט נגישות והתאמות" style="cursor: pointer;">♿ נגישות</button>
-                <button type="button" class="app-version-badge" id="footer-version-badge" title="לחץ לבדיקת עדכונים ורענון המערכת (v3.5.19)" aria-label="בדיקת עדכוני גרסה ורענון המערכת" style="cursor: pointer;">v3.5.19</button>
+                <button type="button" class="app-version-badge" id="footer-version-badge" title="לחץ לבדיקת עדכונים ורענון המערכת (v3.5.20)" aria-label="בדיקת עדכוני גרסה ורענון המערכת" style="cursor: pointer;">v3.5.20</button>
             </div>
         </footer>
 
@@ -4469,7 +4482,7 @@
         </div>
     </div>
 
-    <!-- Site Audience & Telemetry Modal (v3.5.19) -->
+    <!-- Site Audience & Telemetry Modal (v3.5.20) -->
     <div class="modal-overlay" id="site-analytics-modal" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
         <div class="modal-content v342-sa-modal-shell" style="max-width: 1040px; width: 96%; max-height: 92vh; display: flex; flex-direction: column; background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78); overflow: hidden; padding: 0;">
             <div class="modal-header" style="background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(37, 99, 235, 0.1)); border-bottom: 1px solid rgba(56, 189, 248, 0.25); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;">
@@ -4718,7 +4731,7 @@
                             <span style="font-size: 1.3rem;">💻</span>
                             <span style="font-weight: 700; color: #f1f5f9; font-size: 0.95rem;">גרסת שולחן עבודה למחשב (Windows)</span>
                         </div>
-                        <span class="analytics-badge-v2" style="font-size: 0.65rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">v3.5.19 • x64</span>
+                        <span class="analytics-badge-v2" style="font-size: 0.65rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">v3.5.20 • x64</span>
                     </div>
                     <p style="font-size: 0.8rem; color: #94a3b8; margin: 0 0 10px 0;">
                         הורדה ישירה של האפליקציה השולחנית למחשב. ניתן להוריד את קובץ ההרצה הישיר (Semestero-ME.exe) או את החבילה המלאה (ZIP).
@@ -4885,7 +4898,7 @@
             <div class="modal-body" style="padding-top: 14px; font-size: 0.88rem; line-height: 1.6; color: #cbd5e1;">
                 <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 12px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between;">
                     <div>
-                        <div style="font-weight: 700; color: #34d399;" id="update-modal-version-text">גרסה v3.5.19 (העדכנית ביותר) ✓</div>
+                        <div style="font-weight: 700; color: #34d399;" id="update-modal-version-text">גרסה v3.5.20 (העדכנית ביותר) ✓</div>
                         <div style="font-size: 0.76rem; color: #94a3b8;" id="update-modal-current-text">גל הקשחה מלא (Pass 0–7): מצב בהיר, דיאלוגים מותאמים, הגנת גשר אנדרואיד/ווידג׳טים, שעון Galaxy Watch 8 ו-Electron</div>
                     </div>
                     <span style="font-size: 1.8rem;">🚀</span>
@@ -4893,7 +4906,7 @@
                 <div id="update-modal-description" style="margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px;">
                     <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 12px;">
                         <div style="font-weight: 700; color: #34d399; display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                            <span>📱</span> <span>מובייל, לוח שנה, מערכת שעות וסנכרון ענן (<bdi dir="ltr">v3.2.13–v3.5.19</bdi>)</span>
+                            <span>📱</span> <span>מובייל, לוח שנה, מערכת שעות וסנכרון ענן (<bdi dir="ltr">v3.2.13–v3.5.20</bdi>)</span>
                         </div>
                         <ul style="margin: 0; padding-right: 20px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.55;">
                             <li>ייצוב מלא של פתיחת מקלדת בנייד ללא קפיצות + שדרוג APK חתום רשמית מ-GitHub Releases ללא התנגשות חבילה.</li>
@@ -4903,7 +4916,7 @@
 
                     <div style="background: rgba(2, 132, 199, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 10px; padding: 12px;">
                         <div style="font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                            <span>⌚</span> <span>שעון Galaxy Watch 8, ווידג׳טים ו-Electron (<bdi dir="ltr">v3.1.0–v3.5.19</bdi>)</span>
+                            <span>⌚</span> <span>שעון Galaxy Watch 8, ווידג׳טים ו-Electron (<bdi dir="ltr">v3.1.0–v3.5.20</bdi>)</span>
                         </div>
                         <ul style="margin: 0; padding-right: 20px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.55;">
                             <li>כרטיסי משימות ולו״ז מסונכרנים לשעון, משיכת ענן חיה מ-Supabase וחיסול כפילויות וטקסט קטוע.</li>
@@ -4915,7 +4928,7 @@
                     <button type="button" class="btn btn-primary w-full" id="btn-force-refresh-app" onclick="if (window.forceAppUpdate) window.forceAppUpdate(); else window.location.reload(true);" style="display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; padding: 12px; background: linear-gradient(135deg, #10b981, #059669); font-size: 0.92rem; border: none; cursor: pointer;">
                         <span>🔄</span> <span>רענן מטמון וטען גרסה חדשה עכשיו (מומלץ לווב/נייד)</span>
                     </button>
-                    <a href="https://github.com/adir2368/Semestero-ME/releases/download/v3.5.19/Semestero-ME.apk" onclick="event.preventDefault(); if (window.openExternalUrlOrBrowser) window.openExternalUrlOrBrowser(this.href); else window.open(this.href, '_blank');" target="_blank" rel="noopener noreferrer" class="btn btn-primary w-full" id="btn-download-apk-update" style="display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; padding: 11px; background: linear-gradient(135deg, #10b981, #059669); border: 1px solid #34d399; font-size: 0.9rem; text-decoration: none; color: #fff; box-shadow: 0 4px 14px rgba(16,185,129,0.35);">
+                    <a href="https://github.com/adir2368/Semestero-ME/releases/download/v3.5.20/Semestero-ME.apk" onclick="event.preventDefault(); if (window.openExternalUrlOrBrowser) window.openExternalUrlOrBrowser(this.href); else window.open(this.href, '_blank');" target="_blank" rel="noopener noreferrer" class="btn btn-primary w-full" id="btn-download-apk-update" style="display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; padding: 11px; background: linear-gradient(135deg, #10b981, #059669); border: 1px solid #34d399; font-size: 0.9rem; text-decoration: none; color: #fff; box-shadow: 0 4px 14px rgba(16,185,129,0.35);">
                         <svg width="18" height="18" viewBox="0 0 24 24" style="display: block;" color="#ffffff"><use href="#i-import"/></svg>
                         <span>הורדה ישירה לאנדרואיד (Semestero-ME.apk)</span>
                     </a>
@@ -4993,33 +5006,33 @@
     <!-- Supabase JS Client for Cloud Sync -->
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- Preloaded Authentic User State (Adir Moshe) -->
-    <script defer src="preloaded_user_state.js?v=3.5.19"></script>
+    <script defer src="preloaded_user_state.js?v=3.5.20"></script>
     <!-- Clean Curriculum Template -->
-    <script defer src="curriculum_template.js?v=3.5.19"></script>
+    <script defer src="curriculum_template.js?v=3.5.20"></script>
     <!-- Multi-User Identity & Sync Engine -->
-    <script defer src="auth_sync.js?v=3.5.19"></script>
+    <script defer src="auth_sync.js?v=3.5.20"></script>
     <!-- Site Telemetry & Audience Analytics Engine -->
-    <script defer src="site_analytics.js?v=3.5.19"></script>
+    <script defer src="site_analytics.js?v=3.5.20"></script>
     <!-- Modal & Feature Interactive Help Guide Engine -->
-    <script defer src="pangea_knowledge_hub.js?v=3.5.19"></script>
-    <script defer src="attendance_hub.js?v=3.5.19"></script>
-    <script defer src="exam_readiness_hub.js?v=3.5.19"></script>
-    <script defer src="calendar_sync_engine.js?v=3.5.19"></script>
-    <script defer src="modal_help.js?v=3.5.19"></script>
+    <script defer src="pangea_knowledge_hub.js?v=3.5.20"></script>
+    <script defer src="attendance_hub.js?v=3.5.20"></script>
+    <script defer src="exam_readiness_hub.js?v=3.5.20"></script>
+    <script defer src="calendar_sync_engine.js?v=3.5.20"></script>
+    <script defer src="modal_help.js?v=3.5.20"></script>
     <!-- Interactive Guided Tour Engine -->
-    <script defer src="interactive_tour.js?v=3.5.19"></script>
+    <script defer src="interactive_tour.js?v=3.5.20"></script>
     <!-- Moodle Live Calendar & Tasks Sync Engine -->
-    <script defer src="moodle_sync.js?v=3.5.19"></script>
+    <script defer src="moodle_sync.js?v=3.5.20"></script>
     <!-- Technion ME 2025/2026 Catalog & Electives Database -->
-    <script defer src="planner_catalog.js?v=3.5.19"></script>
+    <script defer src="planner_catalog.js?v=3.5.20"></script>
     <!-- Degree Planner Drag & Drop Engine -->
-    <script defer src="planner_module.js?v=3.5.19"></script>
+    <script defer src="planner_module.js?v=3.5.20"></script>
     <!-- Technion Official Academic Calendar & Holidays Engine -->
-    <script defer src="technion_academic_calendar.js?v=3.5.19"></script>
-    <script defer src="sap_sync_engine.js?v=3.5.19"></script>
+    <script defer src="technion_academic_calendar.js?v=3.5.20"></script>
+    <script defer src="sap_sync_engine.js?v=3.5.20"></script>
     <!-- Algorithmic Timetable Generator & Combinations Studio -->
-    <script defer src="thinking_orbs.js?v=3.5.19"></script>
-    <script defer src="timetable_generator.js?v=3.5.19"></script>
+    <script defer src="thinking_orbs.js?v=3.5.20"></script>
+    <script defer src="timetable_generator.js?v=3.5.20"></script>
     <!-- Core Application Logic -->
 
     <!-- Accessibility Modal (הצהרת נגישות ותפריט התאמות) -->
@@ -5150,14 +5163,15 @@
         <svg width="22" height="22" viewBox="0 0 24 24" color="#e9d5ff"><use href="#i-to-top"/></svg>
     </button>
 
-    <script defer src="ui_enhancements.js?v=3.5.19"></script>
-    <script defer src="accessibility.js?v=3.5.19"></script>
-    <script defer src="app.js?v=3.5.19"></script>
-    <script defer src="whats_new.js?v=3.5.19"></script>
-    <script defer src="ai_render.js?v=3.5.19"></script>
-    <script defer src="ai_assistant.js?v=3.5.19"></script>
-    <script defer src="ai_study_panel.js?v=3.5.19"></script>
-    <script defer src="grade_sheet.js?v=3.5.19"></script>
+    <script defer src="ui_enhancements.js?v=3.5.20"></script>
+    <script defer src="accessibility.js?v=3.5.20"></script>
+    <script defer src="app.js?v=3.5.20"></script>
+    <script defer src="whats_new.js?v=3.5.20"></script>
+    <script defer src="wifi_sync.js?v=3.5.20"></script>
+    <script defer src="ai_render.js?v=3.5.20"></script>
+    <script defer src="ai_assistant.js?v=3.5.20"></script>
+    <script defer src="ai_study_panel.js?v=3.5.20"></script>
+    <script defer src="grade_sheet.js?v=3.5.20"></script>
     <!-- PWA Service Worker Registration & Live Auto-Update (Engine 2.0) -->
     <script>
         if ('serviceWorker' in navigator && window.location.protocol.startsWith('http') && !window.location.search.includes('qa_')) {
@@ -5171,12 +5185,12 @@
                     }
                     sessionStorage.setItem('sw_last_controller_reload', String(now));
                     refreshing = true;
-                    console.log('[PWA] New Service Worker activated - reloading for fresh v3.5.19');
+                    console.log('[PWA] New Service Worker activated - reloading for fresh v3.5.20');
                     window.location.reload();
                 }
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=3.5.19', { updateViaCache: 'none' })
+                navigator.serviceWorker.register('./sw.js?v=3.5.20', { updateViaCache: 'none' })
                     .then(reg => {
                         console.log('[PWA] Service Worker registered with scope:', reg.scope);
                         reg.update().catch(() => {});

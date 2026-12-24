@@ -1137,6 +1137,21 @@
         }
     }
 
+    // Courses by code without leading zeros. Filling the comparison lists looks up every course.
+    let cheeseForkIndex = { db: null, size: 0, map: null };
+    function cheeseForkByCode() {
+        const db = window.CHEESEFORK_DB;
+        if (cheeseForkIndex.db !== db || cheeseForkIndex.size !== db.length) {
+            const map = new Map();
+            db.forEach(x => {
+                const key = String(x.rawNum || x.code6 || x.code || '').trim().replace(/^0+/, '');
+                if (!map.has(key)) map.set(key, x);
+            });
+            cheeseForkIndex = { db, size: db.length, map };
+        }
+        return cheeseForkIndex.map;
+    }
+
     function resolveRichCourseData(code) {
         if (!code) return null;
         const normCode = String(code).trim();
@@ -1146,10 +1161,7 @@
 
         let cfEntry = null;
         if (window.CHEESEFORK_DB && Array.isArray(window.CHEESEFORK_DB)) {
-            cfEntry = window.CHEESEFORK_DB.find(x => {
-                const xCode = String(x.rawNum || x.code6 || x.code || '').trim();
-                return xCode === normCode || xCode.replace(/^0+/, '') === strippedCode;
-            }) || null;
+            cfEntry = cheeseForkByCode().get(strippedCode) || null;
         }
 
         if (!catEntry && !cfEntry) return null;
@@ -3290,7 +3302,7 @@
                     return;
                 }
 
-                if (!t.closest('#global-sync-popover') && !t.closest('.v331-overflow-menu')) {
+                if (t.closest('.v331-overflow-item') || (!t.closest('#global-sync-popover') && !t.closest('.v331-overflow-menu'))) {
                     closeAllV331Menus();
                 }
             });

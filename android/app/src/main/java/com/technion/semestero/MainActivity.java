@@ -304,6 +304,37 @@ public class MainActivity extends BridgeActivity {
             vibrator.vibrate(android.os.VibrationEffect.createOneShot(length, amplitude));
         }
 
+        // Wi-Fi sync with the computer (wifi_sync.js). The work runs in the background; when it is done the page is told, and reads
+        // the result once with wifiTake. An empty line only asks for the greeting; an empty host searches the whole Wi-Fi.
+        private final java.util.Map<String, String> wifiResults = new java.util.concurrent.ConcurrentHashMap<>();
+
+        @JavascriptInterface
+        public void wifiAsk(String id, String host, String line) {
+            if (id == null || !id.matches("[a-z0-9]{1,40}")) return;
+            new Thread(() -> {
+                String result;
+                try {
+                    result = host == null || host.isEmpty() ? WifiSync.find(context) : WifiSync.ask(context, host, line == null ? "" : line);
+                } catch (Exception e) {
+                    result = "";
+                }
+                wifiResults.put(id, result);
+                MainActivity activity = instance;
+                if (activity == null) return;
+                activity.runOnUiThread(() -> {
+                    if (activity.getBridge() != null && activity.getBridge().getWebView() != null) {
+                        activity.getBridge().getWebView().evaluateJavascript("window.WifiSync && window.WifiSync.nativeDone('" + id + "')", null);
+                    }
+                });
+            }, "wifi-sync").start();
+        }
+
+        @JavascriptInterface
+        public String wifiTake(String id) {
+            String result = id == null ? null : wifiResults.remove(id);
+            return result == null ? "" : result;
+        }
+
         @JavascriptInterface
         public void syncAllToWatch() {
             WearSyncManager.syncAllToWatch(context);
