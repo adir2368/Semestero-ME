@@ -25301,3 +25301,15 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
 
 /* While it is refreshing, the button carries the progress text, so it must stay readable */
 #btn-refresh-tasks:disabled { opacity: 1 !important; filter: none; }
+
+/* "New update" window (whats_new.js) */
+#whats-new-modal .modal-content { display: flex; flex-direction: column; width: calc(100% - 24px); max-width: 420px; max-height: calc(100dvh - 48px); overflow: hidden; }
+#whats-new-modal .modal-header { display: flex; align-items: center !important; justify-content: space-between; padding: 8px 20px 8px 8px; }
+#whats-new-modal .modal-close { position: static; margin: 0; }
+#whats-new-modal h2 { margin: 0; font-size: 1.2rem; outline: none; }
+#whats-new-items { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 16px 20px 4px; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+#whats-new-items strong { display: block; font-size: 0.95rem; }
+#whats-new-items span { display: block; margin-top: 2px; font-size: 0.86rem; line-height: 1.5; opacity: 0.85; }
+#whats-new-items img { display: block; width: 100%; height: auto; margin-top: 8px; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 10px; }
+.whats-new-footer { padding: 12px 20px 16px; }
+.whats-new-footer .btn { width: 100%; min-height: 44px; justify-content: center; }
