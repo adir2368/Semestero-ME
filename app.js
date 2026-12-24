@@ -26174,33 +26174,15 @@ function renderTimetableWeekendHints(schedule) {
     note.textContent = note.hidden ? '' : `היום ${new Date().getDay() === 5 ? 'יום שישי' : 'שבת'}, אין שיעורים. מוצג יום ראשון.${nextLessonDate.getDay() === 0 ? '' : ` השיעורים הבאים: ${getHebrewDayOfWeek(nextLessonDate)}, ${nextLessonDate.getDate()}/${nextLessonDate.getMonth() + 1}`}`;
 }
 
-// On Friday and Saturday: the open tasks, the most urgent first. Hidden while another single day is chosen.
+// On Friday and Saturday: a small bar with the number of open tasks, which opens the task board. Hidden while another single day is chosen.
 function renderTimetableWeekendTasks() {
-    const box = document.getElementById('timetable-weekend-tasks');
-    if (!box) return;
-    box.hidden = new Date().getDay() < 5 || !['today', 'all'].includes(currentMobileDayFilter);
-    if (box.hidden) {
-        box.innerHTML = '';
-        return;
-    }
-    const { tasks, totalOpen } = getUpcomingPriorityTasks(5);
-    box.innerHTML = `
-        <div class="weekend-tasks-head">
-            <strong>${totalOpen ? `משימות פתוחות (${totalOpen})` : 'אין משימות פתוחות'}</strong>
-            ${totalOpen ? '<button type="button" data-weekend-all-tasks>לכל המשימות</button>' : ''}
-        </div>
-        ${tasks.map(t => `
-            <button type="button" class="weekend-task" data-course-code="${escapeHtml(t.courseCode)}" data-task-id="${escapeHtml(t.id)}">
-                <span class="weekend-task-title"><bdi>${escapeHtml(t.title)}</bdi><small>${escapeHtml(t.courseShortName)}</small></span>
-                <span class="weekend-task-due is-${t.timingCode}">${escapeHtml(t.timingText)}</span>
-            </button>
-        `).join('')}
-    `;
-    box.onclick = e => {
-        if (e.target.closest('[data-weekend-all-tasks]')) return setActiveMainTab('tasks');
-        const row = e.target.closest('.weekend-task');
-        if (row) openTaskSidePeek(row.dataset.courseCode, row.dataset.taskId);
-    };
+    const bar = document.getElementById('timetable-weekend-tasks');
+    if (!bar) return;
+    const isWeekend = new Date().getDay() >= 5 && ['today', 'all'].includes(currentMobileDayFilter);
+    const open = isWeekend ? getUpcomingPriorityTasks().totalOpen : 0;
+    bar.hidden = open === 0;
+    bar.innerHTML = open ? `<strong>${open === 1 ? 'משימה פתוחה אחת' : `${open} משימות פתוחות`}</strong><span>ללוח המשימות ‹</span>` : '';
+    bar.onclick = () => setActiveMainTab('tasks');
 }
 
 function renderTimetableGrid() {
