@@ -75,6 +75,7 @@
         bell: '🔔',
         news: '📢',
         growth: '📈',
+        copy: '⧉',
         attendance: '🙋',
         'office-hours': '🗣',
         compare: '🆚',

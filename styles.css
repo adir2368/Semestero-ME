@@ -25327,6 +25327,7 @@ ico-text > .ico.is-sign { width: 0.95em; height: 0.95em; margin-block: 0; vertic
 .ico.is-good { color: #10b981; }
 .ico.is-bad { color: #ef4444; }
 .ico.is-warn { color: #f59e0b; }
+.btn .ico.is-good { color: inherit; } /* green on a green button can't be seen */
 .ico-dot { display: inline-block; width: 0.7em; height: 0.7em; flex-shrink: 0; border-radius: 50%; }
 .reminders-pulse-icon { color: #fbbf24; }
 .hw-strip-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
