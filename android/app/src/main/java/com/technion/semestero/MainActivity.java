@@ -290,6 +290,20 @@ public class MainActivity extends BridgeActivity {
             }
         }
 
+        // The strength (1-255) counts only on phones whose motor supports it
+        @JavascriptInterface
+        public void vibrateSwipe(int ms, int strength) {
+            android.os.Vibrator vibrator = (android.os.Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+            if (vibrator == null || !vibrator.hasVibrator()) return;
+            long length = Math.max(1, Math.min(60, ms));
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
+                vibrator.vibrate(length);
+                return;
+            }
+            int amplitude = vibrator.hasAmplitudeControl() ? Math.max(1, Math.min(255, strength)) : android.os.VibrationEffect.DEFAULT_AMPLITUDE;
+            vibrator.vibrate(android.os.VibrationEffect.createOneShot(length, amplitude));
+        }
+
         @JavascriptInterface
         public void syncAllToWatch() {
             WearSyncManager.syncAllToWatch(context);

@@ -12721,6 +12721,10 @@ window.switchTab = function(tabNameOrNumber) {
     const tableBody = document.getElementById("notion-tasks-table-body");
     if (tableBody && !tableBody.dataset.delegationBound) {
         tableBody.dataset.delegationBound = "true";
+        initPhoneTaskSwipe(tableBody);
+        initPhoneTaskMenu();
+        initPhonePullToRefresh();
+        initSwipeVibrationSetting();
 
         tableBody.addEventListener("click", (e) => {
             const tr = e.target.closest("tr");
@@ -12821,6 +12825,11 @@ window.switchTab = function(tabNameOrNumber) {
             if (e.target.classList.contains("notion-inline-grade-input")) {
                 e.stopPropagation();
                 return;
+            }
+            // 5. On phones the row itself opens the details, or selects the task in select mode
+            if (isPhoneTaskList()) {
+                if (tr.closest('.is-select-mode-active')) tr.querySelector('.notion-row-checkbox').click();
+                else openTaskSidePeek(courseCode, taskId);
             }
         });
 
@@ -13896,6 +13905,197 @@ function renderMoodlePolls() {
     box.onclick = e => { const b = e.target.closest('[data-choice]'); if (b) setMoodlePollChoice(b.dataset.pollId, b.dataset.choice); };
 }
 
+// ---- Task list on phones: rows grouped by due date, tap for details, swipe to mark ----
+const PHONE_TASK_LIST = '(pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 500px)'; // same as in styles.css
+const isPhoneTaskList = () => window.matchMedia(PHONE_TASK_LIST).matches;
+const PHONE_TASK_GROUPS = { pinned: 'נעוצות', overdue: 'באיחור', today: 'היום', week: 'השבוע הקרוב', later: 'בהמשך', undated: 'ללא תאריך', done: 'הושלמו' };
+
+function phoneTaskDue({ task, dueTime }) {
+    const done = task.status === 'done' || task.status === 'submitted';
+    let days = null, group = 'undated', text = 'ללא תאריך', date = '';
+    if (Number.isFinite(dueTime)) {
+        const due = new Date(dueTime), today = new Date();
+        date = `${due.getDate()}/${due.getMonth() + 1}`;
+        days = Math.round((due.setHours(0, 0, 0, 0) - today.setHours(0, 0, 0, 0)) / 864e5);
+        group = days < 0 ? 'overdue' : days === 0 ? 'today' : days <= 7 ? 'week' : 'later';
+        text = { '-2': 'לפני יומיים', '-1': 'אתמול', 0: 'היום', 1: 'מחר', 2: 'בעוד יומיים' }[days] || (days < 0 ? `לפני ${-days} ימים` : `בעוד ${days} ימים`);
+    }
+    if (done) text = task.grade !== undefined && task.grade !== null && task.grade !== '' ? `ציון ${task.grade}` : '';
+    const tone = done ? '' : days < 0 && days !== null ? 'late' : days === 0 || days === 1 ? 'soon' : '';
+    return { group: task.pinned ? 'pinned' : done ? 'done' : group, text, date, tone };
+}
+
+// The vibration grows with the drag. Browsers control only its length; the Android app also controls its strength.
+function vibrateForSwipe(strength, ms = Math.round(8 + strength * 22)) {
+    if (localStorage.getItem('semestero_swipe_vibration') === 'off') return;
+    const bridge = window.SemesteroWidgetBridge;
+    try {
+        if (bridge && typeof bridge.vibrateSwipe === 'function') bridge.vibrateSwipe(ms, Math.round(30 + strength * 225));
+        else if (navigator.vibrate) navigator.vibrate(ms);
+    } catch (e) {}
+}
+
+// What a swipe does to this task, or null. Finished and failed exams also change the course, so only their status menu can touch them.
+function swipeStatusFor(task, toRight) {
+    const done = task.status === 'done' || task.status === 'submitted';
+    if (task.type === 'exam' && (done || (task.grade !== undefined && task.grade !== null && task.grade < 55))) return null;
+    if (toRight) return done ? { status: 'not_started', label: 'לא בוצע' } : { status: 'done', label: 'בוצע' };
+    return task.status === 'in_progress' ? { status: 'not_started', label: 'טרם התחיל' } : { status: 'in_progress', label: 'התחלתי' };
+}
+
+function initPhoneTaskSwipe(tableBody) {
+    const ENOUGH = 88, STEP = 11, EDGE = 24; // px. A swipe that starts at the edge of the screen is the phone's own "back"
+    let drag = null;
+    const taskOf = row => ((resolveCourseForTask(row.dataset.courseCode) || {}).tasks || []).find(t => t.id === row.dataset.taskId);
+    // Past the point where letting go marks the task, it buzzes wildly until the finger lifts or goes back.
+    // It also stops by itself: a list redrawn under the finger never reports that the finger lifted.
+    const BUZZ = [60, 35, 55, 25, 60, 45];
+    let buzz = null;
+    const stopBuzz = () => {
+        if (!buzz) return;
+        clearInterval(buzz);
+        buzz = null;
+        try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+    };
+    const startBuzz = () => {
+        if (buzz) return;
+        let beat = 0;
+        const pulse = () => {
+            if (!drag || !drag.row.isConnected || document.hidden) return stopBuzz();
+            vibrateForSwipe(1, BUZZ[beat++ % BUZZ.length]);
+        };
+        buzz = setInterval(pulse, 75);
+        pulse();
+    };
+    const release = () => {
+        stopBuzz();
+        if (!drag) return;
+        const { row, label } = drag;
+        drag = null;
+        row.classList.remove('is-swiping');
+        row.style.transform = '';
+        if (label) setTimeout(() => label.remove(), 180);
+    };
+
+    tableBody.addEventListener('touchstart', e => {
+        release();
+        const row = e.target.closest('tr[data-task-id]'), x = e.touches[0].clientX;
+        if (!row || e.touches.length !== 1 || !isPhoneTaskList() || x < EDGE || x > window.innerWidth - EDGE) return;
+        if (tableBody.closest('.is-select-mode-active')) return;
+        drag = { row, x, y: e.touches[0].clientY, dx: 0, step: 0, on: false, label: null, action: null };
+    }, { passive: true });
+
+    tableBody.addEventListener('touchmove', e => {
+        if (!drag) return;
+        if (e.touches.length !== 1) return release();
+        const dx = e.touches[0].clientX - drag.x, dy = e.touches[0].clientY - drag.y;
+        if (!drag.on) {
+            if (Math.abs(dy) > 10 && Math.abs(dy) * 1.6 > Math.abs(dx)) return release(); // scrolling the page
+            if (Math.abs(dx) < 16 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+            drag.on = true;
+            drag.row.classList.add('is-swiping');
+            hideNotionStatusDropdown();
+        }
+        if (e.cancelable) e.preventDefault();
+        const task = taskOf(drag.row), action = task && swipeStatusFor(task, dx > 0);
+        const far = Math.abs(dx), shown = action ? Math.min(far, ENOUGH) + Math.max(0, far - ENOUGH) * 0.25 : Math.min(far * 0.2, 16);
+        drag.dx = dx;
+        drag.action = action;
+        drag.row.style.transform = `translateX(${Math.sign(dx) * shown}px)`;
+        if (action && far >= ENOUGH) startBuzz(); else stopBuzz();
+        if (!action) { if (drag.label) drag.label.remove(); drag.label = null; return; }
+        if (!drag.label) { drag.label = document.createElement('td'); drag.label.setAttribute('aria-hidden', 'true'); drag.row.appendChild(drag.label); }
+        drag.label.className = `phone-swipe-label ${dx > 0 ? 'from-left' : 'from-right'} to-${action.status}${far >= ENOUGH ? ' is-ready' : ''}`;
+        drag.label.textContent = action.label;
+        const step = Math.min(Math.floor(far / STEP), ENOUGH / STEP);
+        if (step > drag.step && !buzz) vibrateForSwipe(step / (ENOUGH / STEP));
+        drag.step = step;
+    }, { passive: false });
+
+    tableBody.addEventListener('touchend', e => {
+        if (!drag) return;
+        const { row, dx, action, on } = drag, { courseCode, taskId } = row.dataset;
+        if (on) e.stopPropagation(); // the same swipe must not also switch tabs: the row is redrawn before that check runs
+        release();
+        if (!on || !action || Math.abs(dx) < ENOUGH) return;
+        const task = taskOf(row);
+        if (!task) return;
+        const before = task.status || 'not_started';
+        toggleTaskStatusInState(courseCode, taskId, action.status);
+        notifyStateChanged({ tab: 'tasks' });
+        offerUndo(`${task.title}: ${action.label}`, () => toggleTaskStatusInState(courseCode, taskId, before, true), 'הסטטוס הוחזר');
+    }, { passive: true });
+    tableBody.addEventListener('touchcancel', release, { passive: true });
+}
+
+// Pulling the task screen down from its top runs the same refresh as the "more" menu
+function initPhonePullToRefresh() {
+    const screen = document.getElementById('notion-tasks-workspace'), ENOUGH = 64, MOST = 84; // px the hint opens, about half of what the finger moves
+    if (!screen) return;
+    const hint = document.createElement('div');
+    hint.className = 'phone-pull-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.innerHTML = `${uiIcon('refresh')} <span></span>`;
+    screen.prepend(hint);
+    let pull = null;
+    const close = () => {
+        pull = null;
+        hint.classList.remove('is-pulled', 'is-ready');
+        hint.style.height = '';
+    };
+
+    screen.addEventListener('touchstart', e => {
+        close();
+        if (e.touches.length !== 1 || screen.scrollTop > 0 || !isPhoneTaskList()) return;
+        if (e.target.closest('input, select, textarea, .notion-filter-popover, .tasks-more-menu') || document.getElementById('btn-refresh-tasks').disabled) return;
+        pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, open: 0 };
+    }, { passive: true });
+
+    screen.addEventListener('touchmove', e => {
+        if (!pull) return;
+        const dx = e.touches[0].clientX - pull.x, dy = e.touches[0].clientY - pull.y;
+        // Scrolling up, a second finger, or a sideways swipe on a task or between tabs
+        if (e.touches.length !== 1 || (!pull.open && (dy < 0 || Math.abs(dx) > dy)) || screen.querySelector('.is-swiping')) return close();
+        if (e.cancelable) e.preventDefault(); // from the very first move, or the browser takes the touch over for scrolling
+        if (!pull.open && dy < 12) return;
+        pull.open = Math.max(1, Math.min(MOST, (dy - 12) * 0.5));
+        hint.style.height = `${pull.open}px`;
+        hint.classList.add('is-pulled');
+        hint.classList.toggle('is-ready', pull.open >= ENOUGH);
+        hint.querySelector('span').textContent = pull.open >= ENOUGH ? 'שחרר לרענון' : 'משוך לרענון';
+    }, { passive: false });
+
+    screen.addEventListener('touchend', () => {
+        const refresh = pull && pull.open >= ENOUGH;
+        close();
+        if (refresh) window.refreshTasks();
+    }, { passive: true });
+    screen.addEventListener('touchcancel', close, { passive: true });
+}
+
+function initPhoneTaskMenu() {
+    const button = document.getElementById('btn-tasks-more'), menu = document.getElementById('tasks-more-menu');
+    if (!button || !menu) return;
+    const show = open => { menu.hidden = !open; button.setAttribute('aria-expanded', String(open)); };
+    button.addEventListener('click', () => show(menu.hidden));
+    menu.addEventListener('click', e => {
+        const item = e.target.closest('[data-runs]');
+        if (!item) return;
+        show(false);
+        document.getElementById(item.dataset.runs).click();
+    });
+    document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && !button.contains(e.target)) show(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); button.focus(); } });
+}
+
+function initSwipeVibrationSetting() {
+    const box = document.getElementById('setting-swipe-vibration'), row = document.getElementById('swipe-vibration-setting-group');
+    if (!box || !row) return;
+    row.hidden = !(window.matchMedia('(pointer: coarse)').matches && (navigator.vibrate || window.SemesteroWidgetBridge)); // iPhones can't vibrate for a website
+    box.checked = localStorage.getItem('semestero_swipe_vibration') !== 'off';
+    box.addEventListener('change', () => { localStorage.setItem('semestero_swipe_vibration', box.checked ? 'on' : 'off'); if (box.checked) vibrateForSwipe(1); });
+}
+
 function renderNotionTasksTable() {
     renderMoodlePolls();
     if (typeof renderNotionHomeworkPolicyStrip === 'function') renderNotionHomeworkPolicyStrip();
@@ -14111,7 +14311,15 @@ function renderNotionTasksTable() {
     };
 
     let rowsHtml = "";
-    allTasks.forEach(item => {
+    let phoneGroup = null;
+    const phoneGroupSizes = {};
+    allTasks.forEach(item => { item.phoneDue = phoneTaskDue(item); phoneGroupSizes[item.phoneDue.group] = (phoneGroupSizes[item.phoneDue.group] || 0) + 1; });
+    allTasks.forEach((item, i) => {
+        const due = item.phoneDue, startsGroup = due.group !== phoneGroup, endsGroup = !allTasks[i + 1] || allTasks[i + 1].phoneDue.group !== due.group;
+        if (startsGroup) {
+            phoneGroup = due.group;
+            rowsHtml += `<tr class="phone-group-row is-${due.group}"><td colspan="7"><h3>${PHONE_TASK_GROUPS[due.group]} <span>${phoneGroupSizes[due.group]}</span></h3></td></tr>`;
+        }
         const c = item.course;
         const t = item.task;
         const isDone = (t.status === 'done' || t.status === 'submitted');
@@ -14184,9 +14392,9 @@ function renderNotionTasksTable() {
             : `<span class="time-remaining ${timeInfo.className}">${escapeHtml(timeInfo.text)}</span>`;
         const isSelected = window.selectedTasksMap && window.selectedTasksMap.has(`${c.code}:::${t.id}`);
         rowsHtml += `
-            <tr data-course-code="${safeCourseCodeAttr}" data-task-id="${safeTaskIdAttr}" style="--course-accent: ${taskCustomColor};" class="${isPinned ? 'is-task-pinned' : ''} ${isSelected ? 'is-row-selected' : ''} has-course-accent">
+            <tr data-course-code="${safeCourseCodeAttr}" data-task-id="${safeTaskIdAttr}" style="--course-accent: ${taskCustomColor};" class="${isPinned ? 'is-task-pinned' : ''} ${isSelected ? 'is-row-selected' : ''} has-course-accent${startsGroup ? ' phone-group-first' : ''}${endsGroup ? ' phone-group-last' : ''}${isDone ? ' is-task-done' : ''}">
                 <td class="notion-table-select-cell"><input type="checkbox" class="notion-row-checkbox" data-course-code="${safeCourseCodeAttr}" data-task-id="${safeTaskIdAttr}" title="בחר משימה לפעולות מרובות" ${isSelected ? 'checked' : ''}></td>
-                <td>
+                <td class="notion-task-title-td">
                     <div class="notion-title-cell">
                         <div class="notion-title-main">
                             ${pinBtnHtml}
@@ -14205,7 +14413,7 @@ function renderNotionTasksTable() {
                         </div>
                     </div>
                 </td>
-                <td>
+                <td class="notion-task-course-td">
                     <span class="notion-course-tag has-course-accent" data-course-code="${safeCourseCodeAttr}" style="--course-accent: ${courseAccent}; cursor: pointer;" title="לחץ לשינוי סמל וצבע הקורס">
                         <span class="course-color-dot" style="background: ${courseAccent};"></span>
                         ${getCachedIcon(c.code)}
@@ -14218,10 +14426,11 @@ function renderNotionTasksTable() {
                         <input type="date" class="notion-inline-date-input" value="${escapeHtml(toIsoDateOnly(t.dueDate))}" aria-label="עריכת תאריך הגשה">
                     </div>
                 </td>
-                <td>${timeOrCompletedGradeHtml}</td>
-                <td style="position: relative;">
+                <td class="notion-task-time-td">${timeOrCompletedGradeHtml}</td>
+                <td class="notion-task-status-td" style="position: relative;">
                     <span class="notion-status-pill ${statusClass} ${(statusClass === 'not_started' && timeInfo.isOpened) ? 'is-opened-gray' : ''}" title="שנה סטטוס ישירות מהרשימה">${displayLabel}</span>
                 </td>
+                <td class="phone-due-cell ${due.tone}"><strong>${escapeHtml(due.text)}</strong><span>${due.date}</span></td>
             </tr>
         `;
     });
@@ -14299,7 +14508,7 @@ function showNotionStatusDropdown(event, courseCode, taskId, currentStatus) {
     
     activeDropdownTaskId = taskId;
     
-    const pill = event.currentTarget;
+    const pill = isPhoneTaskList() ? event.target : event.currentTarget;
     const rect = pill.getBoundingClientRect();
 
     const options = [
@@ -14670,7 +14879,13 @@ function openTaskSidePeek(courseCode, taskId) {
         statusSelect.appendChild(opt);
     });
     
+    // Phones show the statuses as buttons that drive the same list
+    const statusButtons = document.querySelectorAll('#peek-status-buttons button');
+    const markStatusButton = () => statusButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.status === statusSelect.value)));
+    statusButtons.forEach(b => { b.onclick = () => { statusSelect.value = b.dataset.status; statusSelect.dispatchEvent(new Event('change')); }; });
+    markStatusButton();
     statusSelect.onchange = (e) => {
+        markStatusButton();
         toggleTaskStatusInState(courseCode, taskId, e.target.value);
         notifyStateChanged({ tab: 'tasks' });
     };
@@ -22778,11 +22993,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.17",
-    version: "3.5.17",
+    code: "REV-2026.12.24-v3.5.19",
+    version: "3.5.19",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.17: אייקונים אחידים בכל המסכים"
+    description: "v3.5.19: בטלפון: משיכת מסך המשימות למטה מרעננת, והרטט בהחלקה נמשך עד שמרימים את האצבע. במערכת השעות השעות נשארות צמודות לצד ימין, ו״היום״ עובד גם בשישי ובשבת. סימוני נוכחות מופיעים מיד, ומערכת השעות קריאה במצב בהיר."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -25853,6 +26068,50 @@ function getCoursesForTimetableOfficeHours(schedule) {
     });
 }
 
+function hasTimetableLessonsOn(dayIndex, schedule = getActiveTimetableSchedule()) {
+    return !!(schedule && Array.isArray(schedule.days) && schedule.days.some(d => Number(d.dayIndex) === dayIndex && d.classes && d.classes.length > 0));
+}
+window.hasTimetableLessonsOn = hasTimetableLessonsOn;
+
+// The day that the "today" button shows. On a Friday or Saturday without lessons it is Sunday, also when Sunday is free,
+// and nextLessonDate is the next day with lessons (null when none are coming up, for example before the exams).
+function getTimetableTodayFocus(schedule, now = new Date()) {
+    const today = now.getDay();
+    if (today <= 4 || hasTimetableLessonsOn(today, schedule)) return { dayIndex: today, nextLessonDate: null };
+    const calendar = window.TechnionAcademicCalendar;
+    for (let offset = 7 - today; offset < 14 - today; offset++) {
+        const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+        const isTeachingDay = !(calendar && typeof calendar.isTeachingDay === 'function') || calendar.isTeachingDay(date);
+        if (isTeachingDay && hasTimetableLessonsOn(date.getDay(), schedule)) return { dayIndex: 0, nextLessonDate: date };
+    }
+    return { dayIndex: 0, nextLessonDate: null };
+}
+
+// Friday's button appears only when there are lessons on a Friday. The note explains why "today" shows another day.
+function renderTimetableWeekendHints(schedule) {
+    const fridayPill = document.getElementById('tab-pill-friday');
+    if (fridayPill) fridayPill.style.display = hasTimetableLessonsOn(5, schedule) ? '' : 'none';
+
+    const note = document.getElementById('timetable-weekend-note');
+    if (!note) return;
+    const hub = window.AttendanceHub;
+    const { nextLessonDate } = getTimetableTodayFocus(schedule);
+    const isUpcomingWeek = !hub || typeof hub.getDefaultTimetableWeek !== 'function' || hub.getSelectedWeek() === hub.getDefaultTimetableWeek();
+    note.hidden = !(nextLessonDate && currentMobileDayFilter === 'today' && isUpcomingWeek);
+    note.textContent = note.hidden ? '' : `היום ${new Date().getDay() === 5 ? 'יום שישי' : 'שבת'}, אין שיעורים. מוצג יום ראשון.${nextLessonDate.getDay() === 0 ? '' : ` השיעורים הבאים: ${getHebrewDayOfWeek(nextLessonDate)}, ${nextLessonDate.getDate()}/${nextLessonDate.getMonth() + 1}`}`;
+}
+
+// On Friday and Saturday: a small bar with the number of open tasks, which opens the task board. Hidden while another single day is chosen.
+function renderTimetableWeekendTasks() {
+    const bar = document.getElementById('timetable-weekend-tasks');
+    if (!bar) return;
+    const isWeekend = new Date().getDay() >= 5 && ['today', 'all'].includes(currentMobileDayFilter);
+    const open = isWeekend ? getUpcomingPriorityTasks().totalOpen : 0;
+    bar.hidden = open === 0;
+    bar.innerHTML = open ? `<strong>${open === 1 ? 'משימה פתוחה אחת' : `${open} משימות פתוחות`}</strong><span>ללוח המשימות ‹</span>` : '';
+    bar.onclick = () => setActiveMainTab('tasks');
+}
+
 function renderTimetableGrid() {
     const container = document.getElementById('timetable-grid-container');
     if (!container) return;
@@ -25860,6 +26119,8 @@ function renderTimetableGrid() {
     syncTimetableViewModeUI();
 
     let schedule = getActiveTimetableSchedule();
+    renderTimetableWeekendHints(schedule);
+    renderTimetableWeekendTasks();
     if (document.getElementById('attendance-hub-week-navigator')) {
         renderTimetableWeekNavigator(schedule);
     }
@@ -25946,8 +26207,7 @@ function renderTimetableGrid() {
     const activeSingleDayIndex = (() => {
         if (currentMobileDayFilter === 'all') return null;
         if (currentMobileDayFilter === 'today') {
-            const d = new Date().getDay();
-            const preferred = (d >= 0 && d <= 4) ? d : 0;
+            const preferred = getTimetableTodayFocus(schedule).dayIndex;
             return schedule.days.some(x => Number(x.dayIndex) === preferred)
                 ? preferred
                 : Number(schedule.days[0]?.dayIndex ?? 0);
@@ -26386,7 +26646,7 @@ function renderTodayTimetableBanner() {
     }
 
     const dayConfig = schedule.days.find(d => d.dayIndex === dayOfWeek);
-    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
+    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6) && !hasTimetableLessonsOn(dayOfWeek, schedule);
     const isFree = isWeekend || (dayConfig && dayConfig.isFree) || (!dayConfig);
     const classes = (dayConfig && dayConfig.classes) ? dayConfig.classes : [];
 
@@ -26580,10 +26840,8 @@ function applyTimetableMobileFilter(filter, skipRender = false) {
     currentMobileDayFilter = filter || getDefaultTimetableDayFilter();
     const grid = document.getElementById('timetable-grid-container');
     if (grid) {
-        const now = new Date();
-        const dayOfWeek = now.getDay();
         if (currentMobileDayFilter === 'today') {
-            grid.setAttribute('data-mobile-filter', (dayOfWeek >= 0 && dayOfWeek <= 4) ? String(dayOfWeek) : '0');
+            grid.setAttribute('data-mobile-filter', String(getTimetableTodayFocus(getActiveTimetableSchedule()).dayIndex));
         } else {
             grid.setAttribute('data-mobile-filter', currentMobileDayFilter);
         }
@@ -26775,7 +27033,7 @@ function getRemainingClassesToday() {
         ? schedule.days.find(d => d.dayIndex === dayOfWeek)
         : null;
         
-    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
+    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6) && !hasTimetableLessonsOn(dayOfWeek, schedule);
     const phaseInfo = (window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getTermPhaseForDate === 'function')
         ? window.TechnionAcademicCalendar.getTermPhaseForDate(now)
         : null;
@@ -29819,7 +30077,9 @@ function renderNotionHomeworkPolicyStrip() {
 
     stripContainer.style.display = "block";
 
-    const isCollapsed = (typeof localStorage !== 'undefined' && localStorage.getItem('semestero_hw_strip_collapsed') === 'true');
+    // On phones it sits below the task list and starts closed
+    const savedCollapse = localStorage.getItem('semestero_hw_strip_collapsed');
+    const isCollapsed = savedCollapse === null ? isPhoneTaskList() : savedCollapse === 'true';
     if (isCollapsed) {
         stripContainer.classList.add('collapsed');
     } else {

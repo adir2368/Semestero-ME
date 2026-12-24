@@ -281,7 +281,7 @@
                 this.quotas = JSON.parse(JSON.stringify(DEFAULT_MANDATORY_QUOTAS));
             }
 
-            this.selectedWeek = Math.max(1, Math.min(13, typeof this.getDefaultTimetableWeek === 'function' ? this.getDefaultTimetableWeek() : this.getCurrentAcademicWeek()));
+            this.selectedWeek = null; // until a week is chosen, getSelectedWeek() follows today's date and timetable
             if (typeof this.pruneOrphanedRecordsAgainstSchedule === 'function') {
                 const curSched = (typeof window !== 'undefined' && typeof window.getActiveTimetableSchedule === 'function')
                     ? window.getActiveTimetableSchedule()
@@ -804,7 +804,9 @@
             const cur = this.getCurrentAcademicWeek(now);
             const day = now.getDay();
             // On Friday (5) or Saturday (6), advance default timetable view to the upcoming teaching week (next Sunday)
-            if (day === 5 || day === 6) {
+            // unless there is a lesson that day
+            const hasLessonsToday = typeof window !== 'undefined' && typeof window.hasTimetableLessonsOn === 'function' && window.hasTimetableLessonsOn(day);
+            if ((day === 5 || day === 6) && !hasLessonsToday) {
                 return Math.max(1, Math.min(13, cur + 1));
             }
             return cur;
@@ -1195,6 +1197,8 @@
             const modalEl = (typeof document !== 'undefined') ? document.getElementById('modal-attendance-hub') : null;
             if (modalEl && modalEl.classList && modalEl.classList.contains('active')) {
                 this.renderModalBody();
+            } else if (!modalEl && this._inlineHost && this._inlineHost.isConnected) {
+                this.renderInline(this._inlineHost, this.activeTab); // the same screen inside "לו״ז ויומן"
             }
         },
 
@@ -1205,6 +1209,7 @@
             const modal = document.getElementById('modal-attendance-hub');
             if (modal) modal.remove();
             this._tabHistory = [];
+            if (modal && this._inlineHost && this._inlineHost.isConnected) this.renderInline(this._inlineHost, this.activeTab);
         },
 
         goBack: function() {
