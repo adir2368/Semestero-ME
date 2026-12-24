@@ -1,4 +1,4 @@
-name: Temporary full test runs
+name: Temporary full test runs, again
 on:
   push:
     branches: [claude/project-thread-5m2l5f]
