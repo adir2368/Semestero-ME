@@ -13790,11 +13790,14 @@ window.refreshTasks = function(options = {}) {
 
         // 2. If Moodle is connected and configured, trigger full live sync (which matches, updates changed dates/titles, and deduplicates)
         if (window.MoodleSync && window.MoodleSync.config && window.MoodleSync.config.url) {
-            window.MoodleSync.sync({ isSilent: isSilent }).finally(() => {
+            const onStep = (number, text) => { if (btn) btn.innerHTML = `<span>⏳</span> <span>${number}/2 ${text}</span>`; };
+            window.MoodleSync.sync({ isSilent: isSilent, onStep }).finally(() => {
                 if (btn) {
                     btn.disabled = false;
                     btn.innerHTML = '<span>🔄</span> <span>רענן משימות</span>';
                 }
+                // A sync that failed or found nothing new doesn't redraw the table, so the grey rows would stay
+                if (document.querySelector('#notion-tasks-table-body .skeleton-task-tr')) renderNotionTasksTable();
             });
             return;
         }
@@ -22770,11 +22773,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.14",
-    version: "3.5.14",
+    code: "REV-2026.12.24-v3.5.15",
+    version: "3.5.15",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.14: מסך המשימות נקי יותר: הכפתורים הכפולים וכפתורי הקטגוריות הוסרו. סנכרון מודל ויומן נמצאים בתיבת התזכורות, סינון לפי סוג נמצא ב״סינון וחיפוש״, חיפוש בפנגייה במעקב למידה, ונוכחות והשלמות בלו״ז ויומן. יועץ זכויות המילואים עבר להגדרות. תוקן: תוכנית תואר שיובאה מקובץ או הגיעה ממכשיר אחר כבר לא מוחלפת בתוכנית ישנה, והשם, הסמסטר והציונים שהוזנו בכניסה הראשונה ללא חשבון נשמרים."
+    description: "v3.5.15: חיפושים אחרונים בפנגייה, שלבי סנכרון ממודל ובדיקת הקישור בזמן ההדבקה"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

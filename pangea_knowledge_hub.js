@@ -6542,6 +6542,9 @@
          */
         openQuickPeek: function(url, title, externalUrl) {
             if (!url) return;
+            const searchModal = document.getElementById('pangea-search-modal');
+            const searchInput = document.getElementById('pangea-global-search-input');
+            if (searchModal && searchModal.style.display === 'flex' && searchInput) this.rememberSearch(searchInput.value);
             let cleanUrl = String(url).trim();
             if (cleanUrl.includes('idofangbentov.uk')) {
                 cleanUrl = cleanUrl.replace(/%20/g, '-').replace(/\s+/g, '-').replace(/-+/g, '-');
@@ -6674,8 +6677,41 @@
          */
         closeGlobalSearch: function() {
             const modal = document.getElementById('pangea-search-modal');
+            const input = document.getElementById('pangea-global-search-input');
+            if (modal && modal.style.display !== 'none' && input) this.rememberSearch(input.value);
             if (modal) modal.style.display = 'none';
             document.body.style.overflow = '';
+        },
+
+        /**
+         * Recent searches, newest first. Kept on this device only.
+         */
+        getRecentSearches: function() {
+            try {
+                const list = JSON.parse(localStorage.getItem('ast_pangea_recent_searches_v1') || '[]');
+                return Array.isArray(list) ? list.filter(q => typeof q === 'string').slice(0, 5) : [];
+            } catch (e) { return []; }
+        },
+
+        // Only a search that found something is worth offering again
+        rememberSearch: function(query) {
+            const text = String(query || '').trim().slice(0, 60);
+            if (text.length < 2 || this.search(text).length === 0) return;
+            const list = [text, ...this.getRecentSearches().filter(q => q.toLowerCase() !== text.toLowerCase())].slice(0, 5);
+            try { localStorage.setItem('ast_pangea_recent_searches_v1', JSON.stringify(list)); } catch (e) {}
+        },
+
+        clearRecentSearches: function() {
+            try { localStorage.removeItem('ast_pangea_recent_searches_v1'); } catch (e) {}
+            this.renderGlobalSearchResults('');
+        },
+
+        repeatSearch: function(index) {
+            const query = this.getRecentSearches()[index];
+            const input = document.getElementById('pangea-global-search-input');
+            if (!query || !input) return;
+            input.value = query;
+            this.renderGlobalSearchResults(query);
         },
 
         /**
@@ -6686,7 +6722,16 @@
             if (!container) return;
             const totalCourses = Object.keys(PANGEA_CATALOG).length;
             if (!query || !query.trim()) {
-                container.innerHTML = `
+                const recent = this.getRecentSearches();
+                container.innerHTML = (recent.length === 0 ? '' : `
+                    <div class="pangea-recent">
+                        <div class="pangea-recent-head">
+                            <span>חיפושים אחרונים</span>
+                            <button type="button" class="pangea-recent-clear" onclick="window.PangeaHub.clearRecentSearches()">נקה</button>
+                        </div>
+                        ${recent.map((q, i) => `<button type="button" class="pangea-recent-item" onclick="window.PangeaHub.repeatSearch(${i})"><span aria-hidden="true">🕘</span> <bdi>${this._escHtml(q)}</bdi></button>`).join('')}
+                    </div>
+                `) + `
                     <div style="text-align: center; color: #94a3b8; padding: 30px 10px; font-size: 0.85rem;">
                         <span>💡 הקלד מושג, משפט או נושא (למשל: <em>שטיינר</em>, <em>ברנולי</em>, <em>מור</em>, <em>פון מיזס</em>, <em>שטורם-ליוביל</em>, <em>גאוס</em>, <em>2024</em>) לחיפוש מיידי ב-${totalCourses} קורסי הטכניון בפנגייה (<code style="color:#7dd3fc;">technion_second_brain</code>).</span>
                     </div>
