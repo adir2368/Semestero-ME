@@ -1938,6 +1938,7 @@
             } catch (e) {
                 console.error('[AuthSync] Failed to save state locally:', e);
                 this.warnSaveFailed();
+                return false;
             }
         },
 
@@ -3016,7 +3017,7 @@
                 const newState = window.getCleanCurriculumState(semester, priorCompleted);
                 newState.student_name = name;
                 this.saveActiveUserState(newState);
-                window.gameState = newState;
+                window.setGlobalGameState(newState);
                 if (window.DegreePlanner && typeof window.DegreePlanner.resetToCleanSyllabus === 'function') {
                     window.DegreePlanner.resetToCleanSyllabus();
                 }
@@ -4176,15 +4177,6 @@
                         }
                         if (finalState.degreePlan && Array.isArray(finalState.degreePlan)) {
                             try {
-                                const v2Key = user.id === 'adir_moshe' ? 'atlas_me_custom_degree_plan_v2_adir' : `atlas_me_custom_degree_plan_v2_${user.id}`;
-                                const v1Key = user.id === 'adir_moshe' ? 'atlas_me_custom_degree_plan_v1_adir' : `atlas_me_custom_degree_plan_v1_${user.id}`;
-                                const planPayload = JSON.stringify({
-                                    semesters: finalState.degreePlan,
-                                    unassigned: finalState.degreePlanUnassigned || []
-                                });
-                                localStorage.setItem(v2Key, planPayload);
-                                localStorage.setItem(v1Key, JSON.stringify(finalState.degreePlan));
-
                                 if (window.DegreePlanner && typeof window.DegreePlanner.adoptPlanFromState === 'function') {
                                     window.DegreePlanner.adoptPlanFromState(finalState.degreePlan, finalState.degreePlanUnassigned);
                                 }

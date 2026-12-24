@@ -4824,6 +4824,7 @@ function _loadSavedStateImpl() {
     recalculateCourseStates();
     saveState();
     window.gameState = gameState;
+    if (window.DegreePlanner && typeof window.DegreePlanner.init === 'function') window.DegreePlanner.init();
 }
 
 
@@ -4851,8 +4852,10 @@ function markInactiveViewsDirty(activeView) {
 }
 
 // Save state to local storage safely
+// Returns false if the browser could not store the record
 function saveState(skipNotify = false) {
     const isBootLoading = !!window._isInitialBootLoading;
+    let saved = true;
     try {
         if (!isBootLoading) {
             gameState.lastModified = Date.now();
@@ -4875,7 +4878,7 @@ function saveState(skipNotify = false) {
         }
 
         if (window.AuthSync && typeof window.AuthSync.saveActiveUserState === 'function') {
-            window.AuthSync.saveActiveUserState(gameState, { skipCloudSync: isBootLoading });
+            saved = window.AuthSync.saveActiveUserState(gameState, { skipCloudSync: isBootLoading }) !== false;
         }
         // L1 Instant-On Dashboard Snapshot (ADR-075)
         try {
@@ -4895,6 +4898,7 @@ function saveState(skipNotify = false) {
             localStorage.setItem("academic_skill_tree_save", JSON.stringify(gameState));
         }
     } catch (err) {
+        saved = false;
         console.error("Failed to save state to localStorage:", err);
         if (window.AuthSync && typeof window.AuthSync.warnSaveFailed === 'function') window.AuthSync.warnSaveFailed();
     }
@@ -4904,6 +4908,7 @@ function saveState(skipNotify = false) {
     if (!skipNotify && !isStateNotifying) {
         notifyStateChanged({ recalculate: false, skipSave: true });
     }
+    return saved;
 }
 
 // Universal zero-latency state change dispatcher
@@ -6673,6 +6678,7 @@ function setupEventListeners() {
             gameState = JSON.parse(JSON.stringify(INITIAL_STATE));
             gameState.characterClass = "סטודנט להנדסת מכונות";
             gameState.courses = JSON.parse(JSON.stringify(SAMPLE_ME_DEGREE));
+            window.gameState = gameState;
             recalculateCourseStates();
             saveState();
             renderUI();
@@ -6703,7 +6709,7 @@ function setupEventListeners() {
         try {
             const parsed = JSON.parse(text);
             if (parsed && typeof parsed === 'object' && parsed.courses) {
-                gameState = parsed;
+                switchToState(parsed);
                 recalculateCourseStates();
                 saveState();
                 renderUI();
@@ -6728,6 +6734,7 @@ function setupEventListeners() {
             : true;
         if (confirmed) {
             gameState = JSON.parse(JSON.stringify(INITIAL_STATE));
+            window.gameState = gameState;
             recalculateCourseStates();
             saveState();
             renderUI();
@@ -8232,52 +8239,17 @@ function selectPhysicsVariant(targetCode, currentCode, silent = false) {
     // Save strictly under canonical 6-digit key
     gameState.courses[targetMeta.altCode] = existingCourse;
 
-    // 4. Update Degree Planner (customPlan, gameState.degreePlan, unassignedCourses)
-    if (window.DegreePlanner && typeof window.DegreePlanner.getCustomPlan === 'function') {
-        const cPlan = window.DegreePlanner.getCustomPlan();
-        if (Array.isArray(cPlan)) {
-            cPlan.forEach(sem => {
-                (sem.courses || []).forEach(c => {
-                    if (allFamilyCodes.includes(c.code) || allFamilyCodes.includes(c.altCode) || c.variantGroupId === variantGroupId) {
-                        c.code = targetMeta.code;
-                        c.altCode = targetMeta.altCode;
-                        c.name = targetMeta.name;
-                        c.credits = targetMeta.credits;
-                        c.variantGroupId = variantGroupId;
-                    }
-                });
-            });
+    // 4. Update the degree plan and the courses not yet placed in it
+    [...(gameState.degreePlan || []).map(sem => sem.courses || []), gameState.degreePlanUnassigned || []].forEach(list => list.forEach(c => {
+        if (allFamilyCodes.includes(c.code) || allFamilyCodes.includes(c.altCode) || c.variantGroupId === variantGroupId) {
+            c.code = targetMeta.code;
+            c.altCode = targetMeta.altCode;
+            c.name = targetMeta.name;
+            c.credits = targetMeta.credits;
+            c.variantGroupId = variantGroupId;
         }
-        if (typeof window.DegreePlanner.saveCustomPlan === 'function') {
-            window.DegreePlanner.saveCustomPlan(true);
-        }
-    }
-
-    if (Array.isArray(gameState.degreePlan)) {
-        gameState.degreePlan.forEach(sem => {
-            (sem.courses || []).forEach(c => {
-                if (allFamilyCodes.includes(c.code) || allFamilyCodes.includes(c.altCode) || c.variantGroupId === variantGroupId) {
-                    c.code = targetMeta.code;
-                    c.altCode = targetMeta.altCode;
-                    c.name = targetMeta.name;
-                    c.credits = targetMeta.credits;
-                    c.variantGroupId = variantGroupId;
-                }
-            });
-        });
-    }
-
-    if (typeof unassignedCourses !== 'undefined' && Array.isArray(unassignedCourses)) {
-        unassignedCourses.forEach(c => {
-            if (allFamilyCodes.includes(c.code) || allFamilyCodes.includes(c.altCode) || c.variantGroupId === variantGroupId) {
-                c.code = targetMeta.code;
-                c.altCode = targetMeta.altCode;
-                c.name = targetMeta.name;
-                c.credits = targetMeta.credits;
-                c.variantGroupId = variantGroupId;
-            }
-        });
-    }
+    }));
+    if (window.DegreePlanner && typeof window.DegreePlanner.saveCustomPlan === 'function') window.DegreePlanner.saveCustomPlan(true);
 
     // 5. Recalculate & save
     if (typeof recalculateCourseStates === 'function') recalculateCourseStates();
@@ -23621,12 +23593,19 @@ async function createNewRevisionSnapshot() {
     showToastNotification(`רוויזיה "${newRev.name}" נוצרה בהצלחה!`, 'success');
 }
 
-// Replace everything with a backup, but keep the revision list.
-// The planner holds its own copy of the plan, so it must switch too: otherwise its next save moves courses back.
+// Replace everything with a backup, but keep the revision list
 function replaceStateFromBackup(backupState) {
-    const revisions = gameState.revisions || [];
-    gameState = backupState;
-    gameState.revisions = revisions;
+    backupState.revisions = gameState.revisions || [];
+    switchToState(backupState);
+}
+
+// Use another saved record. If it has no degree plan, the current plan stays, updated to the semesters in that record.
+function switchToState(newState) {
+    if (!Array.isArray(newState.degreePlan) || newState.degreePlan.length === 0) {
+        newState.degreePlan = gameState.degreePlan;
+        newState.degreePlanUnassigned = gameState.degreePlanUnassigned;
+    }
+    gameState = newState;
     window.gameState = gameState;
     if (window.DegreePlanner && typeof window.DegreePlanner.adoptRestoredState === 'function') {
         window.DegreePlanner.adoptRestoredState();
