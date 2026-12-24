@@ -1792,9 +1792,8 @@ Return JSON strictly in this schema:
         // #11 Settings AI setup card
         const settingsWs = document.getElementById('settings-workspace');
         if (settingsWs && !document.querySelector('[data-ai-setup-widget="ai-settings"]')) {
-            const target = settingsWs.querySelector('.settings-container, .settings-content, .hud-workspace-inner') || settingsWs;
+            const target = document.getElementById('settings-ai-setup') || settingsWs;
             const holder = document.createElement('div');
-            holder.style.padding = '12px 16px 0';
             holder.innerHTML = buildSetupWidgetHtml('ai-settings');
             target.prepend(holder);
         }

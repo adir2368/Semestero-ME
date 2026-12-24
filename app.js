@@ -23008,11 +23008,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.21",
-    version: "3.5.21",
+    code: "REV-2026.12.24-v3.5.22",
+    version: "3.5.22",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.21: בטלפון, הכפתור בהודעה הירוקה על גרסה חדשה טוען אותה מיד, בלי להוריד ולהתקין את האפליקציה שוב. תוקן מצב שבו האפליקציה נשארה על הגרסה הקודמת אחרי עדכון."
+    description: "v3.5.22: ההגדרות מסודרות בקבוצות סגורות לפי נושא, ולחיצה על קבוצה פותחת אותה. תוקן: ״שמור את כל השינויים״ שומר עכשיו גם את היעדים ואת הגדרות היומנים."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -23780,9 +23780,15 @@ function testSendPhoneNotification() {
 
 // Master Save: Save all settings at once
 function saveAllSettings() {
-    saveRevisionSection();
-    saveCalendarsSection();
-    saveGoalsSection();
+    // Read every field first. Redrawing the page after the first section would put the old values back in the others.
+    isStateNotifying = true;
+    try {
+        saveRevisionSection();
+        saveCalendarsSection();
+        saveGoalsSection();
+    } finally {
+        isStateNotifying = false;
+    }
     savePhoneAndNotificationPreferences('settings');
     notifyStateChanged({ tab: 'settings' });
     showToastNotification("🌟 כל ההגדרות נשמרו בהצלחה למערכת!", "success");
@@ -24043,6 +24049,16 @@ function validateAndSanitizeImportedRevision(rawText, fileMeta = {}) {
 if (typeof window !== "undefined") {
     window.validateAndSanitizeImportedRevision = validateAndSanitizeImportedRevision;
 }
+
+// Settings are closed groups. This opens the settings screen with one group open, for links from other screens.
+function openSettingsGroup(name) {
+    setActiveMainTab('settings');
+    const group = document.getElementById('settings-group-' + name);
+    if (!group) return;
+    group.open = true;
+    requestAnimationFrame(() => group.scrollIntoView({ block: 'start' }));
+}
+window.openSettingsGroup = openSettingsGroup;
 
 function setupSettingsPageButtons() {
     const btnSaveAll = document.getElementById("btn-save-all-settings");

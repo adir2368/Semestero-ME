@@ -23624,3 +23624,27 @@ ico-text > .ico.is-sign { width: 0.95em; height: 0.95em; margin-block: 0; vertic
 .hw-legend-dot.submitted { background: #3b82f6; }
 .icons-credit { margin: 0 0 14px; font-size: 0.76rem; color: #94a3b8; }
 .icons-credit a { color: inherit; }
+
+/* Settings: one closed row per topic, opened with a tap */
+#settings-workspace .settings-container { gap: 10px; }
+.settings-group { background: #101726; border: 1px solid #1e293b; border-radius: 12px; }
+.settings-group > summary { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 10px 18px; border-radius: 12px; cursor: pointer; list-style: none; user-select: none; }
+.settings-group > summary::-webkit-details-marker { display: none; }
+.settings-group > summary:hover { background: rgba(56, 189, 248, 0.06); }
+.settings-group > summary > .ico { width: 24px; height: 24px; color: #38bdf8; }
+.settings-group-text { flex: 1; min-width: 0; }
+.settings-group-text strong { display: block; font-size: 1.02rem; color: #f1f5f9; }
+.settings-group-text small { display: block; margin-top: 2px; font-size: 0.8rem; line-height: 1.4; color: #94a3b8; }
+.settings-group > summary > .settings-group-arrow { width: 20px; height: 20px; color: #94a3b8; transition: transform 0.15s ease; }
+.settings-group[open] > summary > .settings-group-arrow { transform: rotate(180deg); }
+.settings-group-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 14px 14px; }
+.settings-group-body > .btn { align-self: flex-start; }
+body.a11y-stop-animations .settings-group-arrow { transition: none; }
+@media (prefers-reduced-motion: reduce) { .settings-group > summary > .settings-group-arrow { transition: none; } }
+@media (max-width: 768px) {
+    #settings-workspace .settings-header-banner { flex-direction: row !important; align-items: center !important; flex-wrap: nowrap; padding: 10px 14px; }
+    #settings-workspace .settings-header-actions { flex-wrap: nowrap !important; align-items: center; }
+    .settings-group > summary { padding: 8px 14px; }
+    .settings-group-body { padding: 4px 8px 10px; }
+    .settings-group-body .settings-card { padding: 14px 12px; }
+}

@@ -129,7 +129,9 @@
     async function render() {
         const card = document.getElementById('settings-card-wifi'), box = document.getElementById('wifi-sync-content');
         if (!card || !box) return;
-        card.hidden = !computer && !bridge(); if (card.hidden) return;
+        card.hidden = !computer && !bridge();
+        const named = document.getElementById('settings-group-wifi-hint'); if (named) named.hidden = card.hidden; // the closed group mentions Wi-Fi only where it works
+        if (card.hidden) return;
         clearTimeout(clock);
         if (computer) return renderComputer(box, await computer.wifiStatus());
         renderPhone(box);
@@ -140,7 +142,7 @@
         if (s.problem) parts.push(hint('אי אפשר לקבל חיבורים כרגע (' + s.problem + '). סגור את Semestero ופתח אותו מחדש.'));
         if (s.code) {
             const left = Math.max(1, Math.ceil((s.until - Date.now()) / 60000));
-            parts.push(hint('בטלפון, פתח הגדרות והקלד את הקוד הזה בכרטיס של סנכרון ב-Wi-Fi:'),
+            parts.push(hint('בטלפון, פתח הגדרות, לחץ על ״סנכרון וחיבורים״ והקלד שם את הקוד הזה:'),
                 el('div', { id: 'wifi-code', dir: 'ltr', textContent: s.code.slice(0, 5) + ' ' + s.code.slice(5), style: 'font: 700 1.9rem monospace; letter-spacing: 4px; text-align: center; margin: 6px 0 10px;' }),
                 hint('הקוד בתוקף לעוד ' + (left === 1 ? 'דקה' : left + ' דקות') + '. אם Windows שואל, אשר גישה לרשת פרטית.'), button('ביטול', () => computer.wifiPairStop().then(render)));
             clock = setTimeout(render, 30000);
@@ -168,7 +170,7 @@
                 go.disabled = true; go.textContent = 'מחפש את המחשב…'; note = '';
                 try { await pair(input.value); render(); await sync(false); } catch (e) { note = explain(e); render(); }
             }, true);
-            parts.push(hint('ב-Semestero במחשב, פתח הגדרות, לחץ "חבר טלפון" והקלד כאן את הקוד. שני המכשירים צריכים להיות באותו Wi-Fi.'), input, go);
+            parts.push(hint('ב-Semestero במחשב, פתח הגדרות, לחץ על ״סנכרון וחיבורים״ ואז על ״חבר טלפון״, והקלד כאן את הקוד. שני המכשירים צריכים להיות באותו Wi-Fi.'), input, go);
         }
         if (note) parts.push(el('p', { role: 'status', textContent: note, style: 'margin: 10px 0 0; color: #f59e0b; line-height: 1.6;' }));
         box.replaceChildren(...parts);
