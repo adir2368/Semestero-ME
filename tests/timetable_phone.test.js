@@ -7,6 +7,9 @@ let browser, closeBrowser = async () => {}; const profile = fs.mkdtempSync(path.
 const stop = async code => { closeBrowser(); await wait(1500); if (browser) browser.kill(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} process.exit(code); };
 
 const student = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_student_state.json'), 'utf8')); // lessons from Monday to Thursday
+const homework = (id, title, dueDate, extra) => ({ id, title, dueDate, type: 'hw', source: 'manual', status: 'not_started', completed: false, xp: 50, ...extra });
+student.courses['034035'].tasks = [homework('t1', 'גיליון 7', '2027-01-10'), homework('t2', 'גיליון 6', '2026-12-22'), homework('t3', 'גיליון 5', '2026-12-20', { status: 'done', completed: true }), homework('t4', 'HW 8 - Bending <b>', '2026-12-27'),
+    homework('t5', 'גיליון 9', '2027-01-17'), homework('t6', 'גיליון 10', '2027-01-20'), homework('t7', 'גיליון 11', '2027-01-24')];
 const withFriday = JSON.parse(JSON.stringify(student));
 withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יום שישי', isFree: false, classes: [{ ...student.timetable.days[1].classes[0], startTime: '09:30', endTime: '11:30' }] });
 
@@ -56,6 +59,7 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     // 1. Scrolled sideways, the hours stay at the right edge and no lesson shows beside them
     let app = await open(student, '2026-12-24T09:00:00+02:00');
     assert.deepStrictEqual(await app.look(), { days: ['2026-12-24'], note: '', friday: 0, free: false }, 'Thursday');
+    assert(await app.ev(`document.getElementById('timetable-weekend-tasks').hidden`), 'No task list on Thursday');
     await app.ev(`document.querySelector('#timetable-day-selector [data-day="all"]').click()`); await wait(500);
     for (const left of [0, -150, -330, -5000]) {
         const gap = await app.ev(`(async () => { const s = document.querySelector('#timetable-grid-container .cal-timegrid-scroll-x'); s.scrollLeft = ${left}; await new Promise(r => setTimeout(r, 300));
@@ -65,14 +69,21 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     }
     await app.close();
 
-    // 2. Friday and Saturday without lessons: the next day with lessons, and a note that says so
+    // 2. Friday and Saturday without lessons: Sunday, even though it is free, and a note that names the next lessons
     for (const [time, name] of [['2026-12-25T09:00:00+02:00', 'יום שישי'], ['2026-12-26T12:00:00+02:00', 'שבת']]) {
         app = await open(student, time); const seen = await app.look();
-        assert.deepStrictEqual({ ...seen, note: '' }, { days: ['2026-12-28'], note: '', friday: 0, free: true }, name);
-        assert(seen.note.includes(name) && seen.note.includes('יום שני, 28/12'), 'The note says: ' + seen.note);
+        assert.deepStrictEqual({ ...seen, note: '' }, { days: ['2026-12-27'], note: '', friday: 0, free: true }, name);
+        assert(seen.note.includes(name) && seen.note.includes('מוצג יום ראשון') && seen.note.includes('יום שני, 28/12'), 'The note says: ' + seen.note);
         await app.picture(name === 'שבת' ? 'saturday' : 'friday');
+        const tasks = () => app.ev(`[...document.querySelectorAll('#timetable-weekend-tasks .weekend-task')].filter(e => e.offsetWidth).map(e => e.dataset.taskId).join()`);
+        assert.strictEqual(await tasks(), 't2,t4,t1,t5,t6', 'The five most urgent open tasks');
+        assert(await app.ev(`document.querySelector('.weekend-tasks-head').textContent.includes('(6)') && !document.querySelector('.weekend-task b')`), 'The number of open tasks, and titles shown as plain text');
+        await app.ev(`document.querySelector('.weekend-task[data-task-id="t2"]').click()`); await wait(300);
+        assert.strictEqual(await app.ev(`document.getElementById('task-side-peek').classList.contains('active') && document.getElementById('peek-task-title').value`), 'גיליון 6', 'A tap opens the task');
+        await app.ev(`Object.assign(gameState.courses['034035'].tasks.find(t => t.id === 't2'), { status: 'done', completed: true }); notifyStateChanged(); document.getElementById('peek-overlay').click()`); await wait(500);
+        assert.strictEqual(await tasks(), 't4,t1,t5,t6,t7', 'A finished task leaves the list');
         await app.ev(`document.querySelector('#timetable-day-selector [data-day="2"]').click()`); await wait(300);
-        assert.strictEqual((await app.look()).note, '', 'The note must go away when another day is chosen'); await app.close();
+        assert.strictEqual((await app.look()).note + await tasks(), '', 'The note and the tasks must go away when another day is chosen'); await app.close();
     }
 
     // 3. A lesson on Friday: this Friday is shown, with a button of its own
@@ -80,7 +91,7 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     assert.deepStrictEqual(await app.look(), { days: ['2026-12-25'], note: '', friday: 1, free: false }, 'Friday with a lesson');
     await app.picture('friday-lesson'); await app.close();
     app = await open(withFriday, '2026-12-26T12:00:00+02:00');
-    assert.deepStrictEqual((await app.look()).days, ['2026-12-28'], 'Saturday after a Friday with a lesson'); await app.close();
+    assert.deepStrictEqual((await app.look()).days, ['2026-12-27'], 'Saturday after a Friday with a lesson'); await app.close();
 
     // 4. The last weekend before the exams: no lessons are coming up, so nothing is promised
     app = await open(student, '2027-01-29T09:00:00+02:00');

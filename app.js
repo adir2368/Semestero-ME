@@ -26078,8 +26078,8 @@ function hasTimetableLessonsOn(dayIndex, schedule = getActiveTimetableSchedule()
 }
 window.hasTimetableLessonsOn = hasTimetableLessonsOn;
 
-// The day that the "today" button shows. On a Friday or Saturday without lessons it is the next day with lessons,
-// and nextLessonDate is that day's date (null when no lessons are coming up, for example before the exams).
+// The day that the "today" button shows. On a Friday or Saturday without lessons it is Sunday, also when Sunday is free,
+// and nextLessonDate is the next day with lessons (null when none are coming up, for example before the exams).
 function getTimetableTodayFocus(schedule, now = new Date()) {
     const today = now.getDay();
     if (today <= 4 || hasTimetableLessonsOn(today, schedule)) return { dayIndex: today, nextLessonDate: null };
@@ -26087,7 +26087,7 @@ function getTimetableTodayFocus(schedule, now = new Date()) {
     for (let offset = 7 - today; offset < 14 - today; offset++) {
         const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
         const isTeachingDay = !(calendar && typeof calendar.isTeachingDay === 'function') || calendar.isTeachingDay(date);
-        if (isTeachingDay && hasTimetableLessonsOn(date.getDay(), schedule)) return { dayIndex: date.getDay(), nextLessonDate: date };
+        if (isTeachingDay && hasTimetableLessonsOn(date.getDay(), schedule)) return { dayIndex: 0, nextLessonDate: date };
     }
     return { dayIndex: 0, nextLessonDate: null };
 }
@@ -26103,7 +26103,36 @@ function renderTimetableWeekendHints(schedule) {
     const { nextLessonDate } = getTimetableTodayFocus(schedule);
     const isUpcomingWeek = !hub || typeof hub.getDefaultTimetableWeek !== 'function' || hub.getSelectedWeek() === hub.getDefaultTimetableWeek();
     note.hidden = !(nextLessonDate && currentMobileDayFilter === 'today' && isUpcomingWeek);
-    note.textContent = note.hidden ? '' : `היום ${new Date().getDay() === 5 ? 'יום שישי' : 'שבת'}, אין שיעורים. מוצג היום הבא עם שיעורים: ${getHebrewDayOfWeek(nextLessonDate)}, ${nextLessonDate.getDate()}/${nextLessonDate.getMonth() + 1}`;
+    note.textContent = note.hidden ? '' : `היום ${new Date().getDay() === 5 ? 'יום שישי' : 'שבת'}, אין שיעורים. מוצג יום ראשון.${nextLessonDate.getDay() === 0 ? '' : ` השיעורים הבאים: ${getHebrewDayOfWeek(nextLessonDate)}, ${nextLessonDate.getDate()}/${nextLessonDate.getMonth() + 1}`}`;
+}
+
+// On Friday and Saturday: the open tasks, the most urgent first. Hidden while another single day is chosen.
+function renderTimetableWeekendTasks() {
+    const box = document.getElementById('timetable-weekend-tasks');
+    if (!box) return;
+    box.hidden = new Date().getDay() < 5 || !['today', 'all'].includes(currentMobileDayFilter);
+    if (box.hidden) {
+        box.innerHTML = '';
+        return;
+    }
+    const { tasks, totalOpen } = getUpcomingPriorityTasks(5);
+    box.innerHTML = `
+        <div class="weekend-tasks-head">
+            <strong>${totalOpen ? `משימות פתוחות (${totalOpen})` : 'אין משימות פתוחות'}</strong>
+            ${totalOpen ? '<button type="button" data-weekend-all-tasks>לכל המשימות</button>' : ''}
+        </div>
+        ${tasks.map(t => `
+            <button type="button" class="weekend-task" data-course-code="${escapeHtml(t.courseCode)}" data-task-id="${escapeHtml(t.id)}">
+                <span class="weekend-task-title"><bdi>${escapeHtml(t.title)}</bdi><small>${escapeHtml(t.courseShortName)}</small></span>
+                <span class="weekend-task-due is-${t.timingCode}">${escapeHtml(t.timingText)}</span>
+            </button>
+        `).join('')}
+    `;
+    box.onclick = e => {
+        if (e.target.closest('[data-weekend-all-tasks]')) return setActiveMainTab('tasks');
+        const row = e.target.closest('.weekend-task');
+        if (row) openTaskSidePeek(row.dataset.courseCode, row.dataset.taskId);
+    };
 }
 
 function renderTimetableGrid() {
@@ -26114,6 +26143,7 @@ function renderTimetableGrid() {
 
     let schedule = getActiveTimetableSchedule();
     renderTimetableWeekendHints(schedule);
+    renderTimetableWeekendTasks();
     if (document.getElementById('attendance-hub-week-navigator')) {
         renderTimetableWeekNavigator(schedule);
     }
