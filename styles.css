@@ -25375,3 +25375,8 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
 
 /* A phone app has no separate windows. The full screen button does the same job and keeps the controls. */
 .is-phone-app #v338-study-popout-btn, .is-phone-app #pangea-reader-popout-btn { display: none !important; }
+
+/* Task list on phones only (upright or sideways): no link buttons and no due date column. The task's side panel, opened from its status menu, has both. */
+@media (pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
+    .notion-title-actions, .notion-tasks-table .notion-th-date-cell, .notion-tasks-table .notion-table-date-cell { display: none; }
+}
