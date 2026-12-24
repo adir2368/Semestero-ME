@@ -4917,64 +4917,24 @@
         </div>
     </div>
 
-    <!-- Version Update Available Notification Modal -->
-    <div class="modal-overlay" id="version-update-modal">
-        <div class="modal-content" style="max-width: 540px; background: #0f172a; border: 1px solid #10b981;">
-            <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 12px;">
-                <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.22rem; color: #f8fafc;" id="update-modal-title">
-                    <span>🚀</span> <span>מה חדש ב-Semestero ME? (עדכון מערכת)</span>
-                </h2>
-                <button type="button" class="modal-close" id="btn-close-version-update-modal">&times;</button>
+    <!-- What changed in a version: opens from the update banner and from the version number (version_window.js) -->
+    <div class="modal-overlay" id="version-update-modal" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 id="update-modal-title" tabindex="-1"></h2>
+                    <p id="update-modal-current-text"></p>
+                </div>
+                <button type="button" class="modal-close" id="btn-close-version-update-modal" aria-label="סגירה">&times;</button>
             </div>
-            <div class="modal-body" style="padding-top: 14px; font-size: 0.88rem; line-height: 1.6; color: #cbd5e1;">
-                <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 12px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between;">
-                    <div>
-                        <div style="font-weight: 700; color: #34d399;" id="update-modal-version-text">גרסה v3.5.22 (העדכנית ביותר) ✓</div>
-                        <div style="font-size: 0.76rem; color: #94a3b8;" id="update-modal-current-text">גל הקשחה מלא (Pass 0–7): מצב בהיר, דיאלוגים מותאמים, הגנת גשר אנדרואיד/ווידג׳טים, שעון Galaxy Watch 8 ו-Electron</div>
-                    </div>
-                    <span style="font-size: 1.8rem;">🚀</span>
-                </div>
-                <div id="update-modal-description" style="margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px;">
-                    <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 12px;">
-                        <div style="font-weight: 700; color: #34d399; display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                            <span>📱</span> <span>מובייל, לוח שנה, מערכת שעות וסנכרון ענן (<bdi dir="ltr">v3.2.13–v3.5.22</bdi>)</span>
-                        </div>
-                        <ul style="margin: 0; padding-right: 20px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.55;">
-                            <li>ייצוב מלא של פתיחת מקלדת בנייד ללא קפיצות + שדרוג APK חתום רשמית מ-GitHub Releases ללא התנגשות חבילה.</li>
-                            <li>קיפול מרווחי ימים בין מבחנים ללא ריצוד, תצוגת שבוע רחבה במערכת השעות (<code>66vw</code> ליום) וסנכרון משימות יציב ללא שאלוני סקר סגורים.</li>
-                        </ul>
-                    </div>
-
-                    <div style="background: rgba(2, 132, 199, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 10px; padding: 12px;">
-                        <div style="font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                            <span>⌚</span> <span>שעון Galaxy Watch 8, ווידג׳טים ו-Electron (<bdi dir="ltr">v3.1.0–v3.5.22</bdi>)</span>
-                        </div>
-                        <ul style="margin: 0; padding-right: 20px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.55;">
-                            <li>כרטיסי משימות ולו״ז מסונכרנים לשעון, משיכת ענן חיה מ-Supabase וחיסול כפילויות וטקסט קטוע.</li>
-                            <li>שמירה ידנית משופרת בתכנון תואר, ניגודיות מצב בהיר מלאה וכפתורי עזרה (<code>?</code>) וגלילה מתוקנים.</li>
-                        </ul>
-                    </div>
-                </div>
-                <div style="display: flex; flex-direction: column; gap: 10px;">
-                    <button type="button" class="btn btn-primary w-full" id="btn-force-refresh-app" onclick="if (window.forceAppUpdate) window.forceAppUpdate(); else window.location.reload(true);" style="display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; padding: 12px; background: linear-gradient(135deg, #10b981, #059669); font-size: 0.92rem; border: none; cursor: pointer;">
-                        <span>🔄</span> <span>רענן מטמון וטען גרסה חדשה עכשיו (מומלץ לווב/נייד)</span>
-                    </button>
-                    <a href="https://github.com/adir2368/Semestero-ME/releases/download/v3.5.22/Semestero-ME.apk" onclick="event.preventDefault(); if (window.openExternalUrlOrBrowser) window.openExternalUrlOrBrowser(this.href); else window.open(this.href, '_blank');" target="_blank" rel="noopener noreferrer" class="btn btn-primary w-full" id="btn-download-apk-update" style="display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; padding: 11px; background: linear-gradient(135deg, #10b981, #059669); border: 1px solid #34d399; font-size: 0.9rem; text-decoration: none; color: #fff; box-shadow: 0 4px 14px rgba(16,185,129,0.35);">
-                        <svg width="18" height="18" viewBox="0 0 24 24" style="display: block;" color="#ffffff"><use href="#i-import"/></svg>
-                        <span>הורדה ישירה לאנדרואיד (Semestero-ME.apk)</span>
-                    </a>
-                    <a href="https://github.com/adir2368/Semestero-ME/releases" target="_blank" rel="noopener noreferrer" class="btn btn-outline w-full" style="display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; text-decoration: none; padding: 9px; font-size: 0.82rem; color: #94a3b8; border-color: rgba(255,255,255,0.15);">
-                        <span>💻</span> <span>הורדת קובץ התקנה למחשב (Windows) מ-GitHub Releases</span>
-                    </a>
-                </div>
-            </div>
-            <div class="modal-footer" style="padding: 10px 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; justify-content: flex-end;">
-                <button type="button" class="btn btn-ghost btn-sm" id="btn-later-update">הזכר לי מאוחר יותר</button>
+            <div class="modal-body" id="update-modal-notes" aria-live="polite"></div>
+            <div class="update-modal-footer">
+                <button type="button" class="btn btn-primary" id="btn-force-refresh-app">עדכון עכשיו</button>
+                <button type="button" class="btn btn-ghost" id="btn-later-update">לא עכשיו</button>
             </div>
         </div>
     </div>
 
-    
     <!-- Pangea In-App Quick Peek Reader Modal -->
     <div class="modal-overlay pangea-reader-overlay" id="pangea-reader-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="pangea-reader-title">
         <div class="pangea-reader-container">
@@ -5198,6 +5158,7 @@
     <script defer src="accessibility.js?v=3.5.22"></script>
     <script defer src="app.js?v=3.5.22"></script>
     <script defer src="whats_new.js?v=3.5.22"></script>
+    <script defer src="version_window.js?v=3.5.22"></script>
     <script defer src="wifi_sync.js?v=3.5.22"></script>
     <script defer src="ai_render.js?v=3.5.22"></script>
     <script defer src="ai_assistant.js?v=3.5.22"></script>

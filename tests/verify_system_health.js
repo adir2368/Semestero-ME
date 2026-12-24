@@ -1862,7 +1862,9 @@ async function run() {
                     }
                 }
 
-                const changelogHtml = typeof window.getFormattedChangelogHTML === 'function' ? window.getFormattedChangelogHTML() : '';
+                window.VersionWindow.showInstalled(window.APP_VERSION);
+                const changelogHtml = document.getElementById('version-update-modal').innerText;
+                window.VersionWindow.close();
                 const changelogCleanNoLegacy26 = changelogHtml.includes(window.APP_VERSION || '3.0.4')
                     && !changelogHtml.includes('2.6.2')
                     && !changelogHtml.includes('גרסה 2.6:')

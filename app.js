@@ -23102,21 +23102,10 @@ function syncApplicationVersionDOM() {
         }
     });
 
-    const updateModalVer = document.getElementById("update-modal-version-text");
-    if (updateModalVer && updateModalVer.textContent.includes("העדכנית ביותר")) {
-        updateModalVer.textContent = `גרסה v${ver} (העדכנית ביותר) ✓`;
-    }
-
-    const apkBtn = document.getElementById("btn-download-apk-update");
-    if (apkBtn) {
-        apkBtn.href = getSemesteroApkDownloadUrl(ver);
-        apkBtn.setAttribute('download', getSemesteroApkFilename());
-    }
     if (isSemesteroTabletApkEnvironment()) {
         const tabletUrl = getSemesteroApkDownloadUrl();
         const tabletFile = getSemesteroApkFilename();
         document.querySelectorAll('a[download="Semestero-ME.apk"]').forEach(a => {
-            if (a.id === 'btn-download-apk-update') return;
             a.href = tabletUrl;
             a.setAttribute('download', tabletFile);
         });
@@ -24285,24 +24274,6 @@ async function triggerManualCalendarPull() {
     const btnHardReset = document.getElementById("btn-hard-reset-app");
     if (btnHardReset) btnHardReset.onclick = window.performFactoryReset;
 
-    const btnCloseUpdateModal = document.getElementById("btn-close-version-update-modal");
-    if (btnCloseUpdateModal) {
-        btnCloseUpdateModal.onclick = () => {
-            const m = document.getElementById("version-update-modal");
-            if (m) { m.style.display = "none"; m.classList.remove("active"); }
-            try { sessionStorage.setItem("dismissed_update", "true"); } catch (e) {}
-        };
-    }
-
-    const btnLaterUpdate = document.getElementById("btn-later-update");
-    if (btnLaterUpdate) {
-        btnLaterUpdate.onclick = () => {
-            const m = document.getElementById("version-update-modal");
-            if (m) { m.style.display = "none"; m.classList.remove("active"); }
-            try { sessionStorage.setItem("dismissed_update", "true"); } catch (e) {}
-        };
-    }
-
     const footerVerBadge = document.getElementById("footer-version-badge");
     if (footerVerBadge) {
         footerVerBadge.innerText = `v${APP_CURRENT_REVISION.version} ✨`;
@@ -25160,58 +25131,11 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                 statusTextEl.innerHTML = `<span style="color: #34d399; font-weight: bold;">🎉 גרסה v${remoteVer} זמינה ב-GitHub!</span>`;
             }
 
-            if (isManualCheck && typeof showToastNotification === 'function') {
-                showToastNotification(`🚀 קיימת גרסה חדשה: v${remoteVer} (גרסה מותקנת: v${currentVer})!`, 'info');
-            }
+            if (isManualCheck) window.VersionWindow.showNew(remoteVer, currentVer);
 
-            // Populate update modal
-            const modVerText = document.getElementById("update-modal-version-text");
-            const modCurText = document.getElementById("update-modal-current-text");
-            const modDesc = document.getElementById("update-modal-description");
-            if (modVerText) modVerText.innerText = `גרסה חדשה זמינה: v${remoteVer}`;
-            if (modCurText) modCurText.innerText = `גרסה מותקנת אצלך: v${currentVer}`;
-            if (modDesc) {
-                modDesc.innerHTML = (typeof window.getFormattedChangelogHTML === 'function') 
-                    ? window.getFormattedChangelogHTML() 
-                    : (remoteInfo.notes || `שוחררה גרסה חדשה v${remoteVer} ב-GitHub!`);
-            }
-
-            // In Electron desktop, hide the web refresh button and emphasize the desktop release download
-            const refreshBtn = document.getElementById("btn-force-refresh-app");
-            if (refreshBtn) {
-                refreshBtn.style.display = isElectron ? "none" : "flex";
-            }
-
-            // Open modal on manual check
-            const updateModal = document.getElementById("version-update-modal");
-            if (isManualCheck && updateModal) {
-                updateModal.style.display = "flex";
-                updateModal.classList.add("active");
-            }
-
-            // Update banner on Android. The app shows the live site, so its button reloads the page; a new APK would not change what is shown.
+            // The Android app shows the live site, so the banner's button reloads the page; a new APK would not change what is shown.
             const isNativeAndroid = (window.Capacitor || window.location.protocol === 'capacitor:' || /Android/i.test(navigator.userAgent));
-            const apkDownloadUrl = getSemesteroApkDownloadUrl(remoteVer);
-            const apkFilename = getSemesteroApkFilename();
-            const apkBtnUpdateModal = document.getElementById("btn-download-apk-update");
-            if (apkBtnUpdateModal) {
-                apkBtnUpdateModal.href = apkDownloadUrl;
-                apkBtnUpdateModal.setAttribute('download', apkFilename);
-            }
-            if (isNativeAndroid) {
-                const dismissedApkKey = `dismissed_apk_banner_${remoteVer}`;
-                if (!sessionStorage.getItem(dismissedApkKey) && !document.getElementById('mobile-apk-update-pill')) {
-                    const pill = document.createElement('div');
-                    pill.id = 'mobile-apk-update-pill';
-                    pill.style.cssText = 'position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 100055; background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 10px 16px; border-radius: 9999px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; font-family: inherit; direction: rtl; border: 1px solid rgba(255,255,255,0.25);';
-                    pill.innerHTML = `
-                        <span>⬇️ גרסה חדשה זמינה (v${remoteVer})</span>
-                        <button type="button" id="mobile-update-now" onclick="window.forceAppUpdate();" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px; border: none; cursor: pointer; font-family: inherit;">עדכון עכשיו 🔄</button>
-                        <button type="button" style="background: transparent; border: none; color: #fff; font-size: 1.1rem; cursor: pointer; padding: 0 4px;" onclick="sessionStorage.setItem('${dismissedApkKey}', 'true'); this.parentElement.remove();">✕</button>
-                    `;
-                    document.body.appendChild(pill);
-                }
-            }
+            if (isNativeAndroid) window.VersionWindow.offerNew(remoteVer, currentVer);
 
             // AUTO-UPDATE for background checks only (unattended web browsers / PWA only)
             if (!isElectron && !isManualCheck && !isNativeAndroid) {
@@ -25266,24 +25190,15 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                 compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installedNativeVer) > 0 &&
                 compareSemver(remoteVer, MIN_REQUIRED_NATIVE_APK_VERSION) >= 0
             );
-            const existingPill = document.getElementById('mobile-apk-update-pill');
             if (needsNativeApkUpgrade) {
-                const dismissedApkKey = `dismissed_apk_banner_${remoteVer}`;
-                const apkDownloadUrl = getSemesteroApkDownloadUrl(remoteVer);
-                const isTabletApk = isSemesteroTabletApkEnvironment();
-                if (!sessionStorage.getItem(dismissedApkKey) && !existingPill) {
-                    const pill = document.createElement('div');
-                    pill.id = 'mobile-apk-update-pill';
-                    pill.style.cssText = 'position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 99999; background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 10px 16px; border-radius: 9999px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; font-family: inherit; direction: rtl; border: 1px solid rgba(255,255,255,0.25); max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center;';
-                    pill.innerHTML = `
-                        <span>${isTabletApk ? `⬇️ נדרש עדכון APK לטאבלט לתיקון תצוגת המקלדת (v${remoteVer})` : `⬇️ נדרש עדכון APK לתיקון תצוגת המקלדת (v${remoteVer})`}</span>
-                        <a href="${apkDownloadUrl}" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
-                        <button type="button" style="background: transparent; border: none; color: #fff; font-size: 1.1rem; cursor: pointer; padding: 0 4px;" onclick="sessionStorage.setItem('${dismissedApkKey}', 'true'); this.parentElement.remove();">✕</button>
-                    `;
-                    document.body.appendChild(pill);
-                }
-            } else if (existingPill) {
-                existingPill.remove();
+                const device = isSemesteroTabletApkEnvironment() ? 'לטאבלט ' : '';
+                window.VersionWindow.showBanner({
+                    version: remoteVer,
+                    text: `נדרש עדכון APK ${device}לתיקון תצוגת המקלדת`,
+                    button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl(remoteVer)) }
+                });
+            } else {
+                window.VersionWindow.hideBanner();
             }
 
             if (statusTextEl) {
@@ -25294,26 +25209,7 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                 footerBadgeEl.innerText = `v${currentVer} ✓`;
                 footerBadgeEl.title = `המערכת מעודכנת לגרסה האחרונה (v${currentVer}) - נבדק מול GitHub v${remoteVer}`;
             }
-            if (isManualCheck) {
-                if (typeof window.openChangelogModal === 'function') {
-                    window.openChangelogModal(currentVer);
-                } else {
-                    const updateModal = document.getElementById("version-update-modal");
-                    if (updateModal) {
-                        updateModal.style.display = "flex";
-                        updateModal.classList.add("active");
-                    }
-                }
-                if (typeof showToastNotification === 'function') {
-                    showToastNotification(`✅ אתה משתמש בגרסה העדכנית ביותר (v${currentVer}). נבדק מול GitHub.`, 'success');
-                }
-            } else {
-                const updateModal = document.getElementById("version-update-modal");
-                if (updateModal) {
-                    updateModal.style.display = "none";
-                    updateModal.classList.remove("active");
-                }
-            }
+            if (isManualCheck) window.VersionWindow.showInstalled(currentVer);
         }
     } catch (err) {
         console.warn("[VersionCheck] Failed to check remote version:", err);
@@ -25342,18 +25238,11 @@ window.forceAppUpdate = async function() {
         else { btn.disabled = true; btn.innerHTML = `<span>🔄</span> <span>מרענן מטמון ומעדכן גרסה...</span>`; }
     }
 
-    // Immediately close update modal
-    const updateModal = document.getElementById("version-update-modal");
-    if (updateModal) {
-        updateModal.style.display = "none";
-        updateModal.classList.remove("active");
-    }
+    if (window.VersionWindow) window.VersionWindow.close();
 
     // Clean update flags
     try {
         localStorage.removeItem('semestero_last_auto_update_ts');
-        sessionStorage.removeItem("dismissed_update");
-        localStorage.removeItem("semestero_dismissed_update");
         Object.keys(localStorage).forEach(k => {
             if (k.startsWith('semestero_auto_updated_to_')) localStorage.removeItem(k);
         });
@@ -25389,67 +25278,6 @@ window.forceAppUpdate = async function() {
     window.location.replace(cleanUrl);
 };
 
-
-window.getFormattedChangelogHTML = function() {
-    if (!window.__canonicalChangelogHtml && typeof document !== 'undefined') {
-        const descEl = document.getElementById('update-modal-description');
-        const baseHtml = descEl && descEl.innerHTML ? descEl.innerHTML.trim() : '';
-        const listItems = Array.from(document.querySelectorAll('.whats-new-list li')).slice(0, 3);
-        let latestListCard = '';
-        if (listItems.length > 0) {
-            const ver = (typeof APP_CURRENT_REVISION !== 'undefined' && APP_CURRENT_REVISION && APP_CURRENT_REVISION.version) || '3.2.20';
-            const itemsHtml = listItems.map(li => `<li>${li.innerHTML}</li>`).join('');
-            latestListCard = `<div style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px; padding: 12px;">
-                <div style="font-weight: 700; color: #34d399; display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
-                    <span>📢</span> <span>עדכונים אחרונים (<bdi dir="ltr">v${escapeHtml(ver)}</bdi>)</span>
-                </div>
-                <ul style="margin: 0; padding-right: 20px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.55;">${itemsHtml}</ul>
-            </div>`;
-        }
-        if (latestListCard || baseHtml) {
-            window.__canonicalChangelogHtml = `${latestListCard}${baseHtml}`;
-        }
-    }
-    if (window.__canonicalChangelogHtml) {
-        return window.__canonicalChangelogHtml;
-    }
-    const ver = (typeof APP_CURRENT_REVISION !== 'undefined' && APP_CURRENT_REVISION && APP_CURRENT_REVISION.version) || '3.0.4';
-    const desc = (typeof APP_CURRENT_REVISION !== 'undefined' && APP_CURRENT_REVISION && APP_CURRENT_REVISION.description) || '';
-    return `<div style="display: flex; flex-direction: column; gap: 10px;">
-        <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 12px;">
-            <div style="font-weight: 700; color: #34d399; display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                <span>🚀</span> <span>חידושי גרסה <bdi dir="ltr">v${escapeHtml(ver)}</bdi></span>
-            </div>
-            <div style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.55;">${escapeHtml(desc)}</div>
-        </div>
-    </div>`;
-};
-
-window.openChangelogModal = function(ver) {
-    const currentVer = ver || (typeof APP_CURRENT_REVISION !== 'undefined' && APP_CURRENT_REVISION && APP_CURRENT_REVISION.version) || "3.0.4";
-    const updateModal = document.getElementById("version-update-modal");
-    if (!updateModal) return;
-    const modTitle = document.getElementById("update-modal-title");
-    const modVerText = document.getElementById("update-modal-version-text");
-    const modCurText = document.getElementById("update-modal-current-text");
-    const modDesc = document.getElementById("update-modal-description");
-    
-    if (modTitle) {
-        modTitle.innerHTML = `<span>🚀</span> <span>מה חדש ב-Semestero ME? (עדכון מערכת)</span>`;
-    }
-    if (modVerText) {
-        modVerText.innerText = `גרסה נוכחית: v${currentVer} ✓`;
-    }
-    if (modCurText) {
-        modCurText.innerText = `כל השדרוגים והשינויים נכנסו לתוקף מיידית`;
-    }
-    if (modDesc) {
-        modDesc.innerHTML = window.getFormattedChangelogHTML();
-    }
-    
-    updateModal.style.display = "flex";
-    updateModal.classList.add("active");
-};
 
 window.openDownloadModal = function() {
     const modal = document.getElementById("direct-download-modal");
