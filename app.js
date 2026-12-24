@@ -22993,11 +22993,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.18",
-    version: "3.5.18",
+    code: "REV-2026.12.24-v3.5.19",
+    version: "3.5.19",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.18: לוח המשימות בטלפון מסודר לפי תאריך הגשה"
+    description: "v3.5.19: בטלפון: משיכת מסך המשימות למטה מרעננת, והרטט בהחלקה נמשך עד שמרימים את האצבע. במערכת השעות השעות נשארות צמודות לצד ימין, ו״היום״ עובד גם בשישי ובשבת. סימוני נוכחות מופיעים מיד, ומערכת השעות קריאה במצב בהיר."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
