@@ -126,7 +126,8 @@
          */
         sanitizeUrl(url) {
             if (!url || typeof url !== 'string') return '';
-            let cleaned = url.trim();
+            // Some apps copy the link with every & written as &amp;, and Moodle then rejects it
+            let cleaned = url.trim().replace(/&amp;/gi, '&');
             if (cleaned.startsWith('webcal://')) {
                 cleaned = 'https://' + cleaned.substring(9);
             }

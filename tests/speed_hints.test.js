@@ -52,7 +52,7 @@ Object.assign(state.courses['034035'], { status: 'active' });
 
     await step('each kind of wrong link gets its own explanation', async () => {
         const check = t => ev(`MoodleSync.checkCalendarUrl(${JSON.stringify(t)})`);
-        for (const good of [LINK, LINK.replace('https', 'webcal'), LINK.replace('26', ''), ' ' + LINK + ' ', LINK + LINK]) assert.equal((await check(good)).state, 'good', good);
+        for (const good of [LINK, LINK.replace('https', 'webcal'), LINK.replace('26', ''), ' ' + LINK + ' ', LINK + LINK, LINK.replace(/&/g, '&amp;')]) assert.equal((await check(good)).state, 'good', good);
         assert.equal((await check('')).state, 'empty');
         for (const [bad, words] of [['שלום', 'לא נראה כמו קישור'], ['https://example.com/calendar/export_execute.php?userid=1&authtoken=a', 'לא מהמודל'], ['https://moodle26.technion.ac.il.example.com/calendar/export_execute.php?userid=1&authtoken=a', 'לא מהמודל'], ['https://moodle26.technion.ac.il/calendar/export.php', 'לא ליומן עצמו'], [LINK.split('&')[0], 'חסר חלק']]) {
             const r = await check(bad); assert.equal(r.state, 'bad', bad); assert(r.message.includes(words), bad + ': ' + r.message);
