@@ -20520,42 +20520,22 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
 .timetable-weekend-note[hidden],
 .timetable-weekend-tasks[hidden] { display: none; }
 .timetable-weekend-tasks {
-    margin: 0 0 10px;
-    padding: 6px 12px;
-    border-radius: 10px;
-    border: 1px solid rgba(148, 163, 184, 0.35);
-}
-.timetable-weekend-tasks button {
-    background: none;
-    border: 0;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-    min-height: 44px;
-}
-.weekend-tasks-head,
-.timetable-weekend-tasks .weekend-task {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     width: 100%;
     min-height: 44px;
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: none;
+    color: var(--text-primary, inherit);
+    font: inherit;
     font-size: 0.88rem;
+    cursor: pointer;
 }
-.timetable-weekend-tasks .weekend-task {
-    padding: 6px 0;
-    border-top: 1px solid rgba(148, 163, 184, 0.25);
-    text-align: start;
-}
-.weekend-tasks-head [data-weekend-all-tasks] { text-decoration: underline; }
-.weekend-task-title { min-width: 0; overflow-wrap: anywhere; }
-.weekend-task-title small { display: block; opacity: 0.75; }
-.weekend-task-due { flex-shrink: 0; font-size: 0.8rem; font-weight: 700; }
-.weekend-task-due.is-overdue { color: #f87171; }
-.weekend-task-due.is-today { color: #fbbf24; }
-html.a11y-light-mode .weekend-task-due.is-overdue { color: #b91c1c; }
-html.a11y-light-mode .weekend-task-due.is-today { color: #92400e; }
 
 /* Single-day timetable filtering & calendar single-day grid support */
 .cal-timegrid-col.is-hidden-day-col,
