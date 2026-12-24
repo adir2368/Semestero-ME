@@ -67,9 +67,24 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '�
     for (const [width, height, phone] of [[390, 844, true], [844, 390, true], [768, 1024, false], [1366, 768, false]]) {
         await size(width, height); await picture('list-' + width);
         if (!(await shown('#notion-tasks-table-body .notion-title-editable'))) problems.push(`${width} px: the task list is not shown`);
-        for (const part of ['.notion-title-actions', '.notion-th-date-cell', '.notion-table-date-cell']) if (await shown('.notion-tasks-table ' + part) === phone) problems.push(`${width} px: ${part} is ${phone ? 'shown' : 'missing'}`);
+        for (const part of ['.notion-title-actions', '.notion-th-date-cell', '.notion-table-date-cell']) if (await shown('#tasks-table-view-pane ' + part) === phone) problems.push(`${width} px: ${part} is ${phone ? 'shown' : 'missing'}`);
     }
-    await size(390, 844); await ev(`document.querySelector('#notion-tasks-table-body .notion-status-pill').click()`); await ev(`document.getElementById('notion-dropdown-edit-action').click()`); await wait(500); await picture('side-panel');
+    // What replaced the buttons removed in v3.5.14, and the buttons that stay
+    for (const [width, height] of [[1366, 768], [390, 844]]) {
+        await size(width, height);
+        for (const part of ['#btn-open-moodle-sync-modal', '#btn-sync-tasks-ics', '#btn-refresh-tasks', '#btn-add-custom-task', '#btn-toggle-task-filters']) if (!(await shown(part))) problems.push(`${width} px: ${part} is missing`);
+        for (const [tab, part] of [['study', '#study-workspace [onclick*="openGlobalSearch"]'], ['timetable', '[data-sched-sub="attendance"]'], ['settings', '#btn-open-miluim-advisor']]) { await ev(`setActiveMainTab('${tab}')`); await wait(600); if (!(await shown(part))) problems.push(`${width} px: ${part} is missing in ${tab}`); }
+        await ev(`setActiveMainTab('tasks')`); await wait(400);
+    }
+    // The advisor's button shows only reserve duty tasks, and the type filter brings the others back
+    const titles = () => ev(`[...document.querySelectorAll('#notion-tasks-table-body .notion-title-editable')].map(e => e.innerText).join()`);
+    await ev(`document.getElementById('btn-open-miluim-advisor').click(); document.getElementById('btn-filter-miluim-tasks-from-advisor').click()`); await wait(500);
+    if (await titles()) problems.push('the reserve duty filter shows: ' + await titles());
+    await ev(`document.getElementById('filter-opt-type-hw').click()`);
+    if (!(await titles()).includes('גיליון 7')) problems.push('the type filter cannot bring homework back');
+    await ev(`resetAllNotionFilters()`); await wait(300);
+
+    await ev(`document.querySelector('#notion-tasks-table-body .notion-status-pill').click()`); await ev(`document.getElementById('notion-dropdown-edit-action').click()`); await wait(500); await picture('side-panel');
     for (const part of ['date', 'moodle-link', 'pangea-link', 'drive-link']) if (!(await shown('#peek-property-' + part))) problems.push(`the side panel has no ${part}`);
     await ev(`closeTaskSidePeek()`); await wait(300);
 

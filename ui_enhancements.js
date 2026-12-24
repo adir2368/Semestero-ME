@@ -3220,8 +3220,6 @@
                     stampSyncChannel('ics');
                     if (window.CalendarSyncEngine && typeof window.CalendarSyncEngine.openCalendarSyncModal === 'function') {
                         window.CalendarSyncEngine.openCalendarSyncModal();
-                    } else {
-                        document.getElementById('btn-open-calendar-sync')?.click();
                     }
                     return;
                 }

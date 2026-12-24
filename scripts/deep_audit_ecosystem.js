@@ -205,15 +205,11 @@ async function runAudit() {
         const tasksAudit = await cdp.eval(`
             (() => {
                 const totalTasks = document.querySelectorAll('.task-row, tr[data-task-id]').length;
-                const pills = Array.from(document.querySelectorAll('.organit-pill')).map(p => ({
-                    id: p.id,
-                    text: p.innerText.replace(/\\n/g, ' ')
-                }));
                 const pinnedCount = document.querySelectorAll('.task-row-pinned, [data-pinned="true"]').length;
-                const hasMoodleSyncBtn = !!document.getElementById('btn-sync-moodle-tasks');
+                const hasMoodleSyncBtn = !!document.getElementById('btn-open-moodle-sync-modal');
                 const hasMiluimAdvisorBtn = !!document.getElementById('btn-open-miluim-advisor');
                 const hasAddTaskBtn = !!document.getElementById('btn-open-add-custom-task-modal');
-                return { totalTasks, pills, pinnedCount, hasMoodleSyncBtn, hasMiluimAdvisorBtn, hasAddTaskBtn };
+                return { totalTasks, pinnedCount, hasMoodleSyncBtn, hasMiluimAdvisorBtn, hasAddTaskBtn };
             })()
         `);
         console.log('3. Tasks Audit:', tasksAudit);

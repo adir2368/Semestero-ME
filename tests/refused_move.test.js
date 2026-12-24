@@ -13,7 +13,7 @@ const helpers = `
     window.pause = ms => new Promise(r => setTimeout(r, ms));
     window.placed = () => ({
         plan: DegreePlanner.getCustomPlan().map(s => s.semester + ': ' + s.courses.map(c => c.code).sort().join(' ')),
-        unplaced: (JSON.parse(localStorage.getItem('atlas_me_custom_degree_plan_v2_guest') || '{}').unassigned || []).map(c => c.code).sort(),
+        unplaced: DegreePlanner.getUnassignedCourses().map(c => c.code).sort(),
         courses: Object.values(gameState.courses).map(c => c.code + ' in ' + c.semester).sort()
     });
     window.record = async action => { // the messages shown while the action runs

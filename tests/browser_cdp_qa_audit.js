@@ -180,9 +180,6 @@ async function main() {
     await client.eval(`
         if (window.PanoptoTracker && typeof window.PanoptoTracker.openModal === 'function') {
             window.PanoptoTracker.openModal();
-        } else {
-            const pBtn = document.getElementById("btn-open-panopto-tracker");
-            if (pBtn) pBtn.click();
         }
     `);
     await delay(1500);
