@@ -3336,6 +3336,27 @@
             const getStudyStoreKey = () => `semestero_v340_study_state_${getStudyUid()}`;
             let _v340StudyMirrorTimer = null;
             window.getSemesteroStudyStoreKey = getStudyStoreKey;
+            // The account's copy (gameState) can hold progress from another device that this device's own record doesn't have.
+            // Without this, opening the tab showed the old record and then saved it over the account's copy.
+            const addAccountStudyProgress = (st) => {
+                const account = window.gameState && window.gameState.studyTracking;
+                if (!account || typeof account !== 'object') return st;
+                const copy = JSON.parse(JSON.stringify(account));
+                const savedAt = Number(st.updatedAt || 0); // records from before v3.5.19 have no time
+                const accountIsCurrent = savedAt > 0 && Number(copy.updatedAt || 0) >= savedAt;
+                Object.entries(copy.progress || {}).forEach(([code, theirs]) => {
+                    const mine = st.progress[code];
+                    if (!mine || accountIsCurrent) st.progress[code] = theirs;
+                    else if (!savedAt) mine.done = Array.from(new Set([...(mine.done || []), ...((theirs && theirs.done) || [])]));
+                });
+                Object.entries(copy.notes || {}).forEach(([key, text]) => {
+                    if (accountIsCurrent || (!savedAt && !st.notes[key])) st.notes[key] = text;
+                });
+                const theirBookmarks = Array.isArray(copy.bookmarks) ? copy.bookmarks : [];
+                if (accountIsCurrent) st.bookmarks = theirBookmarks;
+                else if (!savedAt) st.bookmarks.push(...theirBookmarks.filter(b => b && !st.bookmarks.some(m => m && m.url === b.url)));
+                return st;
+            };
             const loadStudyState = () => {
                 const defaultState = { subTab: 'tracker', viewMode: 'courses', readerFullscreen: true, sideChecklistCollapsed: true, courseCode: '034053', progress: {}, notes: {}, bookmarks: [], history: [], histIdx: -1, kFilter: 'all', kScope: 'focus', kZoom: 1, kSearch: '', kSelected: null };
                 const normalize = (parsed) => {
@@ -3353,7 +3374,7 @@
                     const scopedKey = getStudyStoreKey();
                     const scopedRaw = localStorage.getItem(scopedKey);
                     if (scopedRaw) {
-                        return normalize(JSON.parse(scopedRaw));
+                        return addAccountStudyProgress(normalize(JSON.parse(scopedRaw)));
                     }
                     // Non-destructive migration fallback: check cloud/saved gameState first, then legacy keys (never delete legacy keys!)
                     const cloudTrack = window.gameState && window.gameState.studyTracking;
@@ -3373,12 +3394,13 @@
                 return defaultState;
             };
             const saveStudyState = (st) => {
+                const sTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+                st.updatedAt = sTs;
                 try {
                     localStorage.setItem(getStudyStoreKey(), JSON.stringify(st));
                 } catch (_) {}
                 try {
                     if (window.gameState && typeof window.gameState === 'object') {
-                        const sTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
                         window.gameState.studyTracking = {
                             progress: st.progress || {},
                             notes: st.notes || {},
