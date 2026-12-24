@@ -1,0 +1,29 @@
+name: Temporary check of the hold-to-delete test
+on:
+  push:
+    branches: [claude/project-thread-5m2l5f]
+    paths: ['.github/workflows/dry-run.yml']
+permissions:
+  contents: read
+jobs:
+  hold:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Four at a time, three rounds
+        shell: bash
+        run: |
+          bad=0
+          for r in 1 2 3; do
+            for p in 1 2 3 4; do (mkdir -p "$RUNNER_TEMP/$r$p"; TEMP="$RUNNER_TEMP/$r$p" TMP="$RUNNER_TEMP/$r$p" timeout 480 node tests/_h.js > "$RUNNER_TEMP/$r$p.txt" 2>&1; echo "$r$p exit $? ${SECONDS}s") & done; wait
+            taskkill //F //IM chrome.exe > /dev/null 2>&1 || true
+          done
+          grep -h -A4 "✗" "$RUNNER_TEMP"/*.txt && bad=1
+          exit $bad
