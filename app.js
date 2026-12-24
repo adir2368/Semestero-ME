@@ -1985,53 +1985,58 @@ function inferNormalizedTaskType(task) {
 window.inferNormalizedTaskType = inferNormalizedTaskType;
 
 // Generates dedicated task type badge (Midterm, Quiz, WebWork, Exam, Lab, Project, Homework, Miluim)
+// An icon from the list at the top of index.html
+function uiIcon(name, extraClass) {
+    return `<svg class="ico${extraClass ? ' ' + extraClass : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
 function getTaskTypeBadgeHtml(task) {
     const title = (task.title || "").toLowerCase();
     const norm = inferNormalizedTaskType(task);
 
     // 0. Miluim / Reserve Duty
     if (norm === 'miluim') {
-        return `<span class="notion-task-badge miluim" title="משימת מילואים / התאמה" style="background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);"><span class="badge-icon">🪖</span><span class="badge-text">מילואים</span></span>`;
+        return `<span class="notion-task-badge miluim" title="משימת מילואים / התאמה" style="background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);"><span class="badge-icon">${uiIcon('reserve')}</span><span class="badge-text">מילואים</span></span>`;
     }
 
     // 1a. Midterm (בוחן אמצע)
     if (norm === 'midterm') {
-        return `<span class="notion-task-badge quiz midterm" title="בוחן אמצע" style="background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45);"><span class="badge-icon">⏱️</span><span class="badge-text">בוחן אמצע</span></span>`;
+        return `<span class="notion-task-badge quiz midterm" title="בוחן אמצע" style="background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45);"><span class="badge-icon">${uiIcon('midterm')}</span><span class="badge-text">בוחן אמצע</span></span>`;
     }
 
     // 1b. Quiz (בוחן)
     if (norm === 'quiz') {
-        return `<span class="notion-task-badge quiz" title="בוחן" style="background: rgba(245, 158, 11, 0.14); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35);"><span class="badge-icon">📝</span><span class="badge-text">בוחן</span></span>`;
+        return `<span class="notion-task-badge quiz" title="בוחן" style="background: rgba(245, 158, 11, 0.14); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35);"><span class="badge-icon">${uiIcon('quiz')}</span><span class="badge-text">בוחן</span></span>`;
     }
 
     // 2. WebWork & Electronic / SCORM / Lomda exercises
     if (norm === 'webwork') {
         const badgeLabel = title.includes("לומדה") || title.includes("scorm") ? "לומדה" : (title.includes("אלקטרוני") ? "אלקטרוני" : "WebWork");
-        return `<span class="notion-task-badge webwork" title="מטלה מקוונת / לומדה / WebWork"><span class="badge-icon">🌐</span><span class="badge-text">${badgeLabel}</span></span>`;
+        return `<span class="notion-task-badge webwork" title="מטלה מקוונת / לומדה / WebWork"><span class="badge-icon">${uiIcon('online')}</span><span class="badge-text">${badgeLabel}</span></span>`;
     }
 
     // 3. Exam: official exam indicator
     if (norm === 'exam') {
         const isDone = task.completed || task.status === 'done' || task.status === 'submitted';
-        return `<span class="notion-task-badge exam ${isDone ? 'done' : ''}" title="מבחן סמסטר"><span class="badge-icon">🎓</span><span class="badge-text">${isDone ? 'הושלם' : 'מבחן'}</span></span>`;
+        return `<span class="notion-task-badge exam ${isDone ? 'done' : ''}" title="מבחן סמסטר"><span class="badge-icon">${uiIcon('exam')}</span><span class="badge-text">${isDone ? 'הושלם' : 'מבחן'}</span></span>`;
     }
 
     // 4. Lab: Microscope / Flask
     if (norm === 'lab') {
-        return `<span class="notion-task-badge lab" title="מעבדה / דו&quot;ח"><span class="badge-icon">🧪</span><span class="badge-text">מעבדה</span></span>`;
+        return `<span class="notion-task-badge lab" title="מעבדה / דו&quot;ח"><span class="badge-icon">${uiIcon('lab')}</span><span class="badge-text">מעבדה</span></span>`;
     }
 
     // 5. Project: Shield / Engineering Project
     if (norm === 'project') {
-        return `<span class="notion-task-badge project" title="פרויקט"><span class="badge-icon">🚀</span><span class="badge-text">פרויקט</span></span>`;
+        return `<span class="notion-task-badge project" title="פרויקט"><span class="badge-icon">${uiIcon('project')}</span><span class="badge-text">פרויקט</span></span>`;
     }
 
     // 6. Homework / Sheet (גיליון / תרגיל בית)
     if (norm === 'hw') {
-        return `<span class="notion-task-badge hw" title="שיעורי בית / גיליון"><span class="badge-icon">📝</span><span class="badge-text">גיליון</span></span>`;
+        return `<span class="notion-task-badge hw" title="שיעורי בית / גיליון"><span class="badge-icon">${uiIcon('homework')}</span><span class="badge-text">גיליון</span></span>`;
     }
 
-    return `<span class="notion-task-badge general" title="משימה"><span class="badge-icon">📋</span><span class="badge-text">משימה</span></span>`;
+    return `<span class="notion-task-badge general" title="משימה"><span class="badge-icon">${uiIcon('homework')}</span><span class="badge-text">משימה</span></span>`;
 }
 
 // Academic Skill Tree - Core JS logic
@@ -12167,7 +12172,7 @@ function getActiveOpenTasksList(coursesCollection, options = {}) {
                     task,
                     urgency: 'upcoming',
                     diffDays: 999,
-                    urgencyText: '📌 משימה פתוחה'
+                    urgencyText: 'משימה פתוחה'
                 });
             }
             return;
@@ -12183,16 +12188,16 @@ function getActiveOpenTasksList(coursesCollection, options = {}) {
 
         if (diffDays < 0) {
             urgency = 'overdue';
-            urgencyText = `🔴 באיחור של ${Math.abs(diffDays)} ימים`;
+            urgencyText = `באיחור של ${Math.abs(diffDays)} ימים`;
         } else if (diffDays === 0) {
             urgency = 'today';
-            urgencyText = `🟠 להגשה היום!`;
+            urgencyText = `להגשה היום!`;
         } else if (diffDays === 1) {
             urgency = 'tomorrow';
-            urgencyText = `🟡 להגשה מחר!`;
+            urgencyText = `להגשה מחר!`;
         } else if (diffDays <= 7) {
             urgency = 'upcoming';
-            urgencyText = `🔵 עוד ${diffDays} ימים`;
+            urgencyText = `עוד ${diffDays} ימים`;
         }
 
         openItems.push({ course, task, urgency, diffDays, urgencyText });
@@ -13774,7 +13779,7 @@ window.refreshTasks = function(options = {}) {
     const btn = document.getElementById("btn-refresh-tasks");
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<span>⏳</span> <span>מרענן...</span>';
+        btn.innerHTML = `<span>${uiIcon('refresh', 'is-turning')}</span> <span>מרענן...</span>`;
     }
     if (!isSilent) {
         renderTaskSkeletons();
@@ -13790,11 +13795,11 @@ window.refreshTasks = function(options = {}) {
 
         // 2. If Moodle is connected and configured, trigger full live sync (which matches, updates changed dates/titles, and deduplicates)
         if (window.MoodleSync && window.MoodleSync.config && window.MoodleSync.config.url) {
-            const onStep = (number, text) => { if (btn) btn.innerHTML = `<span>⏳</span> <span>${number}/2 ${text}</span>`; };
+            const onStep = (number, text) => { if (btn) btn.innerHTML = `<span>${uiIcon('refresh', 'is-turning')}</span> <span>${number}/2 ${text}</span>`; };
             window.MoodleSync.sync({ isSilent: isSilent, onStep }).finally(() => {
                 if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = '<span>🔄</span> <span>רענן משימות</span>';
+                    btn.innerHTML = `<span>${uiIcon('refresh')}</span> <span>רענן משימות</span>`;
                 }
                 // A sync that failed or found nothing new doesn't redraw the table, so the grey rows would stay
                 if (document.querySelector('#notion-tasks-table-body .skeleton-task-tr')) renderNotionTasksTable();
@@ -13820,7 +13825,7 @@ window.refreshTasks = function(options = {}) {
         if (btn && (!window.MoodleSync || !window.MoodleSync.config || !window.MoodleSync.config.url)) {
             setTimeout(() => {
                 btn.disabled = false;
-                btn.innerHTML = '<span>🔄</span> <span>רענן משימות</span>';
+                btn.innerHTML = `<span>${uiIcon('refresh')}</span> <span>רענן משימות</span>`;
             }, 300);
         }
     }
@@ -14085,10 +14090,10 @@ function renderNotionTasksTable() {
         tableBody.innerHTML = `
             <tr>
                 <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
-                    <div style="font-size: 1.15rem; font-weight: 700; color: #cbd5e1; margin-bottom: 8px;">📭 לא נמצאו משימות לפי הסינון הנוכחי</div>
+                    <div style="font-size: 1.15rem; font-weight: 700; color: #cbd5e1; margin-bottom: 8px;">${uiIcon('empty')} לא נמצאו משימות לפי הסינון הנוכחי</div>
                     <div style="font-size: 0.86rem; color: #64748b; margin-bottom: 16px;">מסנני סמסטר, סטטוס, סוג, קורס או חיפוש מסתירים משימות קיימות.</div>
                     <button type="button" class="btn btn-primary btn-sm" onclick="window.resetAllNotionFilters()" style="background: #0284c7; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);">
-                        <span>🔄</span> <span>אפס את כל הסינונים והצג את כל המשימות</span>
+                        <span>${uiIcon('refresh')}</span> <span>אפס את כל הסינונים והצג את כל המשימות</span>
                     </button>
                 </td>
             </tr>
@@ -14115,10 +14120,10 @@ function renderNotionTasksTable() {
         const taskBadgeHtml = getTaskTypeBadgeHtml(t);
         const isPinned = !!t.pinned;
         const isMiluim = !!(t.isMiluim || t.miluim);
-        const miluimBadgeHtml = isMiluim ? `<span class="miluim-task-badge">🪖 מילואים</span>` : '';
+        const miluimBadgeHtml = isMiluim ? `<span class="miluim-task-badge">${uiIcon('reserve')} מילואים</span>` : '';
         const hwModeBadgeHtml = '';
         const pinBtnHtml = `
-            <button type="button" class="notion-pin-task-btn ${isPinned ? 'is-pinned' : ''}" title="${isPinned ? 'בטל נעיצה' : 'נעץ משימה בראש הרשימה'}" data-action="toggle-pin">📌</button>
+            <button type="button" class="notion-pin-task-btn ${isPinned ? 'is-pinned' : ''}" title="${isPinned ? 'בטל נעיצה' : 'נעץ משימה בראש הרשימה'}" data-action="toggle-pin">${uiIcon('pin')}</button>
         `;
 
         let statusClass = t.status || 'not_started';
@@ -14137,7 +14142,7 @@ function renderNotionTasksTable() {
         const safeMoodleUrl = moodleUrl ? escapeHtml(moodleUrl) : '';
         const moodleLinkHtml = moodleUrl ? `
             <a href="${safeMoodleUrl}" data-external-url="${safeMoodleUrl}" target="_blank" rel="noopener noreferrer" class="notion-moodle-link-btn" title="מעבר ישיר למודל (ללא לוח שנה)">
-                <span>🎓 מודל ↗</span>
+                <span>מודל ↗</span>
             </a>
         ` : '';
 
@@ -14146,7 +14151,7 @@ function renderNotionTasksTable() {
         const safePangeaTitle = escapeHtml(`${t.title || 'משימה'} - פנגייה`);
         const resolvedHw = (window.PangeaHub && t) ? window.PangeaHub.resolveTaskHomework(c.code, t.title || t.name) : null;
         const isHwMatch = resolvedHw && resolvedHw.isExactMatch;
-        const pangeaLabel = isHwMatch ? '📝 פתרון בפנגייה ↗' : 'פנגייה ↗';
+        const pangeaLabel = isHwMatch ? 'פתרון בפנגייה ↗' : 'פנגייה ↗';
         const pangeaLinkHtml = pangeaUrl ? `
             <a href="${safePangeaUrl}" data-pangea-url="${safePangeaUrl}" data-pangea-title="${safePangeaTitle}" target="_blank" rel="noopener noreferrer" class="notion-pangea-link-btn ${isHwMatch ? 'pangea-hw-matched-btn' : ''}" title="${isHwMatch ? 'צפייה ישירה בפתרון תרגיל הבית בפנגייה' : 'מעבר ישיר לסיכומי הקורס וחומרי לימוד בפנגייה'}">
                 <img src="pangea_icon.png" alt="Pangea" class="pangea-btn-icon" style="width: 14px; height: 14px; object-fit: contain; vertical-align: -2px; border-radius: 2px;">
@@ -14158,7 +14163,7 @@ function renderNotionTasksTable() {
         const safeFacultyDriveUrl = facultyDriveUrl ? escapeHtml(facultyDriveUrl) : '';
         const facultyDriveLinkHtml = facultyDriveUrl ? `
             <a href="${safeFacultyDriveUrl}" data-external-url="${safeFacultyDriveUrl}" target="_blank" rel="noopener noreferrer" class="notion-drive-link-btn" title="מעבר ישיר לתיקיית רפרנסים ופתרונות בדרייב הפקולטה להנדסת מכונות (אס״ט)">
-                <span>📁 דרייב ↗</span>
+                <span>${uiIcon('folder')} דרייב ↗</span>
             </a>
         ` : '';
 
@@ -14196,7 +14201,7 @@ function renderNotionTasksTable() {
                             ${moodleLinkHtml}
                             ${pangeaLinkHtml}
                             ${facultyDriveLinkHtml}
-                            <button type="button" class="notion-open-peek-btn" title="פתח תצוגת צד">🔲 פתח</button>
+                            <button type="button" class="notion-open-peek-btn" title="פתח תצוגת צד">${uiIcon('open')} פתח</button>
                         </div>
                     </div>
                 </td>
@@ -14323,7 +14328,7 @@ function showNotionStatusDropdown(event, courseCode, taskId, currentStatus) {
     html += `
         <div class="notion-dropdown-footer">
             <div class="notion-dropdown-action" id="notion-dropdown-edit-action">
-                <span>⚙️</span>
+                <span>${uiIcon('edit')}</span>
                 <span>פתח תצוגת צד (Side Peek)</span>
             </div>
         </div>
@@ -22773,11 +22778,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.16",
-    version: "3.5.16",
+    code: "REV-2026.12.24-v3.5.17",
+    version: "3.5.17",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.16: חלון \"עדכון חדש\" לעדכונים חשובים בלבד"
+    description: "v3.5.17: אייקונים אחידים במסך המשימות"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -29950,15 +29955,15 @@ function renderNotionHomeworkPolicyStrip() {
             metaExtra += ` &bull; <strong style="color: #38bdf8;" title="ממוצע ${Math.min(hwStatus.bestN, hwStatus.gradedCount)} הגיליונות הגבוהים ביותר (ממוצע גולמי ${hwStatus.rawAverage})">ממוצע ש״ב: ${hwStatus.bestNAverage}</strong>`;
         }
         if (hwStatus.submittedCount > 0) {
-            metaExtra += ` &bull; <strong style="color: #60a5fa;">${hwStatus.submittedCount} הוגשו 🔵</strong>`;
+            metaExtra += ` &bull; <strong style="color: #60a5fa;">${hwStatus.submittedCount} הוגשו</strong>`;
         }
         if (hwStatus.inProgressCount > 0) {
-            metaExtra += ` &bull; <strong style="color: #eab308;">${hwStatus.inProgressCount} בתהליך 🟡</strong>`;
+            metaExtra += ` &bull; <strong style="color: #eab308;">${hwStatus.inProgressCount} בתהליך</strong>`;
         }
         if (hwStatus.openCount > 0) {
-            metaExtra += ` &bull; <span style="color: #ef4444;">${hwStatus.openCount} לא התחילו 🔴</span>`;
+            metaExtra += ` &bull; <span style="color: #ef4444;">${hwStatus.openCount} לא התחילו</span>`;
         } else if (hwStatus.completedCount === 0 && hwStatus.submittedCount === 0 && hwStatus.inProgressCount === 0) {
-            metaExtra += ` &bull; <span style="color: #94a3b8;">טרם נפתחו תרגילים 🔒</span>`;
+            metaExtra += ` &bull; <span style="color: #94a3b8;">טרם נפתחו תרגילים ${uiIcon('lock')}</span>`;
         }
 
         const hwAccent = getCourseAccentColor(course.code);
@@ -29975,7 +29980,7 @@ function renderNotionHomeworkPolicyStrip() {
                     </span>
                 </div>
                 <div class="capsule-meta-row">
-                    <span class="capsule-policy-label">🎯 ${safePolicyLabel}</span>
+                    <span class="capsule-policy-label">${uiIcon('best-n')} ${safePolicyLabel}</span>
                     <span style="font-size: 0.70rem; color: #94a3b8;">
                         ${hwStatus.remaining > 0 ? `נותרו עוד ${hwStatus.remaining}` : 'היעד הובטח!'}
                         ${metaExtra}
@@ -29991,13 +29996,18 @@ function renderNotionHomeworkPolicyStrip() {
     stripContainer.innerHTML = `
         <div class="hw-strip-header">
             <div class="hw-strip-title">
-                <span>🎯</span>
+                <span>${uiIcon('best-n')}</span>
                 <span>מעקב הגשת שיעורי בית ("הטובים מ-N")</span>
                 <span class="hw-strip-badge">סמסטר ${curActiveSem} פעיל</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <div class="hw-strip-hint">
-                    💡 מקרא צבעים: 🔴 לא התחיל | 🟡 בתהליך | 🟢 בוצע (הסתיים) | 🔵 הוגש | 🔒 טרם נפתח
+                    מקרא צבעים:
+                    <span><i class="hw-legend-dot open"></i>לא התחיל</span>
+                    <span><i class="hw-legend-dot in_progress"></i>בתהליך</span>
+                    <span><i class="hw-legend-dot done"></i>בוצע (הסתיים)</span>
+                    <span><i class="hw-legend-dot submitted"></i>הוגש</span>
+                    <span>${uiIcon('lock')} טרם נפתח</span>
                 </div>
                 <button type="button" id="btn-toggle-hw-collapse" class="btn-toggle-hw-collapse" aria-expanded="${!isCollapsed}" title="מזער / הרחב מעקב הגשת שיעורי בית לצמצום ויזואלי">
                     <span id="hw-collapse-icon">${isCollapsed ? '▼' : '▲'}</span>
