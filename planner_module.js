@@ -1723,14 +1723,19 @@
         return ast;
     }
 
+    function findOwnCatalogCourse(code, altCode) {
+        const map = (global.PLANNER_CATALOG && global.PLANNER_CATALOG.ALL_COURSES_MAP) || {};
+        const key = getNormalizedCodes(code, altCode).find(k => map[k]);
+        return key ? map[key] : null;
+    }
+
     // The prerequisite codes of a course. An empty list means "not known" (CheeseFork sync saves courses that way), so the catalogue
     // decides. The app's own catalogue comes first: it leaves out pre-courses on purpose, for example before Physics 1.
     function getPrereqList(course, catMeta = lookupCatalogOrCheeseForkCourse(course.code, course.altCode)) {
         const own = [course.prereqs, course.prerequisites].find(list => Array.isArray(list) && list.length > 0);
         if (own) return own;
-        const map = (global.PLANNER_CATALOG && global.PLANNER_CATALOG.ALL_COURSES_MAP) || {};
-        const key = getNormalizedCodes(course.code, course.altCode).find(k => map[k]);
-        if (key) return map[key].prereqs || [];
+        const ownRules = findOwnCatalogCourse(course.code, course.altCode);
+        if (ownRules) return ownRules.prereqs || [];
         const text = String(course.prereqsRaw || (catMeta && catMeta.prereqsRaw) || '');
         if (text.includes('או')) return []; // alternatives: checkPrerequisites reads the text itself
         if (catMeta && Array.isArray(catMeta.prereqs) && catMeta.prereqs.length > 0) return catMeta.prereqs;
@@ -1742,7 +1747,10 @@
             return { valid: true, missing: [], missingCodes: [], missingDetails: [], hasCreditsGateViolation: false };
         }
 
-        const catMeta = lookupCatalogOrCheeseForkCourse(course.code, course.altCode);
+        // The app's own rules come first, as in getPrereqList. The Technion text for the same course also asks for pre-courses that
+        // are not in the catalogue (01130014 before Physics 2), so with it a course could be refused in every semester.
+        const ownRules = findOwnCatalogCourse(course.code, course.altCode);
+        const catMeta = ownRules || lookupCatalogOrCheeseForkCourse(course.code, course.altCode);
 
         const rawCoreqs = Array.isArray(course.coreqs)
             ? course.coreqs
@@ -1757,7 +1765,7 @@
         const rawPrereqGroups = Array.isArray(course.prereqGroups)
             ? course.prereqGroups
             : (catMeta && Array.isArray(catMeta.prereqGroups) ? catMeta.prereqGroups : []);
-        const rawExpr = course.prereqsRaw || (catMeta && catMeta.prereqsRaw) || '';
+        const rawExpr = ownRules ? '' : (course.prereqsRaw || (catMeta && catMeta.prereqsRaw) || '');
 
         const cNormCodes = getNormalizedCodes(course.code, course.altCode);
         const isCapstone1 = cNormCodes.some(k => k === '00340379' || k === '034379' || k === '34379' || k === '00340384' || k === '034384' || k === '34384');
@@ -2035,8 +2043,15 @@
             missing: missing,
             missingCodes: missingCodes,
             missingDetails: missingDetails,
-            hasCreditsGateViolation: hasCreditsGateViolation
+            hasCreditsGateViolation: hasCreditsGateViolation,
+            // Nothing is known about this course, and the live catalogue that might know it is not here
+            unchecked: missing.length === 0 && !catMeta && !rawExpr && rawPrereqs.length === 0 && rawCoreqs.length === 0 && rawPrereqGroups.length === 0
+                && !(global.SapSyncEngine && typeof global.SapSyncEngine.hasCatalog === 'function' && global.SapSyncEngine.hasCatalog())
         };
+    }
+
+    function tellUnchecked(course) {
+        showPlannerToast(`הקורס "${course.name || course.code}" שובץ, אבל בלי חיבור לקטלוג הטכניון לא ניתן היה לבדוק את דרישות הקדם שלו.`, false);
     }
 
     // Compute an interactive topological auto-placement plan for missing/late prerequisites in earlier semesters
@@ -5634,6 +5649,8 @@
             if (typeof window.renderUI === 'function') window.renderUI();
             if (hasOverride) {
                 showPlannerToast(`אושר שיבוץ חריג עבור "${courseObj.name}" בסמסטר ${targetSemester} ⚡`, false);
+            } else if (prereqStatus.unchecked) {
+                tellUnchecked(courseObj);
             }
         };
 
@@ -6215,7 +6232,7 @@
                     return refuse(`לא ניתן לשבץ את "${course.name}" בסמסטר ${semNum}: ${termCheck.note || 'הקורס אינו מוצע בסמסטר זה'}`);
                 }
             }
-            return { valid: true, message: '', course, semester: semNum };
+            return { valid: true, message: '', course, semester: semNum, unchecked: prereqCheck.unchecked };
         },
         // Checks one move and returns the plan as it would look afterwards, so that the next move can be checked against it. Changes nothing.
         previewCourseMove: function(code, targetSemester, plan) {
@@ -6286,6 +6303,7 @@
             if (typeof global.notifyStateChanged === 'function') {
                 global.notifyStateChanged({ source: 'planner' });
             }
+            if (move.unchecked) tellUnchecked(foundCourse);
             return true;
         },
         calculateCourseWorkload: calculateCourseWorkload,
