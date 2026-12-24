@@ -83,4 +83,5 @@ Since v3.5.1 (ADR-186) the app never touches the `user_states` table directly. I
 - On a new computer or clone, turn it on once: `git config core.hooksPath scripts/hooks`.
 - NEVER bypass it (`--no-verify`) and never remove a failing test to get a release out. Fix the cause.
 - `npm test` runs the same list (`scripts/run_tests.js`). Add new test files there. The release workflow runs it again before building installers and notifying.
+- Announcing a version to students: only when the owner says a version is worth it. Then replace `ANNOUNCEMENT` in `whats_new.js` with a short summary of everything since the last announcement, and `whats_new_picture.webp` with a picture of where the main change is. For every other version leave both alone: the window then stays closed.
 - Sync: a new top-level field in the saved state is merged by `mergeRemainingFields` in `auth_sync.js`. `tests/cloud_outage.test.js` checks that offline changes survive.

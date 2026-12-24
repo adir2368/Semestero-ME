@@ -45,7 +45,7 @@ const semesterOf = (plan, code) => ((plan || []).find(s => s.courses.some(c => c
             await ev(`document.getElementById('tab-planner').click()`); await wait(500);
         };
         await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
-        await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); Object.entries(${JSON.stringify(storage)}).forEach(([k, v]) => localStorage.setItem(k, v))`);
+        await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_whats_new_seen', '99'); Object.entries(${JSON.stringify(storage)}).forEach(([k, v]) => localStorage.setItem(k, v))`);
         await reload();
         const read = key => ev(`localStorage.getItem('${key}')`).then(JSON.parse);
         return { ev, reload, saved: () => read('ast_user_state_guest'), copies: () => ev(`Object.keys(localStorage).filter(k => k.includes('custom_degree_plan'))`), close: () => command('Target.disposeBrowserContext', { browserContextId }) };

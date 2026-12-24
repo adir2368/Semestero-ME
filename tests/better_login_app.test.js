@@ -47,7 +47,7 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
     const ok = async (name, fn) => { await fn(); console.log('✓', name); };
     await send('Runtime.enable'); await send('Page.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*supabase.co*' }] }); await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); } catch (e) {}` }); // the login window opens by itself one second after the start, or later on a slow computer
     await send('Page.navigate', { url: base }); await wait(6000); await until(`document.readyState==='complete' && typeof AuthSync==='object' && typeof gameState==='object'`, 'app loaded');
-    await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed','true');localStorage.setItem('ast_onboarding_shown','true');document.querySelectorAll('.modal-overlay.active').forEach(m=>m.classList.remove('active'));true`);
+    await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed','true');localStorage.setItem('ast_onboarding_shown','true'); localStorage.setItem('ast_whats_new_seen', '99');document.querySelectorAll('.modal-overlay.active').forEach(m=>m.classList.remove('active'));true`);
 
     await ok('the eye button shows and hides the password without submitting', async () => {
         await ev(`AuthSync.openAuthModal('login')`); await fill('auth-password-input', 'abcd'); const type = () => ev(`document.getElementById('auth-password-input').type`); const eye = `document.querySelector('#auth-password-input + .auth-pw-toggle')`;

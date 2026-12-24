@@ -2557,7 +2557,7 @@ async function run() {
 
                     return {
                         noLegacyCard: Boolean(card && !cardText.includes('פיזיקה, עתודאים ופורמולה')),
-                        badgeSynced: Boolean(badgeText && badgeText.includes(window.APP_VERSION || '')),
+                        badgeSynced: Boolean(badgeText && badgeText === 'v' + window.WhatsNew.announcement.version),
                         closeRectOk: Boolean(closeRect && closeRect.left >= 0 && closeRect.right <= 390 && closeRect.width >= 24),
                         helpRectOk: Boolean(helpRect && helpRect.left >= 0 && helpRect.right <= 390 && helpRect.width >= 24),
                         titleNotCrushed: Boolean(titleRect && titleRect.height > 0 && titleRect.height <= 60),

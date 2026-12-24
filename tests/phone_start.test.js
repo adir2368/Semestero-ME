@@ -38,7 +38,7 @@ const task = (id, title, extra) => ({ id, title, type: 'hw', source: 'manual', s
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
     await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*', '*idofangbentov*'] }); await send('Network.setBypassServiceWorker', { bypass: true });
     await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
-    await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
+    await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_whats_new_seen', '99'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
     await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.Capacitor = { isNativePlatform: () => true, Plugins: {} }; window.SemesteroWidgetBridge = { openExternalUrl: u => (window.sentOut = window.sentOut || []).push(u) }; window.opened = []; window.open = u => { opened.push(u); return null; };` });
     const setup = `window.early = []; const inStart = () => document.readyState !== 'complete' && window.starting;
         document.addEventListener('DOMContentLoaded', () => { window.starting = true; }, true); window.addEventListener('DOMContentLoaded', () => { window.starting = false; });
