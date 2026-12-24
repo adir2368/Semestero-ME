@@ -1,4 +1,4 @@
-// On a phone: dragging a task sideways must not complete or delete it, and the course window must show every task's title. The task list hides its links and due dates.
+// On a phone: the task list is grouped by due date and fits the screen, a tap opens the details, and a long swipe marks a task as done or started, with undo. It never deletes. The course window must show every task's title.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -9,7 +9,7 @@ const stop = async code => { closeBrowser(); await wait(1500); if (browser) brow
 const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_student_state.json'), 'utf8'));
 const task = (id, title, extra) => ({ id, title, type: 'hw', source: 'manual', status: 'not_started', completed: false, dueDate: '2027-01-10', xp: 50, ...extra });
 Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', 'גיליון 7'), task('c2', 'HW 8 - Normal Stresses under Bending', { status: 'submitted', completed: true }),
-    task('c3', 'הגשה 4 - חוק ראשון למערכות פתוחות ומחזורי קירור (עד לתאריך 4/1)', { status: 'done', completed: true, grade: 95 }), task('c4', 'מועד א', { type: 'exam' })] });
+    task('c3', 'הגשה 4 - חוק ראשון למערכות פתוחות ומחזורי קירור (עד לתאריך 4/1)', { status: 'done', completed: true, grade: 95 }), task('c4', 'מועד א', { type: 'exam' }), task('c5', 'מועד ב', { type: 'exam', status: 'done', completed: true, grade: 80 })] });
 
 (async () => {
     const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml' };
@@ -45,22 +45,28 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '�
     assert(ready, 'The app did not start'); await wait(2500);
     const problems = [];
 
-    // 1. Drag a task row sideways, both ways
+    // 1. Swipe a task sideways: a short swipe or a scroll changes nothing, a long one marks it and can be undone
     await ev(`setActiveMainTab('tasks')`); await wait(700);
+    await ev(`window.pulses = []; navigator.vibrate = ms => { pulses.push(ms); return true; }; 0`);
     const tasks = () => ev(`JSON.stringify(Object.values(gameState.courses).flatMap(c => (c.tasks || []).map(t => c.code + ' ' + t.id + ' ' + t.status)).sort())`), before = await tasks();
-    for (const [way, dx] of [['right', 200], ['left', -200]]) {
-        const at = await ev(`(() => { const row = document.querySelector('#notion-tasks-table-body tr[data-task-id]'); if (!row) return null; row.scrollIntoView({ block: 'center', behavior: 'instant' }); for (let e = row; e; e = e.parentElement) e.scrollLeft = 0; const r = row.getBoundingClientRect();
-            for (let x = 40; x < 350; x += 5) for (const y of [r.top + 6, r.top + r.height / 2]) { const el = document.elementFromPoint(x, y); if (el && row.contains(el) && !el.closest('input, button, select, textarea, a')) return { x, y }; } return null; })()`);
-        assert(at, 'No task row to drag'); const x = 195 - dx / 2; // the row fills the width, so any free height works
-        const free = await ev(`!document.elementFromPoint(${x}, ${at.y}).closest('input, button, select, textarea, a')`), from = free ? x : at.x;
-        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y: at.y }] });
-        for (let i = 1; i <= 10; i++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + dx * i / 10, y: at.y }] }); await wait(20); }
-        if (await ev(`!!document.querySelector('.ui-swipe-action-pill') || [...document.querySelectorAll('#notion-tasks-table-body tr')].some(r => r.style.transform)`)) problems.push(`dragging a task to the ${way} moves it and offers an action`);
-        await picture('drag-' + way);
-        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(500);
-        if (await ev(`[...document.querySelectorAll('.semestero-dialog-overlay, [role=alertdialog]')].some(e => e.offsetParent)`)) problems.push(`dragging a task to the ${way} opened a question`);
-        if (await tasks() !== before) problems.push(`dragging a task to the ${way} changed the tasks`);
+    const status = id => ev(`gameState.courses['034035'].tasks.find(t => t.id === '${id}').status`);
+    const swipe = async (id, dx, dy = 0, startX = 195 - dx / 2) => {
+        await ev(`pulses.length = 0; document.querySelector('#notion-tasks-table-body tr[data-task-id="${id}"]').scrollIntoView({ block: 'center', behavior: 'instant' })`); await wait(100);
+        const y = await ev(`(() => { const r = document.querySelector('#notion-tasks-table-body tr[data-task-id="${id}"]').getBoundingClientRect(); return r.top + r.height / 2; })()`);
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y }] });
+        for (let i = 1; i <= 10; i++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX + dx * i / 10, y: y + dy * i / 10 }] }); await wait(20); }
+        await picture(`swipe-${id}-${dx}-${dy}`); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(500);
+        if (await ev(`window.currentActiveTab`) !== 'tasks') { problems.push(`swiping ${dx} px also switched tabs`); await ev(`setActiveMainTab('tasks')`); await wait(500); }
+        return ev(`pulses.slice()`);
+    };
+    const undo = async () => { await ev(`[...document.querySelectorAll('button')].filter(b => b.textContent.trim() === 'ביטול' && b.offsetParent).pop().click()`); await wait(400); };
+    for (const [what, ...how] of [['a short swipe', 'c1', 60], ['a slanted scroll', 'c1', 110, 110], ['a swipe from the edge of the screen', 'c1', 200, 0, 10], ['swiping a finished exam', 'c5', 180]]) { await swipe(...how); if (await tasks() !== before) problems.push(`${what} changed the tasks`); }
+    for (const [id, dx, want] of [['c1', 180, 'done'], ['c1', -180, 'in_progress'], ['c3', 180, 'not_started']]) {
+        const pulses = await swipe(id, dx); if (await status(id) !== want) problems.push(`swiping ${id} by ${dx} px gave ${await status(id)}, not ${want}`);
+        if (pulses.length < 3 || pulses.some((p, i) => i && p <= pulses[i - 1])) problems.push('the vibration does not grow with the swipe: ' + pulses);
+        await undo(); if (await tasks() !== before) problems.push(`undo did not bring back ${id}`);
     }
+    await ev(`localStorage.setItem('semestero_swipe_vibration', 'off')`); if ((await swipe('c1', 60)).length) problems.push('it vibrates although the setting is off'); await ev(`localStorage.removeItem('semestero_swipe_vibration')`);
 
     // 2. Phones, upright and sideways, hide the link buttons and the due date in the list. Larger screens keep them, and the side panel always has them.
     const shown = selector => ev(`[...document.querySelectorAll('${selector}')].some(e => e.getClientRects().length)`);
@@ -69,10 +75,22 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '�
         if (!(await shown('#notion-tasks-table-body .notion-title-editable'))) problems.push(`${width} px: the task list is not shown`);
         for (const part of ['.notion-title-actions', '.notion-th-date-cell', '.notion-table-date-cell']) if (await shown('#tasks-table-view-pane ' + part) === phone) problems.push(`${width} px: ${part} is ${phone ? 'shown' : 'missing'}`);
     }
-    // What replaced the buttons removed in v3.5.14, and the buttons that stay
+    // The rows fit a phone, are grouped by due date, and open the details with a tap. Larger screens show none of this.
+    for (const [width, height, phone] of [[344, 882, true], [390, 844, true], [1366, 768, false]]) {
+        await size(width, height);
+        for (const part of ['.phone-group-row', '.phone-due-cell', '#btn-tasks-more', '#tasks-table-view-pane .phone-only']) if (await shown(part) !== phone) problems.push(`${width} px: ${part} is ${phone ? 'missing' : 'shown'}`);
+        if (phone && await ev(`[...document.querySelectorAll('#notion-tasks-table-body tr[data-task-id]')].some(r => { const b = r.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth || r.scrollWidth > r.clientWidth + 1; })`)) problems.push(`${width} px: a task is wider than the screen`);
+    }
+    const groups = await ev(`[...document.querySelectorAll('.phone-group-row h3')].map(h => h.firstChild.textContent.trim()).join()`); if (!/^(באיחור|בהמשך|השבוע הקרוב|היום),הושלמו$/.test(groups)) problems.push('the groups are ' + groups);
+    await size(390, 844); await ev(`document.querySelector('tr[data-task-id="c1"] .phone-due-cell').click()`); await wait(400);
+    if (!(await shown('#task-side-peek.active #peek-status-buttons'))) problems.push('tapping a task does not open its details');
+    await ev(`document.querySelector('#peek-status-buttons [data-status="in_progress"]').click()`); await wait(300); if (await status('c1') !== 'in_progress') problems.push('the status buttons in the details do nothing');
+    await ev(`document.querySelector('#peek-status-buttons [data-status="not_started"]').click(); closeTaskSidePeek()`); await wait(300);
+    // What replaced the buttons removed in v3.5.14, and the buttons that stay. On phones most of them are in the "more" menu.
     for (const [width, height] of [[1366, 768], [390, 844]]) {
         await size(width, height);
-        for (const part of ['#btn-open-moodle-sync-modal', '#btn-sync-tasks-ics', '#btn-refresh-tasks', '#btn-add-custom-task', '#btn-toggle-task-filters']) if (!(await shown(part))) problems.push(`${width} px: ${part} is missing`);
+        const inMenu = ['btn-open-moodle-sync-modal', 'btn-sync-tasks-ics', 'btn-refresh-tasks'], phone = width < 600; if (phone) await ev(`document.getElementById('btn-tasks-more').click()`);
+        for (const part of [...inMenu.map(id => phone ? `[data-runs="${id}"]` : '#' + id), '#btn-add-custom-task', '#btn-toggle-task-filters']) if (!(await shown(part))) problems.push(`${width} px: ${part} is missing`);
         for (const [tab, part] of [['study', '#study-workspace [onclick*="openGlobalSearch"]'], ['timetable', '[data-sched-sub="attendance"]'], ['settings', '#btn-open-miluim-advisor']]) { await ev(`setActiveMainTab('${tab}')`); await wait(600); if (!(await shown(part))) problems.push(`${width} px: ${part} is missing in ${tab}`); }
         await ev(`setActiveMainTab('tasks')`); await wait(400);
     }
