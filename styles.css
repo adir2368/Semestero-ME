@@ -5800,6 +5800,13 @@ html.is-iphone .app-global-footer {
     flex-wrap: wrap;
 }
 
+.timetable-sync-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
 .timetable-sync-status {
     display: flex;
     align-items: center;
@@ -6261,8 +6268,13 @@ html.is-iphone .app-global-footer {
         display: flex !important;
         margin: 4px 0 8px 0 !important;
         padding: 6px 10px !important;
-        overflow-x: auto !important;
     }
+
+    /* The menu is as wide as the row of buttons, so it always fits on the screen */
+    .timetable-sync-actions { position: relative; width: 100%; gap: 6px; }
+    .timetable-sync-actions .v331-overflow-wrap { position: static; }
+    #timetable-sync-bar .timetable-sync-actions .btn-sync-action { min-height: 40px; flex-grow: 1; justify-content: center; padding-inline: 8px !important; }
+    .timetable-sync-actions .v331-overflow-menu { left: 0; }
 
     .timetable-day-selector {
         margin: 2px 0 6px 0 !important;
@@ -20234,11 +20246,7 @@ body[data-active-tab="tasks"] .btn-back-to-top {
     padding-inline: 0 !important;
 }
 
-/* P5-5, P5-7, P5-8: Timetable action spacing, timegrid scroll hygiene, OH header & buttons */
-.timetable-sync-actions {
-    row-gap: 8px !important;
-}
-
+/* P5-7, P5-8: Timegrid scroll hygiene, OH header & buttons */
 .timetable-grid.timetable-timegrid .cal-timegrid-scroll-x {
     max-height: none !important;
     overflow-y: visible !important;
@@ -21375,7 +21383,7 @@ body.mobile-keyboard-open .app-global-footer {
 .v331-overflow-menu {
     position: absolute;
     top: calc(100% + 6px);
-    left: 0;
+    right: 0;
     min-width: 220px;
     padding: 6px;
     border-radius: 12px;
@@ -21393,6 +21401,10 @@ body.mobile-keyboard-open .app-global-footer {
 }
 
 .v331-overflow-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     width: 100%;
     padding: 8px 10px;
     border-radius: 8px;
@@ -21406,6 +21418,21 @@ body.mobile-keyboard-open .app-global-footer {
     cursor: pointer;
     white-space: nowrap;
     transition: background 120ms ease, border-color 120ms ease;
+}
+
+.v331-overflow-item small {
+    color: #94a3b8;
+    font-size: 0.72rem;
+    font-weight: 400;
+}
+
+.v331-overflow-item[aria-checked="true"] {
+    border-color: rgba(52, 211, 153, 0.5);
+}
+
+.v331-overflow-item[aria-checked="true"] span::after {
+    content: " (מוצג)";
+    color: #34d399;
 }
 
 .v331-overflow-item:hover {
@@ -21446,9 +21473,6 @@ body.mobile-keyboard-open .app-global-footer {
 .timetable-today-banner {
     padding: 8px 14px !important;
     margin-bottom: 8px !important;
-}
-.timetable-sync-actions {
-    gap: 6px !important;
 }
 
 #timetable-workspace.v331-sched-mode-attendance .v331-attendance-inline-host {
@@ -21975,7 +21999,7 @@ header.hud-header {
 /* v3.4.0 (#7) Readable Timetable Toolbar Buttons */
 .timetable-sync-actions .btn-sync-action {
     white-space: nowrap !important;
-    display: inline-flex !important;
+    display: inline-flex; /* not !important: that brought back the buttons hidden by .v331-dup-hidden */
     align-items: center !important;
     gap: 5px !important;
     padding: 6px 11px !important;
