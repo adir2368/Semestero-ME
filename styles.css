@@ -50,9 +50,6 @@ html {
 }
 
 body {
-    background-color: var(--bg-deep);
-    color: var(--text-light);
-    font-family: var(--font-body);
     overflow: hidden; /* We handle scrolling in specific viewports */
     overflow-x: clip;
     overscroll-behavior-x: none;
@@ -116,7 +113,6 @@ body {
     height: 76px;
     gap: 16px;
     flex-shrink: 0;
-    box-shadow: none;
     z-index: 10;
 }
 
@@ -141,12 +137,6 @@ body {
     transform: none;
     filter: none;
     opacity: 0.9;
-}
-
-.glitch-text {
-    color: var(--text-light);
-    position: relative;
-    text-shadow: 0 0 5px rgba(255, 255, 255, 0.3);
 }
 
 /* Top Right Section: Brand & Dedicated Login Button */
@@ -246,47 +236,13 @@ body {
     background: rgba(30, 41, 59, 0.98);
 }
 
-.btn-hud-logout {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    background: rgba(239, 68, 68, 0.12);
-    border: 1px solid rgba(239, 68, 68, 0.35);
-    color: #fca5a5;
-    padding: 6px 12px;
-    border-radius: 9999px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.15);
-    transition: all 0.2s ease;
-    white-space: nowrap;
-}
-
-.btn-hud-logout:hover {
-    background: rgba(239, 68, 68, 0.28);
-    border-color: #ef4444;
-    color: #ffffff;
-    box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
-    transform: translateY(-1px);
-}
-
-.btn-hud-logout:active {
-    transform: scale(0.97);
-}
-
 /* Degree Progress Card (Flagship Centerpiece) */
 .character-card {
     display: flex;
     align-items: center;
-    background: linear-gradient(135deg, rgba(22, 28, 46, 0.95), rgba(13, 17, 29, 0.95));
-    border: 1px solid rgba(56, 189, 248, 0.25);
-    border-radius: 12px;
-    padding: 10px 16px;
     min-width: 0;
     max-width: 580px;
     flex: 1 1 auto;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
     transition: all 0.25s ease;
 }
 
@@ -296,18 +252,7 @@ body {
 }
 
 .char-avatar {
-    font-size: 1.6rem !important;
     margin-left: 14px;
-    width: 46px;
-    height: 46px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(56, 189, 248, 0.12) !important;
-    border: 1px solid rgba(56, 189, 248, 0.35) !important;
-    border-radius: 10px;
-    flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .char-info {
@@ -329,25 +274,20 @@ body {
 
 .char-title {
     font-weight: 700;
-    font-size: 0.96rem;
     color: #f8fafc;
     letter-spacing: 0.2px;
-    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .char-level {
     font-weight: 800;
-    font-size: 0.88rem;
     color: #fbbf24;
     text-shadow: 0 0 8px rgba(251, 191, 36, 0.35);
     background: rgba(245, 158, 11, 0.12);
     border: 1px solid rgba(245, 158, 11, 0.35);
-    padding: 1px 8px;
     border-radius: 6px;
     letter-spacing: 0.3px;
-    white-space: nowrap;
     flex-shrink: 0;
     margin-right: 0 !important;
     width: 100%;
@@ -361,28 +301,19 @@ body {
 .hud-card-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
     flex-shrink: 0;
     margin-right: 14px;
 }
 
 .xp-bar-container {
     position: relative;
-    height: 22px;
     background-color: rgba(15, 23, 42, 0.92);
-    border: 1px solid rgba(56, 189, 248, 0.28);
-    border-radius: 999px;
     overflow: hidden;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
 }
 
 .xp-bar-fill {
     height: 100%;
-    background: linear-gradient(90deg, #0369a1, #0284c7, #059669) !important;
-    box-shadow: none;
-    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
     will-change: width;
-    border-radius: 999px;
 }
 
 .xp-text {
@@ -405,7 +336,6 @@ body {
 /* HUD Stats */
 .hud-stats {
     display: flex;
-    gap: 20px;
 }
 
 .stat-item {
@@ -421,15 +351,12 @@ body {
 
 .stat-label {
     font-size: 0.7rem;
-    color: var(--text-muted);
     margin-bottom: 2px;
 }
 
 .stat-value {
     font-family: var(--font-header);
-    font-weight: 800;
     font-size: 1.1rem;
-    color: var(--accent-blue);
 }
 
 /* Workspace Panels */
@@ -473,16 +400,6 @@ body {
     border-left: 2px solid var(--border-color);
     display: flex;
     flex-direction: column;
-    padding: 20px;
-    gap: 20px;
-    overflow-y: auto;
-}
-
-.sidebar-section {
-    background-color: var(--bg-panel);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 15px;
 }
 
 .sidebar-section h3 {
@@ -532,25 +449,9 @@ body {
     background: #fcd34d;
     box-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
 }
-
-.btn-secondary {
-    background: var(--bg-card);
-    color: var(--text-light);
-    border: 1px solid var(--border-color);
-}
 .btn-secondary:hover {
     border-color: var(--border-hover);
     background: rgba(255, 255, 255, 0.03);
-}
-
-.btn-outline {
-    background: transparent;
-    color: var(--text-muted);
-    border: 1px solid var(--border-color);
-}
-.btn-outline:hover {
-    color: var(--text-light);
-    border-color: var(--border-hover);
 }
 
 .btn-danger {
@@ -634,24 +535,6 @@ body {
 .dot-active { background-color: var(--color-active); }
 .dot-mastered { background-color: var(--color-mastered); }
 
-.tree-viewport {
-    flex-grow: 1;
-    overflow: auto;
-    position: relative;
-    padding: 24px 30px;
-    /* Enable horizontal scrolling for semesters */
-}
-
-.connections-svg {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 1;
-}
-
 /* Semesters Grid - Flow RTL */
 .semesters-grid {
     display: flex;
@@ -670,17 +553,6 @@ body {
     gap: 20px;
 }
 
-.semester-header {
-    font-family: var(--font-header);
-    font-size: 0.85rem;
-    font-weight: 800;
-    color: var(--text-muted);
-    border-bottom: 2px solid var(--border-color);
-    padding-bottom: 8px;
-    text-align: center;
-    text-transform: uppercase;
-}
-
 /* Course Card styling */
 .course-card {
     background-color: var(--bg-panel);
@@ -688,7 +560,6 @@ body {
     border-radius: 8px;
     padding: 15px;
     cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
     position: relative;
     display: flex;
     flex-direction: column;
@@ -723,8 +594,6 @@ body {
     box-shadow: 0 0 5px rgba(56, 189, 248, 0.1);
 }
 .course-card.available:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-glow-blue);
     border-color: #7dd3fc;
 }
 
@@ -734,8 +603,6 @@ body {
     box-shadow: 0 0 8px rgba(251, 191, 36, 0.15);
 }
 .course-card.active:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-glow-gold);
     border-color: #fde047;
 }
 
@@ -744,8 +611,6 @@ body {
     background-color: var(--color-mastered-bg);
 }
 .course-card.mastered:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-glow-green);
     border-color: #34d399;
 }
 
@@ -886,17 +751,12 @@ body.sem-modal-open.sem-modal-open {
 }
 
 .modal-content {
-    background-color: var(--bg-dark);
-    border: 2px solid var(--border-color);
-    border-radius: 12px;
     width: 700px;
     max-width: 90%;
     max-height: 85%;
     overflow-y: auto;
     position: relative;
-    box-shadow: var(--shadow-main);
     opacity: 1;
-    animation: modalSlideUp 0.25s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
 }
 
 .modal-content.small {
@@ -969,62 +829,7 @@ body.sem-modal-open.sem-modal-open {
     margin-top: 8px;
 }
 
-.prereq-tag {
-    font-size: 0.75rem;
-    padding: 4px 10px;
-    border-radius: 4px;
-    background: var(--bg-panel);
-    border: 1px solid var(--border-color);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.prereq-tag.passed {
-    border-color: var(--color-mastered);
-    color: var(--color-mastered);
-}
-
-.prereq-tag.missing {
-    border-color: #ef4444;
-    color: #ef4444;
-}
-
 /* Tasks columns */
-.tasks-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-}
-
-@media (max-width: 600px) {
-    .tasks-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-.tasks-column {
-    background: var(--bg-panel);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 15px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.column-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid var(--border-color);
-    padding-bottom: 8px;
-}
-
-.column-header h3 {
-    font-size: 0.85rem;
-    color: var(--text-light);
-}
 
 .task-list {
     display: flex;
@@ -1098,58 +903,6 @@ body.sem-modal-open.sem-modal-open {
 }
 
 /* Boss Battle Section */
-.boss-battle-section {
-    background: rgba(239, 68, 68, 0.05);
-    border: 1px solid rgba(239, 68, 68, 0.2);
-    border-radius: 8px;
-    padding: 20px;
-    text-align: center;
-}
-
-.boss-battle-section h3 {
-    font-size: 1rem;
-    color: #ef4444;
-    margin-bottom: 12px;
-    font-family: var(--font-header);
-    text-shadow: 0 0 5px rgba(239, 68, 68, 0.3);
-}
-
-.boss-card {
-    background: var(--bg-panel);
-    border: 2px solid rgba(239, 68, 68, 0.4);
-    border-radius: 8px;
-    padding: 15px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-}
-
-.boss-icon {
-    font-size: 3rem;
-    animation: bossPulse 2s infinite ease-in-out;
-}
-
-.boss-name {
-    font-weight: bold;
-    font-size: 1.1rem;
-}
-
-.boss-health-bar {
-    width: 100%;
-    height: 12px;
-    background: #000;
-    border: 1px solid rgba(239, 68, 68, 0.5);
-    border-radius: 6px;
-    overflow: hidden;
-}
-
-.boss-health-fill {
-    height: 100%;
-    background: linear-gradient(90deg, #b91c1c, #ef4444);
-    width: 100%;
-    transition: width 0.5s ease-out;
-}
 
 /* Form Styling */
 .form-group {
@@ -1186,16 +939,6 @@ body.sem-modal-open.sem-modal-open {
 }
 
 /* Animations */
-@keyframes modalSlideUp {
-    from {
-        transform: translateY(15px);
-        opacity: 0.9;
-    }
-    to {
-        transform: translateY(0);
-        opacity: 1;
-    }
-}
 
 
 
@@ -1210,14 +953,6 @@ body.sem-modal-open.sem-modal-open {
     gap: 4px;
     white-space: nowrap;
     flex-shrink: 0;
-    font-size: 0.68rem;
-    font-weight: 700;
-    color: #38bdf8;
-    background: rgba(56, 189, 248, 0.15);
-    border: 1px solid rgba(56, 189, 248, 0.4);
-    padding: 2px 7px;
-    border-radius: 12px;
-    letter-spacing: 0.5px;
     line-height: 1.2;
 }
 .moodle-sync .form-group input {
@@ -1265,9 +1000,6 @@ body.sem-modal-open.sem-modal-open {
 
 /* Course Card Quick Actions */
 .course-card-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.2s ease;
@@ -1290,23 +1022,6 @@ body.sem-modal-open.sem-modal-open {
 .card-sem-select:focus {
     border-color: var(--accent-blue);
     outline: none;
-}
-.btn-card-action {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    font-size: 0.75rem;
-    padding: 2px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    transition: all 0.2s ease;
-    opacity: 0.6;
-}
-.btn-card-action:hover {
-    opacity: 1;
-    background: rgba(255, 255, 255, 0.1);
 }
 .btn-complete.is-completed {
     opacity: 1;
@@ -1504,37 +1219,21 @@ body.sem-modal-open.sem-modal-open {
    ========================================================================== */
 
 /* Navigation Tabs */
-.hud-nav-tabs {
-    display: flex;
-    gap: 10px;
-    margin: 15px auto;
-    width: 95%;
-    border-bottom: 1px solid var(--border-color);
-    padding-bottom: 10px;
-}
 .nav-tab {
     background: rgba(15, 23, 42, 0.6);
     border: 1px solid var(--border-color);
-    color: var(--text-muted);
-    padding: 10px 20px;
-    border-radius: 6px 6px 0 0;
     font-family: var(--font-body);
-    font-weight: 500;
     font-size: 0.95rem;
     cursor: pointer;
-    transition: all 0.3s ease;
 }
 .nav-tab:hover {
-    color: var(--text-light);
     background: rgba(30, 41, 59, 0.8);
     border-color: var(--accent-blue);
 }
 .nav-tab.active {
-    color: var(--accent-blue);
     background: var(--bg-panel);
     border-color: var(--accent-blue);
     border-bottom-color: var(--bg-panel);
-    font-weight: bold;
     box-shadow: 0 -2px 8px rgba(14, 165, 233, 0.2);
 }
 
@@ -1807,30 +1506,6 @@ body.sem-modal-open.sem-modal-open {
     border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-.notion-type-tag {
-    font-size: 0.75rem;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: rgba(255,255,255,0.05);
-    border: 1px solid var(--border-color);
-    color: var(--text-muted);
-}
-.notion-type-tag.hw {
-    background: rgba(16, 185, 129, 0.05);
-    color: #34d399;
-    border-color: rgba(16, 185, 129, 0.15);
-}
-.notion-type-tag.project {
-    background: rgba(245, 158, 11, 0.05);
-    color: #fbbf24;
-    border-color: rgba(245, 158, 11, 0.15);
-}
-.notion-type-tag.exam {
-    background: rgba(239, 68, 68, 0.05);
-    color: #f87171;
-    border-color: rgba(239, 68, 68, 0.15);
-}
-
 /* Notion Slide-in Side Peek Panel */
 .task-side-peek {
     position: fixed;
@@ -1855,9 +1530,6 @@ body.sem-modal-open.sem-modal-open {
     transform: translateX(0);
     visibility: visible;
     pointer-events: auto;
-}
-.peek-cover {
-    display: none !important;
 }
 .peek-content {
     padding: 20px 24px;
@@ -2081,27 +1753,6 @@ body.sem-modal-open.sem-modal-open {
     to { opacity: 1; transform: translateY(0); }
 }
 
-.notion-dropdown-search-wrapper {
-    padding: 6px 10px 8px 10px;
-    border-bottom: 1px solid #2f2f2f;
-}
-
-.notion-dropdown-search {
-    width: 100%;
-    background: #2a2a2a;
-    border: 1px solid #3f3f3f;
-    border-radius: 4px;
-    color: #fff;
-    font-size: 0.8rem;
-    padding: 4px 8px;
-    outline: none;
-    box-sizing: border-box;
-}
-
-.notion-dropdown-search:focus {
-    border-color: var(--accent-blue);
-}
-
 .notion-dropdown-section-title {
     font-size: 0.7rem;
     font-weight: 600;
@@ -2185,12 +1836,10 @@ body.sem-modal-open.sem-modal-open {
 
 .notion-inline-date-input {
     background: transparent;
-    border: 1px solid transparent;
     color: var(--text-light);
     font-family: inherit;
     font-size: 0.85rem;
     border-radius: 4px;
-    padding: 2px 4px;
     cursor: pointer;
     transition: all 0.2s ease;
 }
@@ -2199,12 +1848,6 @@ body.sem-modal-open.sem-modal-open {
 .notion-inline-date-input:focus {
     background: var(--bg-dark);
     border-color: var(--accent-blue);
-}
-
-.notion-title-cell {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
 }
 
 .notion-title-editable {
@@ -2291,7 +1934,6 @@ body.sem-modal-open.sem-modal-open {
     flex-direction: column;
     padding: 6px 0;
     max-height: 280px;
-    overflow-y: auto;
 }
 
 .notion-filter-group-header {
@@ -2392,287 +2034,22 @@ body.sem-modal-open.sem-modal-open {
 /* ==========================================================================
    Cheesefork-Style Study Runway Component
    ========================================================================== */
-.study-runway-card {
-    background: #15192c;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
-    padding: 16px 20px;
-    margin-bottom: 24px;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
-    position: relative;
-    overflow: hidden;
-}
-
-.study-runway-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, #38bdf8, #818cf8, #c084fc);
-    opacity: 0.8;
-}
-
-.study-runway-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 14px;
-    margin-bottom: 16px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.study-runway-title-group {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-}
-
-.study-runway-title {
-    margin: 0;
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: #f8fafc;
-    letter-spacing: 0.3px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.study-runway-legend {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.72rem;
-}
-
-.legend-badge {
-    padding: 2px 8px;
-    border-radius: 10px;
-    font-weight: 600;
-}
-.legend-badge.green {
-    background: rgba(16, 185, 129, 0.15);
-    color: #34d399;
-    border: 1px solid rgba(16, 185, 129, 0.3);
-}
-.legend-badge.yellow {
-    background: rgba(245, 158, 11, 0.15);
-    color: #fbbf24;
-    border: 1px solid rgba(245, 158, 11, 0.3);
-}
-.legend-badge.red {
-    background: rgba(239, 68, 68, 0.15);
-    color: #f87171;
-    border: 1px solid rgba(239, 68, 68, 0.3);
-}
-
-.study-runway-controls {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.runway-moed-filters {
-    display: flex;
-    background: #0d1120;
-    padding: 3px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.runway-btn-filter {
-    background: transparent;
-    border: none;
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    padding: 4px 10px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-family: inherit;
-    font-weight: 600;
-    transition: all 0.2s ease;
-}
-
-.runway-btn-filter:hover {
-    color: #fff;
-}
-
-.runway-btn-filter.active {
-    background: #2563eb;
-    color: #fff;
-    box-shadow: 0 1px 6px rgba(37, 99, 235, 0.4);
-}
-
-.runway-term-end-picker {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.75rem;
-    color: var(--text-muted);
-}
-
-.runway-term-end-picker input[type="date"] {
-    background: #0d1120;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #e2e8f0;
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 0.75rem;
-    font-family: inherit;
-}
-
-.study-runway-scroll-wrapper {
-    overflow-x: auto;
-    padding: 8px 4px 14px 4px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(56, 189, 248, 0.4) transparent;
-}
-
-.study-runway-scroll-wrapper::-webkit-scrollbar {
-    height: 6px;
-}
-.study-runway-scroll-wrapper::-webkit-scrollbar-thumb {
-    background: rgba(56, 189, 248, 0.3);
-    border-radius: 4px;
-}
-
-.study-runway-track {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    width: max-content;
-    min-height: 85px;
-}
 
 /* Runway Cards */
-.runway-node-card {
-    background: #1e243d;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-    padding: 10px 16px;
-    min-width: 140px;
-    max-width: 190px;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.22s ease;
-    flex-shrink: 0;
-    position: relative;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-}
-
-.runway-node-card:hover {
-    transform: translateY(-3px);
-    border-color: #38bdf8;
-    background: #252d4d;
-    box-shadow: 0 6px 18px rgba(56, 189, 248, 0.3);
-}
-
-.runway-node-card.term-end {
-    background: #11162b;
-    border: 1px dashed rgba(255, 255, 255, 0.2);
-    cursor: default;
-    min-width: 110px;
-}
-.runway-node-card.term-end:hover {
-    transform: none;
-    border-color: rgba(255, 255, 255, 0.3);
-    box-shadow: none;
-}
 
 .runway-node-title {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: #f1f5f9;
-    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-bottom: 4px;
 }
 
 .runway-node-date {
-    font-size: 0.75rem;
-    color: #94a3b8;
-    font-weight: 500;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 4px;
 }
 
-.runway-node-moed-badge {
-    display: inline-block;
-    font-size: 0.65rem;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: rgba(56, 189, 248, 0.15);
-    color: #38bdf8;
-    margin-left: 4px;
-}
-
 /* Runway Gap Pill & Connector */
-.runway-gap-connector {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 0 12px;
-    flex-shrink: 0;
-    position: relative;
-    min-width: 80px;
-}
-
-.runway-gap-pill {
-    padding: 4px 12px;
-    border-radius: 18px;
-    font-size: 0.95rem;
-    font-weight: 800;
-    text-align: center;
-    letter-spacing: 0.3px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-    min-width: 44px;
-    transition: transform 0.2s ease;
-}
-
-.runway-gap-pill:hover {
-    transform: scale(1.08);
-}
-
-.runway-gap-pill.green {
-    background: #102e26;
-    color: #34d399;
-    border: 1px solid rgba(52, 211, 153, 0.45);
-}
-
-.runway-gap-pill.yellow {
-    background: #332712;
-    color: #fbbf24;
-    border: 1px solid rgba(251, 191, 36, 0.45);
-}
-
-.runway-gap-pill.red {
-    background: #35151c;
-    color: #f87171;
-    border: 1px solid rgba(248, 113, 113, 0.45);
-}
-
-.runway-gap-label {
-    font-size: 0.6rem;
-    color: #94a3b8;
-    font-weight: 700;
-    letter-spacing: 0.6px;
-    margin-top: 4px;
-    text-transform: uppercase;
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
-    padding-top: 2px;
-    width: 100%;
-    text-align: center;
-}
 
 
 /* ==========================================================================
@@ -2691,9 +2068,6 @@ body.sem-modal-open.sem-modal-open {
 }
 
 .flowchart-toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
     padding: 10px 18px;
     background: rgba(13, 17, 29, 0.85);
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
@@ -2705,21 +2079,10 @@ body.sem-modal-open.sem-modal-open {
     color: var(--text-muted);
 }
 
-.flowchart-scroll-wrapper {
-    flex: 1;
-    overflow: auto;
-    position: relative;
-    direction: ltr;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(56, 189, 248, 0.4) transparent;
-}
-
 .flowchart-svg {
-    display: block;
     width: 100%;
     min-width: 1560px;
     height: 1380px;
-    background: radial-gradient(circle at 50% 15%, rgba(30, 41, 69, 0.4) 0%, #0a0d17 100%);
 }
 
 /* Semester Bands in SVG */
@@ -2740,9 +2103,6 @@ body.sem-modal-open.sem-modal-open {
     stroke-dasharray: 4 4;
 }
 .fc-semester-badge-rect {
-    fill: #111827;
-    stroke: rgba(56, 189, 248, 0.3);
-    stroke-width: 1.2;
     filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
 }
 .fc-sem-year {
@@ -2806,13 +2166,13 @@ body.sem-modal-open.sem-modal-open {
 }
 
 .fc-node-rect {
-    fill: #161c2e;
-    stroke: #334155;
     stroke-width: 1.5;
     rx: 6;
     ry: 6;
     transition: all 0.2s ease;
     filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+    fill: #161c2e !important;
+    stroke: #334155 !important;
 }
 
 .fc-node-group:hover .fc-node-rect {
@@ -2821,42 +2181,18 @@ body.sem-modal-open.sem-modal-open {
     fill: #1e263d;
     filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.45));
 }
-
-.fc-node-group.mastered .fc-node-rect {
-    stroke: #10b981;
-    fill: #102422;
-}
 .fc-node-group.mastered:hover .fc-node-rect {
     stroke: #34d399;
     fill: #15332f;
     filter: drop-shadow(0 0 14px rgba(52, 211, 153, 0.5));
 }
 
-.fc-node-group.active .fc-node-rect {
-    stroke: #3b82f6;
-    fill: #172554;
-}
-.fc-node-group.active:hover .fc-node-rect {
-    stroke: #60a5fa;
-    fill: #1e3a8a;
-    filter: drop-shadow(0 0 14px rgba(59, 130, 246, 0.5));
-}
-
-.fc-node-group.available .fc-node-rect {
-    stroke: #a78bfa;
-    fill: #1e1b3a;
-    stroke-dasharray: 4 3;
-}
-
 .fc-node-group.locked .fc-node-rect {
-    stroke: #334155;
-    fill: #111420;
     opacity: 0.75;
 }
 
 /* Node Text (Standard Unicode BiDi rendering for iOS Safari, WebKit, and Blink) */
 .fc-node-title {
-    fill: #f8fafc;
     font-size: 13px;
     font-weight: 700;
     font-family: 'Assistant', 'Rubik', 'Segoe UI', system-ui, sans-serif;
@@ -2880,7 +2216,6 @@ body.sem-modal-open.sem-modal-open {
 }
 
 .fc-node-sub {
-    fill: #94a3b8;
     font-size: 10.5px;
     font-weight: 500;
     font-family: 'Assistant', 'Rubik', 'Segoe UI', system-ui, sans-serif;
@@ -2903,120 +2238,15 @@ body.sem-modal-open.sem-modal-open {
 .fc-node-group.locked .fc-node-badge { fill: #64748b; }
 
 /* Flowchart Directed Beams / Arrows */
-.fc-beam {
-    fill: none;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-    transition: stroke 0.2s ease, stroke-width 0.2s ease;
-}
-
-.fc-beam.mastered {
-    stroke: #10b981;
-    stroke-width: 2.2;
-}
-
-.fc-beam.active {
-    stroke: #38bdf8;
-    stroke-width: 2;
-    stroke-dasharray: 5 4;
-}
-
-.fc-beam.locked {
-    stroke: #334155;
-    stroke-width: 1.3;
-    opacity: 0.6;
-}
-
-.fc-beam.highlighted {
-    stroke: #38bdf8 !important;
-    stroke-width: 3.5 !important;
-    stroke-dasharray: none !important;
-    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85));
-    opacity: 1 !important;
-}
 
 
 /* ==========================================================================
    Finals Mode & Google Calendar-Style Daily Past Exams Grid
    ========================================================================== */
-.finals-tab-btn {
-    margin-right: auto;
-    background: rgba(239, 68, 68, 0.12) !important;
-    border: 1px solid rgba(239, 68, 68, 0.35) !important;
-    color: #f87171 !important;
-    font-weight: 700 !important;
-    transition: all 0.2s ease;
-}
-
-.finals-tab-btn:hover, .finals-tab-btn.active {
-    background: #ef4444 !important;
-    color: #ffffff !important;
-    box-shadow: 0 0 14px rgba(239, 68, 68, 0.5) !important;
-}
 
 /* Finals Active Banner */
-.finals-mode-active-banner {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: linear-gradient(90deg, rgba(239, 68, 68, 0.15), rgba(185, 28, 28, 0.05));
-    border: 1px solid rgba(239, 68, 68, 0.4);
-    border-radius: 10px;
-    padding: 12px 18px;
-    margin-bottom: 18px;
-}
-
-.finals-banner-content {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.finals-fire-icon {
-    font-size: 1.6rem;
-    animation: pulse 1.5s infinite alternate;
-}
-
-.finals-banner-content strong {
-    color: #fca5a5;
-    font-size: 0.95rem;
-    display: block;
-    margin-bottom: 2px;
-}
-
-.finals-banner-content p {
-    margin: 0;
-    font-size: 0.78rem;
-    color: #cbd5e1;
-}
 
 /* Runway View Sub-Toggle */
-.runway-subview-toggle {
-    display: flex;
-    background: #0d1120;
-    padding: 2px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.runway-view-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-muted);
-    font-size: 0.72rem;
-    padding: 4px 10px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-family: inherit;
-    font-weight: 600;
-    transition: all 0.2s ease;
-}
-
-.runway-view-btn.active {
-    background: #38bdf8;
-    color: #0b0f19;
-    font-weight: 700;
-}
 
 /* Calendar Container */
 .finals-calendar-container {
@@ -3040,24 +2270,10 @@ body.sem-modal-open.sem-modal-open {
     gap: 10px;
 }
 
-.cal-month-nav-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
 .cal-nav-controls-right {
     display: flex;
     align-items: center;
     gap: 8px;
-}
-
-.cal-nav-btns-group {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    direction: ltr;
 }
 
 .cal-current-month {
@@ -3330,24 +2546,12 @@ body.sem-modal-open.sem-modal-open {
 
 /* Personal Calendar Event (Blue pill matching Google Calendar) */
 .cal-event-pill.personal-event {
-    background: rgba(59, 130, 246, 0.18);
-    color: #93c5fd;
-    border: 1px solid rgba(59, 130, 246, 0.35);
     border-radius: 4px;
     padding: 3px 6px;
     font-size: 0.68rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    cursor: default;
-    transition: all 0.15s ease;
-}
-.cal-event-pill.personal-event:hover {
-    background: rgba(59, 130, 246, 0.3);
-}
-.cal-event-pill.personal-event.done {
-    opacity: 0.55;
-    text-decoration: line-through;
 }
 
 /* Technion Academic Events & Official Holidays */
@@ -3395,12 +2599,6 @@ body.sem-modal-open.sem-modal-open {
 .cal-day-cell.has-academic-milestone {
     background: radial-gradient(circle at top right, rgba(168, 85, 247, 0.10), transparent 70%), #15192c;
     border-color: rgba(168, 85, 247, 0.25);
-}
-
-#cal-nav-today:hover {
-    background: rgba(56, 189, 248, 0.2);
-    border-color: #38bdf8;
-    color: #38bdf8;
 }
 
 /* Finals Calendar Card (Direct Calendar without Runway Track) */
@@ -3509,14 +2707,11 @@ body.sem-modal-open.sem-modal-open {
     gap: 15px;
     margin: 15px auto;
     width: 95%;
-    border-bottom: 1px solid var(--border-color);
-    padding-bottom: 10px;
     flex-shrink: 0;
 }
 
 .nav-tabs-left {
     display: flex;
-    gap: 10px;
 }
 
 /* 2. Finals Mode Switch (Put to sleep / dormant per user request) */
@@ -3960,51 +3155,6 @@ body.sem-modal-open.sem-modal-open {
    Tasks Workspace Subviews: Table vs Calendar & Exam Gap Runway
    ========================================================================== */
 
-.notion-subview-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 14px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.notion-subview-tabs {
-    display: flex;
-    gap: 6px;
-    background: #0d1222;
-    padding: 4px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.notion-subview-tab {
-    background: transparent;
-    border: none;
-    color: #94a3b8;
-    padding: 7px 16px;
-    border-radius: 6px;
-    font-weight: 600;
-    font-size: 0.84rem;
-    font-family: inherit;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.notion-subview-tab:hover {
-    color: #f8fafc;
-    background: rgba(255, 255, 255, 0.04);
-}
-
-.notion-subview-tab.active {
-    color: #38bdf8;
-    background: rgba(56, 189, 248, 0.14);
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.15);
-}
-
 /* Exam Gap Runway Chart (מרווחי ימים בין המבחנים) */
 .exam-gap-runway-card {
     background: #0f1424;
@@ -4225,10 +3375,6 @@ body.sem-modal-open.sem-modal-open {
     white-space: nowrap;
 }
 
-.runway-pace {
-    display: none;
-}
-
 /* Task Type Pills in Task Creation Modal */
 .task-type-pills-row {
     display: flex;
@@ -4308,11 +3454,9 @@ body.sem-modal-open.sem-modal-open {
 
 
 /* Clean Academic Theme: Hide RPG elements */
-.quest-sidebar-xp,
 .task-xp,
 .quest-xp,
 .level-up-splash,
-.boss-battle-section,
 #peek-property-xp,
 .peek-property-label:has(+ #peek-property-xp),
 label[for="new-task-xp-input"],
@@ -4324,10 +3468,6 @@ label[for="new-task-xp-input"],
     background: rgba(56, 189, 248, 0.15) !important;
     border: 1px solid rgba(56, 189, 248, 0.4) !important;
     font-size: 1.3rem !important;
-}
-
-.xp-bar-fill {
-    background: linear-gradient(90deg, #059669, #10b981, #34d399) !important;
 }
 
 
@@ -4422,13 +3562,13 @@ label[for="new-task-xp-input"],
 }
 
 /* Modal Prerequisites Interactive Tags & Flow */
-.prereq-tag, .prereq-child-tag, .prereq-chain-chip {
+.prereq-child-tag, .prereq-chain-chip {
     cursor: pointer;
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     user-select: none;
 }
 
-.prereq-tag:hover, .prereq-child-tag:hover, .prereq-chain-chip:hover {
+.prereq-child-tag:hover, .prereq-chain-chip:hover {
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
@@ -4457,11 +3597,6 @@ label[for="new-task-xp-input"],
     gap: 4px;
 }
 
-.fc-beam {
-    stroke-linejoin: round;
-    stroke-linecap: round;
-}
-
 
 /* Flowchart Zoom & Panning Styles */
 .btn-fc-zoom-step:hover {
@@ -4475,6 +3610,7 @@ label[for="new-task-xp-input"],
 }
 
 .flowchart-scroll-wrapper {
+    scrollbar-color: rgba(56, 189, 248, 0.4) transparent;
     flex: 1;
     overflow: auto;
     position: relative;
@@ -4506,21 +3642,15 @@ label[for="new-task-xp-input"],
 
 .fc-beam.mastered {
     stroke: #10b981;
-    stroke-width: 2.4;
-    opacity: 0.85;
 }
 
 .fc-beam.active {
     stroke: #38bdf8;
-    stroke-width: 2.2;
     stroke-dasharray: 6 4;
-    opacity: 0.9;
 }
 
 .fc-beam.locked {
     stroke: #475569;
-    stroke-width: 1.5;
-    opacity: 0.55;
 }
 
 .fc-beam.highlighted {
@@ -4533,7 +3663,7 @@ label[for="new-task-xp-input"],
 
 
 /* Strict LTR BiDi enforcement for credit ratios */
-#stat-credits, #xp-text, .credits-ratio {
+#stat-credits, #xp-text {
     direction: ltr !important;
     unicode-bidi: isolate !important;
     display: inline-block !important;
@@ -4756,12 +3886,8 @@ label[for="new-task-xp-input"],
     position: fixed;
     bottom: 24px;
     left: 24px;
-    background: rgba(15, 23, 42, 0.96);
     color: #f8fafc;
-    border: 1px solid rgba(56, 189, 248, 0.5);
     padding: 10px 18px;
-    border-radius: 8px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
     font-family: var(--font-body);
     font-size: 0.85rem;
     font-weight: 600;
@@ -4939,12 +4065,6 @@ html.is-iphone .ast-toast {
     color: #f1f5f9;
 }
 
-.revision-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 14px;
-}
-
 .rev-stat-item {
     background: rgba(15, 23, 42, 0.65);
     border: 1px solid #1e293b;
@@ -5058,24 +4178,6 @@ html.is-iphone .ast-toast {
     display: flex;
     flex-direction: column;
     gap: 6px;
-}
-
-.sync-cal-box-header {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.88rem;
-    color: #f1f5f9;
-}
-
-.sync-cal-code {
-    font-size: 0.72rem;
-    color: #94a3b8;
-    word-break: break-all;
-    background: #090e1a;
-    padding: 6px 8px;
-    border-radius: 4px;
-    border: 1px solid #1a253e;
 }
 
 .academic-goals-grid {
@@ -5337,12 +4439,6 @@ html.is-iphone .ast-toast {
         white-space: nowrap !important;
     }
 
-    .btn-hud-logout {
-        padding: 4px 8px !important;
-        font-size: 0.72rem !important;
-        gap: 3px !important;
-    }
-
     .character-card {
         min-width: 0 !important;
         max-width: 100% !important;
@@ -5593,7 +4689,6 @@ html.is-iphone .ast-toast {
     .flowchart-toolbar {
         padding: 3px 6px !important;
         min-height: auto !important;
-        gap: 4px !important;
     }
 
     .flowchart-hint {
@@ -5635,7 +4730,6 @@ html.is-iphone .ast-toast {
        ====================================================================== */
     .finals-calendar-card {
         padding: 4px 4px !important;
-        margin-bottom: 8px !important;
         border-radius: 8px !important;
     }
 
@@ -5682,18 +4776,6 @@ html.is-iphone .ast-toast {
 
     .cal-view-mode-toggle button {
         padding: 3px 6px !important;
-        font-size: 0.68rem !important;
-    }
-
-    .cal-nav-btns-group {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 3px !important;
-        direction: ltr !important;
-    }
-
-    .cal-nav-btns-group button {
-        padding: 3px 5px !important;
         font-size: 0.68rem !important;
     }
 
@@ -5912,15 +4994,6 @@ html.is-iphone .ast-toast {
         border-radius: 6px !important;
     }
 
-    .runway-exam-title {
-        font-size: 0.78rem !important;
-        line-height: 1.2 !important;
-    }
-
-    .runway-exam-date {
-        font-size: 0.68rem !important;
-    }
-
     /* ======================================================================
        Mobile Tasks Reminders Banner & Task Items
        ====================================================================== */
@@ -6067,10 +5140,6 @@ html.is-iphone .ast-toast {
 
     .notion-tasks-table {
         min-width: 580px !important;
-    }
-
-    .runway-actions {
-        justify-content: center !important;
     }
 
     .settings-container {
@@ -6340,7 +5409,6 @@ html.is-iphone .app-global-footer {
     background: rgba(3, 7, 18, 0.78);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    z-index: 10005;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -6733,10 +5801,7 @@ html.is-iphone .app-global-footer {
     background: rgba(15, 23, 42, 0.7);
     border: 1px solid rgba(56, 189, 248, 0.25);
     border-radius: 8px;
-    padding: 8px 14px;
-    margin-bottom: 12px;
     flex-wrap: wrap;
-    gap: 8px;
 }
 
 .timetable-sync-status {
@@ -6793,8 +5858,6 @@ html.is-iphone .app-global-footer {
     background: linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(20, 30, 50, 0.95) 100%);
     border: 1px solid rgba(56, 189, 248, 0.35);
     border-radius: 10px;
-    padding: 14px 16px;
-    margin-bottom: 14px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
@@ -7491,15 +6554,6 @@ html.is-iphone .app-global-footer {
     line-height: 1.3;
 }
 
-.timetable-card-meta {
-    font-size: 0.74rem;
-    color: #cbd5e1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 4px;
-}
-
 .timetable-tag {
     background: rgba(0, 0, 0, 0.3);
     padding: 1px 6px;
@@ -7655,10 +6709,6 @@ html.is-iphone .app-global-footer {
 }
 
 .oh-course-box-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
     font-weight: 800;
     font-size: 0.86rem;
     color: #f8fafc;
@@ -7820,28 +6870,10 @@ html.is-iphone .app-global-footer {
    ========================================================================== */
 
 .btn-hud-bell {
-    background: rgba(56, 189, 248, 0.12);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    border-radius: 10px;
-    width: 38px;
-    height: 38px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     cursor: pointer;
     position: relative;
-    color: #f8fafc;
     flex-shrink: 0;
     margin: 0;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.btn-hud-bell:hover {
-    background: rgba(56, 189, 248, 0.25);
-    border-color: #38bdf8;
-    box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
-    transform: translateY(-1px);
 }
 
 .btn-hud-bell:active {
@@ -7905,7 +6937,6 @@ html.is-iphone .app-global-footer {
 }
 
 .notif-drawer-panel {
-    background: #0f172a;
     background: linear-gradient(180deg, #111827 0%, #0b0f19 100%);
     border: 1px solid rgba(56, 189, 248, 0.35);
     border-radius: 16px;
@@ -8433,11 +7464,7 @@ html.is-iphone .app-global-footer {
     box-sizing: border-box;
 }
 
-.footer-credit-content {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    direction: ltr; /* Keeps English credit text readable */
+.footer-credit-content { /* Keeps English credit text readable */
     flex-shrink: 0;
 }
 
@@ -8453,23 +7480,13 @@ html.is-iphone .app-global-footer {
     align-items: center;
     font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.68rem;
-    font-weight: 500;
     letter-spacing: 0.4px;
-    color: #cbd5e1;
-    background: rgba(56, 189, 248, 0.08);
-    border: 1px solid rgba(56, 189, 248, 0.28);
-    padding: 2px 7px;
-    border-radius: 5px;
     user-select: none;
-    transition: all 0.2s ease;
     cursor: default;
     line-height: 1.2;
 }
 
 .app-version-badge:hover {
-    color: #f8fafc;
-    background: rgba(56, 189, 248, 0.16);
-    border-color: rgba(56, 189, 248, 0.45);
     box-shadow: 0 0 8px rgba(56, 189, 248, 0.2);
 }
 
@@ -8526,7 +7543,6 @@ html.is-iphone .app-global-footer {
         height: 28px !important;
         min-height: 28px !important;
         margin: 0 !important;
-        padding: 0 10px !important;
         display: flex !important;
         flex-direction: row !important;
         justify-content: space-between !important;
@@ -8552,17 +7568,8 @@ html.is-iphone .app-global-footer {
     .footer-credit-content {
         display: inline-flex !important;
         align-items: center !important;
-        gap: 6px !important;
         direction: ltr !important;
         flex-shrink: 0 !important;
-    }
-    .footer-credit-content .credit-text {
-        font-size: 0.68rem !important;
-    }
-    .app-version-badge {
-        font-size: 0.62rem !important;
-        padding: 1px 6px !important;
-        white-space: nowrap !important;
     }
 }
 
@@ -8626,11 +7633,6 @@ html.is-iphone .app-global-footer {
     unicode-bidi: isolate;
 }
 
-.user-caret-icon {
-    font-size: 0.7rem;
-    color: var(--text-muted);
-}
-
 .cloud-status-pill {
     display: inline-flex;
     align-items: center;
@@ -8659,87 +7661,6 @@ html.is-iphone .app-global-footer {
 body.a11y-light-mode .cloud-status-pill.is-synced { color: #166534; }
 body.a11y-light-mode .cloud-status-pill:is(.is-waiting, .is-down) { color: #92400e; }
 body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
-
-.account-item-card {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 14px;
-    background: rgba(15, 23, 42, 0.8);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
-    transition: all 0.2s ease;
-}
-
-.account-item-card.active {
-    border-color: #38bdf8;
-    background: rgba(14, 165, 233, 0.08);
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.15);
-}
-
-.account-item-info {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.account-avatar {
-    font-size: 1.4rem;
-    width: 36px;
-    height: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255, 255, 255, 0.05);
-    border-radius: 50%;
-}
-
-.account-name-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.account-badge-dev {
-    background: rgba(56, 189, 248, 0.2);
-    color: #38bdf8;
-    font-size: 0.68rem;
-    padding: 1px 6px;
-    border-radius: 4px;
-    font-weight: 600;
-}
-
-.account-badge-active {
-    background: rgba(16, 185, 129, 0.2);
-    color: #34d399;
-    font-size: 0.68rem;
-    padding: 1px 6px;
-    border-radius: 4px;
-    font-weight: 600;
-}
-
-.account-email {
-    display: block;
-    font-size: 0.74rem;
-    color: var(--text-muted);
-}
-
-.account-item-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.active-indicator-text {
-    font-size: 0.78rem;
-    color: #34d399;
-    font-weight: 600;
-}
-
-.add-account-form-wrapper.active,
-.supabase-config-wrapper.active {
-    display: block !important;
-}
 
 /* Onboarding Wizard Chips */
 .onboarding-sem-header {
@@ -8781,24 +7702,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 .onboarding-course-chip.selected {
     border-color: #34d399;
     background: rgba(16, 185, 129, 0.12);
-}
-
-.onboarding-course-chip .chip-code {
-    font-size: 0.72rem;
-    color: var(--text-muted);
-    font-weight: 600;
-}
-
-.onboarding-course-chip .chip-name {
-    font-size: 0.82rem;
-    color: #f8fafc;
-    font-weight: 600;
-    margin: 2px 0;
-}
-
-.onboarding-course-chip .chip-credits {
-    font-size: 0.7rem;
-    color: #94a3b8;
 }
 
 @media (max-width: 768px), screen and (max-device-width: 768px) {
@@ -9041,7 +7944,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     max-width: 290px;
     background: rgba(15, 23, 42, 0.75);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -9096,61 +7998,7 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     border-bottom: 1px solid rgba(245, 158, 11, 0.25) !important;
 }
 
-.btn-delete-semester,
-.btn-delete-summer-sem {
-    background: rgba(239, 68, 68, 0.12);
-    border: 1px solid rgba(239, 68, 68, 0.35);
-    color: #f87171;
-    border-radius: 6px;
-    width: 22px;
-    height: 22px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.72rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    opacity: 0.7;
-    margin-right: 4px;
-}
-
-.btn-delete-semester:hover,
-.btn-delete-summer-sem:hover {
-    background: rgba(239, 68, 68, 0.4);
-    border-color: #ef4444;
-    color: #fff;
-    opacity: 1;
-    transform: scale(1.1);
-}
-
-.planner-add-sem-col-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 140px;
-    flex-shrink: 0;
-    padding: 0 10px;
-}
-
-.btn-add-regular-sem-col {
-    background: rgba(56, 189, 248, 0.08);
-    border: 1px dashed rgba(56, 189, 248, 0.4);
-    color: #38bdf8;
-    border-radius: 12px;
-    padding: 20px 18px;
-    font-size: 0.88rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    white-space: nowrap;
-}
-
 .btn-add-regular-sem-col:hover {
-    background: rgba(56, 189, 248, 0.18);
-    border-color: #38bdf8;
     color: #fff;
     transform: scale(1.02);
 }
@@ -9191,7 +8039,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     justify-content: space-between;
     align-items: center;
     padding: 9px 12px;
-    background: rgba(30, 41, 59, 0.85);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -9215,10 +8062,8 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 .planner-course-list {
     flex: 1;
     overflow-y: auto;
-    padding: 8px;
     display: flex;
     flex-direction: column;
-    gap: 7px;
     min-height: 120px;
     transition: background 0.15s ease;
 }
@@ -9234,7 +8079,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     background: rgba(30, 41, 59, 0.85);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 8px;
-    padding: 8px 10px;
     cursor: grab;
     transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
     display: flex;
@@ -9268,27 +8112,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 
 .planner-course-card.drag-shift-down {
     transform: translateY(6px);
-}
-
-.course-card-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-}
-
-.course-card-code {
-    font-size: 0.72rem;
-    font-family: monospace;
-    color: #94a3b8;
-    font-weight: 600;
-}
-
-.course-card-tag {
-    font-size: 0.65rem;
-    padding: 1px 6px;
-    border-radius: 4px;
-    font-weight: 700;
 }
 
 .tag-mandatory {
@@ -9352,13 +8175,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     background: rgba(168, 85, 247, 0.15) !important;
     color: #c084fc !important;
     border: 1px solid rgba(168, 85, 247, 0.3) !important;
-}
-
-.course-card-title {
-    font-size: 0.84rem;
-    font-weight: 700;
-    color: #f1f5f9;
-    line-height: 1.25;
 }
 
 .course-card-bottom {
@@ -9508,40 +8324,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 }
 
 /* Fallback & Compact Workload Badges */
-.semester-workload-badge {
-    margin: 4px 10px 6px 10px;
-    padding: 3px 8px;
-    border-radius: 6px;
-    font-size: 0.73rem;
-    font-weight: 700;
-    text-align: center;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    letter-spacing: 0.2px;
-    transition: all 0.2s ease;
-    user-select: none;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-}
-
-.semester-workload-badge.workload-light {
-    background: rgba(40, 167, 69, 0.18);
-    border: 1px solid rgba(40, 167, 69, 0.45);
-    color: #4ade80;
-}
-
-.semester-workload-badge.workload-moderate {
-    background: rgba(255, 193, 7, 0.18);
-    border: 1px solid rgba(255, 193, 7, 0.45);
-    color: #facc15;
-}
-
-.semester-workload-badge.workload-heavy {
-    background: rgba(220, 53, 69, 0.22);
-    border: 1px solid rgba(220, 53, 69, 0.5);
-    color: #f87171;
-}
 
 /* Course Card Workload Badge & Edit Trigger */
 .btn-course-workload {
@@ -9580,7 +8362,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     bottom: 0;
     background: rgba(0, 0, 0, 0.65);
     backdrop-filter: blur(4px);
-    z-index: 9999;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -9705,7 +8486,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     display: flex;
     flex-direction: column;
     gap: 12px;
-    overflow-y: auto;
     padding-right: 2px;
     flex-shrink: 0;
 }
@@ -10200,28 +8980,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
    Mobile Degree Planner Responsiveness, Scroll & Clipping Fixes
    ======================================================= */
 @media (max-width: 768px), screen and (max-device-width: 768px) {
-    #planner-workspace {
-        padding-bottom: 0 !important;
-        height: 100% !important;
-        min-height: 0 !important;
-        overflow: hidden !important;
-        flex-direction: column !important;
-    }
-
-    #planner-workspace[style*="display: none"],
-    #planner-workspace[style*="display:none"],
-    #planner-workspace.hidden {
-        display: none !important;
-    }
-
-    .planner-wrapper {
-        height: 100% !important;
-        flex: 1 1 auto !important;
-        display: flex !important;
-        flex-direction: column !important;
-        overflow: hidden !important;
-        min-height: 0 !important;
-    }
 
     .planner-header-banner {
         flex-direction: column !important;
@@ -10283,18 +9041,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     }
 
     /* Primary Unified Scroll Container on Mobile */
-    .planner-main-container {
-        flex: 1 1 auto !important;
-        min-height: 0 !important;
-        height: 100% !important;
-        overflow-y: auto !important;
-        -webkit-overflow-scrolling: touch !important;
-        padding: 6px 6px calc(82px + env(safe-area-inset-bottom, 0px)) 6px !important;
-        box-sizing: border-box !important;
-        display: flex !important;
-        flex-direction: column !important;
-        gap: 10px !important;
-    }
 
     .planner-board-area {
         height: auto;
@@ -10312,34 +9058,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     }
 
     /* Un-nest inner scroll traps on mobile: page scrolls inside main container */
-    .planner-sidebar {
-        width: 100% !important;
-        min-width: 100% !important;
-        max-width: 100% !important;
-        height: auto !important;
-        overflow: visible !important;
-        overflow-y: visible !important;
-        padding-bottom: 16px !important;
-    }
-
-    .planner-add-electives-card {
-        min-height: auto !important;
-        height: auto !important;
-        overflow: visible !important;
-    }
-
-    .planner-electives-pool {
-        max-height: none !important;
-        min-height: auto !important;
-        height: auto !important;
-        overflow: visible !important;
-        overflow-y: visible !important;
-        padding-bottom: 30px !important;
-    }
-
-    .planner-pool-item:last-child {
-        margin-bottom: 40px !important;
-    }
 
     /* Mobile Segmented Switcher Visibility & Toggling */
     .planner-mobile-view-tabs {
@@ -10822,43 +9540,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     gap: 16px;
 }
 
-.phone-input-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: #090d16;
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    border-radius: 10px;
-    padding: 6px 12px;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.phone-input-wrapper:focus-within {
-    border-color: #38bdf8;
-    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
-}
-
-.phone-input-flag {
-    font-size: 1.25rem;
-    user-select: none;
-}
-
-.phone-input-field {
-    flex: 1;
-    background: transparent !important;
-    border: none !important;
-    outline: none !important;
-    color: #f8fafc !important;
-    font-size: 1rem !important;
-    font-family: monospace, sans-serif !important;
-    letter-spacing: 0.5px;
-    padding: 6px 0 !important;
-}
-
-.phone-input-field::placeholder {
-    color: #475569 !important;
-}
-
 .phone-status-badge {
     font-size: 0.72rem;
     font-weight: 700;
@@ -11073,22 +9754,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     flex-shrink: 0 !important;
 }
 
-.cal-today-pill-badge {
-    font-size: 0.6rem !important;
-    font-weight: 700 !important;
-    color: #38bdf8 !important;
-    background: rgba(56, 189, 248, 0.18) !important;
-    border: 1px solid rgba(56, 189, 248, 0.4) !important;
-    padding: 1px 4px !important;
-    border-radius: 4px !important;
-    line-height: 1.2 !important;
-    white-space: nowrap !important;
-    text-overflow: ellipsis !important;
-    overflow: hidden !important;
-    max-width: calc(100% - 24px) !important;
-    margin: 0 !important;
-}
-
 .cal-day-cell.is-today .btn-add-day-item {
     display: inline-flex !important;
     color: #38bdf8 !important;
@@ -11136,22 +9801,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.drawer-phone-input-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 10px;
-}
-
-.drawer-phone-field {
-    flex: 1;
-    font-size: 0.82rem !important;
-    padding: 5px 8px !important;
-    background: #090d16 !important;
-    border: 1px solid rgba(56, 189, 248, 0.3) !important;
-    border-radius: 6px !important;
-    color: #fff !important;
 }
 
 .drawer-quick-prefs-list {
@@ -11566,30 +10215,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
    ============================================================================== */
 
 /* Footer Action Links */
-.footer-action-link {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #94a3b8;
-    font-size: 0.68rem;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 8px;
-    border-radius: 6px;
-    transition: all 0.2s ease;
-    font-family: inherit;
-    white-space: nowrap;
-    text-decoration: none;
-    line-height: 1.2;
-}
-
-.footer-action-link:hover {
-    color: #38bdf8;
-    border-color: rgba(56, 189, 248, 0.4);
-    background: rgba(56, 189, 248, 0.1);
-    transform: translateY(-1px);
-}
 
 .app-version-badge.has-update {
     background: rgba(16, 185, 129, 0.2) !important;
@@ -11784,16 +10409,7 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 }
 
 .xp-bar-fill {
-    position: relative;
     overflow: hidden;
-}
-
-
-
-@keyframes xpShimmer {
-    0% { left: -100%; }
-    40% { left: 160%; }
-    100% { left: 160%; }
 }
 
 /* Aceternity Rotating Border Beam */
@@ -11900,7 +10516,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 }
 
 .analytics-header-banner {
-    padding: 20px 24px;
     background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.75));
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
@@ -12079,20 +10694,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     stroke-width: 1.5;
     stroke-dasharray: 6 4;
     opacity: 0.85;
-}
-
-.chart-area-path {
-    fill: url(#gpaAreaGradient);
-    opacity: 0.35;
-}
-
-.chart-spline-line {
-    fill: none;
-    stroke: #38bdf8;
-    stroke-width: 3.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.6));
 }
 
 .chart-point-outer {
@@ -12367,9 +10968,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 
     /* Calendar Day Details Modal Mobile Optimization */
     #calendar-day-modal .modal-content {
-        width: 95% !important;
-        max-width: 95% !important;
-        padding: 14px !important;
         max-height: 90vh !important;
         overflow-y: auto !important;
     }
@@ -12996,10 +11594,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 /* ==========================================================================
    Flowchart High-Contrast Fix (Mac / iOS Safari & Clean Beams Mode)
    ========================================================================== */
-.fc-node-rect {
-    fill: #161c2e !important;
-    stroke: #334155 !important;
-}
 
 .fc-node-group.mastered .fc-node-rect {
     fill: #064e3b !important;
@@ -13012,6 +11606,7 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 }
 
 .fc-node-group.active:hover .fc-node-rect {
+    filter: drop-shadow(0 0 14px rgba(59, 130, 246, 0.5));
     fill: #1e3a8a !important;
     stroke: #60a5fa !important;
 }
@@ -13060,55 +11655,6 @@ body.mobile-keyboard-open .hud-workspace {
 /* ==========================================================================
    Preferred Sources Quick Bar (Google, Drive, CheeseFork, Moodle, Panopto)
    ========================================================================== */
-.pref-source-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 6px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    text-decoration: none;
-    color: #e2e8f0;
-    background: rgba(30, 41, 59, 0.8);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    transition: all 0.15s ease;
-}
-
-.pref-source-btn:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-}
-
-.pref-source-btn.google-search:hover {
-    background: rgba(66, 133, 244, 0.2);
-    border-color: #4285F4;
-    color: #93c5fd;
-}
-
-.pref-source-btn.google-drive:hover {
-    background: rgba(15, 157, 88, 0.2);
-    border-color: #0F9D58;
-    color: #86efac;
-}
-
-.pref-source-btn.cheesefork:hover {
-    background: rgba(245, 158, 11, 0.2);
-    border-color: #f59e0b;
-    color: #fde68a;
-}
-
-.pref-source-btn.moodle:hover {
-    background: rgba(56, 189, 248, 0.2);
-    border-color: #38bdf8;
-    color: #bae6fd;
-}
-
-.pref-source-btn.panopto:hover {
-    background: rgba(239, 68, 68, 0.2);
-    border-color: #ef4444;
-    color: #fca5a5;
-}
 
 /* ==========================================================================
    CNF Prerequisites Structure (Conjunction of Alternative Disjunctions)
@@ -13213,7 +11759,6 @@ body.mobile-keyboard-open .hud-workspace {
    New Academic Features: Clashes, Panopto, Honors & Consensus Styling
    ========================================================================== */
 
-.runway-gap-pill.clash,
 .runway-connector.clash .runway-badge {
     background: #ef4444 !important;
     border-color: #f87171 !important;
@@ -15005,17 +13550,6 @@ tr.is-task-pinned {
     box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
 }
 
-.tasks-bulk-actions-bar .bulk-btn-in-progress {
-    background: rgba(245, 158, 11, 0.12);
-    color: #fbbf24;
-    border-color: rgba(245, 158, 11, 0.4);
-}
-.tasks-bulk-actions-bar .bulk-btn-in-progress:hover {
-    background: rgba(245, 158, 11, 0.22);
-    border-color: #f59e0b;
-    transform: translateY(-1px);
-}
-
 .tasks-bulk-actions-bar .bulk-btn-cancel {
     background: rgba(148, 163, 184, 0.1);
     color: #94a3b8;
@@ -15055,7 +13589,6 @@ tr.is-task-pinned {
 /* Notion-style Dark Context Menu (Directly matching user screenshot) */
 .task-context-menu {
     position: fixed;
-    z-index: 9999;
     background: #18181b;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 8px;
@@ -15066,12 +13599,6 @@ tr.is-task-pinned {
     color: #e5e7eb;
     display: none;
     flex-direction: column;
-    animation: ctxFadeIn 0.12s ease-out;
-}
-
-@keyframes ctxFadeIn {
-    from { opacity: 0; transform: scale(0.96); }
-    to { opacity: 1; transform: scale(1); }
 }
 
 .task-context-menu-header {
@@ -15411,13 +13938,6 @@ tr.is-task-pinned {
     padding: 0 4px;
 }
 
-.student-info-field .standing-badge {
-    color: #10b981;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-}
-
 /* What-If Simulator Styling */
 .grade-sheet-sim-panel {
     background: linear-gradient(135deg, rgba(88, 28, 135, 0.3), rgba(30, 27, 75, 0.55));
@@ -15677,10 +14197,6 @@ tr.is-task-pinned {
     color: #94a3b8;
     font-style: italic;
     font-size: 0.8rem;
-}
-
-.grade-sheet-table-wrapper {
-    overflow-x: auto;
 }
 
 .grade-sheet-table {
@@ -16183,18 +14699,6 @@ tr.is-task-pinned {
     border-radius: 4px;
 }
 
-.skeleton-text-line {
-    display: block;
-    height: 12px;
-    margin-bottom: 6px;
-    border-radius: 4px;
-}
-
-.skeleton-text-line.w-full { width: 100%; }
-.skeleton-text-line.w-80 { width: 80%; }
-.skeleton-text-line.w-60 { width: 60%; }
-.skeleton-text-line.w-40 { width: 40%; }
-
 /* ==========================================================================
    App-Performance Toolkit (05 & 23): Windowed List Rendering & Pagination Controls
    ========================================================================== */
@@ -16233,7 +14737,6 @@ tr.is-task-pinned {
 .notion-hw-policy-strip {
     background: linear-gradient(135deg, rgba(15, 23, 42, 0.75), rgba(30, 41, 59, 0.85));
     border: 1px solid rgba(56, 189, 248, 0.25);
-    border-radius: 12px;
     padding: 14px 18px;
     margin-bottom: 16px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
@@ -16635,12 +15138,7 @@ tr.is-task-pinned {
 }
 
 .hw-sheet-status-badge.todo {
-    background: rgba(239, 68, 68, 0.2);
-    color: #f87171;
     border: 1px solid rgba(239, 68, 68, 0.4);
-}
-
-.hw-sheet-status-badge.todo {
     background: rgba(255, 255, 255, 0.08);
     color: #94a3b8;
 }
@@ -16964,11 +15462,6 @@ tr.is-task-pinned {
     padding: 1px 6px !important;
 }
 
-.notion-hw-policy-strip.collapsed .hw-strip-hint,
-.notion-hw-policy-strip.collapsed .hw-capsules-grid {
-    display: none !important;
-}
-
 .notion-hw-policy-strip .hw-collapsed-summary {
     display: none;
     align-items: center;
@@ -16979,10 +15472,6 @@ tr.is-task-pinned {
     -webkit-overflow-scrolling: touch;
     padding: 4px 2px 2px 2px;
     scrollbar-width: thin;
-}
-
-.notion-hw-policy-strip.collapsed .hw-collapsed-summary {
-    display: flex !important;
 }
 
 .hw-mini-chip {
@@ -17179,12 +15668,6 @@ tr.is-task-pinned {
     font-size: 0.72rem;
     color: #38bdf8;
     font-weight: 500;
-}
-
-.pangea-reader-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
 }
 
 .pangea-reader-action-btn {
@@ -17510,6 +15993,7 @@ tr.is-task-pinned {
     justify-content: center;
     gap: 4px;
     user-select: none;
+    white-space: nowrap !important;
 }
 
 .btn-attendance-action:hover {
@@ -17764,59 +16248,14 @@ tr.is-task-pinned {
 }
 
 /* U-06: Task Tracking Urgency & Status Color Coding */
-.notion-status-pill.not_started.is-opened-gray {
-    background: rgba(148, 163, 184, 0.16);
-    color: #cbd5e1;
-    border-color: rgba(148, 163, 184, 0.35);
-}
-.time-remaining.urgent-purple {
-    color: #c084fc;
-    font-weight: 700;
-    background: rgba(168, 85, 247, 0.16);
-    border: 1px solid rgba(168, 85, 247, 0.38);
-    padding: 2px 8px;
-    border-radius: 8px;
-    display: inline-block;
-}
-.time-remaining.critical-red {
-    color: #ff3b3b;
-    font-weight: 800;
-    background: rgba(255, 45, 85, 0.18);
-    border: 1px solid rgba(255, 59, 59, 0.55);
-    padding: 2px 8px;
-    border-radius: 8px;
-    display: inline-block;
-    text-shadow: 0 0 8px rgba(255, 59, 59, 0.35);
-}
-
-.btn-attendance-action.btn-perpetual-revert {
-    background: rgba(168, 85, 247, 0.16);
-    border-color: rgba(168, 85, 247, 0.4);
-    color: #d8b4fe;
-    font-weight: 600;
-}
-
-.btn-attendance-action.btn-perpetual-revert:hover {
-    background: rgba(168, 85, 247, 0.32);
-    border-color: #c084fc;
-    color: #ffffff;
-}
 
 .today-class-status.perpetual {
     background: rgba(168, 85, 247, 0.2);
     color: #c084fc;
     border: 1px solid rgba(168, 85, 247, 0.4);
 }
-
-.modal-perpetual-ditch-card {
-    transition: all 0.2s ease;
-}
-.modal-perpetual-ditch-card:hover {
-    border-color: rgba(168, 85, 247, 0.65) !important;
-}
 .modal-schedule-item.is-perpetual-slot {
     border-color: rgba(168, 85, 247, 0.35);
-    background: rgba(168, 85, 247, 0.04);
 }
 .btn-perpetual-panopto {
     background: rgba(244, 63, 94, 0.16);
@@ -18079,10 +16518,6 @@ html.is-iphone .nav-tabs-left.has-sliding-pill .nav-tab.active {
     );
     border: 1px solid rgba(56, 189, 248, 0.45);
     border-radius: 12px;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.24),
-        inset 0 -8px 16px rgba(0, 0, 0, 0.35),
-        0 14px 30px rgba(0, 0, 0, 0.52);
     padding-bottom: 13px;
     transition:
         transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
@@ -18427,11 +16862,7 @@ textarea:focus {
     color: var(--text-light);
 }
 
-.planner-column,
-.semester-card,
-.settings-section,
-.task-card,
-.analytics-card {
+.task-card {
     background-color: var(--bg-panel);
     border: 1px solid var(--border-color);
     border-radius: 12px;
@@ -18441,15 +16872,6 @@ textarea:focus {
 .modal-content {
     background-color: var(--bg-panel);
     border: 1px solid rgba(238, 240, 245, 0.12);
-    border-radius: 16px;
-    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65);
-}
-
-.side-peek-panel {
-    background-color: var(--bg-panel);
-    border-inline-start: 1px solid rgba(238, 240, 245, 0.12);
-    border-radius: 16px 0 0 16px;
-    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.55);
 }
 
 /* Pass 3 & 4: Iconography Alignment & Tab Hygiene */
@@ -18597,8 +17019,7 @@ h1, h2, h3,
 .pill-value,
 #planner-electives-credits-val,
 #footer-version-badge,
-#btn-fc-zoom-reset,
-.tt-time-cell {
+#btn-fc-zoom-reset {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
 }
@@ -18606,11 +17027,7 @@ h1, h2, h3,
 /* Pass 7: Signature Detail — Monospace 6-Digit Technion Course Keycaps */
 #modal-course-code,
 .course-code,
-.course-code-dim,
-.fc-node-code,
-.prereq-chip-code,
-.planner-course-code,
-.tt-course-code {
+.course-code-dim {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     font-size: 0.72rem;
@@ -18663,18 +17080,12 @@ h1, h2, h3,
 }
 
 /* Flowchart Nodes — Calm CAD Telemetry Polish */
-.flowchart-node,
-.fc-course-node {
+.flowchart-node {
     border-radius: 10px;
     box-shadow: none;
 }
 
 /* Footer Chrome Restraint */
-.app-footer {
-    background-color: var(--bg-dark);
-    border-top: 1px solid var(--border-color);
-    padding: 8px 24px;
-}
 
 .app-version-badge {
     background: var(--bg-panel) !important;
@@ -18737,12 +17148,6 @@ h1, h2, h3,
     color: var(--color-available) !important;
 }
 
-.tt-event-card.is-perpetual-ditch {
-    background: rgba(26, 30, 40, 0.92) !important;
-    border-color: rgba(56, 189, 248, 0.32) !important;
-    box-shadow: none !important;
-}
-
 /* ============================================================================
    MODERN WEB GUIDANCE & STAGESHOW CRAFT PASS
    - dark-mode, brand-consistent-forms, interactions-in-complex-layouts, defer-rendering-heavy-content
@@ -18792,16 +17197,14 @@ progress {
 
 .hud-sidebar,
 .planner-sidebar,
-.flowchart-scroll-wrapper,
-.study-runway-scroll-wrapper {
+.flowchart-scroll-wrapper {
     scrollbar-width: none !important;
     scrollbar-color: transparent transparent !important;
 }
 
 .hud-sidebar::-webkit-scrollbar,
 .planner-sidebar::-webkit-scrollbar,
-.flowchart-scroll-wrapper::-webkit-scrollbar,
-.study-runway-scroll-wrapper::-webkit-scrollbar {
+.flowchart-scroll-wrapper::-webkit-scrollbar {
     display: none !important;
     width: 0 !important;
     height: 0 !important;
@@ -18944,23 +17347,6 @@ progress {
 }
 
 /* Isolate multi-column board reflows & defer strictly below-the-fold settings blocks */
-.semester-card,
-.planner-column {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 280px auto 520px;
-}
-
-@supports not (content-visibility: auto) {
-    .semester-card,
-    .planner-column {
-        contain: layout style paint;
-    }
-}
-
-.settings-section:nth-of-type(n+3) {
-    content-visibility: auto;
-    contain-intrinsic-size: auto none auto 320px;
-}
 
 /* Stageshow Craft: non-shrinking icon/badge boxes & optical cap-height alignment */
 .unslop-icon,
@@ -19344,14 +17730,12 @@ sup {
     font-size: clamp(1.02rem, 0.92rem + 0.45vw, 1.25rem) !important;
 }
 
-.analytics-header-title h2,
 #modal-course-name {
     font-size: clamp(1.06rem, 0.94rem + 0.55vw, 1.36rem);
 }
 
 /* 6. Subtle small-caps for acronym elements */
-abbr,
-.small-caps-acronym {
+abbr {
     font-variant-caps: all-small-caps;
     letter-spacing: 0.03em;
 }
@@ -19380,7 +17764,6 @@ abbr,
 /* 9. Graceful hyphenation in narrow syllabus/FAQ prose blocks (html[lang] is set) */
 .faq-list p,
 .modal-moodle26-syllabus-card,
-.planner-col-desc,
 [lang="en"] {
     hyphens: auto;
 }
@@ -19412,7 +17795,6 @@ td {
 
 .analytics-kpi-value,
 .analytics-kpi-sub,
-.gs-kpi-value,
 .gs-kpi-sub,
 .sem-gpa-badge,
 .sem-header-stats,
@@ -19421,12 +17803,10 @@ td {
 .cal-day-num,
 .cal-day-number-label,
 .runway-badge,
-.runway-exam-date,
 .modal-exam-date-badge,
 .today-class-time,
 .oh-time,
 .fc-sem-status-text,
-.nav-tab-badge,
 .notif-badge-lectures,
 .notif-badge-tasks,
 .hw-strip-badge,
@@ -19521,19 +17901,6 @@ input[type="number"] {
     gap: 8px;
 }
 
-.cal-day-view-section-title {
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: #94a3b8;
-    margin-bottom: 4px;
-}
-
-.cal-day-view-events {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
 .cal-day-view-card .cal-event-pill {
     white-space: normal !important;
     display: flex !important;
@@ -19553,28 +17920,6 @@ input[type="number"] {
     word-break: break-word !important;
 }
 
-.cal-day-schedule-slot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 7px 10px;
-    border-radius: 8px;
-    background: rgba(30, 41, 59, 0.55);
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    font-size: 0.8rem;
-    color: #e2e8f0;
-}
-
-.cal-day-schedule-time {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 0.74rem;
-    font-weight: 700;
-    color: #38bdf8;
-    direction: ltr;
-}
-
 .cal-mobile-open-day-btn {
     background: rgba(56, 189, 248, 0.14);
     border: 1px solid rgba(56, 189, 248, 0.35);
@@ -19590,9 +17935,7 @@ input[type="number"] {
 .ui-time-ltr,
 .oh-time,
 .cal-event-time-badge,
-.day-modal-event-time-tag,
-.cal-day-schedule-time,
-.tt-time-cell {
+.day-modal-event-time-tag {
     direction: ltr;
     unicode-bidi: isolate;
     display: inline-block;
@@ -19629,7 +17972,6 @@ tr.has-course-accent td:first-child {
     border-inline-start-width: 4px !important;
 }
 
-.cal-day-schedule-slot.has-course-accent,
 .day-modal-event-item.has-course-accent {
     border-inline-start: 3px solid var(--course-accent, #38bdf8) !important;
     background: color-mix(in srgb, var(--course-accent, #38bdf8) 12%, rgba(30, 41, 59, 0.72)) !important;
@@ -19690,10 +18032,6 @@ tr.has-course-accent td:first-child {
 }
 
 /* 16. Homework & Task Inline Grade Inputs + Best-N-of-M Average Badges */
-.notion-table-grade-cell {
-    text-align: center;
-    white-space: nowrap;
-}
 
 .notion-inline-grade-input,
 .quest-grade-input,
@@ -19794,8 +18132,7 @@ tr.has-course-accent td:first-child {
 /* 17.1 Masked Horizontal Scroll Edges (signals horizontal overflow cleanly in RTL & LTR) */
 .week-pills-rail,
 .notion-hw-policy-strip .hw-collapsed-summary,
-.ttg-options-pills-row,
-.study-runway-scroll-wrapper {
+.ttg-options-pills-row {
     padding-inline: 12px;
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
     mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
@@ -19815,11 +18152,9 @@ tr.has-course-accent td:first-child {
 #modal-course-name,
 .settings-page-title,
 .settings-card-title,
-.analytics-header-title h2,
 .finals-calendar-title,
 #timetable-header-title,
 .empty-state h3,
-.onboarding-step-title,
 .planner-course-card .course-name {
     text-wrap: balance;
 }
@@ -19863,13 +18198,6 @@ tr.has-course-accent td:first-child {
 }
 
 /* 17.4 Layered Ambient Shadows on Floating Surfaces */
-.side-peek-panel {
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.08),
-        -2px 0 6px rgba(0, 0, 0, 0.32),
-        -10px 0 24px rgba(0, 0, 0, 0.42),
-        -20px 0 48px rgba(0, 0, 0, 0.52);
-}
 
 .ast-toast {
     box-shadow:
@@ -19880,23 +18208,10 @@ tr.has-course-accent td:first-child {
         0 18px 38px rgba(0, 0, 0, 0.52);
 }
 
-.command-palette-dialog {
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.1),
-        0 2px 4px rgba(0, 0, 0, 0.4),
-        0 12px 28px rgba(0, 0, 0, 0.5),
-        0 28px 56px rgba(0, 0, 0, 0.62);
-}
-
 /* 17.5 Optical Icon Centering & Selective Animate-UI Lucide HUD Micro-Animations */
 .btn-hud-bell .unslop-icon,
-.btn-modal-help,
-.fc-zoom-btn {
+.btn-modal-help {
     line-height: 0;
-}
-
-.ui-optical-play-icon {
-    transform: translateX(10%);
 }
 
 @keyframes lucideBellSwing {
@@ -20035,8 +18350,7 @@ body.a11y-stop-animations #btn-open-analytics .unslop-icon svg {
         width: 100%;
         gap: 8px;
     }
-    .hud-nav-tabs .nav-tabs-left .nav-tab,
-    .hud-nav-tabs .nav-tabs-left .nav-tab-btn {
+    .hud-nav-tabs .nav-tabs-left .nav-tab {
         flex: 1 1 0;
         flex-direction: row !important;
         align-items: center !important;
@@ -20050,13 +18364,11 @@ body.a11y-stop-animations #btn-open-analytics .unslop-icon svg {
         white-space: nowrap;
         transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease !important;
     }
-    .hud-nav-tabs .nav-tabs-left .nav-tab:hover,
-    .hud-nav-tabs .nav-tabs-left .nav-tab-btn:hover {
+    .hud-nav-tabs .nav-tabs-left .nav-tab:hover {
         border-color: rgba(56, 189, 248, 0.45) !important;
         background: rgba(30, 41, 59, 0.78) !important;
     }
-    .hud-nav-tabs .nav-tabs-left .nav-tab.active,
-    .hud-nav-tabs .nav-tabs-left .nav-tab-btn.active {
+    .hud-nav-tabs .nav-tabs-left .nav-tab.active {
         border-color: rgba(56, 189, 248, 0.72) !important;
         background: rgba(56, 189, 248, 0.16) !important;
         box-shadow: 0 0 12px rgba(56, 189, 248, 0.22) !important;
@@ -20175,11 +18487,8 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
 }
 
 .cal-timegrid-scroll-x {
-    overflow-x: auto !important;
-    overflow-y: visible;
     -webkit-overflow-scrolling: touch !important;
     touch-action: pan-x pan-y !important;
-    overscroll-behavior-x: contain;
     width: 100%;
     max-width: 100%;
 }
@@ -20224,7 +18533,6 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
 }
 
 .cal-timegrid-day-head {
-    padding: 8px 6px;
     text-align: center;
     border-left: 1px solid rgba(148, 163, 184, 0.1);
     display: flex;
@@ -20285,7 +18593,6 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
 }
 
 .cal-timegrid-scroll-y {
-    max-height: 680px;
     overflow-y: auto;
     position: relative;
 }
@@ -20317,6 +18624,8 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
     position: relative;
     border-left: 1px solid rgba(148, 163, 184, 0.1);
     background: rgba(15, 23, 42, 0.25);
+    user-select: none;
+    touch-action: pan-x pan-y;
 }
 
 .cal-timegrid-col.is-today {
@@ -20434,11 +18743,6 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
     padding: 0 !important;
 }
 
-.timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card {
-    position: absolute !important;
-    margin: 0 !important;
-}
-
 /* Timetable Generator Search Adder & Day Modal Controls */
 .ttg-course-adder-row {
     display: flex;
@@ -20462,32 +18766,6 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
     min-width: 180px;
 }
 
-.day-modal-form-grid-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 8px;
-    width: 100%;
-}
-
-.day-modal-color-row,
-.peek-color-controls-wrap {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.day-modal-color-input,
-.peek-color-input {
-    width: 36px;
-    height: 30px;
-    padding: 2px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 6px;
-    background: rgba(15, 23, 42, 0.9);
-    cursor: pointer;
-}
-
 
 
 
@@ -20505,6 +18783,36 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
     align-items: center !important;
     gap: 6px !important;
     margin-bottom: 10px !important;
+}
+
+.timetable-weekend-note {
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.1);
+    color: var(--text-primary, inherit);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.timetable-weekend-note[hidden],
+.timetable-weekend-tasks[hidden] { display: none; }
+.timetable-weekend-tasks {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: none;
+    color: var(--text-primary, inherit);
+    font: inherit;
+    font-size: 0.88rem;
+    cursor: pointer;
 }
 
 /* Single-day timetable filtering & calendar single-day grid support */
@@ -20642,10 +18950,6 @@ bdi[dir="ltr"] {
 }
 
 /* Time-Grid Interactive Creation Preview & Personal Event Drag / Resize */
-.cal-timegrid-col {
-    user-select: none;
-    touch-action: pan-x pan-y;
-}
 
 .cal-timegrid-drag-preview {
     position: absolute;
@@ -20822,15 +19126,6 @@ bdi[dir="ltr"] {
         box-sizing: border-box !important;
     }
 
-    .planner-stat-val,
-    .planner-col-credits,
-    .planner-exam-load-badge,
-    .planner-stat-fraction,
-    .planner-rule-val {
-        white-space: nowrap !important;
-        unicode-bidi: isolate;
-    }
-
     .planner-course-card {
         width: 100% !important;
         box-sizing: border-box !important;
@@ -20913,7 +19208,6 @@ a.btn {
 }
 
 .btn-block,
-.btn-lg,
 #auth-modal form button[type="submit"],
 #auth-modal .auth-secondary-cta,
 #auth-modal .auth-ghost-cta {
@@ -21302,15 +19596,6 @@ a.btn:focus-visible {
     z-index: 100060 !important;
 }
 
-#modal-course-code {
-    display: inline-flex !important;
-    align-items: center;
-    text-box: normal !important;
-    line-height: 1.3 !important;
-    padding: 2px 8px;
-    text-decoration: none !important;
-}
-
 @media print {
     .btn-card-move {
         display: none !important;
@@ -21490,6 +19775,7 @@ a.btn:focus-visible {
 
 .task-context-menu {
     z-index: 200010 !important;
+    animation: uiMaskRevealDown 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 @media (min-width: 769px) {
@@ -21552,7 +19838,6 @@ html:is(.is-mobile-device, .is-iphone) body.sem-bulk-open.sem-bulk-open #tasks-t
 }
 
 #modal-hw-policy-section .hw-component-label,
-#modal-hw-policy-section .hw-sheet-title,
 #modal-hw-policy-section .hw-sheet-topic {
     white-space: normal !important;
     overflow: visible !important;
@@ -21976,17 +20261,12 @@ body[data-active-tab="tasks"] .btn-back-to-top {
 
 /* P5-5, P5-7, P5-8: Timetable action spacing, timegrid scroll hygiene, OH header & buttons */
 .timetable-sync-actions {
-    gap: 8px !important;
     row-gap: 8px !important;
 }
 
 .timetable-grid.timetable-timegrid .cal-timegrid-scroll-x {
     max-height: none !important;
     overflow-y: visible !important;
-}
-
-.btn-attendance-action {
-    white-space: nowrap !important;
 }
 
 .oh-course-box-header {
@@ -22006,41 +20286,6 @@ body[data-active-tab="tasks"] .btn-back-to-top {
     max-width: 100% !important;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.att-inline-form-card {
-    background: rgba(15, 23, 42, 0.72);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    border-radius: 10px;
-    padding: 12px 14px;
-    margin-bottom: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.att-inline-form-grid {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.att-inline-form-actions {
-    display: flex;
-    gap: 8px;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-}
-
-.att-confirm-clear-box {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    background: rgba(239, 68, 68, 0.12);
-    border: 1px solid rgba(239, 68, 68, 0.35);
-    border-radius: 8px;
-    padding: 8px 12px;
 }
 
 @media (hover: none), (max-width: 768px) {
@@ -22282,8 +20527,7 @@ body[data-active-tab="tasks"] .btn-back-to-top {
         max-width: calc(100% - 16px) !important;
     }
 
-    #btn-back-to-top,
-    .back-to-top-btn {
+    #btn-back-to-top {
         bottom: 84px !important;
     }
 }
@@ -22301,9 +20545,6 @@ body[data-active-tab="tasks"] .btn-back-to-top {
 }
 
 @media (max-width: 480px) {
-    .timetable-grid.timetable-timegrid .cal-timegrid-scroll-x {
-        padding-inline: 4px;
-    }
     .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card {
         inset-inline-start: 4px;
         inset-inline-end: 4px;
@@ -22414,10 +20655,6 @@ body[data-active-tab="tasks"] .btn-back-to-top {
         clip-path: inset(0 0 0 0 round 10px);
         opacity: 1;
     }
-}
-
-.task-context-menu {
-    animation: uiMaskRevealDown 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .notion-filter-popover.show,
@@ -22648,15 +20885,6 @@ body.a11y-stop-animations .hud-container {
     min-height: 30px;
     padding: 4px 8px;
     font-size: 0.78rem;
-}
-
-.runway-term-end-picker .eu-date-input-wrap {
-    min-height: 30px;
-    padding: 4px 8px;
-    font-size: 0.75rem;
-    background: #0d1120;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #e2e8f0;
 }
 
 .eu-date-input-wrap:hover:not(.is-disabled) {
@@ -22911,21 +21139,6 @@ html.is-iphone #tab-calendar.v331-tab-merged-hidden {
     display: none !important;
 }
 
-.v331-preview-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px 6px;
-    margin-inline-start: 4px;
-    border-radius: 999px;
-    font-size: 0.62rem;
-    font-weight: 700;
-    color: #38bdf8;
-    background: rgba(56, 189, 248, 0.14);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    vertical-align: middle;
-    direction: ltr;
-}
-
 .v331-autosave-pill {
     display: inline-flex;
     align-items: center;
@@ -22967,8 +21180,7 @@ html.is-iphone #tab-calendar.v331-tab-merged-hidden {
         padding: 5px 20px !important;
         flex-shrink: 0 !important;
     }
-    .hud-nav-tabs .nav-tabs-left .nav-tab,
-    .hud-nav-tabs .nav-tabs-left .nav-tab-btn {
+    .hud-nav-tabs .nav-tabs-left .nav-tab {
         padding: 6px 14px !important;
     }
 }
@@ -22986,13 +21198,6 @@ body.mobile-keyboard-open .app-global-footer {
 }
 
 @media (max-width: 768px) {
-    .back-to-top-btn,
-    #back-to-top-btn {
-        bottom: 72px !important;
-    }
-    .v331-sync-label {
-        display: none;
-    }
     .v331-global-sync-btn {
         padding: 6px 9px !important;
         min-width: 36px;
@@ -23271,34 +21476,6 @@ body.mobile-keyboard-open .app-global-footer {
     gap: 6px !important;
 }
 
-.v331-attendance-summary-card {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 14px 18px;
-    margin-bottom: 12px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(17, 20, 28, 0.96));
-    border: 1px solid rgba(76, 195, 138, 0.38);
-}
-.v331-attendance-summary-card h3 {
-    margin: 0 0 4px;
-    font-size: 1rem;
-    color: #eef0f5;
-}
-.v331-attendance-summary-card p {
-    margin: 0;
-    font-size: 0.82rem;
-    color: #a3a9b8;
-}
-.v331-attendance-summary-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
 #timetable-workspace.v331-sched-mode-attendance .v331-attendance-inline-host {
     display: block !important;
 }
@@ -23323,10 +21500,6 @@ body.mobile-keyboard-open .app-global-footer {
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
     flex-wrap: wrap;
-}
-#global-sync-popover,
-.v331-global-sync-popover {
-    z-index: 25000 !important;
 }
 @media (max-width: 768px) {
     .v331-schedule-subtabs .v331-subtab {
@@ -23564,8 +21737,7 @@ body[data-active-tab="study"] #study-workspace.v337-fs-mode {
     box-sizing: border-box !important;
 }
 #study-workspace.v337-fs-mode .v331-subtabs-bar,
-#study-workspace.v337-fs-mode .v331-study-header-card,
-#study-workspace.v337-fs-mode .v337-notes-panel {
+#study-workspace.v337-fs-mode .v331-study-header-card {
     display: none !important;
 }
 #study-workspace.v337-fs-mode .v331-study-grid {
@@ -23736,17 +21908,6 @@ body.a11y-light-mode #v335-reader-shell .v340-reader-side-checklist {
     height: 16px !important;
     margin: 0 !important;
     transform-origin: 50% 50% !important;
-}
-.v339-tt-icon-btn {
-    width: 36px !important;
-    height: 34px !important;
-    min-width: 36px !important;
-    padding: 0 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    font-size: 1rem !important;
-    line-height: 1 !important;
 }
 
 
@@ -24121,13 +22282,6 @@ body.v340-ai-connected .v340-ai-only-when-connected {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 10px;
-}
-.v340-ai-sem-card {
-    border: 1px solid rgba(56, 189, 248, 0.25);
-    border-radius: 10px;
-    background: rgba(15, 23, 42, 0.7);
-    padding: 10px;
-    font-size: 0.78rem;
 }
 
 /* v3.4.1 (#1, #6) Minimalist Sync Hub Rows (Color Dot + Relative Time + Gear) */
@@ -25283,7 +23437,7 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
 
 /* Task list on phones only (upright or sideways): the same table drawn as rows that fit the screen, grouped by due date. Larger screens keep the table. */
 .phone-only { display: none !important; }
-.phone-group-row, .phone-due-cell, .phone-swipe-label, .tasks-more-menu { display: none; }
+.phone-pull-hint, .phone-group-row, .phone-due-cell, .phone-swipe-label, .tasks-more-menu { display: none; }
 @media (pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
     #notion-tasks-workspace { --row: #121624; --row-line: #232a3b; --row-text: #f1f5f9; --row-muted: #94a3b8; --row-late: #fb7185; --row-soon: #fbbf24; }
     html.a11y-light-mode #notion-tasks-workspace { --row: #ffffff; --row-line: #cbd5e1; --row-text: #0f172a; --row-muted: #475569; --row-late: #be123c; --row-soon: #92400e; }
@@ -25295,6 +23449,14 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     #tasks-reminders-banner { display: none !important; }
     #tasks-table-view-pane > #notion-hw-policy-strip { order: 1 !important; margin-top: 20px; }
     .notion-tasks-container { width: 100% !important; margin-top: 0; background: none; border: none; box-shadow: none; }
+
+    /* Pull down to refresh */
+    .phone-pull-hint { display: flex; align-items: center; justify-content: center; gap: 8px; height: 0; overflow: hidden; flex-shrink: 0; font-size: 0.88rem; color: var(--row-muted); transition: height 0.18s ease; }
+    .phone-pull-hint.is-pulled { transition: none; }
+    .phone-pull-hint.is-ready { color: #38bdf8; }
+    html.a11y-light-mode .phone-pull-hint.is-ready { color: #0369a1; }
+    .phone-pull-hint .ico { transition: transform 0.18s ease; }
+    .phone-pull-hint.is-ready .ico { transform: rotate(180deg); }
 
     /* Top bar */
     .notion-tasks-header { position: relative; padding: 4px; }
@@ -25407,8 +23569,8 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     #peek-property-pangea-link::after { content: 'פנגייה'; }
     #peek-property-drive-link::after { content: 'דרייב'; }
 }
-@media (prefers-reduced-motion: reduce) { #notion-tasks-table-body tr[data-task-id] { transition: none !important; } }
-body.a11y-stop-animations #notion-tasks-table-body tr[data-task-id] { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { #notion-tasks-table-body tr[data-task-id], .phone-pull-hint, .phone-pull-hint .ico { transition: none !important; } }
+body.a11y-stop-animations :is(#notion-tasks-table-body tr[data-task-id], .phone-pull-hint, .phone-pull-hint .ico) { transition: none !important; }
 
 /* Recent searches in the Pangea search window */
 .pangea-recent { display: flex; flex-direction: column; gap: 4px; }

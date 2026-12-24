@@ -12723,6 +12723,7 @@ window.switchTab = function(tabNameOrNumber) {
         tableBody.dataset.delegationBound = "true";
         initPhoneTaskSwipe(tableBody);
         initPhoneTaskMenu();
+        initPhonePullToRefresh();
         initSwipeVibrationSetting();
 
         tableBody.addEventListener("click", (e) => {
@@ -13925,9 +13926,9 @@ function phoneTaskDue({ task, dueTime }) {
 }
 
 // The vibration grows with the drag. Browsers control only its length; the Android app also controls its strength.
-function vibrateForSwipe(strength) {
+function vibrateForSwipe(strength, ms = Math.round(8 + strength * 22)) {
     if (localStorage.getItem('semestero_swipe_vibration') === 'off') return;
-    const ms = Math.round(8 + strength * 22), bridge = window.SemesteroWidgetBridge;
+    const bridge = window.SemesteroWidgetBridge;
     try {
         if (bridge && typeof bridge.vibrateSwipe === 'function') bridge.vibrateSwipe(ms, Math.round(30 + strength * 225));
         else if (navigator.vibrate) navigator.vibrate(ms);
@@ -13946,7 +13947,28 @@ function initPhoneTaskSwipe(tableBody) {
     const ENOUGH = 88, STEP = 11, EDGE = 24; // px. A swipe that starts at the edge of the screen is the phone's own "back"
     let drag = null;
     const taskOf = row => ((resolveCourseForTask(row.dataset.courseCode) || {}).tasks || []).find(t => t.id === row.dataset.taskId);
+    // Past the point where letting go marks the task, it buzzes wildly until the finger lifts or goes back.
+    // It also stops by itself: a list redrawn under the finger never reports that the finger lifted.
+    const BUZZ = [60, 35, 55, 25, 60, 45];
+    let buzz = null;
+    const stopBuzz = () => {
+        if (!buzz) return;
+        clearInterval(buzz);
+        buzz = null;
+        try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+    };
+    const startBuzz = () => {
+        if (buzz) return;
+        let beat = 0;
+        const pulse = () => {
+            if (!drag || !drag.row.isConnected || document.hidden) return stopBuzz();
+            vibrateForSwipe(1, BUZZ[beat++ % BUZZ.length]);
+        };
+        buzz = setInterval(pulse, 75);
+        pulse();
+    };
     const release = () => {
+        stopBuzz();
         if (!drag) return;
         const { row, label } = drag;
         drag = null;
@@ -13980,12 +14002,13 @@ function initPhoneTaskSwipe(tableBody) {
         drag.dx = dx;
         drag.action = action;
         drag.row.style.transform = `translateX(${Math.sign(dx) * shown}px)`;
+        if (action && far >= ENOUGH) startBuzz(); else stopBuzz();
         if (!action) { if (drag.label) drag.label.remove(); drag.label = null; return; }
         if (!drag.label) { drag.label = document.createElement('td'); drag.label.setAttribute('aria-hidden', 'true'); drag.row.appendChild(drag.label); }
         drag.label.className = `phone-swipe-label ${dx > 0 ? 'from-left' : 'from-right'} to-${action.status}${far >= ENOUGH ? ' is-ready' : ''}`;
         drag.label.textContent = action.label;
         const step = Math.min(Math.floor(far / STEP), ENOUGH / STEP);
-        if (step > drag.step) vibrateForSwipe(step / (ENOUGH / STEP));
+        if (step > drag.step && !buzz) vibrateForSwipe(step / (ENOUGH / STEP));
         drag.step = step;
     }, { passive: false });
 
@@ -14003,6 +14026,51 @@ function initPhoneTaskSwipe(tableBody) {
         offerUndo(`${task.title}: ${action.label}`, () => toggleTaskStatusInState(courseCode, taskId, before, true), 'הסטטוס הוחזר');
     }, { passive: true });
     tableBody.addEventListener('touchcancel', release, { passive: true });
+}
+
+// Pulling the task screen down from its top runs the same refresh as the "more" menu
+function initPhonePullToRefresh() {
+    const screen = document.getElementById('notion-tasks-workspace'), ENOUGH = 64, MOST = 84; // px the hint opens, about half of what the finger moves
+    if (!screen) return;
+    const hint = document.createElement('div');
+    hint.className = 'phone-pull-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.innerHTML = `${uiIcon('refresh')} <span></span>`;
+    screen.prepend(hint);
+    let pull = null;
+    const close = () => {
+        pull = null;
+        hint.classList.remove('is-pulled', 'is-ready');
+        hint.style.height = '';
+    };
+
+    screen.addEventListener('touchstart', e => {
+        close();
+        if (e.touches.length !== 1 || screen.scrollTop > 0 || !isPhoneTaskList()) return;
+        if (e.target.closest('input, select, textarea, .notion-filter-popover, .tasks-more-menu') || document.getElementById('btn-refresh-tasks').disabled) return;
+        pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, open: 0 };
+    }, { passive: true });
+
+    screen.addEventListener('touchmove', e => {
+        if (!pull) return;
+        const dx = e.touches[0].clientX - pull.x, dy = e.touches[0].clientY - pull.y;
+        // Scrolling up, a second finger, or a sideways swipe on a task or between tabs
+        if (e.touches.length !== 1 || (!pull.open && (dy < 0 || Math.abs(dx) > dy)) || screen.querySelector('.is-swiping')) return close();
+        if (e.cancelable) e.preventDefault(); // from the very first move, or the browser takes the touch over for scrolling
+        if (!pull.open && dy < 12) return;
+        pull.open = Math.max(1, Math.min(MOST, (dy - 12) * 0.5));
+        hint.style.height = `${pull.open}px`;
+        hint.classList.add('is-pulled');
+        hint.classList.toggle('is-ready', pull.open >= ENOUGH);
+        hint.querySelector('span').textContent = pull.open >= ENOUGH ? 'שחרר לרענון' : 'משוך לרענון';
+    }, { passive: false });
+
+    screen.addEventListener('touchend', () => {
+        const refresh = pull && pull.open >= ENOUGH;
+        close();
+        if (refresh) window.refreshTasks();
+    }, { passive: true });
+    screen.addEventListener('touchcancel', close, { passive: true });
 }
 
 function initPhoneTaskMenu() {
@@ -22925,11 +22993,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.18",
-    version: "3.5.18",
+    code: "REV-2026.12.24-v3.5.19",
+    version: "3.5.19",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.18: לוח המשימות בטלפון מסודר לפי תאריך הגשה"
+    description: "v3.5.19: בטלפון: משיכת מסך המשימות למטה מרעננת, והרטט בהחלקה נמשך עד שמרימים את האצבע. במערכת השעות השעות נשארות צמודות לצד ימין, ו״היום״ עובד גם בשישי ובשבת. סימוני נוכחות מופיעים מיד, ומערכת השעות קריאה במצב בהיר."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -26073,6 +26141,50 @@ function getCoursesForTimetableOfficeHours(schedule) {
     });
 }
 
+function hasTimetableLessonsOn(dayIndex, schedule = getActiveTimetableSchedule()) {
+    return !!(schedule && Array.isArray(schedule.days) && schedule.days.some(d => Number(d.dayIndex) === dayIndex && d.classes && d.classes.length > 0));
+}
+window.hasTimetableLessonsOn = hasTimetableLessonsOn;
+
+// The day that the "today" button shows. On a Friday or Saturday without lessons it is Sunday, also when Sunday is free,
+// and nextLessonDate is the next day with lessons (null when none are coming up, for example before the exams).
+function getTimetableTodayFocus(schedule, now = new Date()) {
+    const today = now.getDay();
+    if (today <= 4 || hasTimetableLessonsOn(today, schedule)) return { dayIndex: today, nextLessonDate: null };
+    const calendar = window.TechnionAcademicCalendar;
+    for (let offset = 7 - today; offset < 14 - today; offset++) {
+        const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+        const isTeachingDay = !(calendar && typeof calendar.isTeachingDay === 'function') || calendar.isTeachingDay(date);
+        if (isTeachingDay && hasTimetableLessonsOn(date.getDay(), schedule)) return { dayIndex: 0, nextLessonDate: date };
+    }
+    return { dayIndex: 0, nextLessonDate: null };
+}
+
+// Friday's button appears only when there are lessons on a Friday. The note explains why "today" shows another day.
+function renderTimetableWeekendHints(schedule) {
+    const fridayPill = document.getElementById('tab-pill-friday');
+    if (fridayPill) fridayPill.style.display = hasTimetableLessonsOn(5, schedule) ? '' : 'none';
+
+    const note = document.getElementById('timetable-weekend-note');
+    if (!note) return;
+    const hub = window.AttendanceHub;
+    const { nextLessonDate } = getTimetableTodayFocus(schedule);
+    const isUpcomingWeek = !hub || typeof hub.getDefaultTimetableWeek !== 'function' || hub.getSelectedWeek() === hub.getDefaultTimetableWeek();
+    note.hidden = !(nextLessonDate && currentMobileDayFilter === 'today' && isUpcomingWeek);
+    note.textContent = note.hidden ? '' : `היום ${new Date().getDay() === 5 ? 'יום שישי' : 'שבת'}, אין שיעורים. מוצג יום ראשון.${nextLessonDate.getDay() === 0 ? '' : ` השיעורים הבאים: ${getHebrewDayOfWeek(nextLessonDate)}, ${nextLessonDate.getDate()}/${nextLessonDate.getMonth() + 1}`}`;
+}
+
+// On Friday and Saturday: a small bar with the number of open tasks, which opens the task board. Hidden while another single day is chosen.
+function renderTimetableWeekendTasks() {
+    const bar = document.getElementById('timetable-weekend-tasks');
+    if (!bar) return;
+    const isWeekend = new Date().getDay() >= 5 && ['today', 'all'].includes(currentMobileDayFilter);
+    const open = isWeekend ? getUpcomingPriorityTasks().totalOpen : 0;
+    bar.hidden = open === 0;
+    bar.innerHTML = open ? `<strong>${open === 1 ? 'משימה פתוחה אחת' : `${open} משימות פתוחות`}</strong><span>ללוח המשימות ‹</span>` : '';
+    bar.onclick = () => setActiveMainTab('tasks');
+}
+
 function renderTimetableGrid() {
     const container = document.getElementById('timetable-grid-container');
     if (!container) return;
@@ -26080,6 +26192,8 @@ function renderTimetableGrid() {
     syncTimetableViewModeUI();
 
     let schedule = getActiveTimetableSchedule();
+    renderTimetableWeekendHints(schedule);
+    renderTimetableWeekendTasks();
     if (document.getElementById('attendance-hub-week-navigator')) {
         renderTimetableWeekNavigator(schedule);
     }
@@ -26166,8 +26280,7 @@ function renderTimetableGrid() {
     const activeSingleDayIndex = (() => {
         if (currentMobileDayFilter === 'all') return null;
         if (currentMobileDayFilter === 'today') {
-            const d = new Date().getDay();
-            const preferred = (d >= 0 && d <= 4) ? d : 0;
+            const preferred = getTimetableTodayFocus(schedule).dayIndex;
             return schedule.days.some(x => Number(x.dayIndex) === preferred)
                 ? preferred
                 : Number(schedule.days[0]?.dayIndex ?? 0);
@@ -26606,7 +26719,7 @@ function renderTodayTimetableBanner() {
     }
 
     const dayConfig = schedule.days.find(d => d.dayIndex === dayOfWeek);
-    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
+    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6) && !hasTimetableLessonsOn(dayOfWeek, schedule);
     const isFree = isWeekend || (dayConfig && dayConfig.isFree) || (!dayConfig);
     const classes = (dayConfig && dayConfig.classes) ? dayConfig.classes : [];
 
@@ -26800,10 +26913,8 @@ function applyTimetableMobileFilter(filter, skipRender = false) {
     currentMobileDayFilter = filter || getDefaultTimetableDayFilter();
     const grid = document.getElementById('timetable-grid-container');
     if (grid) {
-        const now = new Date();
-        const dayOfWeek = now.getDay();
         if (currentMobileDayFilter === 'today') {
-            grid.setAttribute('data-mobile-filter', (dayOfWeek >= 0 && dayOfWeek <= 4) ? String(dayOfWeek) : '0');
+            grid.setAttribute('data-mobile-filter', String(getTimetableTodayFocus(getActiveTimetableSchedule()).dayIndex));
         } else {
             grid.setAttribute('data-mobile-filter', currentMobileDayFilter);
         }
@@ -26995,7 +27106,7 @@ function getRemainingClassesToday() {
         ? schedule.days.find(d => d.dayIndex === dayOfWeek)
         : null;
         
-    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
+    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6) && !hasTimetableLessonsOn(dayOfWeek, schedule);
     const phaseInfo = (window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getTermPhaseForDate === 'function')
         ? window.TechnionAcademicCalendar.getTermPhaseForDate(now)
         : null;
