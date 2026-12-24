@@ -3290,7 +3290,7 @@
                     return;
                 }
 
-                if (!t.closest('#global-sync-popover') && !t.closest('.v331-overflow-menu')) {
+                if (t.closest('.v331-overflow-item') || (!t.closest('#global-sync-popover') && !t.closest('.v331-overflow-menu'))) {
                     closeAllV331Menus();
                 }
             });

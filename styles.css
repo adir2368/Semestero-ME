@@ -6275,8 +6275,9 @@ html.is-iphone .app-global-footer {
     }
 
     /* The menu is as wide as the row of buttons, so it always fits on the screen */
-    .timetable-sync-actions { position: relative; width: 100%; }
+    .timetable-sync-actions { position: relative; width: 100%; gap: 6px; }
     .timetable-sync-actions .v331-overflow-wrap { position: static; }
+    #timetable-sync-bar .timetable-sync-actions .btn-sync-action { min-height: 40px; flex-grow: 1; justify-content: center; padding-inline: 8px !important; }
     .timetable-sync-actions .v331-overflow-menu { left: 0; }
 
     .timetable-day-selector {
@@ -21445,6 +21446,10 @@ body.mobile-keyboard-open .app-global-footer {
 }
 
 .v331-overflow-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     width: 100%;
     padding: 8px 10px;
     border-radius: 8px;
@@ -21458,6 +21463,21 @@ body.mobile-keyboard-open .app-global-footer {
     cursor: pointer;
     white-space: nowrap;
     transition: background 120ms ease, border-color 120ms ease;
+}
+
+.v331-overflow-item small {
+    color: #94a3b8;
+    font-size: 0.72rem;
+    font-weight: 400;
+}
+
+.v331-overflow-item[aria-checked="true"] {
+    border-color: rgba(52, 211, 153, 0.5);
+}
+
+.v331-overflow-item[aria-checked="true"] span::after {
+    content: " (מוצג)";
+    color: #34d399;
 }
 
 .v331-overflow-item:hover {

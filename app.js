@@ -25734,7 +25734,7 @@ function syncTimetableViewModeUI() {
     const topLabel = document.getElementById('timetable-view-mode-label');
     if (topBtn) topBtn.classList.toggle('active', isCards);
     if (topIcon) topIcon.textContent = isCards ? '🕒' : '🎴';
-    if (topLabel) topLabel.textContent = isCards ? 'תצוגת לו״ז שעות' : 'תצוגת כרטיסיות מפורטת';
+    if (topLabel) topLabel.textContent = isCards ? 'תצוגת שעות' : 'תצוגת כרטיסיות';
 
     const pillBtn = document.getElementById('btn-pill-timetable-view-mode');
     const pillIcon = document.getElementById('pill-timetable-view-icon');
@@ -26223,6 +26223,8 @@ function renderTimetableGrid() {
     const showOhOverlay = isOfficeHoursOverlayEnabled();
     const ohBtn = document.getElementById('btn-toggle-office-hours-timetable');
     if (ohBtn) ohBtn.classList.toggle('active', showOhOverlay);
+    const ohMenuItem = document.querySelector('[data-delegate-click="btn-toggle-office-hours-timetable"]');
+    if (ohMenuItem) ohMenuItem.setAttribute('aria-checked', String(showOhOverlay));
 
     const officeHoursByDay = {};
     if (showOhOverlay) {
