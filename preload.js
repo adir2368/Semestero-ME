@@ -6,5 +6,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     openExternal: (url) => ipcRenderer.invoke('open-external', url),
     notifyUserActivity: (payload) => ipcRenderer.invoke('electron-user-activity', payload),
     setIdleCloseMinutes: (minutes) => ipcRenderer.invoke('electron-set-idle-config', minutes),
-    getIdleCloseMinutes: () => ipcRenderer.invoke('electron-get-idle-config')
+    getIdleCloseMinutes: () => ipcRenderer.invoke('electron-get-idle-config'),
+    wifiStatus: () => ipcRenderer.invoke('wifi-status'),
+    wifiPair: () => ipcRenderer.invoke('wifi-pair'),
+    wifiPairStop: () => ipcRenderer.invoke('wifi-pair-stop'),
+    wifiForget: (id) => ipcRenderer.invoke('wifi-forget', id)
 });

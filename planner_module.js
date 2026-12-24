@@ -573,17 +573,25 @@
         if (!code && !altCode) return;
         const mainCode = code || altCode;
         const normCode = String(mainCode).trim();
-        if (value === null || value === undefined || value === '' || isNaN(Number(value))) {
-            const candidateCodes = getNormalizedCodes(code, altCode);
-            candidateCodes.forEach(c => localStorage.removeItem(WORKLOAD_OVERRIDE_PREFIX + c));
-        } else {
-            const clampedVal = Math.max(1.0, Math.min(5.0, parseFloat(Number(value).toFixed(1))));
-            localStorage.setItem(WORKLOAD_OVERRIDE_PREFIX + normCode, String(clampedVal));
-            const stripped = normCode.replace(/^0+/, '');
-            if (stripped && stripped !== normCode) {
-                localStorage.setItem(WORKLOAD_OVERRIDE_PREFIX + stripped, String(clampedVal));
+        const before = String(getCourseUserWorkload(code, altCode));
+        try {
+            if (value === null || value === undefined || value === '' || isNaN(Number(value))) {
+                const candidateCodes = getNormalizedCodes(code, altCode);
+                candidateCodes.forEach(c => localStorage.removeItem(WORKLOAD_OVERRIDE_PREFIX + c));
+            } else {
+                const clampedVal = Math.max(1.0, Math.min(5.0, parseFloat(Number(value).toFixed(1))));
+                localStorage.setItem(WORKLOAD_OVERRIDE_PREFIX + normCode, String(clampedVal));
+                const stripped = normCode.replace(/^0+/, '');
+                if (stripped && stripped !== normCode) {
+                    localStorage.setItem(WORKLOAD_OVERRIDE_PREFIX + stripped, String(clampedVal));
+                }
             }
+        } catch (e) { // storage is full or blocked: the window stays open, so the tap doesn't look like it worked
+            if (global.AuthSync && typeof global.AuthSync.warnSaveFailed === 'function') global.AuthSync.warnSaveFailed();
+            return false;
         }
+        if (global.TapFeedback) global.TapFeedback.saved(before, String(getCourseUserWorkload(code, altCode)));
+        return true;
     }
 
     function calculateCourseWorkload(course) {
@@ -1539,7 +1547,7 @@
 
         const isCloudUser = !!(global.AuthSync && typeof global.AuthSync.isLoggedIn === 'function' && global.AuthSync.isLoggedIn());
         const toastMsg = savedOk
-            ? (isCloudUser ? '✅ תוכנית התואר נשמרה וסונכרנה לענן בהצלחה!' : '✅ תוכנית התואר נשמרה במכשיר בהצלחה!')
+            ? (isCloudUser ? '✅ תוכנית התואר נשמרה במכשיר, ותעלה לענן כשיש חיבור.' : '✅ תוכנית התואר נשמרה במכשיר בהצלחה!')
             : '⚠️ לא ניתן היה לשמור את תוכנית התואר. נסה שוב.';
         if (typeof global.showToastNotification === 'function') {
             global.showToastNotification(toastMsg, savedOk ? 'success' : 'error');
@@ -5018,7 +5026,7 @@
         overlay.querySelector('#btn-workload-save').onclick = () => {
             const val = parseFloat(sliderEl ? sliderEl.value : displayScore);
             if (!isNaN(val) && val > 0) {
-                setCourseUserWorkload(code, altCode, val);
+                if (!setCourseUserWorkload(code, altCode, val)) return;
                 closePopover();
                 renderDegreePlanner();
                 showPlannerToast(`עודכן דירוג עומס אישי לקורס ${name}: ${val} מתוך 5`, false);
