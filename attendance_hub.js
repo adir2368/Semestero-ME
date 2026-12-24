@@ -1177,17 +1177,6 @@
         updateBadgeCounts: function() {
             const pendingCount = this.catchupQueue.filter(i => i.status !== 'completed').length;
             
-            // Notion header button badge
-            const btnNotion = document.getElementById('btn-open-panopto-tracker');
-            if (btnNotion) {
-                const labelSpan = btnNotion.querySelector('span:last-child');
-                if (labelSpan) {
-                    labelSpan.textContent = pendingCount > 0 ? `נוכחות והשלמות (${pendingCount})` : 'נוכחות והשלמות';
-                }
-                btnNotion.style.color = pendingCount > 0 ? '#f43f5e' : '#34d399';
-                btnNotion.style.borderColor = pendingCount > 0 ? 'rgba(244, 63, 94, 0.4)' : 'rgba(52, 211, 153, 0.4)';
-            }
-
             // Timetable header button badge
             const btnTt = document.getElementById('btn-open-attendance-hub-timetable');
             if (btnTt) {

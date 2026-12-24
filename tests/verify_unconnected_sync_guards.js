@@ -190,8 +190,8 @@ async function run() {
         assert(cfToast && cfToast.includes('אינך מחובר ל-CheeseFork'), `Expected CheeseFork warning toast, got: "${cfToast}"`);
         console.log('✓ Test 2 Passed: Clicking CheeseFork sync explicitly notifies user they are not connected.');
 
-        // Test 3: Notion Tasks header #btn-sync-moodle-tasks when unconnected
-        console.log('\n[Test 3] Clicking #btn-sync-moodle-tasks in Tasks workspace when unconnected...');
+        // Test 3: Notion Tasks reminders #btn-open-moodle-sync-modal when unconnected
+        console.log('\n[Test 3] Clicking #btn-open-moodle-sync-modal in Tasks workspace when unconnected...');
         await cdp.eval(`
             (() => {
                 if (window.switchTab) window.switchTab('tasks');
@@ -209,7 +209,7 @@ async function run() {
                     caught = msg;
                     if (origToast) origToast.apply(this, arguments);
                 };
-                const btn = document.getElementById('btn-sync-moodle-tasks');
+                const btn = document.getElementById('btn-open-moodle-sync-modal');
                 if (btn) btn.click();
                 setTimeout(() => {
                     window.showHudToast = origToast;
@@ -220,9 +220,8 @@ async function run() {
             })
         `);
         console.log(`   Toast: "${moodleHeaderToast.toast}", Modal opened: ${moodleHeaderToast.modalOpen}`);
-        assert(moodleHeaderToast.toast && moodleHeaderToast.toast.includes('אינך מחובר למודל'), `Expected Moodle warning toast, got: "${moodleHeaderToast.toast}"`);
         assert.strictEqual(moodleHeaderToast.modalOpen, true, 'Moodle modal should open on sync click');
-        console.log('✓ Test 3 Passed: Clicking Moodle tasks sync warns user and opens configuration modal.');
+        console.log('✓ Test 3 Passed: Clicking Moodle tasks sync opens configuration modal.');
 
         // Test 4: Moodle Modal Status and Sync Action with empty URL
         console.log('\n[Test 4] Verifying Moodle modal status and sync attempt with empty input...');

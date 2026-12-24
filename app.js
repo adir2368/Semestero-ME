@@ -13216,84 +13216,6 @@ function calculateTimeRemaining(dueDateStr, isCompleted, taskObj = null) {
     }
 }
 
-// Organit++ Category Filtering & Counter (Technion++ Extension Feature)
-window.activeOrganitCategory = 'all';
-
-function setupOrganitCategoryPills() {
-    const container = document.getElementById("organit-category-pills");
-    if (!container || container.dataset.initialized) return;
-    container.dataset.initialized = "true";
-
-    container.querySelectorAll(".organit-pill").forEach(pill => {
-        pill.addEventListener("click", () => {
-            const isCurrentlyActive = pill.classList.contains("active");
-            container.querySelectorAll(".organit-pill").forEach(p => {
-                p.classList.remove("active");
-                p.setAttribute("aria-selected", "false");
-            });
-            if (isCurrentlyActive && pill.dataset.category !== 'all') {
-                const allPill = container.querySelector('[data-category="all"]');
-                if (allPill) {
-                    allPill.classList.add("active");
-                    allPill.setAttribute("aria-selected", "true");
-                }
-                window.activeOrganitCategory = 'all';
-            } else {
-                pill.classList.add("active");
-                pill.setAttribute("aria-selected", "true");
-                window.activeOrganitCategory = pill.dataset.category || 'all';
-            }
-            // v3.4.1 Sync 2nd-row סוג: multi-select checkboxes with clicked top Organit pill (#5)
-            const typePopover = document.getElementById("notion-type-filter-popover");
-            if (typePopover) {
-                const activeCat = window.activeOrganitCategory || 'all';
-                const wantedTypes = activeCat === 'exam' ? ['midterm', 'exam']
-                    : (activeCat === 'hw' ? ['hw']
-                    : (activeCat === 'project' ? ['project', 'lab']
-                    : (activeCat === 'miluim' ? ['miluim']
-                    : ['hw', 'lab', 'project', 'miluim', 'midterm', 'exam'])));
-                typePopover.querySelectorAll(".notion-filter-type-cb").forEach(cb => {
-                    cb.checked = wantedTypes.includes(cb.dataset.type);
-                });
-                if (typeof updateTypeFilterSummary === 'function') updateTypeFilterSummary();
-            }
-            if (typeof saveNotionFilterPreferences === 'function') saveNotionFilterPreferences();
-            renderNotionTasksTable();
-        });
-    });
-}
-
-function updateOrganitCategoryCounts(allTasks) {
-    if (!Array.isArray(allTasks)) return;
-    let counts = { all: allTasks.length, hw: 0, exam: 0, project: 0, miluim: 0 };
-    allTasks.forEach(item => {
-        const t = item.task;
-        const cat = getTaskNormalizedCategory(t.type, t);
-        if (cat === 'miluim') {
-            t.isMiluim = true;
-            counts.miluim++;
-        } else if (cat === 'exam' || cat === 'midterm') {
-            counts.exam++;
-        } else if (cat === 'project' || cat === 'lab') {
-            counts.project++;
-        } else {
-            counts.hw++;
-        }
-    });
-
-    const elAll = document.getElementById("organit-count-all");
-    const elHw = document.getElementById("organit-count-hw");
-    const elExam = document.getElementById("organit-count-exam");
-    const elProject = document.getElementById("organit-count-project");
-    const elMiluim = document.getElementById("organit-count-miluim");
-
-    if (elAll) elAll.innerText = counts.all;
-    if (elHw) elHw.innerText = counts.hw;
-    if (elExam) elExam.innerText = counts.exam;
-    if (elProject) elProject.innerText = counts.project;
-    if (elMiluim) elMiluim.innerText = counts.miluim;
-}
-
 // Renders the Notion Tasks Table body dynamically
 
 // ==========================================================================
@@ -14000,8 +13922,7 @@ function renderNotionTasksTable() {
     const tableBody = document.getElementById("notion-tasks-table-body");
     if (!tableBody) return;
     
-    // Ensure Organit pills are hooked up & restore saved filter preferences once
-    setupOrganitCategoryPills();
+    // Restore saved filter preferences once
     if (!window._notionFiltersRestored && typeof restoreNotionFilterPreferences === 'function') {
         restoreNotionFilterPreferences();
     }
@@ -14092,23 +14013,12 @@ function renderNotionTasksTable() {
         });
     });
     
-    // Update Organit++ Category Badges on full task set
-    updateOrganitCategoryCounts(allTasks);
-
     // Apply filters
     allTasks = allTasks.filter(item => {
         const t = item.task;
-        
-        // 0. Organit++ Category Filter (consistent with getTaskNormalizedCategory & counts)
-        const organitCat = window.activeOrganitCategory || 'all';
+
         const normCat = getTaskNormalizedCategory(t.type, t);
         if (normCat === 'miluim') t.isMiluim = true;
-        if (organitCat !== 'all') {
-            if (organitCat === 'hw' && normCat !== 'hw') return false;
-            if (organitCat === 'exam' && !(normCat === 'exam' || normCat === 'midterm')) return false;
-            if (organitCat === 'project' && !(normCat === 'project' || normCat === 'lab')) return false;
-            if (organitCat === 'miluim' && normCat !== 'miluim') return false;
-        }
 
         // 1. Status Filter (Multi-select)
         let currentTaskStatus = t.status || 'not_started';
@@ -14119,8 +14029,8 @@ function renderNotionTasksTable() {
             return false;
         }
 
-        // 2. Multi-Select Type Filter (never allow stale type checkboxes to conflict with active top Organit pill)
-        if (organitCat === 'all' && activeTypeFilters.length > 0 && !activeTypeFilters.includes(normCat)) {
+        // 2. Multi-Select Type Filter
+        if (activeTypeFilters.length > 0 && !activeTypeFilters.includes(normCat)) {
             return false;
         }
         
@@ -15740,43 +15650,11 @@ function setupAddCustomTaskModal() {
     if (closeBtn) closeBtn.addEventListener("click", () => modal.style.display = "none");
     if (cancelBtn) cancelBtn.addEventListener("click", () => modal.style.display = "none");
 
-    const panoptoBtn = document.getElementById("btn-open-panopto-tracker");
-    if (panoptoBtn) {
-        panoptoBtn.addEventListener("click", () => {
-            if (window.PanoptoTracker && typeof window.PanoptoTracker.openModal === 'function') {
-                window.PanoptoTracker.openModal();
-            }
-        });
-    }
-
     const refreshTasksBtn = document.getElementById("btn-refresh-tasks");
     if (refreshTasksBtn) {
         refreshTasksBtn.addEventListener("click", () => {
             if (typeof window.refreshTasks === 'function') {
                 window.refreshTasks({ isSilent: false });
-            }
-        });
-    }
-
-    const moodleSyncTasksBtn = document.getElementById("btn-sync-moodle-tasks");
-    if (moodleSyncTasksBtn) {
-        moodleSyncTasksBtn.addEventListener("click", () => {
-            const hasMoodle = !!(window.MoodleSync && window.MoodleSync.config && window.MoodleSync.config.url);
-            if (!hasMoodle) {
-                if (typeof showHudToast === 'function') {
-                    showHudToast('⚠️ אינך מחובר למודל הטכניון! יש להזין קישור לוח שנה כדי לסנכרן.', 'warning');
-                } else if (typeof showToastNotification === 'function') {
-                    showToastNotification('⚠️ אינך מחובר למודל הטכניון! יש להזין קישור לוח שנה כדי לסנכרן.', 'warning');
-                }
-                if (window.MoodleSync && typeof window.MoodleSync.openModal === 'function') {
-                    window.MoodleSync.openModal();
-                }
-                return;
-            }
-            if (typeof window.refreshTasks === 'function') {
-                window.refreshTasks({ isSilent: false });
-            } else if (window.MoodleSync) {
-                window.MoodleSync.sync({ isSilent: false });
             }
         });
     }
@@ -16253,7 +16131,6 @@ function saveNotionFilterPreferences() {
             hasMidtermTypeV346: true,
             semesters: semFilterObj ? Array.from(semFilterObj) : null,
             courses: courseFilterObj ? Array.from(courseFilterObj) : null,
-            organitCategory: window.activeOrganitCategory || 'all',
             focusMode: focusBtn ? focusBtn.classList.contains("active") : (localStorage.getItem("semestero_notion_focus_mode") === "true"),
             searchQuery: searchInput ? String(searchInput.value || '') : '',
             toolbarOpen: toolbarEl ? toolbarEl.classList.contains("is-open") : false,
@@ -16327,17 +16204,6 @@ function restoreNotionFilterPreferences(forceReapply = false) {
                 });
             }
             if (typeof updateCourseFilterSummary === 'function') updateCourseFilterSummary();
-        }
-        if (prefs.organitCategory) {
-            window.activeOrganitCategory = prefs.organitCategory;
-            const organitContainer = document.getElementById("organit-category-pills");
-            if (organitContainer) {
-                organitContainer.querySelectorAll(".organit-pill").forEach(p => {
-                    const isMatch = p.dataset.category === prefs.organitCategory;
-                    p.classList.toggle("active", isMatch);
-                    p.setAttribute("aria-selected", isMatch ? "true" : "false");
-                });
-            }
         }
         if (typeof prefs.focusMode === 'boolean') {
             const focusBtn = document.getElementById("notion-focus-toggle-btn");
@@ -17073,8 +16939,10 @@ window.MiluimRightsAdvisor = {
                 const tasksTabBtn = document.getElementById("tab-notion-tasks");
                 if (tasksTabBtn) tasksTabBtn.click();
                 setTimeout(() => {
-                    const miluimPill = document.querySelector('.organit-pill[data-category="miluim"]');
-                    if (miluimPill) miluimPill.click();
+                    document.querySelectorAll("#notion-type-filter-popover .notion-filter-type-cb").forEach(cb => { cb.checked = cb.dataset.type === 'miluim'; });
+                    updateTypeFilterSummary();
+                    saveNotionFilterPreferences();
+                    renderNotionTasksTable();
                 }, 60);
             };
         }
@@ -22930,11 +22798,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.13",
-    version: "3.5.13",
+    code: "REV-2026.12.24-v3.5.14",
+    version: "3.5.14",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.13: בטלפון, רשימת המשימות מסודרת יותר: כפתורי הקישורים ועמודת תאריך ההגשה הוסרו מהשורות. לחיצה על הסטטוס ואז על ״פתח תצוגת צד״ מציגה את התאריך ואת כל הקישורים. במחשב ובטאבלט אין שינוי."
+    description: "v3.5.14: מסך המשימות נקי יותר: הכפתורים הכפולים וכפתורי הקטגוריות הוסרו. סנכרון מודל ויומן נמצאים בתיבת התזכורות, סינון לפי סוג נמצא ב״סינון וחיפוש״, חיפוש בפנגייה במעקב למידה, ונוכחות והשלמות בלו״ז ויומן."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -31053,17 +30921,6 @@ window.resetAllNotionFilters = function() {
     const focusBtn = document.getElementById("notion-focus-toggle-btn");
     if (focusBtn) focusBtn.classList.remove("active");
     localStorage.removeItem("semestero_notion_focus_mode");
-
-    // Reset Organit Category
-    window.activeOrganitCategory = 'all';
-    const organitContainer = document.getElementById("organit-category-pills");
-    if (organitContainer) {
-        organitContainer.querySelectorAll(".organit-pill").forEach(p => {
-            const isAll = p.dataset.category === 'all';
-            p.classList.toggle("active", isAll);
-            p.setAttribute("aria-selected", isAll ? "true" : "false");
-        });
-    }
 
     try {
         localStorage.removeItem('semestero_tasks_filters_v1');

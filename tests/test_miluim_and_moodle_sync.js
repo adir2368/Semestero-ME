@@ -14,7 +14,7 @@ console.log('================================================================');
 const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 console.log('\n🔍 [TEST 1] Verifying DOM Elements in index.html...');
-assert(indexHtml.includes('id="btn-sync-moodle-tasks"'), 'Missing #btn-sync-moodle-tasks in index.html');
+assert(indexHtml.includes('id="btn-open-moodle-sync-modal"'), 'Missing #btn-open-moodle-sync-modal in index.html');
 assert(indexHtml.includes('id="btn-open-miluim-advisor"'), 'Missing #btn-open-miluim-advisor in index.html');
 assert(indexHtml.includes('id="modal-miluim-rights"'), 'Missing #modal-miluim-rights in index.html');
 assert(indexHtml.includes('id="miluim-days-input"'), 'Missing #miluim-days-input in index.html');
@@ -28,7 +28,6 @@ console.log('  ✅ PASS: All new DOM elements and modal structures present in in
 const appJs = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 
 console.log('\n🔍 [TEST 2] Verifying app.js wiring & MiluimRightsAdvisor engine...');
-assert(appJs.includes('btn-sync-moodle-tasks'), 'Missing btn-sync-moodle-tasks listener in app.js');
 assert(appJs.includes('btn-open-miluim-advisor'), 'Missing btn-open-miluim-advisor listener in app.js');
 assert(appJs.includes('window.MiluimRightsAdvisor ='), 'Missing window.MiluimRightsAdvisor definition in app.js');
 assert(appJs.includes('window.MiluimRightsAdvisor.init'), 'Missing MiluimRightsAdvisor.init call in app.js');

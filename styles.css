@@ -13273,65 +13273,8 @@ body.mobile-keyboard-open .hud-workspace {
 }
 
 /* ==========================================================================
-   Technion++ & Organit++ Integration Styles (v2.4.11)
+   Technion++ Integration Styles (v2.4.11)
    ========================================================================== */
-
-/* Organit++ Category Filter Pills */
-.organit-category-pills {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-bottom: 12px;
-    padding: 2px 0;
-}
-
-.organit-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: var(--text-light, #cbd5e1);
-    font-size: 0.78rem;
-    font-weight: 600;
-    padding: 6px 14px;
-    border-radius: 20px;
-    cursor: pointer;
-    transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-    user-select: none;
-    font-family: inherit;
-}
-
-.organit-pill:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.22);
-    color: #fff;
-    transform: translateY(-1px);
-}
-
-.organit-pill.active {
-    background: rgba(56, 189, 248, 0.18);
-    border-color: #38bdf8;
-    color: #38bdf8;
-    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
-}
-
-.organit-pill-count {
-    font-size: 0.70rem;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.1);
-    color: #94a3b8;
-    margin-right: 2px;
-    transition: all 0.15s ease;
-}
-
-.organit-pill.active .organit-pill-count {
-    background: rgba(56, 189, 248, 0.3);
-    color: #fff;
-}
 
 /* Task Pinning Button in Notion Table */
 .notion-pin-task-btn {
@@ -14389,28 +14332,7 @@ tr.is-task-pinned {
         padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
     }
 
-    /* Single-row horizontal scroll strip for category filter pills & compact task action buttons */
-    .organit-category-pills {
-        flex-wrap: nowrap !important;
-        overflow-x: auto !important;
-        -webkit-overflow-scrolling: touch !important;
-        scrollbar-width: none !important;
-        gap: 6px !important;
-        padding-bottom: 4px !important;
-        margin-bottom: 8px !important;
-    }
-
-    .organit-category-pills::-webkit-scrollbar {
-        display: none;
-    }
-
-    .organit-pill {
-        flex-shrink: 0 !important;
-        white-space: nowrap !important;
-        padding: 5px 10px !important;
-        font-size: 0.74rem !important;
-    }
-
+    /* Compact task action buttons */
     .notion-tasks-header-actions {
         gap: 6px !important;
     }
@@ -19369,7 +19291,6 @@ progress {
     .btn-sm,
     .btn-sync-action,
     .day-tab-pill,
-    .organit-pill,
     .notion-task-badge,
     .notion-status-pill,
     .notion-semester-pill,
@@ -19386,7 +19307,6 @@ progress {
     .btn-sm,
     .btn-sync-action,
     .day-tab-pill,
-    .organit-pill,
     .notion-task-badge,
     .notion-status-pill,
     .notion-semester-pill,
@@ -19881,7 +19801,6 @@ tr.has-course-accent td:first-child {
 }
 
 @media (max-width: 768px), screen and (max-device-width: 768px) {
-    .organit-category-pills,
     .timetable-day-selector {
         padding-inline: 10px !important;
         -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
@@ -20849,21 +20768,6 @@ bdi[dir="ltr"] {
     html.is-android .hud-header,
     html.is-iphone .hud-header {
         padding-top: max(14px, env(safe-area-inset-top, 16px)) !important;
-    }
-
-    .organit-category-pills {
-        display: flex !important;
-        flex-wrap: wrap !important;
-        overflow-x: visible !important;
-        gap: 6px !important;
-        justify-content: flex-start !important;
-        mask-image: none !important;
-        -webkit-mask-image: none !important;
-    }
-
-    .organit-cat-pill {
-        flex: 0 0 auto !important;
-        max-width: 100% !important;
     }
 
     .notion-hw-policy-strip {

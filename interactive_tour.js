@@ -144,7 +144,7 @@
             tab: 'curriculum',
             windowName: 'זכויות אקדמיות ומילואים',
             windowNumber: 'זכויות ונהלים',
-            target: ['#btn-open-miluim-advisor', '#btn-sync-moodle-tasks', '.technion-ecosystem-bar', '.top-nav'],
+            target: ['#btn-open-miluim-advisor', '.technion-ecosystem-bar', '.top-nav'],
             icon: '🛡️',
             tag: 'זכויות ונהלים',
             title: 'מדריך זכויות אקדמיות ויועץ מילואים',
@@ -174,12 +174,12 @@
             tab: 'tasks',
             windowName: 'מעקב נוכחות ופנופטו (Attendance Hub)',
             windowNumber: 'מעצמת למידה 1/4',
-            target: ['#btn-open-panopto-tracker', '#notion-hw-policy-strip', '.notion-tasks-header-actions', '#notion-tasks-workspace'],
+            target: ['#notion-hw-policy-strip', '.notion-tasks-header-actions', '#notion-tasks-workspace'],
             icon: '📊',
             tag: 'מעצמת למידה',
             title: 'מעקב נוכחות חובה ותור השלמת הרצאות Panopto',
             text: 'פספסת שיעור? המערכת מחשבת עבורך אחוזי נוכחות מותרים (למשל 80% חובת נוכחות) ומנהלת רשימת מעקב השלמת הקלטות מ-Panopto בלחיצה אחת, כדי שלא תצבור פערים לפני תקופת המבחנים!',
-            actionTip: 'לחץ על "נוכחות והשלמות" לפתיחת חלון מעקב הנוכחות והפנופטו.',
+            actionTip: 'לחץ על "פתח מרכז נוכחות" לפתיחת חלון מעקב הנוכחות והפנופטו.',
             actionBtn: {
                 label: '📊 פתח מרכז נוכחות',
                 onClick: () => {
@@ -193,12 +193,12 @@
             tab: 'tasks',
             windowName: 'מאגר פנגיה (Pangea Knowledge Hub)',
             windowNumber: 'מעצמת למידה 2/4',
-            target: ['#btn-open-pangea-search', '.notion-tasks-header-actions'],
+            target: '.notion-tasks-header-actions',
             icon: '📚',
             tag: 'מאגר ידע אקדמי',
             title: 'מאגר פנגיה: אלפי סיכומים, מבחני עבר וקורא PDF פנימי',
             text: 'חיבור ישיר לכל 34 קורסי הנדסת מכונות במאגר Pangea של עידו פנג בנטוב. חפש הגדרות, תרגולים ומבחנים פתורים, וקרא את קובצי ה-PDF ישירות בתוך המערכת ללא פתיחת לשוניות חיצוניות!',
-            actionTip: 'לחץ על "חיפוש בפנגייה" כדי למצוא פתרונות ומבחני עבר לכל קורס.',
+            actionTip: 'לחץ על "חפש בפנגייה" כדי למצוא פתרונות ומבחני עבר לכל קורס.',
             actionBtn: {
                 label: '📚 חפש בפנגייה',
                 onClick: () => {
@@ -1457,19 +1457,6 @@
                 title: 'בדיקת זכאות 157.5 נק״ז',
                 text: 'בלחיצה אחת: בדיקת עמידה בכל דרישות התואר, שקלול מילואים (155.5) וטירונות עתודה.',
                 actionText: 'מעולה 🚀'
-            },
-            {
-                id: 'tasks-moodle-sync',
-                tab: 'tasks',
-                target: '#btn-sync-moodle-tasks',
-                icon: '⚡',
-                title: 'סנכרון מטלות Moodle',
-                text: 'סנכרן את כל המטלות, תרגילי הבית וציוני המודל הרשמיים ישירות ללוח המשימות!',
-                actionText: 'סנכרן כעת',
-                actionCallback: () => {
-                    const btn = document.getElementById('btn-sync-moodle-tasks');
-                    if (btn) btn.click();
-                }
             },
             {
                 id: 'timetable-cf-sync',
