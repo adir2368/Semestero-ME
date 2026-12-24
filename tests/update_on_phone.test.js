@@ -1,0 +1,46 @@
+// A phone must reach a new version: when it arrives right after a page reload, and from the button in the green banner.
+// Runs the real app in Chrome, from a server that starts to serve "the next version" on request.
+const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
+const ROOT = path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms)), NOW = require('../package.json').version, NEXT = '99.0.0';
+const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
+if (!chrome) { console.log('SKIPPED: Chrome not found'); process.exit(0); }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
+let browser; const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sem-update-'));
+const stop = async code => { if (browser) browser.kill(); await wait(800); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} process.exit(code); };
+(async () => {
+    let next = false, nextWorker = false;
+    const server = http.createServer((q, s) => {
+        const name = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'), file = path.join(ROOT, name);
+        if (!file.startsWith(ROOT) || !fs.existsSync(file)) { s.writeHead(404); return s.end(); }
+        let body = fs.readFileSync(file); const isNext = name === '/sw.js' ? nextWorker : next;
+        if (isNext && /\.(html|js|json)$/.test(name)) body = body.toString('utf8').split(NOW).join(NEXT);
+        s.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' }); s.end(body);
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const site = `http://127.0.0.1:${server.address().port}`, port = 13700 + process.pid % 300;
+    browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', '--window-size=412,892', '--proxy-server=127.0.0.1:9', '--proxy-bypass-list=127.0.0.1',
+        '--user-agent=Mozilla/5.0 (Linux; Android 16; SM-S928B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', 'about:blank'], { stdio: 'ignore' });
+    let page; for (let i = 0; i < 60 && !page; i++) { await wait(300); try { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }
+    const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pending = {};
+    ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) pending[d.id](d.result || d.error); };
+    const send = (method, params) => new Promise(r => { pending[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
+    const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); return r.result && !r.exceptionDetails ? r.result.value : undefined; };
+    const until = async (e, what, tries = 75) => { for (let i = 0; i < tries; i++) { if (await ev(e)) return; await wait(200); } throw new Error(what + ' (the page is on ' + await ev('window.APP_VERSION') + ')'); };
+    const started = v => until(`document.readyState === 'complete' && window.APP_VERSION === '${v}' && !!navigator.serviceWorker.controller`, 'the app did not start on ' + v);
+
+    await send('Page.navigate', { url: site + '/' }); await started(NOW); await wait(6000); await started(NOW);
+    next = true;
+    await ev(`window.checkRemoteAppVersion(false)`);
+    await until(`!!document.getElementById('mobile-update-now')`, 'the banner has no update button');
+    assert.equal(await ev(`document.querySelectorAll('#mobile-apk-update-pill a').length`), 0, 'the banner still sends to a file download');
+    if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    await ev(`localStorage.setItem('update_test', 'kept')`);
+    await ev(`document.getElementById('mobile-update-now').click()`);
+    await started(NEXT); assert.equal(await ev(`localStorage.getItem('update_test')`), 'kept'); console.log('✓ the button in the banner loads the new version and keeps the data');
+
+    // Back to this version, then the next one arrives less than 5 seconds after a reload
+    next = false; await ev(`window.forceAppUpdate()`); await started(NOW); await wait(6000); await started(NOW);
+    next = nextWorker = true;
+    await ev(`sessionStorage.setItem('sw_last_controller_reload', String(Date.now() + 1500)); navigator.serviceWorker.getRegistration().then(r => { r.update(); return true; })`);
+    await started(NEXT); console.log('✓ an update right after a reload is not skipped');
+    await stop(0);
+})().catch(e => { console.error('✗', e.message); stop(1); });
