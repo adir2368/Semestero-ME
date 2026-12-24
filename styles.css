@@ -25283,7 +25283,7 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
 
 /* Task list on phones only (upright or sideways): the same table drawn as rows that fit the screen, grouped by due date. Larger screens keep the table. */
 .phone-only { display: none !important; }
-.phone-group-row, .phone-due-cell, .phone-swipe-label, .tasks-more-menu { display: none; }
+.phone-pull-hint, .phone-group-row, .phone-due-cell, .phone-swipe-label, .tasks-more-menu { display: none; }
 @media (pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
     #notion-tasks-workspace { --row: #121624; --row-line: #232a3b; --row-text: #f1f5f9; --row-muted: #94a3b8; --row-late: #fb7185; --row-soon: #fbbf24; }
     html.a11y-light-mode #notion-tasks-workspace { --row: #ffffff; --row-line: #cbd5e1; --row-text: #0f172a; --row-muted: #475569; --row-late: #be123c; --row-soon: #92400e; }
@@ -25295,6 +25295,14 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     #tasks-reminders-banner { display: none !important; }
     #tasks-table-view-pane > #notion-hw-policy-strip { order: 1 !important; margin-top: 20px; }
     .notion-tasks-container { width: 100% !important; margin-top: 0; background: none; border: none; box-shadow: none; }
+
+    /* Pull down to refresh */
+    .phone-pull-hint { display: flex; align-items: center; justify-content: center; gap: 8px; height: 0; overflow: hidden; flex-shrink: 0; font-size: 0.88rem; color: var(--row-muted); transition: height 0.18s ease; }
+    .phone-pull-hint.is-pulled { transition: none; }
+    .phone-pull-hint.is-ready { color: #38bdf8; }
+    html.a11y-light-mode .phone-pull-hint.is-ready { color: #0369a1; }
+    .phone-pull-hint .ico { transition: transform 0.18s ease; }
+    .phone-pull-hint.is-ready .ico { transform: rotate(180deg); }
 
     /* Top bar */
     .notion-tasks-header { position: relative; padding: 4px; }
@@ -25407,8 +25415,8 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     #peek-property-pangea-link::after { content: 'פנגייה'; }
     #peek-property-drive-link::after { content: 'דרייב'; }
 }
-@media (prefers-reduced-motion: reduce) { #notion-tasks-table-body tr[data-task-id] { transition: none !important; } }
-body.a11y-stop-animations #notion-tasks-table-body tr[data-task-id] { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { #notion-tasks-table-body tr[data-task-id], .phone-pull-hint, .phone-pull-hint .ico { transition: none !important; } }
+body.a11y-stop-animations :is(#notion-tasks-table-body tr[data-task-id], .phone-pull-hint, .phone-pull-hint .ico) { transition: none !important; }
 
 /* Recent searches in the Pangea search window */
 .pangea-recent { display: flex; flex-direction: column; gap: 4px; }

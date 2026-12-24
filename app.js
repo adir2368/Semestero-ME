@@ -12723,6 +12723,7 @@ window.switchTab = function(tabNameOrNumber) {
         tableBody.dataset.delegationBound = "true";
         initPhoneTaskSwipe(tableBody);
         initPhoneTaskMenu();
+        initPhonePullToRefresh();
         initSwipeVibrationSetting();
 
         tableBody.addEventListener("click", (e) => {
@@ -14025,6 +14026,51 @@ function initPhoneTaskSwipe(tableBody) {
         offerUndo(`${task.title}: ${action.label}`, () => toggleTaskStatusInState(courseCode, taskId, before, true), 'הסטטוס הוחזר');
     }, { passive: true });
     tableBody.addEventListener('touchcancel', release, { passive: true });
+}
+
+// Pulling the task screen down from its top runs the same refresh as the "more" menu
+function initPhonePullToRefresh() {
+    const screen = document.getElementById('notion-tasks-workspace'), ENOUGH = 64, MOST = 84; // px the hint opens, about half of what the finger moves
+    if (!screen) return;
+    const hint = document.createElement('div');
+    hint.className = 'phone-pull-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.innerHTML = `${uiIcon('refresh')} <span></span>`;
+    screen.prepend(hint);
+    let pull = null;
+    const close = () => {
+        pull = null;
+        hint.classList.remove('is-pulled', 'is-ready');
+        hint.style.height = '';
+    };
+
+    screen.addEventListener('touchstart', e => {
+        close();
+        if (e.touches.length !== 1 || screen.scrollTop > 0 || !isPhoneTaskList()) return;
+        if (e.target.closest('input, select, textarea, .notion-filter-popover, .tasks-more-menu') || document.getElementById('btn-refresh-tasks').disabled) return;
+        pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, open: 0 };
+    }, { passive: true });
+
+    screen.addEventListener('touchmove', e => {
+        if (!pull) return;
+        const dx = e.touches[0].clientX - pull.x, dy = e.touches[0].clientY - pull.y;
+        // Scrolling up, a second finger, or a sideways swipe on a task or between tabs
+        if (e.touches.length !== 1 || (!pull.open && (dy < 0 || Math.abs(dx) > dy)) || screen.querySelector('.is-swiping')) return close();
+        if (e.cancelable) e.preventDefault(); // from the very first move, or the browser takes the touch over for scrolling
+        if (!pull.open && dy < 12) return;
+        pull.open = Math.max(1, Math.min(MOST, (dy - 12) * 0.5));
+        hint.style.height = `${pull.open}px`;
+        hint.classList.add('is-pulled');
+        hint.classList.toggle('is-ready', pull.open >= ENOUGH);
+        hint.querySelector('span').textContent = pull.open >= ENOUGH ? 'שחרר לרענון' : 'משוך לרענון';
+    }, { passive: false });
+
+    screen.addEventListener('touchend', () => {
+        const refresh = pull && pull.open >= ENOUGH;
+        close();
+        if (refresh) window.refreshTasks();
+    }, { passive: true });
+    screen.addEventListener('touchcancel', close, { passive: true });
 }
 
 function initPhoneTaskMenu() {

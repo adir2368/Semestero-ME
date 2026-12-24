@@ -80,6 +80,23 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '×
     }
     await ev(`localStorage.setItem('semestero_swipe_vibration', 'off')`); if ((await swipe('c1', 180)).filter(Boolean).length) problems.push('it vibrates although the setting is off'); await undo(); await ev(`localStorage.removeItem('semestero_swipe_vibration')`);
 
+    // Pulling the screen down from its top refreshes once. A short pull, a scroll from lower down, a swipe or a larger screen doesn't.
+    await ev(`window.refreshes = 0; window.realRefresh = window.refreshTasks; window.refreshTasks = () => { refreshes++; }; 0`);
+    const pull = async (dy, { scroll = 0, dx = 0 } = {}) => {
+        await ev(`refreshes = 0; document.getElementById('notion-tasks-workspace').style.maxHeight = '500px'; document.getElementById('notion-tasks-workspace').scrollTo({ top: ${scroll}, behavior: 'instant' })`); await wait(100);
+        await touch('touchStart', 195, 260); for (let i = 1; i <= 10; i++) { await touch('touchMove', 195 + dx * i / 10, 260 + dy * i / 10); await wait(20); }
+        await picture(`pull-${dy}-${scroll}-${dx}`); await touch('touchEnd'); await wait(400);
+        if (await ev(`document.querySelector('.phone-pull-hint').offsetHeight`)) problems.push('the refresh hint stays open');
+        const count = await ev(`refreshes`); await ev(`document.getElementById('notion-tasks-workspace').style.maxHeight = ''`); return count;
+    };
+    if (await pull(220) !== 1) problems.push('pulling the screen down does not refresh once');
+    if (await pull(70)) problems.push('a short pull refreshes');
+    if (await pull(120, { scroll: 150 })) problems.push('scrolling back up refreshes');
+    if (await pull(20, { dx: 60 })) problems.push('a sideways swipe refreshes');
+    await size(768, 1024); if (await pull(220)) problems.push('pulling refreshes on a tablet'); await size(390, 844);
+    if (await tasks() !== before) problems.push('pulling the screen changed the tasks');
+    await ev(`window.refreshTasks = window.realRefresh; 0`);
+
     // 2. Phones, upright and sideways, hide the link buttons and the due date in the list. Larger screens keep them, and the side panel always has them.
     const shown = selector => ev(`[...document.querySelectorAll('${selector}')].some(e => e.getClientRects().length)`);
     for (const [width, height, phone] of [[390, 844, true], [844, 390, true], [768, 1024, false], [1366, 768, false]]) {
