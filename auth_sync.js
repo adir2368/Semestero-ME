@@ -476,8 +476,8 @@
     const RESET_RESEND_SECONDS = 60;
     const RESET_CODE_LENGTH = 8; // must match Supabase > Authentication > Email > "Email OTP length"
     const NEW_PASSWORD_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
-    const EYE_OPEN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
-    const EYE_CLOSED = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></svg>';
+    const EYE_OPEN = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#i-eye"/></svg>';
+    const EYE_CLOSED = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#i-eye-off"/></svg>';
 
     // A password field with a button that shows or hides what was typed
     function passwordFieldHtml(id, placeholder, autocomplete, extra = '') {
@@ -3641,7 +3641,7 @@
                                     <label style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">סמל אישי (Avatar Icon):</label>
                                     <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
                                         ${['🎓', '⚡', '⚙️', '🚀', '🔬', '🤖', '🦁', '🦉', '🦅', '💻', '📐', '🛠️', '🏎️', '🪐', '🎯', '💡'].map(sym => `
-                                            <button type="button" class="btn-avatar-pick-item" onclick="document.getElementById('edit-profile-avatar').value='${sym}'; document.querySelectorAll('.btn-avatar-pick-item').forEach(b => b.style.borderColor='rgba(255,255,255,0.12)'); this.style.borderColor='#38bdf8';" style="width: 34px; height: 34px; border-radius: 6px; border: 1.5px solid ${(user.avatar === sym || (!user.avatar && sym === '🎓')) ? '#38bdf8' : 'rgba(255,255,255,0.12)'}; background: rgba(15,23,42,0.85); font-size: 1.15rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s;">
+                                            <button type="button" class="btn-avatar-pick-item" data-keep-emoji onclick="document.getElementById('edit-profile-avatar').value='${sym}'; document.querySelectorAll('.btn-avatar-pick-item').forEach(b => b.style.borderColor='rgba(255,255,255,0.12)'); this.style.borderColor='#38bdf8';" style="width: 34px; height: 34px; border-radius: 6px; border: 1.5px solid ${(user.avatar === sym || (!user.avatar && sym === '🎓')) ? '#38bdf8' : 'rgba(255,255,255,0.12)'}; background: rgba(15,23,42,0.85); font-size: 1.15rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s;">
                                                 ${sym}
                                             </button>
                                         `).join('')}

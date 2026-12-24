@@ -112,10 +112,7 @@
             btn.title = 'חזרה לראש העמוד (Top) 🔝';
             btn.setAttribute('aria-label', 'חזרה לראש העמוד');
             btn.innerHTML = `
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e9d5ff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="12" y1="19" x2="12" y2="5"></line>
-                    <polyline points="5 12 12 5 19 12"></polyline>
-                </svg>
+                <svg width="22" height="22" viewBox="0 0 24 24" color="#e9d5ff"><use href="#i-to-top"/></svg>
             `;
             document.body.appendChild(btn);
         }
@@ -5387,12 +5384,7 @@ ${closeTag}`;
                 const iconEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
                 iconEl.setAttribute('class', 'eu-date-icon');
                 iconEl.setAttribute('viewBox', '0 0 24 24');
-                iconEl.setAttribute('fill', 'none');
-                iconEl.setAttribute('stroke', 'currentColor');
-                iconEl.setAttribute('stroke-width', '2');
-                iconEl.setAttribute('stroke-linecap', 'round');
-                iconEl.setAttribute('stroke-linejoin', 'round');
-                iconEl.innerHTML = '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>';
+                iconEl.innerHTML = '<use href="#i-calendar"/>';
 
                 display.appendChild(textEl);
                 display.appendChild(iconEl);

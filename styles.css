@@ -4574,6 +4574,7 @@ label[for="new-task-xp-input"],
     color: #f8fafc;
 }
 
+.notion-course-icon svg, .icon-grid-item svg, .icon-picker-preview svg { stroke-width: 1.5; }
 .reminders-pulse-icon {
     font-size: 1.1rem;
     animation: reminderPulse 2s infinite ease-in-out;
@@ -25320,7 +25321,9 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
 @keyframes icoTurn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ico.is-turning { animation: none; } }
 body.a11y-stop-animations .ico.is-turning { animation: none; }
+ico-text { pointer-events: none; } /* a click still lands on the button itself */
 ico-text > .ico { margin-block: -0.2em; vertical-align: -0.08em; } /* the lines around it keep their height */
+ico-text > .ico.is-sign { width: 0.95em; height: 0.95em; margin-block: 0; vertical-align: -0.14em; }
 .ico.is-good { color: #10b981; }
 .ico.is-bad { color: #ef4444; }
 .ico.is-warn { color: #f59e0b; }

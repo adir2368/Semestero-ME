@@ -20223,7 +20223,7 @@ const SPECTRUM_20_COLORS = [
     '#d946ef', '#ec4899', '#f43f5e', '#fb7185', '#94a3b8'
 ];
 
-const CALENDAR_REPEAT_SVG = '<svg class="cal-repeat-vector-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:3px;opacity:0.9;" aria-label="אירוע חוזר"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
+const CALENDAR_REPEAT_SVG = '<svg class="cal-repeat-vector-icon" width="12" height="12" viewBox="0 0 24 24" style="display:inline-block;vertical-align:-2px;margin-right:3px;opacity:0.9;" aria-label="אירוע חוזר"><use href="#i-refresh"/></svg>';
 
 let currentEditingPersonalEventId = null;
 
