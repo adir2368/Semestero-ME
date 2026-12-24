@@ -25281,10 +25281,134 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
 /* A phone app has no separate windows. The full screen button does the same job and keeps the controls. */
 .is-phone-app #v338-study-popout-btn, .is-phone-app #pangea-reader-popout-btn { display: none !important; }
 
-/* Task list on phones only (upright or sideways): no link buttons and no due date column. The task's side panel, opened from its status menu, has both. */
+/* Task list on phones only (upright or sideways): the same table drawn as rows that fit the screen, grouped by due date. Larger screens keep the table. */
+.phone-only { display: none !important; }
+.phone-group-row, .phone-due-cell, .phone-swipe-label, .tasks-more-menu { display: none; }
 @media (pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
-    .notion-title-actions, .notion-tasks-table .notion-th-date-cell, .notion-tasks-table .notion-table-date-cell { display: none; }
+    #notion-tasks-workspace { --row: #121624; --row-line: #232a3b; --row-text: #f1f5f9; --row-muted: #94a3b8; --row-late: #fb7185; --row-soon: #fbbf24; }
+    html.a11y-light-mode #notion-tasks-workspace { --row: #ffffff; --row-line: #cbd5e1; --row-text: #0f172a; --row-muted: #475569; --row-late: #be123c; --row-soon: #92400e; }
+    .not-on-phone { display: none; }
+    .phone-only:not(.peek-status-buttons) { display: inline-flex !important; }
+
+    /* The list comes first. The reminders repeat it, so they are left out, and the course progress goes below. */
+    #tasks-table-view-pane:not([style*="none"]) { display: flex !important; flex-direction: column; } /* app.js sets display on it */
+    #tasks-reminders-banner { display: none !important; }
+    #tasks-table-view-pane > #notion-hw-policy-strip { order: 1 !important; margin-top: 20px; }
+    .notion-tasks-container { width: 100% !important; margin-top: 0; background: none; border: none; box-shadow: none; }
+
+    /* Top bar */
+    .notion-tasks-header { position: relative; padding: 4px; }
+    .notion-tasks-header-main { flex-wrap: nowrap !important; margin-bottom: 0 !important; }
+    .notion-tasks-header h2 { font-size: 1.35rem !important; text-align: start !important; }
+    .notion-tasks-header h2 .ico { display: none; }
+    .notion-tasks-header-actions { flex-wrap: wrap !important; justify-content: flex-end; }
+    #btn-toggle-tasks-select-mode, #btn-refresh-tasks, #task-filter-arrow { display: none !important; }
+    #btn-refresh-tasks:disabled { display: inline-flex !important; order: -1; min-height: 44px; border: none; } /* shows how far a refresh got */
+    #btn-toggle-task-filters, #btn-tasks-more, #btn-add-custom-task { width: 44px; height: 44px; padding: 0 !important; justify-content: center; align-items: center; gap: 0 !important; border-radius: 12px; font-size: 0 !important; }
+    #btn-add-custom-task { order: 3; display: inline-flex; }
+    #btn-tasks-more { order: 2; }
+    :is(#btn-toggle-task-filters, #btn-tasks-more, #btn-add-custom-task) .ico { width: 22px; height: 22px; font-size: 1rem; }
+    #btn-toggle-task-filters.active { color: #38bdf8; border-color: #38bdf8 !important; }
+    .notion-filters-toolbar:not(.is-open) { display: none !important; }
+    .notion-filters-toolbar .filter-group.search { order: -1; }
+    .tasks-more-menu:not([hidden]) { display: flex; flex-direction: column; position: absolute; top: 54px; left: 4px; z-index: 60; min-width: 230px; padding: 6px; border: 1px solid var(--row-line); border-radius: 14px; background: var(--row); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+    .tasks-more-menu button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: none; border-radius: 10px; background: none; color: var(--row-text); font: inherit; font-size: 0.95rem; text-align: start; cursor: pointer; }
+    .tasks-more-menu button:active { background: rgba(56, 189, 248, 0.16); }
+    .notion-focus-mode-banner { padding: 8px 12px; font-size: 0.8rem; }
+    .btn-focus-disable { min-height: 40px; }
+
+    /* Rows */
+    .notion-table-wrapper { overflow: hidden !important; border-radius: 0 !important; }
+    .notion-tasks-table { display: block; min-width: 0 !important; }
+    .notion-tasks-table thead { display: none; }
+    .notion-tasks-table.is-select-mode-active thead, .notion-tasks-table.is-select-mode-active thead tr, #notion-tasks-table-body { display: block; }
+    .notion-tasks-table.is-select-mode-active thead th { display: none; }
+    .notion-tasks-table.is-select-mode-active thead th.notion-th-select-cell { display: flex; align-items: center; gap: 10px; width: auto !important; min-height: 44px; padding: 0 14px; position: static; background: none; box-shadow: none; border: none; }
+    .notion-tasks-table.is-select-mode-active thead th.notion-th-select-cell::after { content: 'בחר הכל'; font-size: 0.9rem; color: var(--row-text); }
+    .notion-tasks-table td { padding: 0; border: none; box-shadow: none !important; }
+    #notion-tasks-table-body tr:not([data-task-id]) { display: block; }
+    #notion-tasks-table-body tr:not([data-task-id]) > td { display: block; }
+    #notion-tasks-table-body .phone-group-row { background: none !important; cursor: default; }
+    .phone-group-row h3 { display: flex; align-items: center; gap: 8px; margin: 18px 6px 8px; font-size: 0.95rem; font-weight: 700; color: var(--row-muted); }
+    .phone-group-row:first-child h3 { margin-top: 4px; }
+    .phone-group-row h3 span { font-size: 0.8rem; font-weight: 600; opacity: 0.8; }
+    .phone-group-row.is-overdue h3 { color: var(--row-late); }
+    .phone-group-row.is-today h3 { color: var(--row-soon); }
+    #notion-tasks-table-body tr[data-task-id] {
+        display: grid; grid-template: "select status title due" auto "select status course due" auto / auto 26px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 3px; align-items: center;
+        position: relative; min-height: 64px; padding: 11px 14px; box-sizing: border-box; align-content: center;
+        background: var(--row) !important; border: 1px solid var(--row-line); border-bottom-width: 0; touch-action: pan-y pinch-zoom; transition: transform 0.18s ease; -webkit-user-select: none; user-select: none;
+    }
+    #notion-tasks-table-body tr.phone-group-first { border-start-start-radius: 16px; border-start-end-radius: 16px; }
+    #notion-tasks-table-body tr.phone-group-last { border-end-start-radius: 16px; border-end-end-radius: 16px; border-bottom-width: 1px; }
+    #notion-tasks-table-body tr.is-row-selected { background: color-mix(in srgb, #38bdf8 16%, var(--row)) !important; }
+    #notion-tasks-table-body tr.is-swiping { transition: none; z-index: 1; }
+    .notion-table-date-cell, .notion-task-time-td, .notion-title-actions, .notion-pin-task-btn:not(.is-pinned) { display: none !important; }
+    .notion-table-select-cell { grid-area: select; margin-inline-end: -14px; }
+    .notion-tasks-table.is-select-mode-active td.notion-table-select-cell { display: block; margin-inline-end: 0; }
+    .notion-tasks-table .notion-row-checkbox { width: 22px; height: 22px; }
+    .notion-task-title-td { grid-area: title; }
+    .notion-task-title-td .notion-title-main { align-items: flex-start; }
+    .notion-task-title-td .notion-course-tag { display: block; min-width: 0; }
+    .notion-task-title-td .notion-task-badge { margin-inline-end: 6px; }
+    .notion-task-title-td .notion-task-badge:not(.exam, .quiz, .miluim) { display: none; }
+    .notion-title-editable { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.35; font-weight: 600; color: var(--row-text); }
+    .is-task-done .notion-title-editable { color: var(--row-muted); font-weight: 500; }
+    .notion-title-editable, .notion-task-course-td, .notion-pin-task-btn { pointer-events: none; } /* a tap anywhere on the row opens the details */
+    .notion-task-course-td { grid-area: course; min-width: 0; }
+    html body .notion-tasks-table .notion-task-course-td .notion-course-tag.has-course-accent { display: flex; gap: 6px; padding: 0; border: none !important; background: none !important; color: var(--row-muted) !important; font-size: 0.82rem; }
+    .notion-task-course-td .notion-course-tag > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .notion-task-course-td .notion-course-tag > :not(.course-color-dot, :last-child) { display: none; }
+    .phone-due-cell { grid-area: due; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; max-width: 92px; text-align: end; pointer-events: none; }
+    .phone-due-cell strong { font-size: 0.86rem; font-weight: 600; color: var(--row-text); }
+    .phone-due-cell span { font-size: 0.8rem; color: var(--row-muted); }
+    .phone-due-cell.late strong { color: var(--row-late); }
+    .phone-due-cell.soon strong { color: var(--row-soon); }
+
+    /* The status as a ring. Its label stays for screen readers. */
+    .notion-task-status-td { grid-area: status; }
+    .notion-task-status-td .notion-status-pill { --ring: var(--row-muted); position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 26px; height: 26px; padding: 0; border: 2px solid var(--ring) !important; border-radius: 50%; background: none !important; font-size: 0 !important; overflow: visible; }
+    .notion-task-status-td .notion-status-pill::before { content: ''; position: absolute; inset: -14px; }
+    .notion-task-status-td .notion-status-pill.late { --ring: var(--row-late); }
+    .notion-task-status-td .notion-status-pill.in_progress { --ring: #f59e0b; background: linear-gradient(to top, #f59e0b 50%, transparent 50%) !important; }
+    .notion-task-status-td .notion-status-pill.done { --ring: #10b981; background: #10b981 !important; }
+    .notion-task-status-td .notion-status-pill.submitted { --ring: #0ea5e9; background: #0ea5e9 !important; }
+    .notion-task-status-td .notion-status-pill:is(.done, .submitted)::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+
+    /* Swiping: right marks as done, left as started */
+    #notion-tasks-table-body .phone-swipe-label { position: absolute; top: -1px; bottom: -1px; display: flex; align-items: center; width: 100vw; padding: 0 16px; box-sizing: border-box; font-size: 0.9rem; font-weight: 700; color: #fff; background: #475569; }
+    .phone-swipe-label.from-left { right: 100%; justify-content: flex-start; }
+    .phone-swipe-label.from-right { left: 100%; justify-content: flex-end; }
+    #notion-tasks-table-body .phone-swipe-label.is-ready.to-done { background: #047857; }
+    #notion-tasks-table-body .phone-swipe-label.is-ready.to-in_progress { background: #b45309; }
+    #notion-tasks-table-body .phone-swipe-label.is-ready.to-not_started { background: #0369a1; }
+
+    /* Details come up from the bottom */
+    #task-side-peek { top: auto; bottom: 0; height: auto; max-height: 88dvh; transform: translateY(100%); padding-bottom: 0 !important; border: 1px solid var(--border-color); border-width: 1px 0 0; border-radius: 22px 22px 0 0; overflow: hidden; }
+    #task-side-peek.active { transform: none; }
+    #task-side-peek .peek-content { padding-top: 18px !important; padding-bottom: 20px !important; }
+    #task-side-peek .peek-close-btn { top: 14px !important; width: 44px; height: 44px; }
+    #task-side-peek .peek-header { min-height: 44px; }
+    #task-side-peek .peek-icon { display: none; }
+    #task-side-peek .peek-title-input { font-size: 1.2rem !important; }
+    #task-side-peek .peek-properties { flex-direction: row; flex-wrap: wrap; gap: 14px 8px; }
+    #task-side-peek .peek-property-row { flex: 1 1 100%; }
+    #task-side-peek .peek-property-row:has(#peek-property-status) { order: -2; }
+    #task-side-peek .peek-property-row:has(#peek-property-status) .peek-property-label, #peek-property-status { display: none; }
+    .peek-status-buttons { display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .peek-status-buttons button { min-height: 46px; padding: 0; border: 1px solid var(--border-color); border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 0.88rem; cursor: pointer; }
+    .peek-status-buttons button[aria-pressed="true"] { border-color: #0284c7; background: #0369a1; color: #fff !important; }
+    #task-side-peek :is(#peek-property-moodle-row, #peek-property-pangea-row, #peek-property-drive-row) { order: -1; flex: 1 1 28%; }
+    #task-side-peek :is(#peek-property-moodle-row, #peek-property-pangea-row, #peek-property-drive-row) .peek-property-label { display: none; }
+    #task-side-peek :is(#peek-property-moodle-link, #peek-property-pangea-link, #peek-property-drive-link) { display: flex !important; align-items: center; justify-content: center; min-height: 46px; border: 1px solid var(--border-color); border-radius: 12px; font-size: 0 !important; text-decoration: none !important; }
+    #task-side-peek :is(#peek-property-moodle-link, #peek-property-pangea-link, #peek-property-drive-link) > * { display: none; }
+    #task-side-peek :is(#peek-property-moodle-link, #peek-property-pangea-link, #peek-property-drive-link)::after { font-size: 0.9rem; }
+    #peek-property-moodle-link::after { content: 'מודל'; }
+    #peek-property-pangea-link::after { content: 'פנגייה'; }
+    #peek-property-drive-link::after { content: 'דרייב'; }
 }
+@media (prefers-reduced-motion: reduce) { #notion-tasks-table-body tr[data-task-id] { transition: none !important; } }
+body.a11y-stop-animations #notion-tasks-table-body tr[data-task-id] { transition: none !important; }
 
 /* Recent searches in the Pangea search window */
 .pangea-recent { display: flex; flex-direction: column; gap: 4px; }
