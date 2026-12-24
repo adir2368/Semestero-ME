@@ -37,7 +37,7 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '×
 
     await size(390, 844); await send('Emulation.setTouchEmulationEnabled', { enabled: true });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-    await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*'] }); await send('Network.setBypassServiceWorker', { bypass: true });
+    await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*', '*cheesefork.cf*', '*technion-sap-info-fetcher*'] }); /* the live catalogue adds exam tasks when it arrives */ await send('Network.setBypassServiceWorker', { bypass: true });
     await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
     await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_whats_new_seen', '99'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
     await send('Page.navigate', { url: site + '/index.html' }); let ready = false;
