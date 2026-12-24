@@ -10475,6 +10475,19 @@ function openCourseDetails(code) {
 }
 window.openCourseDetails = openCourseDetails;
 
+// Draws an open course window and an open task panel again, after the saved record was put back
+window.refreshOpenCourseWindows = function() {
+    const modal = document.getElementById('course-modal'), shown = (document.getElementById('modal-course-code') || {}).innerText;
+    const course = modal && modal.classList.contains('active') && Object.values(gameState.courses).find(c => c && String(c.code).toUpperCase() === shown);
+    if (course) {
+        const scrolled = [...modal.querySelectorAll('*')].filter(el => el.scrollTop > 0).map(el => [el, el.scrollTop]);
+        openCourseDetails(course.code);
+        scrolled.forEach(([el, top]) => { el.scrollTop = top; });
+    }
+    const panel = document.getElementById('task-side-peek');
+    if (panel && panel.classList.contains('active') && currentNotionTask) openTaskSidePeek(currentNotionTask.courseCode, currentNotionTask.taskId);
+};
+
 const PEER_CONSENSUS_DATA = {
     "104041": { diff: 4.8, diffLabel: "תובעני ביותר", hours: 14.5, recommendPct: 92, tip: "חובה לפתור מבחנים מלאים משנים אחרונות. תרגילי הבית דורשים זמן רב — אל תדחו לסופ״ש." },
     "104043": { diff: 4.7, diffLabel: "תובעני מאוד", hours: 13.0, recommendPct: 88, tip: "אינטגרלים כפולים ומשולשים ומשפטי שדה דורשים תרגול טכני מרובה בידיים." },

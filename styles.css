@@ -174,10 +174,6 @@ body {
     transform: translateY(-1px);
 }
 
-.btn-hud-login-top:active {
-    transform: scale(0.97);
-}
-
 .btn-hud-login-top.logged-in {
     background: rgba(30, 41, 59, 0.85);
     border-color: rgba(56, 189, 248, 0.35);
@@ -6876,10 +6872,6 @@ html.is-iphone .app-global-footer {
     margin: 0;
 }
 
-.btn-hud-bell:active {
-    transform: scale(0.95);
-}
-
 .bell-icon {
     font-size: 1.15rem;
     line-height: 1;
@@ -10061,9 +10053,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     transform: scale(1.1);
     background: rgba(56, 189, 248, 0.2) !important;
 }
-.btn-avatar-pick-item:active {
-    transform: scale(0.95);
-}
 .course-card.exempt {
     opacity: 0.55;
     filter: grayscale(0.5);
@@ -12859,9 +12848,6 @@ tr.is-task-pinned {
     transform: translateY(-2px) scale(1.05);
 }
 
-.btn-back-to-top:active {
-    transform: translateY(0) scale(0.96);
-}
 
 @media (max-width: 768px), screen and (max-device-width: 768px) {
     .btn-back-to-top {
@@ -15593,7 +15579,6 @@ tr.is-task-pinned {
     transition: all 0.2s ease;
 }
 .planner-wrapper[data-mobile-view="catalog"] .planner-catalog-quick-banner:active {
-    transform: scale(0.98);
     background: rgba(56, 189, 248, 0.3);
 }
 
@@ -19262,13 +19247,9 @@ a.btn {
     }
 }
 
-/* State 2: Pressed (darker + 96% tactile scale) */
-.btn:active:not(:disabled):not([aria-disabled="true"]):not(.is-disabled):not(.is-loading):not([aria-busy="true"]),
-button.btn:active:not(:disabled):not([aria-disabled="true"]):not(.is-disabled):not(.is-loading):not([aria-busy="true"]),
-a.btn:active:not([aria-disabled="true"]):not(.is-disabled):not(.is-loading) {
-    transform: scale(0.96);
-    filter: brightness(0.9);
-}
+/* State 2: Pressed. tap_feedback.js presses in every button of the app the same way, and shows this mark when a tap saved something */
+.tap-saved-check { position: fixed; z-index: 2147483000; width: 22px; height: 22px; border-radius: 50%; background: #059669; box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(0, 0, 0, 0.45); pointer-events: none; }
+.tap-saved-check svg { display: block; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
 /* State 3: Loading (spinner + locked pointer events) */
 .btn.is-loading,
@@ -19334,9 +19315,6 @@ a.btn:focus-visible {
     a.btn {
         transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
     }
-    .btn:active {
-        transform: none !important;
-    }
     .btn.is-loading::before,
     .btn[aria-busy="true"]::before {
         animation: none;
@@ -19375,9 +19353,6 @@ a.btn:focus-visible {
     background: rgba(168, 85, 247, 0.14);
 }
 
-.planner-cluster-pill:active {
-    transform: scale(0.96);
-}
 
 .planner-cluster-pill:focus-visible {
     outline: 2px solid #c084fc;

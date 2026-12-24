@@ -1928,23 +1928,59 @@
                 // Password data never belongs in the saved record
                 delete state.account_password;
                 delete state.account_password_hash;
-                localStorage.setItem(key, JSON.stringify(state));
+                const json = JSON.stringify(state), feedback = window.TapFeedback;
+                const before = feedback && feedback.isWaiting() ? localStorage.getItem(key) : null;
+                localStorage.setItem(key, json);
+                this._unsavedInMemory = false;
+                if (before !== null) feedback.saved(before, json); // a short check mark on the button that was tapped
                 if (user.id === 'adir_moshe' && this.isAdirActive()) {
-                    localStorage.setItem(LEGACY_SAVE_KEY, JSON.stringify(state));
+                    localStorage.setItem(LEGACY_SAVE_KEY, json);
                 }
                 if (!skipCloud && this.isLoggedIn()) {
                     this.triggerDebouncedCloudSync(state);
                 }
             } catch (e) {
                 console.error('[AuthSync] Failed to save state locally:', e);
-                this.warnSaveFailed();
+                if (!this.goBackAfterFailedTap(key, user.id)) this.warnSaveFailed();
                 return false;
             }
         },
 
+        // The screen already shows what the tap did. When that could not be saved, this puts back the last saved record and says so.
+        // Returns false when the change should stay on the screen instead: it was typed, it didn't come from a tap,
+        // or an earlier change is also waiting to be saved and would be lost.
+        goBackAfterFailedTap(key, uid) {
+            if (this._goingBack) return true;
+            const tap = window.TapFeedback && !this._unsavedInMemory && typeof window.setGlobalGameState === 'function' ? window.TapFeedback.tapToUndo() : null;
+            let stored = null;
+            try { stored = tap && JSON.parse(localStorage.getItem(key) || 'null'); } catch (err) {}
+            if (!stored) {
+                this._unsavedInMemory = true;
+                return false;
+            }
+            this._goingBack = true;
+            setTimeout(() => { // after everything the tap still has to do
+                try {
+                    if (this.getActiveUser().id !== uid) return;
+                    const state = sanitizeInboundState(stored, uid), hub = window.AttendanceHub, attendance = state.attendance || {};
+                    if (hub) Object.assign(hub, { records: attendance.records || {}, catchupQueue: attendance.catchupQueue || [], quotas: attendance.quotas || hub.quotas, prunedSlotPrefixes: attendance.prunedSlotPrefixes || [] });
+                    window.setGlobalGameState(state);
+                    if (syncTimeout) this.triggerDebouncedCloudSync(state); // the change must not reach the cloud either
+                    this.refreshAllAppViews();
+                    if (hub && typeof hub.refreshUI === 'function') hub.refreshUI();
+                    window.refreshOpenCourseWindows && window.refreshOpenCourseWindows();
+                    document.querySelectorAll('.ast-toast').forEach(el => { if (!tap.messages.has(el) && el.dataset.toastType !== 'error') el.remove(); }); // "saved" messages of this tap
+                    this._notifyFeedback('⚠️ השינוי לא נשמר ולכן בוטל: שטח האחסון בדפדפן מלא או חסום. כדאי לייצא גיבוי JSON בהגדרות.', 'error');
+                } finally {
+                    this._goingBack = false;
+                }
+            }, 0);
+            return true;
+        },
+
         // Tells the student that a change was not saved, at most once every 30 seconds. The change stays in memory and the next save tries again.
         warnSaveFailed() {
-            if (this._saveWarningAt && Date.now() - this._saveWarningAt < 30000) return;
+            if (this._goingBack || (this._saveWarningAt && Date.now() - this._saveWarningAt < 30000)) return;
             this._saveWarningAt = Date.now();
             this._notifyFeedback('⚠️ השינוי לא נשמר: שטח האחסון בדפדפן מלא או חסום. כדאי לייצא גיבוי JSON בהגדרות לפני סגירת האפליקציה.', 'error');
         },
