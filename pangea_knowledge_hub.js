@@ -3611,7 +3611,7 @@
       {
         "slug": "PDM1_000-00340371-פרויקט-תכן-לייצור",
         "name": "PDM1_000-00340371-פרויקט-תכן-לייצור",
-        "displayTitle": "📋 סילבוס ומבוא: 00340371 פרויקט תכן לייצור",
+        "displayTitle": "🧾 סילבוס ומבוא: 00340371 פרויקט תכן לייצור",
         "url": "https://idofangbentov.uk/Technion/PDM1/PDM1_000-00340371-פרויקט-תכן-לייצור"
       }
     ],
@@ -6468,7 +6468,7 @@
                     if (e.name.toLowerCase().includes(q) || (e.displayTitle && e.displayTitle.toLowerCase().includes(q))) {
                         results.push({
                             type: 'exam',
-                            categoryLabel: '🎓 מבחן עבר פתור',
+                            categoryLabel: '✍ מבחן עבר פתור',
                             courseTag: tag,
                             courseTitle: course.hebrewName || course.title,
                             title: e.displayTitle || e.name,
@@ -6831,7 +6831,7 @@
                         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                             <span class="pangea-chip-badge" style="background: rgba(14, 165, 233, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3); font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; font-weight: 600;">📚 ${lectures.length} פרקים</span>
                             <span class="pangea-chip-badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; font-weight: 600;">📝 ${homework.length} תרגילי בית</span>
-                            <span class="pangea-chip-badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; font-weight: 600;">🎓 ${exams.length} מבחנים</span>
+                            <span class="pangea-chip-badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; font-weight: 600;">✍ ${exams.length} מבחנים</span>
                             ${projects.length > 0 ? `<span class="pangea-chip-badge" style="background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35); font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; font-weight: 600;">🛠️ ${projects.length} פרויקטים</span>` : ''}
                             ${other.length > 0 ? `<span class="pangea-chip-badge" style="background: rgba(20, 184, 166, 0.2); color: #5eead4; border: 1px solid rgba(20, 184, 166, 0.35); font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; font-weight: 600;">📑 ${other.length} נספחים</span>` : ''}
                         </div>
@@ -6883,7 +6883,7 @@
                                     </a>
                                 ` : ''}
                                 <a href="https://moodle26.technion.ac.il/my/" target="_blank" rel="noopener noreferrer" class="btn btn-xs" style="background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #bae6fd; padding: 4px 10px; border-radius: 6px; font-size: 0.74rem; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" title="פתח אזור אישי ומודל קורס">
-                                    <span>🎓 מודל 26 ↗</span>
+                                    <span>Ⓜ מודל 26 ↗</span>
                                 </a>
                             </div>
                         </div>
@@ -6892,7 +6892,7 @@
                         ${exams.length > 0 ? `
                             <div class="pangea-hub-subsection" style="margin-bottom: 12px;">
                                 <div style="font-size: 0.82rem; font-weight: 700; color: #fbbf24; margin-bottom: 6px; display: flex; align-items: center; gap: 5px;">
-                                    <span>🎓 מאגר מבחנים פתורים (${exams.length}):</span>
+                                    <span>✍ מאגר מבחנים פתורים (${exams.length}):</span>
                                 </div>
                                 <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                                     ${exams.map(e => this._renderResourceChip(e, 'pangea-exam-chip')).join('')}
@@ -7001,7 +7001,7 @@
                         </div>
                     ` : ''}
                     ${matchedE.length > 0 ? `
-                        <div style="font-size: 0.8rem; font-weight: 700; color: #fbbf24;">🎓 מבחנים תואמים (${matchedE.length}):</div>
+                        <div style="font-size: 0.8rem; font-weight: 700; color: #fbbf24;">✍ מבחנים תואמים (${matchedE.length}):</div>
                         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                             ${matchedE.map(e => this._renderResourceChip(e, 'pangea-exam-chip')).join('')}
                         </div>

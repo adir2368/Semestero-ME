@@ -3377,7 +3377,7 @@
                             <span>🌐</span> <span>פתח את Moodle הטכניון</span>
                         </a>
                         <button type="button" onclick="if(window.MoodleSync && typeof window.MoodleSync.openModal==='function') { window.MoodleSync.openModal(); } else { const h=document.getElementById('moodle-help-tooltip'); if(h) h.style.display = h.style.display === 'none' ? 'block' : 'none'; }" style="background: none; border: none; color: #94a3b8; cursor: pointer; text-decoration: underline; padding: 0;">
-                            📖 פתח אשף מדריך מודל
+                            📓 פתח אשף מדריך מודל
                         </button>
                     </div>
                     <div id="moodle-help-tooltip" style="display: none; margin-top: 8px; padding: 8px; background: rgba(15, 23, 42, 0.8); border-radius: 6px; font-size: 0.72rem; color: #cbd5e1; line-height: 1.4; border-right: 3px solid #38bdf8;">
@@ -3736,7 +3736,7 @@
                                 🔑 התחברות
                             </button>
                             <button type="button" class="btn btn-sm btn-outline" onclick="AuthSync.closeAuthModal(); AuthSync.openOnboardingWizard();" style="flex: 1;">
-                                ✨ הרשמה (סטודנט חדש)
+                                👤 הרשמה (סטודנט חדש)
                             </button>
                         </div>
 
@@ -3787,7 +3787,7 @@
                                 </button>
                                 <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.12);">
                                     <button type="button" class="btn btn-secondary btn-block auth-secondary-cta" id="btn-switch-to-register" onclick="AuthSync.closeAuthModal(); AuthSync.openOnboardingWizard();" style="border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc;">
-                                        <span>✨</span> <span>צור חשבון חדש (סטודנט חדש) ←</span>
+                                        <span>👤</span> <span>צור חשבון חדש (סטודנט חדש) ←</span>
                                     </button>
                                     <button type="button" class="btn btn-ghost btn-block auth-ghost-cta" onclick="AuthSync.closeAuthModal(); sessionStorage.setItem('ast_auth_prompt_dismissed', 'true');">
                                         <span>👀</span> <span>נסה את המערכת כאורח (ללא התחברות) ←</span>
@@ -3826,7 +3826,7 @@
                                     <input type="email" id="reg-email-input" class="form-input" style="width: 100%; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem;" placeholder="your.name@gmail.com (או כל אימייל)" required>
                                 </div>
                                 <button type="submit" class="btn btn-primary btn-block">
-                                    ✨ צור חשבון והתחל בסיור
+                                    👤 צור חשבון והתחל בסיור
                                 </button>
                                 <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 10px;">
                                     <button type="button" class="btn btn-ghost btn-block auth-ghost-cta" onclick="AuthSync.closeAuthModal(); sessionStorage.setItem('ast_auth_prompt_dismissed', 'true');">

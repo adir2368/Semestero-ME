@@ -3185,7 +3185,7 @@
 
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 14px; flex-wrap: wrap;">
                     <button type="button" id="btn-open-timetable-from-sport" class="btn-club-timetable-link" title="פתח את מערכת השעות המלאה לבדיקת שיבוץ">
-                        📅 פתח במערכת השעות (Timetable Studio)
+                        🕒 פתח במערכת השעות (Timetable Studio)
                     </button>
                     <button type="button" id="btn-close-sport-modal-footer" style="background: #334155; color: #f8fafc; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600;">
                         סגור
@@ -3502,7 +3502,7 @@
                             ${activeBadgeHtml}
                         </div>
                         <div style="display: flex; align-items: center; gap: 6px;">
-                            <button type="button" onclick="window.DegreePlanner.openExamDensityModal(${semNum})" title="נתח צפיפות מבחנים וימי למידה נטו בסמסטר ${semNum}" style="background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 5px; cursor: pointer; white-space: nowrap;">📅 מבחנים</button>
+                            <button type="button" onclick="window.DegreePlanner.openExamDensityModal(${semNum})" title="נתח צפיפות מבחנים וימי למידה נטו בסמסטר ${semNum}" style="background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 5px; cursor: pointer; white-space: nowrap;">מבחנים</button>
                             <span class="semester-col-credits" style="white-space: nowrap;"><bdi dir="ltr">${semCredits.toFixed(1)}</bdi> נק״ז</span>
                         </div>
                     </div>
@@ -3553,14 +3553,14 @@
                     : null;
                 const clusterLabel = course.cluster || (catLookup && catLookup.cluster) || '';
                 const clusterBadgeHtml = clusterLabel
-                    ? `<span class="badge-course-cluster" style="font-size: 0.65rem; background: rgba(168, 85, 247, 0.16); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35); padding: 1px 6px; border-radius: 4px; font-weight: 700;" title="אשכול התמחות: ${escapeHtml(clusterLabel)}">🔬 ${escapeHtml(clusterLabel)}</span>`
+                    ? `<span class="badge-course-cluster" style="font-size: 0.65rem; background: rgba(168, 85, 247, 0.16); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35); padding: 1px 6px; border-radius: 4px; font-weight: 700;" title="אשכול התמחות: ${escapeHtml(clusterLabel)}">${escapeHtml(clusterLabel)}</span>`
                     : '';
 
                 const bInfo = (!completed && global.PLANNER_CATALOG && typeof global.PLANNER_CATALOG.getBottleneckInfo === 'function')
                     ? global.PLANNER_CATALOG.getBottleneckInfo(course.code)
                     : null;
                 const bottleneckBadgeHtml = (bInfo && bInfo.isCriticalBottleneck)
-                    ? `<span class="badge-bottleneck-radar" style="font-size: 0.65rem; background: ${bInfo.severity === 'critical' ? 'rgba(239, 68, 68, 0.18)' : 'rgba(245, 158, 11, 0.18)'}; color: ${bInfo.severity === 'critical' ? '#fca5a5' : '#fcd34d'}; border: 1px solid ${bInfo.severity === 'critical' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(245, 158, 11, 0.4)'}; padding: 1px 6px; border-radius: 4px; font-weight: 700;" title="צוואר בקבוק בנתיב הקריטי: פותח ${bInfo.transitiveUnlockCount} קורסי המשך בתואר (${bInfo.mandatoryUnlockCount} קורסי חובה)">🔥 פותח ${bInfo.transitiveUnlockCount}</span>`
+                    ? `<span class="badge-bottleneck-radar" style="font-size: 0.65rem; background: ${bInfo.severity === 'critical' ? 'rgba(239, 68, 68, 0.18)' : 'rgba(245, 158, 11, 0.18)'}; color: ${bInfo.severity === 'critical' ? '#fca5a5' : '#fcd34d'}; border: 1px solid ${bInfo.severity === 'critical' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(245, 158, 11, 0.4)'}; padding: 1px 6px; border-radius: 4px; font-weight: 700;" title="צוואר בקבוק בנתיב הקריטי: פותח ${bInfo.transitiveUnlockCount} קורסי המשך בתואר (${bInfo.mandatoryUnlockCount} קורסי חובה)">פותח ${bInfo.transitiveUnlockCount}</span>`
                     : '';
 
                 chunks.push(`
@@ -3620,7 +3620,7 @@
                                         data-name="${escapeHtml(course.name)}"
                                         data-workload="${courseWl.score}"
                                         title="${courseWl.isOverride ? `דירוג עומס אישי: ${courseWl.score} מתוך 5 (לחץ לעריכה)` : `דירוג עומס: ${courseWl.score} מתוך 5 (לחץ להזנת דירוג אישי)`}">
-                                    ${CHEESEFORK_ICONS.scaleBadge}<span>${courseWl.score}</span>
+                                    <span>עומס ${courseWl.score}</span>
                                 </button>
                             </div>
                             ${isWhatIfMode && !completed ? `
@@ -4146,8 +4146,8 @@
             { id: 'רובוטיקה ובקרה', label: '🤖 רובוטיקה ובקרה' },
             { id: 'אנרגיה וזורמים', label: '🔥 אנרגיה וזורמים' },
             { id: 'תכן, חומרים וייצור', label: '📐 תכן וייצור' },
-            { id: 'חישוב ואנליזה (FEM/CFD)', label: '💻 FEM/CFD' },
-            { id: 'מכטרוניקה ואופטיקה', label: '🔬 מכטרוניקה ואופטיקה' }
+            { id: 'חישוב ואנליזה (FEM/CFD)', label: '🧮 FEM/CFD' },
+            { id: 'מכטרוניקה ואופטיקה', label: '📟 מכטרוניקה ואופטיקה' }
         ];
         const clusterFilterBarHtml = showClusterBar ? `
             <div class="planner-cluster-filter-bar" role="group" aria-label="סינון לפי אשכול התמחות">
@@ -4242,14 +4242,14 @@
                     : null;
                 const clusterLabel = course.cluster || (catLookup && catLookup.cluster) || '';
                 const clusterPillHtml = clusterLabel
-                    ? `<span style="font-size: 0.65rem; background: rgba(168, 85, 247, 0.16); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35); padding: 1px 6px; border-radius: 4px; font-weight: 700;">🔬 ${escapeHtml(clusterLabel)}</span>`
+                    ? `<span style="font-size: 0.65rem; background: rgba(168, 85, 247, 0.16); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35); padding: 1px 6px; border-radius: 4px; font-weight: 700;">${escapeHtml(clusterLabel)}</span>`
                     : '';
 
                 const bInfo = (global.PLANNER_CATALOG && typeof global.PLANNER_CATALOG.getBottleneckInfo === 'function')
                     ? global.PLANNER_CATALOG.getBottleneckInfo(course.code)
                     : null;
                 const bottleneckPillHtml = (bInfo && bInfo.isCriticalBottleneck)
-                    ? `<span style="font-size: 0.65rem; background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); padding: 1px 6px; border-radius: 4px; font-weight: 700;" title="פותח ${bInfo.transitiveUnlockCount} קורסי המשך בתואר">🔥 פותח ${bInfo.transitiveUnlockCount}</span>`
+                    ? `<span style="font-size: 0.65rem; background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); padding: 1px 6px; border-radius: 4px; font-weight: 700;" title="פותח ${bInfo.transitiveUnlockCount} קורסי המשך בתואר">פותח ${bInfo.transitiveUnlockCount}</span>`
                     : '';
 
                 const engInfo = (global.PLANNER_CATALOG && typeof global.PLANNER_CATALOG.getCourseEnglishInfo === 'function')
@@ -4295,7 +4295,7 @@
 
             const loadMoreHtml = hasMore ? `
                 <button type="button" class="catalog-load-more-btn" id="btn-catalog-load-more" title="הצג קורסים נוספים ממאגר התכנון">
-                    <span>⬇️ הצג עוד 24 קורסים (${Math.min(catalogVisibleCount, totalCount)} מתוך ${totalCount})</span>
+                    <span>▾ הצג עוד 24 קורסים (${Math.min(catalogVisibleCount, totalCount)} מתוך ${totalCount})</span>
                 </button>
             ` : '';
 
