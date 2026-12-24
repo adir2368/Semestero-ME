@@ -2485,6 +2485,7 @@
                     <button type="button" class="day-tab-pill" data-day="2"><span class="tab-label-reserve" data-text="שלישי">שלישי</span></button>
                     <button type="button" class="day-tab-pill" data-day="3"><span class="tab-label-reserve" data-text="רביעי">רביעי</span></button>
                     <button type="button" class="day-tab-pill" data-day="4"><span class="tab-label-reserve" data-text="חמישי">חמישי</span></button>
+                    <button type="button" class="day-tab-pill" data-day="5" id="tab-pill-friday" style="display: none;"><span class="tab-label-reserve" data-text="שישי">שישי</span></button>
                     <button type="button" class="day-tab-pill" data-day="all" id="tab-pill-all">
                         <span>📅</span> <span class="tab-label-reserve" data-text="כל השבוע">כל השבוע</span>
                     </button>
@@ -2495,6 +2496,9 @@
                         <span>🔄</span> <span class="tab-label-reserve" data-text="סנכרן">סנכרן</span>
                     </button>
                 </div>
+
+                <!-- On Friday and Saturday: which day "today" shows instead -->
+                <div class="timetable-weekend-note" id="timetable-weekend-note" role="status" hidden></div>
 
                 <!-- Timetable 5-Day Grid (Populated dynamically by renderTimetableGrid()) -->
                 <div class="timetable-grid" id="timetable-grid-container">

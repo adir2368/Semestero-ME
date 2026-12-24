@@ -26141,6 +26141,39 @@ function getCoursesForTimetableOfficeHours(schedule) {
     });
 }
 
+function hasTimetableLessonsOn(dayIndex, schedule = getActiveTimetableSchedule()) {
+    return !!(schedule && Array.isArray(schedule.days) && schedule.days.some(d => Number(d.dayIndex) === dayIndex && d.classes && d.classes.length > 0));
+}
+window.hasTimetableLessonsOn = hasTimetableLessonsOn;
+
+// The day that the "today" button shows. On a Friday or Saturday without lessons it is the next day with lessons,
+// and nextLessonDate is that day's date (null when no lessons are coming up, for example before the exams).
+function getTimetableTodayFocus(schedule, now = new Date()) {
+    const today = now.getDay();
+    if (today <= 4 || hasTimetableLessonsOn(today, schedule)) return { dayIndex: today, nextLessonDate: null };
+    const calendar = window.TechnionAcademicCalendar;
+    for (let offset = 7 - today; offset < 14 - today; offset++) {
+        const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+        const isTeachingDay = !(calendar && typeof calendar.isTeachingDay === 'function') || calendar.isTeachingDay(date);
+        if (isTeachingDay && hasTimetableLessonsOn(date.getDay(), schedule)) return { dayIndex: date.getDay(), nextLessonDate: date };
+    }
+    return { dayIndex: 0, nextLessonDate: null };
+}
+
+// Friday's button appears only when there are lessons on a Friday. The note explains why "today" shows another day.
+function renderTimetableWeekendHints(schedule) {
+    const fridayPill = document.getElementById('tab-pill-friday');
+    if (fridayPill) fridayPill.style.display = hasTimetableLessonsOn(5, schedule) ? '' : 'none';
+
+    const note = document.getElementById('timetable-weekend-note');
+    if (!note) return;
+    const hub = window.AttendanceHub;
+    const { nextLessonDate } = getTimetableTodayFocus(schedule);
+    const isUpcomingWeek = !hub || typeof hub.getDefaultTimetableWeek !== 'function' || hub.getSelectedWeek() === hub.getDefaultTimetableWeek();
+    note.hidden = !(nextLessonDate && currentMobileDayFilter === 'today' && isUpcomingWeek);
+    note.textContent = note.hidden ? '' : `היום ${new Date().getDay() === 5 ? 'יום שישי' : 'שבת'}, אין שיעורים. מוצג היום הבא עם שיעורים: ${getHebrewDayOfWeek(nextLessonDate)}, ${nextLessonDate.getDate()}/${nextLessonDate.getMonth() + 1}`;
+}
+
 function renderTimetableGrid() {
     const container = document.getElementById('timetable-grid-container');
     if (!container) return;
@@ -26148,6 +26181,7 @@ function renderTimetableGrid() {
     syncTimetableViewModeUI();
 
     let schedule = getActiveTimetableSchedule();
+    renderTimetableWeekendHints(schedule);
     if (document.getElementById('attendance-hub-week-navigator')) {
         renderTimetableWeekNavigator(schedule);
     }
@@ -26234,8 +26268,7 @@ function renderTimetableGrid() {
     const activeSingleDayIndex = (() => {
         if (currentMobileDayFilter === 'all') return null;
         if (currentMobileDayFilter === 'today') {
-            const d = new Date().getDay();
-            const preferred = (d >= 0 && d <= 4) ? d : 0;
+            const preferred = getTimetableTodayFocus(schedule).dayIndex;
             return schedule.days.some(x => Number(x.dayIndex) === preferred)
                 ? preferred
                 : Number(schedule.days[0]?.dayIndex ?? 0);
@@ -26674,7 +26707,7 @@ function renderTodayTimetableBanner() {
     }
 
     const dayConfig = schedule.days.find(d => d.dayIndex === dayOfWeek);
-    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
+    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6) && !hasTimetableLessonsOn(dayOfWeek, schedule);
     const isFree = isWeekend || (dayConfig && dayConfig.isFree) || (!dayConfig);
     const classes = (dayConfig && dayConfig.classes) ? dayConfig.classes : [];
 
@@ -26868,10 +26901,8 @@ function applyTimetableMobileFilter(filter, skipRender = false) {
     currentMobileDayFilter = filter || getDefaultTimetableDayFilter();
     const grid = document.getElementById('timetable-grid-container');
     if (grid) {
-        const now = new Date();
-        const dayOfWeek = now.getDay();
         if (currentMobileDayFilter === 'today') {
-            grid.setAttribute('data-mobile-filter', (dayOfWeek >= 0 && dayOfWeek <= 4) ? String(dayOfWeek) : '0');
+            grid.setAttribute('data-mobile-filter', String(getTimetableTodayFocus(getActiveTimetableSchedule()).dayIndex));
         } else {
             grid.setAttribute('data-mobile-filter', currentMobileDayFilter);
         }
@@ -27063,7 +27094,7 @@ function getRemainingClassesToday() {
         ? schedule.days.find(d => d.dayIndex === dayOfWeek)
         : null;
         
-    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
+    const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6) && !hasTimetableLessonsOn(dayOfWeek, schedule);
     const phaseInfo = (window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getTermPhaseForDate === 'function')
         ? window.TechnionAcademicCalendar.getTermPhaseForDate(now)
         : null;
