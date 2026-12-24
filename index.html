@@ -1141,7 +1141,7 @@
                         <span class="app-version-badge" style="font-size: 0.65rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">גרסה אחרונה v3.5.19</span>
                     </div>
                     <ul class="whats-new-list" data-keep-emoji style="list-style-type: disc; padding-right: 22px; margin: 0; color: #e2e8f0; font-size: 0.88rem; line-height: 1.85;">
-                        <li><strong>v3.5.19 (24/12/2026):</strong> בטלפון: משיכת מסך המשימות למטה מרעננת, והרטט בהחלקה נמשך עד שמרימים את האצבע. במערכת השעות השעות נשארות צמודות לצד ימין, ו״היום״ עובד גם בשישי ובשבת, עם המשימות הפתוחות מעל המערכת. סימוני נוכחות מופיעים מיד, ומערכת השעות קריאה במצב בהיר. מעקב הלמידה מציג גם התקדמות שסומנה במכשיר אחר, אחרי סנכרון.</li>
+                        <li><strong>v3.5.19 (24/12/2026):</strong> בטלפון: משיכת מסך המשימות למטה מרעננת, והרטט בהחלקה נמשך עד שמרימים את האצבע. במערכת השעות השעות נשארות צמודות לצד ימין, ו״היום״ עובד גם בשישי ובשבת, עם כפתור קטן שמראה כמה משימות פתוחות ופותח את לוח המשימות. סימוני נוכחות מופיעים מיד, ומערכת השעות קריאה במצב בהיר. מעקב הלמידה מציג גם התקדמות שסומנה במכשיר אחר, אחרי סנכרון.</li>
                         <li><strong>v3.5.18 (24/12/2026):</strong> לוח המשימות בטלפון נבנה מחדש: המשימות מסודרות לפי תאריך הגשה ונכנסות לרוחב המסך, ולחיצה על משימה פותחת את הפרטים והקישורים. החלקה ימינה מסמנת בוצע והחלקה שמאלה מסמנת התחלתי, עם ביטול ורטט שמתגבר (אפשר לכבות בהגדרות). הסנכרון והרענון נמצאים בכפתור שלוש הנקודות.</li>
                         <li><strong>v3.5.17 (24/12/2026):</strong> בכל מסכי האפליקציה יש אייקונים אחידים במקום אימוג׳י, והם נראים אותו דבר בכל מכשיר.</li>
                         <li><strong>v3.5.16 (24/12/2026):</strong> אחרי עדכון חשוב נפתח פעם אחת חלון קצר, ״עדכון חדש״, שמסכם מה השתנה. ההודעה על העדכון בחלון ההתראות מציגה תמיד את אותו סיכום.</li>
@@ -2503,7 +2503,7 @@
 
                 <!-- On Friday and Saturday: which day "today" shows instead -->
                 <div class="timetable-weekend-note" id="timetable-weekend-note" role="status" hidden></div>
-                <section class="timetable-weekend-tasks" id="timetable-weekend-tasks" aria-label="משימות פתוחות" hidden></section>
+                <button type="button" class="timetable-weekend-tasks" id="timetable-weekend-tasks" hidden></button>
 
                 <!-- Timetable 5-Day Grid (Populated dynamically by renderTimetableGrid()) -->
                 <div class="timetable-grid" id="timetable-grid-container">

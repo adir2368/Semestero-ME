@@ -59,7 +59,7 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     // 1. Scrolled sideways, the hours stay at the right edge and no lesson shows beside them
     let app = await open(student, '2026-12-24T09:00:00+02:00');
     assert.deepStrictEqual(await app.look(), { days: ['2026-12-24'], note: '', friday: 0, free: false }, 'Thursday');
-    assert(await app.ev(`document.getElementById('timetable-weekend-tasks').hidden`), 'No task list on Thursday');
+    assert(await app.ev(`document.getElementById('timetable-weekend-tasks').hidden`), 'No task bar on Thursday');
     await app.ev(`document.querySelector('#timetable-day-selector [data-day="all"]').click()`); await wait(500);
     for (const left of [0, -150, -330, -5000]) {
         const gap = await app.ev(`(async () => { const s = document.querySelector('#timetable-grid-container .cal-timegrid-scroll-x'); s.scrollLeft = ${left}; await new Promise(r => setTimeout(r, 300));
@@ -75,15 +75,16 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
         assert.deepStrictEqual({ ...seen, note: '' }, { days: ['2026-12-27'], note: '', friday: 0, free: true }, name);
         assert(seen.note.includes(name) && seen.note.includes('מוצג יום ראשון') && seen.note.includes('יום שני, 28/12'), 'The note says: ' + seen.note);
         await app.picture(name === 'שבת' ? 'saturday' : 'friday');
-        const tasks = () => app.ev(`[...document.querySelectorAll('#timetable-weekend-tasks .weekend-task')].filter(e => e.offsetWidth).map(e => e.dataset.taskId).join()`);
-        assert.strictEqual(await tasks(), 't2,t4,t1,t5,t6', 'The five most urgent open tasks');
-        assert(await app.ev(`document.querySelector('.weekend-tasks-head').textContent.includes('(6)') && !document.querySelector('.weekend-task b')`), 'The number of open tasks, and titles shown as plain text');
-        await app.ev(`document.querySelector('.weekend-task[data-task-id="t2"]').click()`); await wait(300);
-        assert.strictEqual(await app.ev(`document.getElementById('task-side-peek').classList.contains('active') && document.getElementById('peek-task-title').value`), 'גיליון 6', 'A tap opens the task');
-        await app.ev(`Object.assign(gameState.courses['034035'].tasks.find(t => t.id === 't2'), { status: 'done', completed: true }); notifyStateChanged(); document.getElementById('peek-overlay').click()`); await wait(500);
-        assert.strictEqual(await tasks(), 't4,t1,t5,t6,t7', 'A finished task leaves the list');
+        const bar = () => app.ev(`(b => b.offsetWidth ? b.textContent : '')(document.getElementById('timetable-weekend-tasks'))`);
+        assert((await bar()).startsWith('6 משימות פתוחות'), 'The bar says: ' + await bar());
+        await app.ev(`Object.assign(gameState.courses['034035'].tasks.find(t => t.id === 't2'), { status: 'done', completed: true }); notifyStateChanged()`); await wait(300);
+        assert((await bar()).startsWith('5 משימות פתוחות'), 'After finishing a task the bar says: ' + await bar());
+        await app.ev(`document.querySelector('#timetable-day-selector [data-day="all"]').click()`); await wait(300);
+        assert((await bar()).startsWith('5 '), 'The bar must show in the whole week too');
+        await app.ev(`document.getElementById('timetable-weekend-tasks').click()`); await wait(500);
+        assert.strictEqual(await app.ev(`window.currentActiveTab`), 'tasks', 'The bar opens the task board'); await app.ev(`setActiveMainTab('timetable')`); await wait(500);
         await app.ev(`document.querySelector('#timetable-day-selector [data-day="2"]').click()`); await wait(300);
-        assert.strictEqual((await app.look()).note + await tasks(), '', 'The note and the tasks must go away when another day is chosen'); await app.close();
+        assert.strictEqual((await app.look()).note + await bar(), '', 'The note and the bar must go away when another day is chosen'); await app.close();
     }
 
     // 3. A lesson on Friday: this Friday is shown, with a button of its own
