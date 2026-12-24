@@ -28222,6 +28222,16 @@ if (typeof window !== 'undefined') {
     }
 }
 
+// Hands notifications to Android. Android opens its "Alarms & reminders" screen whenever a notification asks for an exact
+// alarm without having that permission. The tablet app does not declare the permission, so Allow is greyed out there, and
+// a notification shown right away needs no alarm at all. Both therefore ask for a normal alarm, which needs no permission.
+function scheduleOnAndroid(notification) {
+    const exact = Boolean(notification.schedule) && !isSemesteroTabletApkEnvironment();
+    return window.Capacitor.Plugins.LocalNotifications.schedule({
+        notifications: [{ ...notification, isExactNotification: exact }]
+    });
+}
+
 // Helper: Show native notification via Capacitor LocalNotifications or Service Worker (with fallback)
 async function showNativeNotification(title, options = {}) {
     // 1. Capacitor Native Android Push / Local Notifications
@@ -28268,9 +28278,7 @@ async function showNativeNotification(title, options = {}) {
                     notifPayload.actionTypeId = options.actionTypeId;
                 }
 
-                await localNotifs.schedule({
-                    notifications: [notifPayload]
-                });
+                await scheduleOnAndroid(notifPayload);
                 console.log(`[Notifications] Native Capacitor notification scheduled (ID: ${notifId}):`, title);
                 return true;
             }
@@ -28600,17 +28608,13 @@ function scheduleTodayClassTimeouts() {
                         iconColor: '#38bdf8',
                         extra: { tab: 'timetable' }
                     };
-                    window.Capacitor.Plugins.LocalNotifications.schedule({
-                        notifications: [classNotifPayload]
-                    }).catch(e => {
+                    scheduleOnAndroid(classNotifPayload).catch(e => {
                         console.warn('[Notifications] Exact alarm rejected, retrying inexact class reminder:', e);
                         const fallbackPayload = {
                             ...classNotifPayload,
                             schedule: { at: new Date(reminderTimeMs) }
                         };
-                        return window.Capacitor.Plugins.LocalNotifications.schedule({
-                            notifications: [fallbackPayload]
-                        }).catch(err2 => console.warn('[Notifications] Error scheduling native alarm:', err2));
+                        return scheduleOnAndroid(fallbackPayload).catch(err2 => console.warn('[Notifications] Error scheduling native alarm:', err2));
                     });
                 });
             }
@@ -28821,17 +28825,13 @@ function scheduleDaily730MorningBriefing() {
                 iconColor: '#38bdf8',
                 extra: { tab: briefing.isFinals ? 'calendar' : 'timetable' }
             };
-            window.Capacitor.Plugins.LocalNotifications.schedule({
-                notifications: [briefingPayload]
-            }).catch(e => {
+            scheduleOnAndroid(briefingPayload).catch(e => {
                 console.warn('[Notifications] Exact 7:30 alarm rejected, retrying inexact schedule:', e);
                 const fallbackBriefing = {
                     ...briefingPayload,
                     schedule: { on: { hour: 7, minute: 30 } }
                 };
-                return window.Capacitor.Plugins.LocalNotifications.schedule({
-                    notifications: [fallbackBriefing]
-                }).catch(err2 => console.warn('[Notifications] Error scheduling 7:30 morning briefing:', err2));
+                return scheduleOnAndroid(fallbackBriefing).catch(err2 => console.warn('[Notifications] Error scheduling 7:30 morning briefing:', err2));
             });
         });
     }
