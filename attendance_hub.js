@@ -1195,6 +1195,8 @@
             const modalEl = (typeof document !== 'undefined') ? document.getElementById('modal-attendance-hub') : null;
             if (modalEl && modalEl.classList && modalEl.classList.contains('active')) {
                 this.renderModalBody();
+            } else if (!modalEl && this._inlineHost && this._inlineHost.isConnected) {
+                this.renderInline(this._inlineHost, this.activeTab); // the same screen inside "לו״ז ויומן"
             }
         },
 
@@ -1205,6 +1207,7 @@
             const modal = document.getElementById('modal-attendance-hub');
             if (modal) modal.remove();
             this._tabHistory = [];
+            if (modal && this._inlineHost && this._inlineHost.isConnected) this.renderInline(this._inlineHost, this.activeTab);
         },
 
         goBack: function() {
