@@ -8,7 +8,7 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
     const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml' };
     const server = http.createServer((q, s) => fs.readFile(path.join(ROOT, decodeURIComponent(q.url.split('?')[0])), (e, b) => { s.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(q.url.split('?')[0])] || 'application/octet-stream' }); s.end(e ? '' : b); }));
     await new Promise(r => server.listen(0, '127.0.0.1', r));
-    // Each device gets its own browser, so they can run at the same time
+    // One device after the other: three browsers at once, next to the other tests, can bring the release machine to a standstill
     const onDevice = async (number, width, height, touch, tests) => {
     const port = 10300 + process.pid % 300 * 3 + number, browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'sem-hold-')), '--no-first-run', 'about:blank'], { stdio: 'ignore' }); browsers.push(browser);
     let page; for (let i = 0; i < 200 && !page; i++) { await wait(300); try { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }
@@ -60,9 +60,9 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
 
     const course = async () => { await ev(`openCourseDetails('HOLD')`); await wait(300); await ev(`(() => { const t = document.getElementById('v340-course-acc-toggle-all'); if (t && t.dataset.expanded !== '1') t.click(); })()`); }, menu = () => ev(`document.getElementById('modal-settings-trigger').click()`);
     await send('Page.enable'); await load(width, height, touch); await tests({ setup, keepToasts, ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send });
+    ws.close(); browser.kill();
     };
-    await Promise.all([
-        onDevice(0, 390, 844, true, async ({ keepToasts, ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
+    await onDevice(0, 390, 844, true, async ({ keepToasts, ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
             await ok('phone: a tap on "delete course" deletes nothing, explains, and keeps the menu open', async () => { await course(); await menu(); await finger('#modal-btn-delete-course', 80); assert(await ev(`!!gameState.courses.HOLD`)); assert(await hint()); assert.equal(await dialog(), false); await spot('#modal-btn-delete-course'); });
             await ok('phone: holding deletes the course', async () => { await course(); await menu();
                 await finger('#modal-btn-delete-course', 1100, async () => { await shot('course_holding'); assert.deepEqual(await ev(`[document.getElementById('modal-btn-delete-course').classList.contains('is-holding'), !!gameState.courses.HOLD]`), [true, true], 'after 0.8 seconds the button must still be filling'); });
@@ -96,11 +96,11 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
                 await ev(`gameState.courses[otherCode].note = 'new'`); await wait(300); await shot('undo_course'); await finger('.ast-toast-action', 60); assert.equal(await now(), before); assert.equal(await tasks(), 'hold1,hold2,hold3');
                 assert.equal(await ev(`[gameState.courses.HOLD.semester, AttendanceHub.records.holdrec?.status, gameState.courses[otherCode].prerequisites.includes('HOLD'), gameState.courses[otherCode].note].join()`), '3,attended,true,new'); await ev(`delete AttendanceHub.records.holdrec`);
             });
-        }),
-        onDevice(1, 820, 1180, true, async ({ ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
+        });
+    await onDevice(1, 820, 1180, true, async ({ ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
             await ok('tablet: the selected-tasks bar is above the bottom menu, and holding its delete button works', async () => { await select(); await finger('#btn-bulk-delete-tasks', 1100, () => shot('tablet_holding')); assert.equal(await tasks(), 'hold3'); });
-        }),
-        onDevice(2, 1280, 850, false, async ({ setup, keepToasts, ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
+        });
+    await onDevice(2, 1280, 850, false, async ({ setup, keepToasts, ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
             await ok('mouse: a click only explains, moving away cancels, holding deletes the selected tasks', async () => { await select(); await mouse('#btn-bulk-delete-tasks', 60); assert(await hint()); await mouse('#btn-bulk-delete-tasks', 1000, true); assert.equal(await tasks(), 'hold1,hold2,hold3'); await mouse('#btn-bulk-delete-tasks', 1100); assert.equal(await tasks(), 'hold3'); });
             await ok('mouse: undo after deleting several tasks; the button leaves by itself; another account gets nothing', async () => {
                 await keepToasts(); await select(); await mouse('#btn-bulk-delete-tasks', 1100); assert.equal(await tasks(), 'hold3'); await mouse('.ast-toast-action', 60); assert.equal(await tasks(), 'hold1,hold2,hold3'); assert.equal(await ev(`gameState.deletedTaskIds.length`), 0);
@@ -111,7 +111,6 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
             await ok('mouse: right-click menu', async () => { await select(); await ev(`(() => { const m = document.getElementById('task-context-menu'); m.style.display = 'block'; m.style.left = '300px'; m.style.top = '200px'; })()`); await mouse('#ctx-task-delete', 1100); assert.equal(await tasks(), 'hold3'); assert.equal(await ev(`document.getElementById('task-context-menu').style.display`), 'none'); });
             await ok('keyboard: the button asks first, Cancel keeps the task, Enter on "delete" removes it', async () => { await course(); const open = async () => { await ev(`document.querySelector('#course-modal .btn-delete-quest').focus()`); await key('Enter', 13); assert(await dialog(), 'no question'); }; await open(); await shot('keyboard_question'); await ev(`document.querySelector('.sem-dialog-cancel').focus()`); await key('Enter', 13); assert.equal(await dialog(), false); assert.equal((await tasks()).split(',').length, 3); await open(); await key('Enter', 13); assert.equal((await tasks()).split(',').length, 2); });
             await ok('keyboard: the Delete key asks once and Escape cancels', async () => { await select(); await ev(`document.activeElement.blur()`); await key('Delete', 46); assert(await dialog()); await key('Escape', 27); assert.equal(await tasks(), 'hold1,hold2,hold3'); await select(); await key('Delete', 46); await key('Enter', 13); assert.equal(await tasks(), 'hold3'); });
-        }),
-    ]);
+        });
     if (!failed) console.log('Hold to delete tests passed'); stop(failed ? 1 : 0);
 })().catch(e => { console.error('✗', e.message); stop(1); });
