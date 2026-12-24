@@ -138,15 +138,17 @@
 
     // Tells the student when a report they sent was fixed.
     async function refreshStatuses() {
-        const open = readStore().filter(r => r.status === 'new' || r.status === 'working');
+        // Only the active user's reports, so that on a shared device nobody else uses up the notice.
+        const uid = activeUid();
+        const open = readStore().filter(r => r.uid === uid && (r.status === 'new' || r.status === 'working'));
         if (!open.length) return;
         const res = await callCloud('sem_report_status', { p_ids: open.map(r => r.id) });
-        if (!Array.isArray(res.reports)) return;
+        if (!Array.isArray(res.reports) || activeUid() !== uid) return;
         res.reports.forEach(now => {
-            const before = open.find(r => r.id === now.id);
+            const before = readStore().find(r => r.id === now.id);
             if (!before || !STATUS[now.status] || before.status === now.status) return;
             updateStored(now.id, { status: now.status, fixedIn: now.fixed_in || '' });
-            if (now.status === 'fixed' && before.uid === activeUid()) {
+            if (now.status === 'fixed') {
                 toast(`✅ תקלה שדיווחת עליה תוקנה${now.fixed_in ? ` בגרסה ${now.fixed_in}` : ''}. תודה!`, 'success');
             }
         });

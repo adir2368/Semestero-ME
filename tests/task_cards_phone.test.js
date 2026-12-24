@@ -1,4 +1,4 @@
-// On a phone: dragging a task sideways must not complete or delete it, and the course window must show every task's title.
+// On a phone: dragging a task sideways must not complete or delete it, and the course window must show every task's title. The task list hides its links and due dates.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -49,7 +49,7 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '�
     await ev(`setActiveMainTab('tasks')`); await wait(700);
     const tasks = () => ev(`JSON.stringify(Object.values(gameState.courses).flatMap(c => (c.tasks || []).map(t => c.code + ' ' + t.id + ' ' + t.status)).sort())`), before = await tasks();
     for (const [way, dx] of [['right', 200], ['left', -200]]) {
-        const at = await ev(`(() => { const row = document.querySelector('#notion-tasks-table-body tr[data-task-id]'); if (!row) return null; row.scrollIntoView({ block: 'center' }); for (let e = row; e; e = e.parentElement) e.scrollLeft = 0; const r = row.getBoundingClientRect();
+        const at = await ev(`(() => { const row = document.querySelector('#notion-tasks-table-body tr[data-task-id]'); if (!row) return null; row.scrollIntoView({ block: 'center', behavior: 'instant' }); for (let e = row; e; e = e.parentElement) e.scrollLeft = 0; const r = row.getBoundingClientRect();
             for (let x = 40; x < 350; x += 5) for (const y of [r.top + 6, r.top + r.height / 2]) { const el = document.elementFromPoint(x, y); if (el && row.contains(el) && !el.closest('input, button, select, textarea, a')) return { x, y }; } return null; })()`);
         assert(at, 'No task row to drag'); const x = 195 - dx / 2; // the row fills the width, so any free height works
         const free = await ev(`!document.elementFromPoint(${x}, ${at.y}).closest('input, button, select, textarea, a')`), from = free ? x : at.x;
@@ -62,7 +62,18 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '�
         if (await tasks() !== before) problems.push(`dragging a task to the ${way} changed the tasks`);
     }
 
-    // 2. Task titles in the course window
+    // 2. Phones, upright and sideways, hide the link buttons and the due date in the list. Larger screens keep them, and the side panel always has them.
+    const shown = selector => ev(`[...document.querySelectorAll('${selector}')].some(e => e.getClientRects().length)`);
+    for (const [width, height, phone] of [[390, 844, true], [844, 390, true], [768, 1024, false], [1366, 768, false]]) {
+        await size(width, height); await picture('list-' + width);
+        if (!(await shown('#notion-tasks-table-body .notion-title-editable'))) problems.push(`${width} px: the task list is not shown`);
+        for (const part of ['.notion-title-actions', '.notion-th-date-cell', '.notion-table-date-cell']) if (await shown('.notion-tasks-table ' + part) === phone) problems.push(`${width} px: ${part} is ${phone ? 'shown' : 'missing'}`);
+    }
+    await size(390, 844); await ev(`document.querySelector('#notion-tasks-table-body .notion-status-pill').click()`); await ev(`document.getElementById('notion-dropdown-edit-action').click()`); await wait(500); await picture('side-panel');
+    for (const part of ['date', 'moodle-link', 'pangea-link', 'drive-link']) if (!(await shown('#peek-property-' + part))) problems.push(`the side panel has no ${part}`);
+    await ev(`closeTaskSidePeek()`); await wait(300);
+
+    // 3. Task titles in the course window
     for (const [width, height] of [[344, 882], [390, 844], [768, 1024], [1366, 768]]) {
         await size(width, height); await ev(`openCourseDetails('034035')`); await wait(400);
         await ev(`[...document.querySelectorAll('#course-modal button')].filter(b => b.offsetParent && b.textContent.includes('פתח הכל')).forEach(b => b.click()); document.querySelector('#modal-questline-container .quest-row').scrollIntoView({ block: 'center' })`); await wait(300); await picture('course-' + width);

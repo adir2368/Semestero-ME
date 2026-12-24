@@ -66,7 +66,7 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
         assert.equal(await ev(`document.querySelectorAll('#bug-report-inbox-list b').length`), 0); assert.equal(await text('bug-report-new-count'), '4 חדשים'); await shot('owner_inbox');
         await ev(`[...document.querySelectorAll('.bug-report-card')].find(x=>/Named/.test(x.textContent)).querySelectorAll('.bug-report-actions button')[1].click()`); await until(`!!document.getElementById('sem-dlg-input-0')`, 'version question');
         await ev(`document.getElementById('sem-dlg-input-0').value='v3.5.11';document.querySelector('.sem-dialog-ok').click()`); await until(`document.querySelectorAll('.bug-report-card').length===3`, 'moved out of the open list');
-        const r = (await rows()).find(x => /^Named/.test(x.body)); assert.equal(r.status, 'fixed'); assert.equal(r.fixed_in, '3.5.11');
+        const r = (await rows()).find(x => /^Named/.test(x.body)); assert.equal(r.status, 'fixed'); assert.equal(r.fixed_in, '3.5.11'); await open(); // on a shared device this must not use up the student's notice
     });
     await ok('the student is told that it was fixed', async () => {
         await ev('AuthSync.logout(true)'); await login('noa@example.com', 'long-enough-1'); await open(); await until(`/תוקנה בגרסה 3\\.5\\.11/.test([...document.querySelectorAll('.ast-toast')].map(x=>x.textContent).join())`, 'toast'); assert.match(await text('bug-report-mine-list'), /תוקן \(גרסה 3\.5\.11\)/);
