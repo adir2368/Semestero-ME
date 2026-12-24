@@ -20,6 +20,7 @@ const FILES_TO_COPY = [
     'index.html',
     'sentry_logger.js',
     'utils.js',
+    'icons.js',
     'app.js',
     'whats_new.js',
     'whats_new_picture.webp',
