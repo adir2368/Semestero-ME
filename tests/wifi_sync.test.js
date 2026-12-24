@@ -31,7 +31,7 @@ const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java
         } } });
         const input = { value: '' }; let button = null; const boxes = { 'settings-card-wifi': {}, 'wifi-sync-content': { replaceChildren(...c) { button = c.find(x => ['חבר', 'סנכרן עכשיו'].includes(x.textContent)); boxes.text = c.map(x => x.textContent).join(' '); } }, 'wifi-code-input': input };
         const before = d.win.document.getElementById; d.win.document.getElementById = id => boxes[id] || before(id);
-        d.win.document.createElement = () => ({ append() {}, setAttribute() {} });
+        d.win.document.createElement = () => ({ append() {}, setAttribute() {}, classList: { toggle() {} } });
         return { text: () => boxes.text, async pair(code) { await d.win.WifiSync.render(); input.value = code; await d.win.WifiSync.render(); await button.onclick(); return boxes.text; } };
     };
     const card = connect(phone), other = connect(stranger);
