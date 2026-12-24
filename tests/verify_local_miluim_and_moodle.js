@@ -160,8 +160,8 @@ async function main() {
         `);
         await delay(1000);
 
-        const moodleBtnExists = await client.eval('return !!document.getElementById("btn-sync-moodle-tasks");');
-        console.log(`   Moodle Sync Button (#btn-sync-moodle-tasks) exists: ${moodleBtnExists}`);
+        const moodleBtnExists = await client.eval('return !!document.getElementById("btn-open-moodle-sync-modal");');
+        console.log(`   Moodle Sync Button (#btn-open-moodle-sync-modal) exists: ${moodleBtnExists}`);
 
         const miluimBtnExists = await client.eval('return !!document.getElementById("btn-open-miluim-advisor");');
         console.log(`   Miluim Advisor Button (#btn-open-miluim-advisor) exists: ${miluimBtnExists}`);
@@ -226,16 +226,15 @@ async function main() {
 
         const modalClosed = await client.eval('return document.getElementById("modal-miluim-rights").style.display === "none";');
         const miluimPillActive = await client.eval(`
-            const pill = document.querySelector('.organit-pill[data-category="miluim"]');
-            return pill ? pill.classList.contains("active") : false;
+            return [...document.querySelectorAll('.notion-filter-type-cb:checked')].map(cb => cb.dataset.type).join() === 'miluim';
         `);
         console.log(`   Miluim modal closed: ${modalClosed}`);
-        console.log(`   Miluim category filter pill active: ${miluimPillActive}`);
+        console.log(`   List filtered to miluim tasks: ${miluimPillActive}`);
 
         // 5. Test Moodle Sync Modal
         console.log('\n[5] Testing Moodle Sync Button Click...');
         await client.eval(`
-            const mBtn = document.getElementById("btn-sync-moodle-tasks");
+            const mBtn = document.getElementById("btn-open-moodle-sync-modal");
             if (mBtn) mBtn.click();
         `);
         await delay(1000);

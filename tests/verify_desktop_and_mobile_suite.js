@@ -135,17 +135,12 @@ test('Degree Planner course card click opens Course Details modal with CheeseFor
 });
 
 // -------------------------------------------------------------
-// DOMAIN 3: Notion Tasks & Organit++
+// DOMAIN 3: Notion Tasks
 // -------------------------------------------------------------
-console.log('\n--- 3. Notion-Style Tasks & Organit++ ---');
+console.log('\n--- 3. Notion-Style Tasks ---');
 
-test('Organit++ category pills are present with all 5 student domains', () => {
-    assert(indexHtml.includes('id="organit-category-pills"'), 'Missing #organit-category-pills in index.html');
-    assert(indexHtml.includes('הכל'), 'Missing "הכל" filter pill');
-    assert(indexHtml.includes('שיעורי בית'), 'Missing "שיעורי בית" filter pill');
-    assert(indexHtml.includes('מבחנים'), 'Missing "מבחנים" filter pill');
-    assert(indexHtml.includes('פרויקטים'), 'Missing "פרויקטים" filter pill');
-    assert(indexHtml.includes('מילואים'), 'Missing "מילואים" filter pill');
+test('The type filter has all 6 types', () => {
+    for (const type of ['hw', 'lab', 'project', 'miluim', 'midterm', 'exam']) assert(indexHtml.includes(`id="filter-opt-type-${type}"`), `Missing the ${type} type filter`);
 });
 
 test('Custom course task creation calls saveState() and renderNotionTasksTable()', () => {

@@ -24,15 +24,22 @@
     let searchQuery = '';
     const CATALOG_WINDOW_PAGE_SIZE = 24;
     let catalogVisibleCount = CATALOG_WINDOW_PAGE_SIZE;
-    let customPlan = null;
-    let unassignedCourses = [];
+    // The degree plan is stored once, in gameState.degreePlan and gameState.degreePlanUnassigned. Read and change it only with these four functions.
+    const planWithoutState = {}; // used when the planner runs without the app, as in some tests
+    const planOwner = () => global.gameState || planWithoutState;
+    const getPlan = () => (Array.isArray(planOwner().degreePlan) && planOwner().degreePlan.length > 0) ? planOwner().degreePlan : null;
+    const getUnassigned = () => Array.isArray(planOwner().degreePlanUnassigned) ? planOwner().degreePlanUnassigned : [];
+    const setPlan = plan => { planOwner().degreePlan = plan; };
+    const setUnassigned = courses => { planOwner().degreePlanUnassigned = courses; };
+    let preparedOwner = null; // the state whose plan was already cleaned by initPlannerState
+    let planUnderCheck = null; // a possible plan, set only while checkCourseMove asks about it
     let isWhatIfMode = false;
     let whatIfGrades = {};
     let defaultWhatIfGrade = 85;
 
     // Local Storage Keys & Dynamic User-Scoped Helper
-    const PLANNER_STORAGE_KEY_V2 = 'atlas_me_custom_degree_plan_v2';
-    const PLANNER_STORAGE_KEY_V1 = 'atlas_me_custom_degree_plan_v1';
+    // Up to v3.5.12 the planner kept its own copies of the plan under these keys
+    const OLD_PLAN_KEYS = ['atlas_me_custom_degree_plan_v2', 'atlas_me_custom_degree_plan_v1'];
     const PLANNER_RESERVIST_KEY = 'semestero_reservist_deduction_active';
     const PLANNER_ENGLISH_LEVEL_KEY = 'semestero_english_level';
     const PLANNER_ENGLISH_EXEMPTION_KEY = 'semestero_english_exemption_active';
@@ -65,14 +72,27 @@
     // 1. Physics 1 moved forward from Semester 2 to Semester 1
     // 2. Chemistry Lab moved forward from Semester 4 to Semester 2
     // 3. Yoga added voluntarily to Semester 3
-    function getPlannerStorageKeyV2() {
+    function getOldPlanKeys() {
         const uid = getActiveUserId();
-        return uid === 'adir_moshe' ? `${PLANNER_STORAGE_KEY_V2}_adir` : `${PLANNER_STORAGE_KEY_V2}_${uid}`;
+        return OLD_PLAN_KEYS.map(key => `${key}_${uid === 'adir_moshe' ? 'adir' : uid}`);
     }
 
-    function getPlannerStorageKeyV1() {
-        const uid = getActiveUserId();
-        return uid === 'adir_moshe' ? `${PLANNER_STORAGE_KEY_V1}_adir` : `${PLANNER_STORAGE_KEY_V1}_${uid}`;
+    // The plan from an old copy, for a student whose record has none
+    function readOldPlanCopy() {
+        for (const key of getOldPlanKeys()) {
+            try {
+                const saved = JSON.parse(localStorage.getItem(key) || 'null');
+                const semesters = Array.isArray(saved) ? saved : (saved && saved.semesters);
+                if (Array.isArray(semesters) && semesters.length > 0) return { semesters, unassigned: Array.isArray(saved.unassigned) ? saved.unassigned : [] };
+            } catch (e) {
+                console.error('[Planner] Error reading the old plan copy:', e);
+            }
+        }
+        return null;
+    }
+
+    function removeOldPlanCopies() {
+        try { getOldPlanKeys().forEach(key => localStorage.removeItem(key)); } catch (e) {}
     }
 
     // Purged Courses List (Removed/Exempt for user: Creative Intro)
@@ -752,7 +772,7 @@
     }
 
     function initPlannerState(force = false) {
-        if (!force && customPlan && Array.isArray(customPlan) && customPlan.length > 0) {
+        if (!force && getPlan() && preparedOwner === planOwner()) {
             return;
         }
 
@@ -786,89 +806,23 @@
             console.warn('[Planner] Could not read preferences from localStorage:', e);
         }
 
-        let loadedPlan = null;
-        let loadedUnassigned = [];
-
         const isAdir = isAdirAuthenticated();
-        const v2Key = getPlannerStorageKeyV2();
-        const v1Key = getPlannerStorageKeyV1();
-        const preloadedState = (typeof window !== 'undefined' && window.PRELOADED_USER_STATE) || (typeof global !== 'undefined' && global.PRELOADED_USER_STATE) || (typeof PRELOADED_USER_STATE !== 'undefined' ? PRELOADED_USER_STATE : null);
-
-        // Helper to detect Adir's custom degree plan
-        function isAdirCustomPlan(plan) {
-            return false; // Disabled heuristic to prevent accidental user plan purging
-        }
-
-        // 1. First priority: cloud-synced degreePlan from global gameState
-        if (global.gameState && Array.isArray(global.gameState.degreePlan) && global.gameState.degreePlan.length > 0) {
-            try {
-                loadedPlan = JSON.parse(JSON.stringify(global.gameState.degreePlan));
-                loadedUnassigned = Array.isArray(global.gameState.degreePlanUnassigned) ? JSON.parse(JSON.stringify(global.gameState.degreePlanUnassigned)) : [];
-                console.log('[Planner] Initialized plan from gameState.degreePlan');
-            } catch (e) {
-                console.error('[Planner] Error cloning gameState.degreePlan:', e);
+        const planWasMissing = !getPlan();
+        if (planWasMissing) {
+            const preloaded = isAdir ? global.PRELOADED_USER_STATE : null;
+            const old = readOldPlanCopy();
+            if (preloaded && Array.isArray(preloaded.degreePlan) && preloaded.degreePlan.length > 0) {
+                setPlan(JSON.parse(JSON.stringify(preloaded.degreePlan)));
+                setUnassigned(JSON.parse(JSON.stringify(preloaded.degreePlanUnassigned || [])));
+            } else if (old) {
+                setPlan(old.semesters);
+                setUnassigned(old.unassigned);
+            } else {
+                setPlan(JSON.parse(JSON.stringify(getSuggestedCatalogForTrack(selectedTrack))));
+                setUnassigned([]);
             }
         }
-
-        // 2. Preloaded authentic degreePlan from PRELOADED_USER_STATE (Adir ONLY)
-        if (!loadedPlan && isAdir && preloadedState && Array.isArray(preloadedState.degreePlan) && preloadedState.degreePlan.length > 0) {
-            try {
-                loadedPlan = JSON.parse(JSON.stringify(preloadedState.degreePlan));
-                loadedUnassigned = Array.isArray(preloadedState.degreePlanUnassigned) ? JSON.parse(JSON.stringify(preloadedState.degreePlanUnassigned)) : [];
-                console.log('[Planner] Initialized plan from PRELOADED_USER_STATE.degreePlan (Adir authentic)');
-            } catch (e) {}
-        }
-
-        // 3. User-Scoped Local Storage V2
-        if (!loadedPlan) {
-            try {
-                let savedV2 = localStorage.getItem(v2Key);
-                if (savedV2) {
-                    const parsed = JSON.parse(savedV2);
-                    if (parsed && Array.isArray(parsed.semesters) && parsed.semesters.length > 0) {
-                        loadedPlan = parsed.semesters;
-                        loadedUnassigned = Array.isArray(parsed.unassigned) ? parsed.unassigned : [];
-                    } else if (Array.isArray(parsed) && parsed.length > 0) {
-                        loadedPlan = parsed;
-                        loadedUnassigned = [];
-                    }
-                }
-            } catch (e) {
-                console.error('[Planner] Error parsing saved plan V2:', e);
-            }
-        }
-
-        // 4. User-Scoped Local Storage V1
-        if (!loadedPlan) {
-            try {
-                let savedV1 = localStorage.getItem(v1Key);
-                if (savedV1) {
-                    const parsedV1 = JSON.parse(savedV1);
-                    if (Array.isArray(parsedV1) && parsedV1.length > 0) {
-                        loadedPlan = parsedV1;
-                        loadedUnassigned = [];
-                    }
-                }
-            } catch (e) {
-                console.error('[Planner] Error parsing saved plan V1:', e);
-            }
-        }
-
-        // 5. Preloaded authentic degreePlan fallback for Adir ONLY
-        if (!loadedPlan && isAdir && preloadedState && Array.isArray(preloadedState.degreePlan) && preloadedState.degreePlan.length > 0) {
-            loadedPlan = JSON.parse(JSON.stringify(preloadedState.degreePlan));
-            loadedUnassigned = Array.isArray(preloadedState.degreePlanUnassigned) ? JSON.parse(JSON.stringify(preloadedState.degreePlanUnassigned)) : [];
-        }
-
-        // 5. Initialize from official suggested syllabus ONLY if empty
-        if (!loadedPlan || !Array.isArray(loadedPlan) || loadedPlan.length === 0) {
-            const targetSyllabus = getSuggestedCatalogForTrack(selectedTrack);
-            loadedPlan = JSON.parse(JSON.stringify(targetSyllabus || global.PLANNER_CATALOG.SUGGESTED_MANDATORY_SYLLABUS));
-            loadedUnassigned = [];
-        }
-
-        customPlan = loadedPlan;
-        unassignedCourses = loadedUnassigned;
+        preparedOwner = planOwner();
 
         // Cleanse legacy physics variant codes from removedCourses - keep user exclusions intact
         if (global.gameState && Array.isArray(global.gameState.removedCourses)) {
@@ -876,20 +830,18 @@
         }
 
         // 1. Purge removed/exempt courses
-        if (customPlan) {
-            customPlan.forEach(sem => {
+        if (getPlan()) {
+            getPlan().forEach(sem => {
                 sem.courses = (sem.courses || []).filter(c => !isPurgedCourse(c.code, c.altCode));
             });
         }
-        if (unassignedCourses) {
-            unassignedCourses = unassignedCourses.filter(c => !isPurgedCourse(c.code, c.altCode));
-        }
+        setUnassigned(getUnassigned().filter(c => !isPurgedCourse(c.code, c.altCode)));
 
         // Ensure Chemistry Lab (125013) belongs strictly to Semester 2 for Adir
-        if (isAdir && customPlan) {
+        if (isAdir && getPlan()) {
             const isChemLab = c => c && (c.code === '01250013' || c.altCode === '125013' || c.code === '125013');
-            const sem4 = customPlan.find(s => s.semester === 4);
-            const sem2 = customPlan.find(s => s.semester === 2);
+            const sem4 = getPlan().find(s => s.semester === 4);
+            const sem2 = getPlan().find(s => s.semester === 2);
             if (sem4 && Array.isArray(sem4.courses)) {
                 const labIdx = sem4.courses.findIndex(isChemLab);
                 if (labIdx !== -1) {
@@ -908,10 +860,10 @@
         }
 
         // Ensure Physics Lab (114032) belongs strictly to Semester 5 (not Semester 4) for Adir
-        if (isAdir && customPlan) {
+        if (isAdir && getPlan()) {
             const isLab = c => c && (c.code === '01140032' || c.altCode === '114032' || c.code === '114032');
-            const sem4 = customPlan.find(s => s.semester === 4);
-            const sem5 = customPlan.find(s => s.semester === 5);
+            const sem4 = getPlan().find(s => s.semester === 4);
+            const sem5 = getPlan().find(s => s.semester === 5);
             if (sem4 && Array.isArray(sem4.courses)) {
                 const labIdx = sem4.courses.findIndex(isLab);
                 if (labIdx !== -1) {
@@ -927,11 +879,9 @@
         }
 
         // 1b. Purge of accidental test infiltrator courses & Adir-specific Semester 4 sports/MALAG
-        if (isAdir && customPlan && Array.isArray(customPlan)) {
-            let touchedPlan = false;
-            customPlan.forEach(sem => {
+        if (isAdir && getPlan()) {
+            getPlan().forEach(sem => {
                 if (sem.semester === 4) {
-                    const origLen = (sem.courses || []).length;
                     sem.courses = (sem.courses || []).filter(c => {
                         if (!c) return false;
                         const keys = getNormalizedCodes(c.code, c.altCode);
@@ -942,14 +892,8 @@
                         if (codeStr.startsWith('0324') || codeStr.startsWith('324')) return false;
                         return true;
                     });
-                    if (sem.courses.length !== origLen) touchedPlan = true;
                 }
             });
-            if (touchedPlan) {
-                try {
-                    this.saveCustomPlan();
-                } catch (e) {}
-            }
             if (global.gameState && global.gameState.courses) {
                 QA_INFILTRATOR_CODES.forEach(code => {
                     const c = global.gameState.courses[code];
@@ -961,12 +905,12 @@
         }
 
         // 2. Ensure unassigned courses do not appear inside semesters
-        if (unassignedCourses && unassignedCourses.length > 0) {
+        if (getUnassigned().length > 0) {
             const unassignedCodes = new Set();
-            unassignedCourses.forEach(c => {
+            getUnassigned().forEach(c => {
                 getNormalizedCodes(c.code, c.altCode).forEach(k => unassignedCodes.add(k));
             });
-            customPlan.forEach(sem => {
+            getPlan().forEach(sem => {
                 sem.courses = (sem.courses || []).filter(c => {
                     const cKeys = getNormalizedCodes(c.code, c.altCode);
                     return !cKeys.some(k => unassignedCodes.has(k));
@@ -975,12 +919,13 @@
         }
 
         // 3. Enforce faculty curriculum elective lists & synchronize courses from gameState into their exact semester
-        reconcileFacultyCourseLists(customPlan, unassignedCourses);
-        syncCompletedCoursesFromGameState();
-        ensureEssentialCoursesInPlan(customPlan);
+        reconcileFacultyCourseLists(getPlan(), getUnassigned());
+        if (force) syncCompletedCoursesFromGameState();
+        ensureEssentialCoursesInPlan(getPlan());
 
-        // 4. Persist clean state
-        saveCustomPlan(true);
+        // 4. Persist clean state. Opening the app is not a change to the plan, so it must not count as the newest version when devices sync.
+        if (force) saveCustomPlan(true);
+        else if (!planWasMissing || (typeof global.saveState === 'function' && global.saveState(true) !== false)) removeOldPlanCopies();
 
         // 5. Initialize Planner Header Collapse & Mobile Segmented View Preferences
         initPlannerLayoutPreferences();
@@ -1123,11 +1068,11 @@
         if (isSyncingPlannerToTree) return;
         // CRITICAL: Only synchronize "התוכנית שלי" (customPlan), NEVER "שיבוץ מומלץ" (suggested catalog)
         if (currentMode !== 'custom') return;
-        if (!global.gameState || !customPlan) return;
+        if (!global.gameState || !getPlan()) return;
         if (!global.gameState.courses) global.gameState.courses = {};
 
         // Safety: If customPlan is pointing to suggested syllabus template, do not overwrite tree courses
-        if (customPlan === global.PLANNER_CATALOG.SUGGESTED_MANDATORY_SYLLABUS) return;
+        if (getPlan() === global.PLANNER_CATALOG.SUGGESTED_MANDATORY_SYLLABUS) return;
 
         isSyncingPlannerToTree = true;
         try {
@@ -1203,7 +1148,7 @@
             }
 
             // 2. Sync courses from customPlan
-            customPlan.forEach(sem => {
+            getPlan().forEach(sem => {
                 let semNum = sem.semester;
                 (sem.courses || []).forEach(c => {
                     if (!c || !c.code) return;
@@ -1324,8 +1269,8 @@
             });
 
             // 3. Courses placed in unassignedCourses should not occupy an active semester on the flowchart tree
-            if (unassignedCourses && unassignedCourses.length > 0) {
-                unassignedCourses.forEach(u => {
+            if (getUnassigned().length > 0) {
+                getUnassigned().forEach(u => {
                     if (!u || !u.code) return;
                     const uKeys = getNormalizedCodes(u.code, u.altCode);
                     for (let i = 0; i < uKeys.length; i++) {
@@ -1353,7 +1298,7 @@
     }
 
     function syncAllCoursesFromGameState() {
-        if (!global.gameState || !global.gameState.courses || !customPlan) return;
+        if (!global.gameState || !global.gameState.courses || !getPlan()) return;
 
         Object.values(global.gameState.courses).forEach(c => {
             if (!c || !c.code) return;
@@ -1368,15 +1313,15 @@
 
             if (actualSem >= 1 && actualSem <= 8) {
                 // Remove from unassigned if assigned to a semester
-                unassignedCourses = unassignedCourses.filter(u => {
+                setUnassigned(getUnassigned().filter(u => {
                     const uKeys = getNormalizedCodes(u.code, u.altCode);
                     return !uKeys.some(k => cKeys.has(k));
-                });
+                }));
 
                 // Find if already in customPlan
                 let foundCourse = null;
                 let foundInSemester = -1;
-                customPlan.forEach(sem => {
+                getPlan().forEach(sem => {
                     const idx = (sem.courses || []).findIndex(x => {
                         const xKeys = getNormalizedCodes(x.code, x.altCode);
                         return xKeys.some(k => cKeys.has(k));
@@ -1389,13 +1334,13 @@
 
                 // If the course is in customPlan and its semester in gameState changed, update customPlan!
                 if (foundCourse && foundInSemester !== actualSem) {
-                    customPlan.forEach(sem => {
+                    getPlan().forEach(sem => {
                         sem.courses = (sem.courses || []).filter(x => {
                             const xKeys = getNormalizedCodes(x.code, x.altCode);
                             return !xKeys.some(k => cKeys.has(k));
                         });
                     });
-                    const targetSemObj = customPlan.find(s => s.semester === actualSem);
+                    const targetSemObj = getPlan().find(s => s.semester === actualSem);
                     if (targetSemObj) {
                         targetSemObj.courses = targetSemObj.courses || [];
                         targetSemObj.courses.push(foundCourse);
@@ -1419,7 +1364,7 @@
                         };
                     }
 
-                    const targetSemObj = customPlan.find(s => s.semester === actualSem);
+                    const targetSemObj = getPlan().find(s => s.semester === actualSem);
                     if (targetSemObj) {
                         targetSemObj.courses = targetSemObj.courses || [];
                         targetSemObj.courses.push(foundCourse);
@@ -1427,7 +1372,7 @@
                 }
             } else if (actualSem === 0) {
                 // If course was unassigned in tree, remove from customPlan
-                customPlan.forEach(sem => {
+                getPlan().forEach(sem => {
                     sem.courses = (sem.courses || []).filter(x => {
                         const xKeys = getNormalizedCodes(x.code, x.altCode);
                         return !xKeys.some(k => cKeys.has(k));
@@ -1484,18 +1429,18 @@
     function resetPlanToSuggested() {
         if (!global.PLANNER_CATALOG) return;
         const targetSyllabus = getSuggestedCatalogForTrack(selectedTrack);
-        customPlan = JSON.parse(JSON.stringify(targetSyllabus));
-        unassignedCourses = [];
+        setPlan(JSON.parse(JSON.stringify(targetSyllabus)));
+        setUnassigned([]);
         restoreGameStateSemestersForSyllabus(targetSyllabus);
         syncAllCoursesFromGameState();
         saveCustomPlan(true);
     }
 
     function saveCustomPlan(immediate = false, options = {}) {
-        if (!customPlan) {
+        if (!getPlan()) {
             const fallback = getActivePlan();
             if (Array.isArray(fallback) && fallback.length > 0) {
-                customPlan = JSON.parse(JSON.stringify(fallback));
+                setPlan(JSON.parse(JSON.stringify(fallback)));
             } else {
                 return false;
             }
@@ -1504,8 +1449,8 @@
         const performSave = () => {
             try {
                 const isAdirSave = isAdirAuthenticated();
-                if (isAdirSave && Array.isArray(customPlan)) {
-                    customPlan.forEach(sem => {
+                if (isAdirSave && getPlan()) {
+                    getPlan().forEach(sem => {
                         if (sem && sem.semester === 4 && Array.isArray(sem.courses)) {
                             sem.courses = sem.courses.filter(c => {
                                 if (!c || !c.code) return false;
@@ -1518,26 +1463,13 @@
                         }
                     });
                 }
-                const dataToSave = {
-                    ownerUserId: getActiveUserId(),
-                    semesters: customPlan,
-                    unassigned: unassignedCourses,
-                    savedAt: Date.now()
-                };
-                const jsonStr = JSON.stringify(dataToSave);
-                const v2Key = getPlannerStorageKeyV2();
-                const v1Key = getPlannerStorageKeyV1();
-                localStorage.setItem(v2Key, jsonStr);
-                localStorage.setItem(v1Key, JSON.stringify(customPlan));
-
                 if (global.gameState) {
                     const planTs = (typeof global.nextSemesteroSyncTs === 'function') ? global.nextSemesteroSyncTs() : Date.now();
-                    global.gameState.degreePlan = customPlan;
-                    global.gameState.degreePlanUnassigned = unassignedCourses;
                     global.gameState.degreePlanUpdatedAt = planTs;
                     global.gameState.lastModified = planTs;
                     if (typeof global.saveState === 'function') {
-                        global.saveState(true);
+                        if (global.saveState(true) === false) return false; // saveState has already told the student
+                        removeOldPlanCopies();
                     }
                 }
 
@@ -1638,7 +1570,7 @@
         if (currentMode === 'suggested') {
             return getSuggestedCatalogForTrack(selectedTrack);
         }
-        return customPlan || getSuggestedCatalogForTrack(selectedTrack);
+        return planUnderCheck || getPlan() || getSuggestedCatalogForTrack(selectedTrack);
     }
 
     function buildCourseSemesterMap(plan) {
@@ -2565,12 +2497,10 @@
             });
         });
 
-        if (unassignedCourses) {
-            unassignedCourses.forEach(c => {
-                checkEnglishContent(c);
-                checkSpecialRequirements(c);
-            });
-        }
+        getUnassigned().forEach(c => {
+            checkEnglishContent(c);
+            checkSpecialRequirements(c);
+        });
         if (global.gameState && global.gameState.courses) {
             Object.values(global.gameState.courses).forEach(c => {
                 if (isCourseCompleted(c.code, c.altCode)) {
@@ -2583,9 +2513,7 @@
         // Atuda Tironut: gives 2.0 binary credits towards degree total and free electives
         const allPlanCourses = [];
         plan.forEach(sem => (sem.courses || []).forEach(c => allPlanCourses.push(c)));
-        if (unassignedCourses) {
-            unassignedCourses.forEach(c => allPlanCourses.push(c));
-        }
+        getUnassigned().forEach(c => allPlanCourses.push(c));
         if (global.gameState && global.gameState.courses) {
             Object.values(global.gameState.courses).forEach(c => {
                 if (isCourseCompleted(c.code, c.altCode)) {
@@ -3352,9 +3280,7 @@
     }
 
     function renderDegreePlanner() {
-        if (!customPlan) {
-            initPlannerState();
-        }
+        initPlannerState();
         if (!global.PLANNER_CATALOG) return;
 
         requestAnimationFrame(() => {
@@ -4059,7 +3985,7 @@
         };
 
         if (filterUnassignedOnly) {
-            (unassignedCourses || []).forEach(course => {
+            getUnassigned().forEach(course => {
                 const keys = getNormalizedCodes(course.code, course.altCode);
                 if (keys.some(k => placedCodes.has(k))) return;
                 if (isCourseCompleted(course.code, course.altCode)) return;
@@ -4100,7 +4026,7 @@
             });
         } else {
             if (selectedCategory === 'ALL') {
-                (unassignedCourses || []).forEach(course => {
+                getUnassigned().forEach(course => {
                     const keys = getNormalizedCodes(course.code, course.altCode);
                     if (keys.some(k => placedCodes.has(k))) return;
                     if (isCourseCompleted(course.code, course.altCode)) return;
@@ -4874,15 +4800,15 @@
                 } catch (err) {}
 
                 // Non-destructively migrate custom degree plan to new track syllabus
-                if (customPlan && Array.isArray(customPlan) && customPlan.length > 0) {
+                if (getPlan()) {
                     migratePlanToTrack(selectedTrack);
                     syncCompletedCoursesFromGameState();
                     saveCustomPlan(true);
                 } else {
                     const targetSyllabus = getSuggestedCatalogForTrack(selectedTrack);
                     if (targetSyllabus) {
-                        customPlan = JSON.parse(JSON.stringify(targetSyllabus));
-                        unassignedCourses = [];
+                        setPlan(JSON.parse(JSON.stringify(targetSyllabus)));
+                        setUnassigned([]);
                         syncCompletedCoursesFromGameState();
                         saveCustomPlan(true);
                     }
@@ -5131,7 +5057,7 @@
             if (sem) course = (sem.courses || []).find(c => c.code === courseCode);
         }
         if (!course) {
-            course = unassignedCourses.find(c => c.code === courseCode) ||
+            course = getUnassigned().find(c => c.code === courseCode) ||
                      (global.PLANNER_CATALOG ? global.PLANNER_CATALOG.ALL_COURSES_MAP[courseCode] : null);
         }
         if (!course) return;
@@ -5387,7 +5313,7 @@
         const cKeys = new Set(getNormalizedCodes(code, code));
 
         // 1. Unassigned courses
-        let found = (unassignedCourses || []).find(c => {
+        let found = getUnassigned().find(c => {
             const uKeys = getNormalizedCodes(c.code, c.altCode);
             return uKeys.some(k => cKeys.has(k));
         });
@@ -5480,9 +5406,9 @@
     }
 
     function handleCourseDrop(data, targetSemester) {
-        if (!customPlan) return;
+        if (!getPlan()) return;
 
-        const targetSemObj = customPlan.find(s => s.semester === targetSemester);
+        const targetSemObj = getPlan().find(s => s.semester === targetSemester);
         if (!targetSemObj) return;
 
         let courseObj = null;
@@ -5492,7 +5418,7 @@
             sourceSemester = data.sourceSemester;
             if (sourceSemester === targetSemester) return; // Same column, no-op
 
-            const sourceSemObj = customPlan.find(s => s.semester === sourceSemester);
+            const sourceSemObj = getPlan().find(s => s.semester === sourceSemester);
             if (!sourceSemObj) return;
 
             const courseIdx = (sourceSemObj.courses || []).findIndex(c => {
@@ -5521,7 +5447,7 @@
 
             // Check if already placed in plan
             const cKeys = new Set(getNormalizedCodes(courseObj.code, courseObj.altCode));
-            const alreadyInPlan = customPlan.some(s => (s.courses || []).some(c => {
+            const alreadyInPlan = getPlan().some(s => (s.courses || []).some(c => {
                 const placedKeys = getNormalizedCodes(c.code, c.altCode);
                 return placedKeys.some(k => cKeys.has(k));
             }));
@@ -5534,7 +5460,7 @@
         if (!courseObj) return;
 
         // Build temporary map excluding moving course
-        const activeCourseMap = buildCourseSemesterMap(customPlan);
+        const activeCourseMap = buildCourseSemesterMap(getPlan());
         if (sourceSemester !== null) {
             getNormalizedCodes(courseObj.code, courseObj.altCode).forEach(k => {
                 delete activeCourseMap[k];
@@ -5543,7 +5469,7 @@
 
         // === PREREQUISITE & TERM OFFERING VALIDATION ===
         const prereqStatus = checkPrerequisites(courseObj, targetSemester, activeCourseMap);
-        const dependentViolations = getDownstreamDependentViolations(courseObj, targetSemester, customPlan);
+        const dependentViolations = getDownstreamDependentViolations(courseObj, targetSemester, getPlan());
         const isWinter = (targetSemester % 2 === 1 && !targetSemObj.isSummer);
         const isSpring = (targetSemester % 2 === 0 && !targetSemObj.isSummer);
         const isSummer = targetSemObj.isSummer || targetSemObj.type === 'summer';
@@ -5606,7 +5532,7 @@
 
         const applyPlacement = (hasOverride = false) => {
             if (data.type === 'semester-course') {
-                const sourceSemObj = customPlan.find(s => s.semester === sourceSemester);
+                const sourceSemObj = getPlan().find(s => s.semester === sourceSemester);
                 const courseIdx = (sourceSemObj.courses || []).findIndex(c => {
                     const keys = getNormalizedCodes(c.code, c.altCode);
                     return keys.includes(data.code);
@@ -5636,10 +5562,10 @@
                 }
                 targetSemObj.courses.push(newCourse);
                 const cKeys = new Set(getNormalizedCodes(data.code, data.code));
-                unassignedCourses = unassignedCourses.filter(c => {
+                setUnassigned(getUnassigned().filter(c => {
                     const uKeys = getNormalizedCodes(c.code, c.altCode);
                     return !uKeys.some(k => cKeys.has(k));
-                });
+                }));
             }
 
             unremoveCourseFromGameState(courseObj.code, courseObj.altCode);
@@ -5657,7 +5583,7 @@
         if (violations.length > 0) {
             const onlyPrereqBlock = violations.every(v => v.type === 'prereqs');
             const autoPlan = onlyPrereqBlock
-                ? computePrerequisiteAutoPlacementPlan(courseObj, targetSemester, customPlan)
+                ? computePrerequisiteAutoPlacementPlan(courseObj, targetSemester, getPlan())
                 : null;
             const isStrictBlocked = violations.some(v => v.type === 'prereqs' || v.type === 'dependent_violation' || v.type === 'term' || v.type === 'summer_offering');
 
@@ -5674,8 +5600,8 @@
 
             const applyAutoPrereqPlacement = (chosenSemByCode = {}) => {
                 if (!autoPlan || !autoPlan.feasible || !autoPlan.items.length) return false;
-                const simPlan = JSON.parse(JSON.stringify(customPlan));
-                let simUnassigned = JSON.parse(JSON.stringify(unassignedCourses || []));
+                const simPlan = JSON.parse(JSON.stringify(getPlan()));
+                let simUnassigned = JSON.parse(JSON.stringify(getUnassigned()));
                 const touchedCourses = [];
 
                 for (let i = 0; i < autoPlan.items.length; i++) {
@@ -5732,9 +5658,9 @@
                 }
 
                 // Commit validated plan and place the target course
-                customPlan = simPlan;
-                unassignedCourses = simUnassigned;
-                reconcileFacultyCourseLists(customPlan, unassignedCourses);
+                setPlan(simPlan);
+                setUnassigned(simUnassigned);
+                reconcileFacultyCourseLists(getPlan(), getUnassigned());
                 touchedCourses.forEach(({ course: tc, sem: tSem }) => {
                     unremoveCourseFromGameState(tc.code, tc.altCode);
                     syncCourseToGameState(tc, tSem);
@@ -5742,8 +5668,8 @@
 
                 // Place the original course cleanly into the updated customPlan
                 if (data.type === 'semester-course') {
-                    const srcSem = customPlan.find(s => Number(s.semester) === Number(sourceSemester));
-                    const dstSem = customPlan.find(s => Number(s.semester) === Number(targetSemester));
+                    const srcSem = getPlan().find(s => Number(s.semester) === Number(sourceSemester));
+                    const dstSem = getPlan().find(s => Number(s.semester) === Number(targetSemester));
                     if (srcSem && dstSem) {
                         const cIdx = (srcSem.courses || []).findIndex(c => getNormalizedCodes(c.code, c.altCode).includes(data.code));
                         if (cIdx !== -1) {
@@ -5755,7 +5681,7 @@
                         }
                     }
                 } else {
-                    const dstSem = customPlan.find(s => Number(s.semester) === Number(targetSemester));
+                    const dstSem = getPlan().find(s => Number(s.semester) === Number(targetSemester));
                     if (dstSem) {
                         const newC = { ...courseObj };
                         checkAndApplySeasonalCode(newC, targetSemester, dstSem);
@@ -5768,11 +5694,11 @@
                         dstSem.courses = dstSem.courses || [];
                         dstSem.courses.push(newC);
                         const dKeys = new Set(getNormalizedCodes(data.code, data.code));
-                        unassignedCourses = unassignedCourses.filter(c => !getNormalizedCodes(c.code, c.altCode).some(k => dKeys.has(k)));
+                        setUnassigned(getUnassigned().filter(c => !getNormalizedCodes(c.code, c.altCode).some(k => dKeys.has(k))));
                     }
                 }
 
-                reconcileFacultyCourseLists(customPlan, unassignedCourses);
+                reconcileFacultyCourseLists(getPlan(), getUnassigned());
                 unremoveCourseFromGameState(courseObj.code, courseObj.altCode);
                 syncCourseToGameState(courseObj, targetSemester);
                 saveCustomPlan(true);
@@ -5790,11 +5716,11 @@
     }
 
     function handleSidebarDrop(data) {
-        if (!customPlan) return;
+        if (!getPlan()) return;
         if (data.type !== 'semester-course') return;
 
         const sourceSemester = data.sourceSemester;
-        const sourceSemObj = customPlan.find(s => s.semester === sourceSemester);
+        const sourceSemObj = getPlan().find(s => s.semester === sourceSemester);
         if (!sourceSemObj) return;
 
         const courseIdx = (sourceSemObj.courses || []).findIndex(c => {
@@ -5811,11 +5737,11 @@
 
         const [removedCourse] = sourceSemObj.courses.splice(courseIdx, 1);
         const remKeys = new Set(getNormalizedCodes(removedCourse.code, removedCourse.altCode));
-        if (!unassignedCourses.some(c => {
+        if (!getUnassigned().some(c => {
             const uKeys = getNormalizedCodes(c.code, c.altCode);
             return uKeys.some(k => remKeys.has(k));
         })) {
-            unassignedCourses.push(removedCourse);
+            setUnassigned([...getUnassigned(), removedCourse]);
         }
 
         // Synchronize removal to Course Tree (gameState.courses)
@@ -5830,7 +5756,7 @@
     // Mandatory Courses Quick-Restore Engine
     // --------------------------------------------------------------------------
     function restoreMandatoryCourse(code, targetSem) {
-        if (!code || !customPlan) return;
+        if (!code || !getPlan()) return;
         const course = resolveCourseObject(code);
         if (!course) return;
 
@@ -5848,9 +5774,9 @@
         }
         if (!targetSemester) targetSemester = 1;
 
-        let semObj = customPlan.find(s => s.semester === targetSemester);
+        let semObj = getPlan().find(s => s.semester === targetSemester);
         if (!semObj) {
-            semObj = customPlan[0];
+            semObj = getPlan()[0];
         }
 
         const rawMKeys = [...getNormalizedCodes(course.code, course.altCode)];
@@ -5877,10 +5803,10 @@
         }
 
         // Remove from unassignedCourses if present
-        unassignedCourses = (unassignedCourses || []).filter(c => {
+        setUnassigned(getUnassigned().filter(c => {
             const uKeys = getNormalizedCodes(c.code, c.altCode);
             return !uKeys.some(k => mKeys.has(k));
-        });
+        }));
 
         syncCourseToGameState(course, semObj.semester);
         saveCustomPlan(true);
@@ -5889,10 +5815,10 @@
     }
 
     function restoreAllMissingMandatoryCourses() {
-        if (!customPlan) return;
+        if (!getPlan()) return;
         const suggestedCatalog = getSuggestedCatalogForTrack(selectedTrack) || global.PLANNER_CATALOG.SUGGESTED_MANDATORY_SYLLABUS || [];
         const placedCodes = new Set();
-        customPlan.forEach(sem => {
+        getPlan().forEach(sem => {
             (sem.courses || []).forEach(c => {
                 getNormalizedCodes(c.code, c.altCode).forEach(k => placedCodes.add(k));
             });
@@ -5900,7 +5826,7 @@
 
         let count = 0;
         suggestedCatalog.forEach(sem => {
-            let semObj = customPlan.find(s => s.semester === sem.semester);
+            let semObj = getPlan().find(s => s.semester === sem.semester);
             if (!semObj) return;
 
             (sem.courses || []).forEach(course => {
@@ -5927,10 +5853,10 @@
 
                 mKeys.forEach(k => placedCodes.add(k));
 
-                unassignedCourses = (unassignedCourses || []).filter(c => {
+                setUnassigned(getUnassigned().filter(c => {
                     const uKeys = getNormalizedCodes(c.code, c.altCode);
                     return !uKeys.some(k => mKeys.has(k));
-                });
+                }));
 
                 unremoveCourseFromGameState(course.code, course.altCode);
                 syncCourseToGameState(course, semObj.semester);
@@ -5951,7 +5877,7 @@
     function promptAddCourseToSemester(code) {
         const course = resolveCourseObject(code);
 
-        if (!course || !customPlan) return;
+        if (!course || !getPlan()) return;
 
         // Check completion
         if (isCourseCompleted(course.code, course.altCode)) {
@@ -5962,20 +5888,20 @@
         const existingModal = document.getElementById('planner-sem-picker-modal');
         if (existingModal) existingModal.remove();
 
-        const activeMap = buildCourseSemesterMap(customPlan);
+        const activeMap = buildCourseSemesterMap(getPlan());
 
         const modal = document.createElement('div');
         modal.id = 'planner-sem-picker-modal';
         modal.className = 'modal-backdrop active';
         modal.style.cssText = 'position: fixed; inset: 0; background: rgba(10, 15, 29, 0.88); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 100060; padding: 16px; direction: rtl;';
 
-        const semButtons = customPlan.map(s => {
+        const semButtons = getPlan().map(s => {
             const semNum = s.semester;
             const isSummer = s.isSummer === true || s.type === 'summer';
             const semTitle = isSummer ? (s.title || (s.yearLabel ? `סמסטר קיץ ${s.yearLabel} ☀️` : 'סמסטר קיץ ☀️')) : `סמסטר ${semNum}`;
             const prereqCheck = checkPrerequisites(course, semNum, activeMap);
             const isValidPrereq = prereqCheck.valid;
-            const depViolations = getDownstreamDependentViolations(course, semNum, customPlan);
+            const depViolations = getDownstreamDependentViolations(course, semNum, getPlan());
             const isValidDep = depViolations.length === 0;
             const summerCheck = isSummer && global.PLANNER_CATALOG && global.PLANNER_CATALOG.isCourseOfferedInSummer
                 ? global.PLANNER_CATALOG.isCourseOfferedInSummer(course.code, course)
@@ -5996,7 +5922,7 @@
             let canAutoPlace = false;
             if (!isValidPrereq) {
                 if (isValidDep && !isSummerBlocked && !isTermBlocked) {
-                    const autoProbe = computePrerequisiteAutoPlacementPlan(course, semNum, customPlan, true);
+                    const autoProbe = computePrerequisiteAutoPlacementPlan(course, semNum, getPlan(), true);
                     if (autoProbe && autoProbe.feasible && autoProbe.items.length > 0) {
                         canAutoPlace = true;
                         statusText = `🧩 חסרים ${autoProbe.items.length} קדמים (לשבץ אוטומטית?)`;
@@ -6088,8 +6014,8 @@
         render: renderDegreePlanner,
         renderDegreePlanner: renderDegreePlanner,
         evaluateDegreeRules: evaluateDegreeRules,
-        getCustomPlan: () => customPlan,
-        getUnassignedCourses: () => unassignedCourses,
+        getCustomPlan: getPlan,
+        getUnassignedCourses: getUnassigned,
         resetPlanToSuggested: resetPlanToSuggested,
         restoreAllMissingMandatoryCourses: restoreAllMissingMandatoryCourses,
         restoreMandatoryCourse: restoreMandatoryCourse,
@@ -6103,17 +6029,15 @@
         getFilterState: () => ({ category: selectedCategory, summerOnly: filterSummerOnly, unassignedOnly: filterUnassignedOnly, englishOnly: filterEnglishOnly }),        adoptPlanFromState: function(plan, unassigned) {
             const isAdir = isAdirAuthenticated();
             if (Array.isArray(plan) && plan.length > 0) {
-                customPlan = JSON.parse(JSON.stringify(plan));
-                unassignedCourses = Array.isArray(unassigned) ? JSON.parse(JSON.stringify(unassigned)) : [];
-                if (customPlan) {
-                    customPlan.forEach(sem => {
+                setPlan(JSON.parse(JSON.stringify(plan)));
+                setUnassigned(Array.isArray(unassigned) ? JSON.parse(JSON.stringify(unassigned)) : []);
+                if (getPlan()) {
+                    getPlan().forEach(sem => {
                         sem.courses = (sem.courses || []).filter(c => !isPurgedCourse(c.code, c.altCode));
                     });
                 }
-                if (unassignedCourses) {
-                    unassignedCourses = unassignedCourses.filter(c => !isPurgedCourse(c.code, c.altCode));
-                }
-                reconcileFacultyCourseLists(customPlan, unassignedCourses);
+                setUnassigned(getUnassigned().filter(c => !isPurgedCourse(c.code, c.altCode)));
+                reconcileFacultyCourseLists(getPlan(), getUnassigned());
                 syncCompletedCoursesFromGameState();
                 saveCustomPlan(true);
                 renderDegreePlanner();
@@ -6121,17 +6045,9 @@
                 this.resetToCleanSyllabus();
             }
         },
-        // After a backup replaced gameState: use its plan. A backup without a plan keeps the current one, updated to the restored semesters.
+        // After a backup or an imported file replaced gameState
         adoptRestoredState: function() {
-            const restored = global.gameState;
-            if (!restored) return;
-            if (Array.isArray(restored.degreePlan) && restored.degreePlan.length > 0) {
-                this.adoptPlanFromState(restored.degreePlan, restored.degreePlanUnassigned);
-            } else if (customPlan) {
-                syncAllCoursesFromGameState();
-                saveCustomPlan(true);
-                renderDegreePlanner();
-            }
+            if (getPlan()) this.adoptPlanFromState(getPlan(), getUnassigned());
         },
         resetToCleanSyllabus: function() {
             if (!global.PLANNER_CATALOG) return;
@@ -6151,8 +6067,8 @@
             }
             const targetSyllabus = getSuggestedCatalogForTrack(selectedTrack);
             const resolvedSyllabus = targetSyllabus || global.PLANNER_CATALOG.SUGGESTED_MANDATORY_SYLLABUS;
-            customPlan = JSON.parse(JSON.stringify(resolvedSyllabus));
-            unassignedCourses = [];
+            setPlan(JSON.parse(JSON.stringify(resolvedSyllabus)));
+            setUnassigned([]);
             restoreGameStateSemestersForSyllabus(resolvedSyllabus);
             syncCompletedCoursesFromGameState();
             saveCustomPlan(true);
@@ -6171,27 +6087,25 @@
         removeCourse: (code) => {
             if (!code) return;
             const keys = new Set(getNormalizedCodes(code, code));
-            if (customPlan) {
-                customPlan.forEach(sem => {
+            if (getPlan()) {
+                getPlan().forEach(sem => {
                     sem.courses = (sem.courses || []).filter(c => {
                         const cKeys = getNormalizedCodes(c.code, c.altCode);
                         return !cKeys.some(k => keys.has(k));
                     });
                 });
             }
-            if (unassignedCourses) {
-                unassignedCourses = unassignedCourses.filter(c => {
-                    const uKeys = getNormalizedCodes(c.code, c.altCode);
-                    return !uKeys.some(k => keys.has(k));
-                });
-            }
+            setUnassigned(getUnassigned().filter(c => {
+                const uKeys = getNormalizedCodes(c.code, c.altCode);
+                return !uKeys.some(k => keys.has(k));
+            }));
             saveCustomPlan(true);
             renderDegreePlanner();
         },
         // Can this course move to this semester? Changes nothing.
         checkCourseMove: function(code, targetSemester, plan) {
-            if (!customPlan) initPlannerState();
-            if (!plan) plan = customPlan;
+            if (!getPlan()) initPlannerState();
+            if (!plan) plan = getPlan();
             let semNum = parseFloat(targetSemester);
             if (!code || !plan || isNaN(semNum) || semNum < 1) return { valid: false, message: '' };
             if (semNum === 9) semNum = 2.5;
@@ -6200,7 +6114,7 @@
             const isThis = x => getNormalizedCodes(x.code, x.altCode).some(k => cKeys.has(k));
             let course = null;
             plan.forEach(sem => (sem.courses || []).forEach(x => { if (isThis(x)) course = x; }));
-            if (!course) course = (unassignedCourses || []).find(isThis) || resolveCourseObject(code);
+            if (!course) course = getUnassigned().find(isThis) || resolveCourseObject(code);
             if (!course) {
                 console.warn('[DegreePlanner.checkCourseMove] Course could not be resolved:', code);
                 return { valid: false, message: `הקורס ${code} לא נמצא` };
@@ -6210,13 +6124,12 @@
             const planWithoutCourse = plan.map(sem => ({ ...sem, courses: (sem.courses || []).filter(x => !isThis(x)) }));
             const activeMap = buildCourseSemesterMap(planWithoutCourse);
             // The credit rule reads the active plan, and the course must not count towards its own requirement
-            const realPlan = customPlan;
             let prereqCheck;
             try {
-                customPlan = planWithoutCourse;
+                planUnderCheck = planWithoutCourse;
                 prereqCheck = checkPrerequisites(course, semNum, activeMap);
             } finally {
-                customPlan = realPlan;
+                planUnderCheck = null;
             }
             if (!prereqCheck.valid) {
                 return refuse(`לא ניתן לשבץ את "${course.name}" בסמסטר ${semNum}: קורסי קדם חסרים (${prereqCheck.missing.join(', ')})`);
@@ -6239,7 +6152,7 @@
             const move = this.checkCourseMove(code, targetSemester, plan);
             if (!move.valid) return move;
             const cKeys = new Set(getNormalizedCodes(code, code));
-            const after = (plan || customPlan).map(sem => ({ ...sem, courses: (sem.courses || []).filter(x => !getNormalizedCodes(x.code, x.altCode).some(k => cKeys.has(k))) }));
+            const after = (plan || getPlan()).map(sem => ({ ...sem, courses: (sem.courses || []).filter(x => !getNormalizedCodes(x.code, x.altCode).some(k => cKeys.has(k))) }));
             const target = after.find(s => Number(s.semester) === move.semester);
             if (target) target.courses.push(move.course);
             else after.push({ semester: move.semester, isSummer: move.semester % 1 !== 0, courses: [move.course] });
@@ -6259,10 +6172,10 @@
             // Remove the course from its old place
             const cKeys = new Set(getNormalizedCodes(code, code));
             const isOther = x => !getNormalizedCodes(x.code, x.altCode).some(k => cKeys.has(k));
-            customPlan.forEach(sem => { sem.courses = (sem.courses || []).filter(isOther); });
-            if (unassignedCourses) unassignedCourses = unassignedCourses.filter(isOther);
+            getPlan().forEach(sem => { sem.courses = (sem.courses || []).filter(isOther); });
+            setUnassigned(getUnassigned().filter(isOther));
 
-            let targetSemObj = customPlan.find(s => s.semester === semNum);
+            let targetSemObj = getPlan().find(s => s.semester === semNum);
             if (!targetSemObj) {
                 const isSummer = semNum % 1 !== 0;
                 const yearNum = Math.ceil(semNum / 2);
@@ -6275,9 +6188,9 @@
                     isSummer: isSummer,
                     courses: []
                 };
-                customPlan.push(targetSemObj);
+                getPlan().push(targetSemObj);
                 const getSemOrder = (s) => (s === 9 ? 2.5 : Number(s) || 1);
-                customPlan.sort((a, b) => getSemOrder(a.semester) - getSemOrder(b.semester));
+                getPlan().sort((a, b) => getSemOrder(a.semester) - getSemOrder(b.semester));
             }
             targetSemObj.courses = targetSemObj.courses || [];
             targetSemObj.courses.push(foundCourse);
@@ -6365,7 +6278,7 @@
         `).join('');
 
         const formatSemLabel = (sNum) => {
-            const semObj = (customPlan || []).find(s => Number(s.semester) === Number(sNum));
+            const semObj = (getPlan() || []).find(s => Number(s.semester) === Number(sNum));
             if (semObj && (semObj.isSummer || semObj.type === 'summer')) {
                 return semObj.title || `קיץ ${semObj.yearLabel || sNum}`;
             }
@@ -6484,15 +6397,15 @@
 
     function migratePlanToTrack(newTrack) {
         const newSyllabus = getSuggestedCatalogForTrack(newTrack);
-        if (!newSyllabus || !customPlan) return;
+        if (!newSyllabus || !getPlan()) return;
 
         const placedKeys = new Set();
-        customPlan.forEach(s => {
+        getPlan().forEach(s => {
             (s.courses || []).forEach(c => {
                 getNormalizedCodes(c.code, c.altCode).forEach(k => placedKeys.add(k));
             });
         });
-        unassignedCourses.forEach(c => {
+        getUnassigned().forEach(c => {
             getNormalizedCodes(c.code, c.altCode).forEach(k => placedKeys.add(k));
         });
 
@@ -6501,7 +6414,7 @@
                 const scKeys = getNormalizedCodes(sc.code, sc.altCode);
                 const isAlreadyPresent = scKeys.some(k => placedKeys.has(k));
                 if (!isAlreadyPresent && !isPurgedCourse(sc.code, sc.altCode)) {
-                    unassignedCourses.push({ ...sc });
+                    setUnassigned([...getUnassigned(), { ...sc }]);
                     scKeys.forEach(k => placedKeys.add(k));
                 }
             });
@@ -6513,12 +6426,12 @@
 
     // Global Action Helpers for UI Interaction
     global.addSummerSemesterAfter = function(afterSemesterNum) {
-        if (!customPlan) initPlannerState();
-        if (!customPlan) return;
-        const afterIdx = customPlan.findIndex(s => s.semester === afterSemesterNum);
+        if (!getPlan()) initPlannerState();
+        if (!getPlan()) return;
+        const afterIdx = getPlan().findIndex(s => s.semester === afterSemesterNum);
         if (afterIdx === -1) return;
 
-        const nextSem = customPlan[afterIdx + 1];
+        const nextSem = getPlan()[afterIdx + 1];
         if (nextSem && (nextSem.isSummer || nextSem.type === 'summer')) {
             showPlannerToast('כבר קיים סמסטר קיץ לאחר סמסטר זה!');
             return;
@@ -6538,7 +6451,7 @@
             courses: []
         };
 
-        customPlan.splice(afterIdx + 1, 0, newSummerSem);
+        getPlan().splice(afterIdx + 1, 0, newSummerSem);
         saveCustomPlan(true);
         renderDegreePlanner();
         if (typeof syncPlannerToTree === 'function') syncPlannerToTree(false);
@@ -6551,16 +6464,16 @@
     };
 
     global.deleteSemester = function(semNum) {
-        if (!customPlan) initPlannerState();
-        if (!customPlan) return;
-        const semIdx = customPlan.findIndex(s => s.semester === semNum);
+        if (!getPlan()) initPlannerState();
+        if (!getPlan()) return;
+        const semIdx = getPlan().findIndex(s => s.semester === semNum);
         if (semIdx === -1) return;
-        const sem = customPlan[semIdx];
+        const sem = getPlan()[semIdx];
         const isSummer = sem.isSummer === true || sem.type === 'summer';
         const semTitle = sem.title || (isSummer ? `סמסטר קיץ ${sem.yearLabel || ''}` : `סמסטר ${semNum}`);
         const courseCount = (sem.courses || []).length;
 
-        if (customPlan.length <= 1) {
+        if (getPlan().length <= 1) {
             showPlannerToast('לא ניתן להסיר את כל הסמסטרים מתכנון התואר.', true);
             return;
         }
@@ -6576,17 +6489,17 @@
         if (sem.courses && sem.courses.length > 0) {
             sem.courses.forEach(c => {
                 const cKeys = getNormalizedCodes(c.code, c.altCode);
-                const alreadyInUnassigned = unassignedCourses.some(u => {
+                const alreadyInUnassigned = getUnassigned().some(u => {
                     const uKeys = getNormalizedCodes(u.code, u.altCode);
                     return uKeys.some(k => cKeys.includes(k));
                 });
                 if (!alreadyInUnassigned) {
-                    unassignedCourses.push({ ...c });
+                    setUnassigned([...getUnassigned(), { ...c }]);
                 }
             });
         }
 
-        customPlan.splice(semIdx, 1);
+        getPlan().splice(semIdx, 1);
         saveCustomPlan(true);
         renderDegreePlanner();
         if (typeof syncPlannerToTree === 'function') syncPlannerToTree(false);
@@ -6605,11 +6518,11 @@
     global.deleteSummerSemester = global.deleteSemester;
 
     global.addNewSemester = function() {
-        if (!customPlan) initPlannerState();
-        if (!customPlan) return;
+        if (!getPlan()) initPlannerState();
+        if (!getPlan()) return;
 
         let maxSem = 0;
-        customPlan.forEach(s => {
+        getPlan().forEach(s => {
             if (!s.isSummer && s.type !== 'summer' && Number.isInteger(s.semester)) {
                 if (s.semester > maxSem) maxSem = s.semester;
             }
@@ -6624,7 +6537,7 @@
             courses: []
         };
 
-        customPlan.push(newSem);
+        getPlan().push(newSem);
         currentMode = 'custom';
         const customModeBtn = document.getElementById('btn-planner-mode-custom');
         const suggModeBtn = document.getElementById('btn-planner-mode-suggested');
@@ -6727,7 +6640,7 @@
             if (btnAddSummer) {
                 btnAddSummer.onclick = () => {
                     let highestEven = 2;
-                    (customPlan || []).forEach(s => {
+                    (getPlan() || []).forEach(s => {
                         if (!s.isSummer && s.type !== 'summer' && s.semester % 2 === 0 && s.semester > highestEven) {
                             highestEven = s.semester;
                         }
@@ -6751,7 +6664,7 @@
             return;
         }
 
-        if (!customPlan) return;
+        if (!getPlan()) return;
         let foundCourse = null;
 
         const p1Codes = ['01140051', '114051', '01140071', '114071', '01140077', '114077', '01140055', '114055'];
@@ -6760,7 +6673,7 @@
         const isTargetP2 = p2Codes.includes(target);
         const searchCodes = isTargetP1 ? p1Codes : (isTargetP2 ? p2Codes : [currentCode, target].filter(Boolean));
 
-        for (let sem of customPlan) {
+        for (let sem of getPlan()) {
             for (let c of (sem.courses || [])) {
                 const keys = getNormalizedCodes(c.code, c.altCode);
                 if (keys.some(k => searchCodes.includes(k))) {
@@ -6772,7 +6685,7 @@
         }
 
         if (!foundCourse) {
-            foundCourse = unassignedCourses.find(c => {
+            foundCourse = getUnassigned().find(c => {
                 const keys = getNormalizedCodes(c.code, c.altCode);
                 return keys.some(k => searchCodes.includes(k));
             });
@@ -6872,11 +6785,11 @@
     if (typeof document !== 'undefined') {
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', () => {
-                initPlannerState();
+                if (global.gameState) initPlannerState();
                 bindDelegatedPlannerEvents();
             });
         } else {
-            initPlannerState();
+            if (global.gameState) initPlannerState(); // in the app, loadSavedState calls it when the record is ready
             bindDelegatedPlannerEvents();
         }
     }

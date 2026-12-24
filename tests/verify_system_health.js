@@ -1119,7 +1119,6 @@ async function run() {
                 if (statusDoneCb) statusDoneCb.checked = false;
                 if (focusBtn) focusBtn.classList.add('active');
                 if (searchEl) searchEl.value = 'בדיקת סינון';
-                window.activeOrganitCategory = 'hw';
                 window.saveNotionFilterPreferences();
 
                 // Simulate fresh session DOM state and restore
@@ -1127,7 +1126,6 @@ async function run() {
                 if (statusDoneCb) statusDoneCb.checked = true;
                 if (focusBtn) focusBtn.classList.remove('active');
                 if (searchEl) searchEl.value = '';
-                window.activeOrganitCategory = 'all';
                 window._notionFiltersRestored = false;
                 window.restoreNotionFilterPreferences(true);
 
@@ -1135,8 +1133,7 @@ async function run() {
                 const restoredDoneUnchecked = statusDoneCb ? statusDoneCb.checked === false : false;
                 const restoredFocusActive = focusBtn ? focusBtn.classList.contains('active') === true : false;
                 const restoredSearch = searchEl ? searchEl.value === 'בדיקת סינון' : false;
-                const restoredOrganit = window.activeOrganitCategory === 'hw';
-                const cloudHasFilterPrefs = !!(window.gameState && window.gameState.taskFilterPreferences && window.gameState.taskFilterPreferences.organitCategory === 'hw');
+                const cloudHasFilterPrefs = !!(window.gameState && window.gameState.taskFilterPreferences && !window.gameState.taskFilterPreferences.types.includes('exam'));
 
                 window.resetAllNotionFilters();
                 if (typeof setActiveMainTab === 'function') setActiveMainTab('curriculum');
@@ -1144,7 +1141,7 @@ async function run() {
                 return {
                     p1, p2, calRenderedTimedTask, icsHasTimedTask,
                     hasOhEngine, defaultsCount53: defaults53.length, addedCustom, gridHiddenByDefault, gridShowsWhenToggled, panelHasCustom, gridHidesWhenToggled, modalHasOh,
-                    restoredExamUnchecked, restoredDoneUnchecked, restoredFocusActive, restoredSearch, restoredOrganit, cloudHasFilterPrefs
+                    restoredExamUnchecked, restoredDoneUnchecked, restoredFocusActive, restoredSearch, cloudHasFilterPrefs
                 };
             })()`);
 
@@ -1154,7 +1151,7 @@ async function run() {
             assert(result.icsHasTimedTask, 'CalendarSyncEngine.generateUnifiedICS must include timed Moodle tasks');
             assert(result.hasOhEngine && result.defaultsCount53 >= 2 && result.addedCustom, 'OfficeHoursEngine must provide defaults and support adding custom entries: ' + JSON.stringify(result));
             assert(result.gridHiddenByDefault && result.gridShowsWhenToggled && result.panelHasCustom && result.gridHidesWhenToggled && result.modalHasOh, 'Office Hours must stay clean off grid by default, show in bottom panel + course modal, and toggle cleanly: ' + JSON.stringify(result));
-            assert(result.restoredExamUnchecked && result.restoredDoneUnchecked && result.restoredFocusActive && result.restoredSearch && result.restoredOrganit && result.cloudHasFilterPrefs, 'All task filters + focus + search + cloud state must persist and restore');
+            assert(result.restoredExamUnchecked && result.restoredDoneUnchecked && result.restoredFocusActive && result.restoredSearch && result.cloudHasFilterPrefs, 'All task filters + focus + search + cloud state must persist and restore');
         });
 
         await test('Test 24: UI Typography Craft Rules & Monospace Digits (v2.13.15)', async () => {

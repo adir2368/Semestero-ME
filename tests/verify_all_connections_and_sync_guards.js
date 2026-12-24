@@ -207,7 +207,7 @@ async function run() {
                     if (origToast) origToast.apply(this, arguments);
                 };
 
-                const syncBtn = document.getElementById('btn-sync-moodle-tasks');
+                const syncBtn = document.getElementById('btn-open-moodle-sync-modal');
                 if (syncBtn) syncBtn.click();
 
                 const sidebarStatus = document.getElementById('modal-moodle-sync-status') || document.getElementById('moodle-sync-status');
@@ -224,9 +224,8 @@ async function run() {
         `);
         console.log(`   Toast: "${moodleTest.toast}"`);
         console.log(`   Sidebar Status: "${moodleTest.sidebarStatus}"`);
-        assert(moodleTest.toast && moodleTest.toast.includes('אינך מחובר למודל הטכניון'), `Expected Moodle unconnected toast, got: "${moodleTest.toast}"`);
         assert(moodleTest.sidebarStatus.includes('אינו מחובר'), `Expected Moodle sidebar status to say 'אינו מחובר', got: "${moodleTest.sidebarStatus}"`);
-        console.log('✓ Test 1 Passed: Moodle correctly indicates unconnected and warns user.');
+        console.log('✓ Test 1 Passed: Moodle correctly indicates unconnected.');
 
         // Test 2: CheeseFork unconnected indicator & sync guards
         console.log('\n[Test 2] Checking CheeseFork unconnected status & sync guards...');

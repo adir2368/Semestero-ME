@@ -104,7 +104,7 @@ const problems = (before, after, shown) => {
         };
         await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
         await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
-        // The planner keeps its own copy of the plan, and the app always saves both
+        // Versions up to v3.5.12 also saved a second copy of the plan
         if (state.degreePlan) await ev(`localStorage.setItem('atlas_me_custom_degree_plan_v2_guest', ${JSON.stringify(JSON.stringify({ ownerUserId: 'guest', semesters: state.degreePlan, unassigned: [] }))})`);
         await restart();
         return { ev, restart, saved: async () => JSON.parse(await ev(`localStorage.getItem('ast_user_state_guest')`)), close: () => command('Target.disposeBrowserContext', { browserContextId }) };
