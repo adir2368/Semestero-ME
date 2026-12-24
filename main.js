@@ -1,6 +1,7 @@
-const { app, BrowserWindow, Menu, ipcMain, shell, powerMonitor } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, powerMonitor, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { createWifiServer } = require('./wifi_server');
 
 app.setName('Semestero ME');
 
@@ -350,9 +351,36 @@ ipcMain.handle('fetch-moodle-feed', async (event, url) => {
     }
 });
 
+// Sync with the phone over the home Wi-Fi: the network part is wifi_server.js, the page (wifi_sync.js) merges the data
+let wifiServer = null;
+async function askPage(expression) {
+    if (!mainWindow || mainWindow.isDestroyed()) return { error: 'busy' };
+    return Promise.race([
+        mainWindow.webContents.executeJavaScript(`window.WifiSync ? ${expression} : { error: 'busy' }`, true).catch(() => ({ error: 'busy' })),
+        new Promise((resolve) => setTimeout(() => resolve({ error: 'busy' }), 20000))
+    ]);
+}
+function startWifiServer() {
+    const encrypted = safeStorage && safeStorage.isEncryptionAvailable();
+    wifiServer = createWifiServer({
+        file: path.join(app.getPath('userData'), 'wifi-sync.dat'),
+        seal: (text) => encrypted ? safeStorage.encryptString(text) : Buffer.from(text),
+        unseal: (data) => encrypted ? safeStorage.decryptString(data) : data.toString('utf8'),
+        account: () => askPage('window.WifiSync.account()'),
+        onSync: (request) => askPage(`window.WifiSync.receive(${JSON.stringify(request)})`),
+        onChange: () => { askPage('window.WifiSync.render()'); }
+    });
+    wifiServer.start();
+}
+ipcMain.handle('wifi-status', () => wifiServer.status());
+ipcMain.handle('wifi-pair', () => wifiServer.startPairing());
+ipcMain.handle('wifi-pair-stop', () => wifiServer.stopPairing());
+ipcMain.handle('wifi-forget', (_event, id) => wifiServer.forget(String(id)));
+
 // App lifecycle listeners
 app.whenReady().then(() => {
     loadElectronSettings();
+    startWifiServer();
     createWindow();
 
     app.on('child-process-gone', (_event, details) => {

@@ -23,6 +23,7 @@ const FILES_TO_COPY = [
     'icons.js',
     'app.js',
     'whats_new.js',
+    'wifi_sync.js',
     'whats_new_picture.webp',
     'preloaded_user_state.js',
     'styles.css',

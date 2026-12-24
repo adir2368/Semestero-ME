@@ -1132,6 +1132,14 @@
                     </div>
                 </div>
 
+                <!-- Section: sync with the computer over the home Wi-Fi. wifi_sync.js fills it, and shows it only in the apps -->
+                <div class="settings-card" id="settings-card-wifi" hidden>
+                    <div class="settings-card-header">
+                        <div class="settings-card-title"><span>🔄 סנכרון בין הטלפון למחשב ב-Wi-Fi</span></div>
+                    </div>
+                    <div id="wifi-sync-content"></div>
+                </div>
+
                 <!-- Section: What's New? Changelog Card (מה חדש?) -->
                 <div class="settings-card" id="settings-card-whats-new" style="border-color: rgba(56, 189, 248, 0.35); background: #0b1329;">
                     <div class="settings-card-header" style="border-bottom: 1px solid rgba(56, 189, 248, 0.2); padding-bottom: 10px; margin-bottom: 14px;">
@@ -5154,6 +5162,7 @@
     <script defer src="accessibility.js?v=3.5.19"></script>
     <script defer src="app.js?v=3.5.19"></script>
     <script defer src="whats_new.js?v=3.5.19"></script>
+    <script defer src="wifi_sync.js?v=3.5.19"></script>
     <script defer src="ai_render.js?v=3.5.19"></script>
     <script defer src="ai_assistant.js?v=3.5.19"></script>
     <script defer src="ai_study_panel.js?v=3.5.19"></script>
