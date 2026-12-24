@@ -143,6 +143,55 @@
             return cleaned.replace(/[&?]+$/, '');
         },
 
+        // Says what is wrong with a pasted calendar link. It only advises: the sync button still works.
+        checkCalendarUrl(raw) {
+            const text = String(raw || '').trim();
+            if (!text) return { state: 'empty', message: '' };
+            const bad = message => ({ state: 'bad', message });
+            let url;
+            try { url = new URL(this.sanitizeUrl(text)); } catch (e) { url = null; }
+            if (!url || !/^https?:$/.test(url.protocol)) return bad('זה לא נראה כמו קישור. הקישור מתחיל ב-https://moodle');
+            if (!/^moodle\d*\.technion\.ac\.il$/i.test(url.hostname)) return bad('הקישור הזה לא מהמודל של הטכניון.');
+            if (!/\/calendar\/export_execute\.php$/i.test(url.pathname)) {
+                return bad('זה קישור לדף במודל, לא ליומן עצמו. בדף הייצוא לחץ על "השג את כתובת ה-URL של לוח השנה" והעתק את הקישור שמופיע.');
+            }
+            if (!url.searchParams.get('userid') || !url.searchParams.get('authtoken')) return bad('חסר חלק מהקישור. העתק אותו שוב מהמודל, עד הסוף.');
+            return { state: 'good', message: '✓ הקישור נראה תקין' };
+        },
+
+        showUrlCheck(input) {
+            const result = this.checkCalendarUrl(input.value), id = input.id + '-check';
+            let hint = document.getElementById(id);
+            if (!hint) {
+                if (result.state === 'empty') return;
+                hint = document.createElement('div');
+                hint.id = id;
+                hint.className = 'moodle-url-check';
+                hint.setAttribute('role', 'status');
+                const row = input.parentElement;
+                (getComputedStyle(row).display === 'flex' && getComputedStyle(row).flexDirection === 'row' ? row : input).after(hint);
+                input.setAttribute('aria-describedby', id);
+            }
+            hint.dataset.state = result.state;
+            hint.textContent = result.message;
+            if (result.state === 'bad') input.setAttribute('aria-invalid', 'true');
+            else input.removeAttribute('aria-invalid');
+        },
+
+        // The account window builds its field each time it opens, so the listener sits on the page
+        bindUrlCheck() {
+            const fields = ['modal-moodle-calendar-url', 'integrations-moodle-url', 'setting-moodle-calendar-url'];
+            let timer = null;
+            document.addEventListener('input', (e) => {
+                const input = e.target;
+                if (!input || !fields.includes(input.id)) return;
+                clearTimeout(timer);
+                // Good news shows at once. A fault waits for a pause, so it doesn't flash while someone types.
+                if (this.checkCalendarUrl(input.value).state !== 'bad') this.showUrlCheck(input);
+                else timer = setTimeout(() => this.showUrlCheck(input), 500);
+            });
+        },
+
         loadConfig() {
             try {
                 const storageKey = this.getStorageKey();
@@ -206,6 +255,7 @@
         },
 
         bindUI() {
+            this.bindUrlCheck();
             // Modal elements
             const modalUrlInput = document.getElementById('modal-moodle-calendar-url');
             const modalAutoSyncCheck = document.getElementById('modal-moodle-auto-sync-toggle');
@@ -320,6 +370,7 @@
                 const modalUrlInput = document.getElementById('modal-moodle-calendar-url');
                 if (modalUrlInput) {
                     modalUrlInput.value = this.config.url || '';
+                    this.showUrlCheck(modalUrlInput);
                     setTimeout(() => modalUrlInput.focus(), 150);
                 }
                 if (this.config.url) {
@@ -1418,10 +1469,18 @@
                 modalSyncBtn.disabled = true;
                 modalSyncBtn.innerText = '🔄 מסנכרן...';
             }
-            this.setStatus('מתחבר ליומן המודל של הטכניון...', 'working');
+            const showStep = async (number, text) => {
+                this.setStatus(`שלב ${number} מתוך 2: ${text}`, 'working');
+                if (typeof options.onStep === 'function') options.onStep(number, text);
+                // Let the screen show the step first: the phone app's download and the check both block it
+                await new Promise(done => setTimeout(done, 50));
+            };
 
             try {
+                await showStep(1, 'מוריד את היומן מהמודל...');
                 const icsContent = await this.fetchIcsFeed(url);
+                const eventCount = icsContent.split('BEGIN:VEVENT').length - 1;
+                await showStep(2, eventCount === 1 ? 'בודק אירוע אחד...' : `בודק ${eventCount} אירועים...`);
                 const result = this.parseAndApplyIcs(icsContent);
 
                 this.config.lastSyncTimestamp = Date.now();
