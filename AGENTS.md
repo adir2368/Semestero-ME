@@ -35,9 +35,11 @@ Apply these 7 rules by default across all replies to prevent focus loss and miss
 
 ## Automated Post-Change Pipeline & Hardware Safety
 
-After ANY round of changes in Semestero, automatically perform the entire pipeline without waiting for explicit prompting:
+**Nothing goes to `main` without the owner's yes.** This covers pushes, merges and releases, and it means a yes to that specific version. A push to `main` updates the live site for every student.
+
+After a round of changes, prepare steps 1 and 2 without being asked, then stop and wait for that yes. The remaining steps follow the release:
 1. **Version Bump**: Increment semver across `package.json`, `app.js` (`APP_CURRENT_REVISION`), `index.html` (`update-modal-version-text` and script query parameters), `sw.js` (`CACHE_NAME`), and `android/app/build.gradle` (`versionCode` & `versionName`).
-2. **GitHub Deployment**: Stage, commit with conventional commit format, push to `origin/main`, and verify deployment.
+2. **GitHub Deployment**: Commit on a branch with conventional commit format, run `npm test`, and open a pull request that lists what changes for students. Only after the owner's yes, merge it and verify the deployment.
 3. **Electron Sync**: Ensure Electron desktop build and assets (`npm run build:electron` / desktop bundle) are synchronized 1:1.
 4. **Galaxy Watch OS Sync**: If schedule, complication, or wearable modules changed: ask the user for their watch wireless debugging connection details (`10.0.0.20:<port>`), connect via ADB, stream-install `wear-debug.apk`, and verify tiles and complications.
 5. **Knowledge Base Synchronization**:
@@ -79,7 +81,7 @@ Since v3.5.1 (ADR-186) the app never touches the `user_states` table directly. I
 
 ## Release check (v3.5.2)
 
-- A push to `main` updates the live site for every student within minutes. `scripts/hooks/pre-push` runs all tests first and stops the push if one fails.
+- A push to `main` updates the live site for every student within minutes, so it needs the owner's yes first. `scripts/hooks/pre-push` runs all tests first and stops the push if one fails.
 - On a new computer or clone, turn it on once: `git config core.hooksPath scripts/hooks`.
 - NEVER bypass it (`--no-verify`) and never remove a failing test to get a release out. Fix the cause.
 - `npm test` runs the same list (`scripts/run_tests.js`). Add new test files there. The release workflow runs it again before building installers and notifying.
