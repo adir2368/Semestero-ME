@@ -431,9 +431,9 @@
     }
 
     // Settles every field that has no merge of its own. cloudUnchanged: nobody saved since this device last synced.
-    function mergeRemainingFields(uid, local, cloud, target, cloudUnchanged) {
+    // base: what the two sides last had in common, or null when that is unknown.
+    function mergeRemainingFields(local, cloud, target, cloudUnchanged, base) {
         if (!local || !cloud || !target) return;
-        const base = getSyncBase(uid);
         const chosen = {};
         new Set([...Object.keys(local), ...Object.keys(cloud)]).forEach(k => {
             if (FIELDS_WITH_OWN_MERGE.has(k) || FIELDS_NOT_COMPARED.has(k)) return;
@@ -1284,6 +1284,40 @@
         return remoteState;
     }
 
+    // Joins this device's copy with another copy of the same account: the cloud's, or another device's over Wi-Fi.
+    // localFirst: this device's copy is the newer one. otherWins: the other copy replaces fields that can't be joined.
+    function mergeTwoCopies(localState, remoteState, { base = null, cloudUnchanged = false, localFirst = false, otherWins = false } = {}) {
+        if (!localFirst || !localState) {
+            if (!otherWins) mergeRemainingFields(localState, Object.assign({}, remoteState), remoteState, cloudUnchanged, base);
+            return applyMergedSyncMetadata(localState, remoteState);
+        }
+        const localBased = JSON.parse(JSON.stringify(localState));
+        const rawDel = Array.from(new Set([...(localBased.deletedTaskIds || []), ...(remoteState.deletedTaskIds || [])]));
+        const tsMeta = mergeTombstoneTimestamps(localBased, remoteState, rawDel);
+        localBased.courses = mergeCoursesPreservingTaskCompletion(
+            localBased.courses || {},
+            remoteState.courses || {},
+            Object.assign({}, remoteState.completedTaskRegistry || {}, localBased.completedTaskRegistry || {}),
+            Object.assign({}, remoteState.dismissedTaskRegistry || {}, localBased.dismissedTaskRegistry || {}),
+            tsMeta.deletedTaskIds,
+            tsMeta.deletedTaskTimestamps,
+            tsMeta.revivedTaskTimestamps
+        );
+        localBased.completedTaskRegistry = Object.assign({}, remoteState.completedTaskRegistry || {}, localBased.completedTaskRegistry || {});
+        localBased.dismissedTaskRegistry = Object.assign({}, remoteState.dismissedTaskRegistry || {}, localBased.dismissedTaskRegistry || {});
+        localBased.deletedTaskIds = tsMeta.deletedTaskIds;
+        localBased.deletedTaskTimestamps = tsMeta.deletedTaskTimestamps;
+        localBased.revivedTaskTimestamps = tsMeta.revivedTaskTimestamps;
+        localBased.userTaskOverrides = mergeUserTaskOverrides(localBased.userTaskOverrides, remoteState.userTaskOverrides);
+        reconcileCompletedRegistryWithMergedCourses(localBased.courses, localBased.completedTaskRegistry);
+        mergeTimetableAndIntegrations(remoteState, localBased);
+        mergeCustomCalendarState(remoteState, localBased, localBased);
+        mergeDegreePlanState(remoteState, localBased, localBased);
+        mergeStudyTrackingState(remoteState, localBased, localBased);
+        mergeRemainingFields(localState, remoteState, localBased, cloudUnchanged, base);
+        return localBased;
+    }
+
     function sanitizeInboundState(state, targetUid) {
         if (!state) return state;
         const effectiveUid = targetUid || (typeof localStorage !== 'undefined' ? localStorage.getItem(SESSION_USER_KEY) : 'guest') || 'guest';
@@ -1928,23 +1962,59 @@
                 // Password data never belongs in the saved record
                 delete state.account_password;
                 delete state.account_password_hash;
-                localStorage.setItem(key, JSON.stringify(state));
+                const json = JSON.stringify(state), feedback = window.TapFeedback;
+                const before = feedback && feedback.isWaiting() ? localStorage.getItem(key) : null;
+                localStorage.setItem(key, json);
+                this._unsavedInMemory = false;
+                if (before !== null) feedback.saved(before, json); // a short check mark on the button that was tapped
                 if (user.id === 'adir_moshe' && this.isAdirActive()) {
-                    localStorage.setItem(LEGACY_SAVE_KEY, JSON.stringify(state));
+                    localStorage.setItem(LEGACY_SAVE_KEY, json);
                 }
                 if (!skipCloud && this.isLoggedIn()) {
                     this.triggerDebouncedCloudSync(state);
                 }
             } catch (e) {
                 console.error('[AuthSync] Failed to save state locally:', e);
-                this.warnSaveFailed();
+                if (!this.goBackAfterFailedTap(key, user.id)) this.warnSaveFailed();
                 return false;
             }
         },
 
+        // The screen already shows what the tap did. When that could not be saved, this puts back the last saved record and says so.
+        // Returns false when the change should stay on the screen instead: it was typed, it didn't come from a tap,
+        // or an earlier change is also waiting to be saved and would be lost.
+        goBackAfterFailedTap(key, uid) {
+            if (this._goingBack) return true;
+            const tap = window.TapFeedback && !this._unsavedInMemory && typeof window.setGlobalGameState === 'function' ? window.TapFeedback.tapToUndo() : null;
+            let stored = null;
+            try { stored = tap && JSON.parse(localStorage.getItem(key) || 'null'); } catch (err) {}
+            if (!stored) {
+                this._unsavedInMemory = true;
+                return false;
+            }
+            this._goingBack = true;
+            setTimeout(() => { // after everything the tap still has to do
+                try {
+                    if (this.getActiveUser().id !== uid) return;
+                    const state = sanitizeInboundState(stored, uid), hub = window.AttendanceHub, attendance = state.attendance || {};
+                    if (hub) Object.assign(hub, { records: attendance.records || {}, catchupQueue: attendance.catchupQueue || [], quotas: attendance.quotas || hub.quotas, prunedSlotPrefixes: attendance.prunedSlotPrefixes || [] });
+                    window.setGlobalGameState(state);
+                    if (syncTimeout) this.triggerDebouncedCloudSync(state); // the change must not reach the cloud either
+                    this.refreshAllAppViews();
+                    if (hub && typeof hub.refreshUI === 'function') hub.refreshUI();
+                    window.refreshOpenCourseWindows && window.refreshOpenCourseWindows();
+                    document.querySelectorAll('.ast-toast').forEach(el => { if (!tap.messages.has(el) && el.dataset.toastType !== 'error') el.remove(); }); // "saved" messages of this tap
+                    this._notifyFeedback('⚠️ השינוי לא נשמר ולכן בוטל: שטח האחסון בדפדפן מלא או חסום. כדאי לייצא גיבוי JSON בהגדרות.', 'error');
+                } finally {
+                    this._goingBack = false;
+                }
+            }, 0);
+            return true;
+        },
+
         // Tells the student that a change was not saved, at most once every 30 seconds. The change stays in memory and the next save tries again.
         warnSaveFailed() {
-            if (this._saveWarningAt && Date.now() - this._saveWarningAt < 30000) return;
+            if (this._goingBack || (this._saveWarningAt && Date.now() - this._saveWarningAt < 30000)) return;
             this._saveWarningAt = Date.now();
             this._notifyFeedback('⚠️ השינוי לא נשמר: שטח האחסון בדפדפן מלא או חסום. כדאי לייצא גיבוי JSON בהגדרות לפני סגירת האפליקציה.', 'error');
         },
@@ -4110,39 +4180,7 @@
                     const rawCanonicalBefore = canonicalStateForDiff(remoteState);
                     const cloudFields = stateFingerprints(remoteState);
                     const cloudUnchanged = Boolean(lastSyncedAt && data.updated_at && Date.parse(lastSyncedAt) === Date.parse(data.updated_at));
-                    let finalState = remoteState;
-                    if (!force && localLastMod > 0 && remoteLastMod < localLastMod && localState) {
-                        const localBased = JSON.parse(JSON.stringify(localState));
-                        const rawDel = Array.from(new Set([...(localBased.deletedTaskIds || []), ...(remoteState.deletedTaskIds || [])]));
-                        const tsMeta = mergeTombstoneTimestamps(localBased, remoteState, rawDel);
-                        localBased.courses = mergeCoursesPreservingTaskCompletion(
-                            localBased.courses || {},
-                            remoteState.courses || {},
-                            Object.assign({}, remoteState.completedTaskRegistry || {}, localBased.completedTaskRegistry || {}),
-                            Object.assign({}, remoteState.dismissedTaskRegistry || {}, localBased.dismissedTaskRegistry || {}),
-                            tsMeta.deletedTaskIds,
-                            tsMeta.deletedTaskTimestamps,
-                            tsMeta.revivedTaskTimestamps
-                        );
-                        localBased.completedTaskRegistry = Object.assign({}, remoteState.completedTaskRegistry || {}, localBased.completedTaskRegistry || {});
-                        localBased.dismissedTaskRegistry = Object.assign({}, remoteState.dismissedTaskRegistry || {}, localBased.dismissedTaskRegistry || {});
-                        localBased.deletedTaskIds = tsMeta.deletedTaskIds;
-                        localBased.deletedTaskTimestamps = tsMeta.deletedTaskTimestamps;
-                        localBased.revivedTaskTimestamps = tsMeta.revivedTaskTimestamps;
-                        localBased.userTaskOverrides = mergeUserTaskOverrides(localBased.userTaskOverrides, remoteState.userTaskOverrides);
-                        reconcileCompletedRegistryWithMergedCourses(localBased.courses, localBased.completedTaskRegistry);
-                        mergeTimetableAndIntegrations(remoteState, localBased);
-                        mergeCustomCalendarState(remoteState, localBased, localBased);
-                        mergeDegreePlanState(remoteState, localBased, localBased);
-                        mergeStudyTrackingState(remoteState, localBased, localBased);
-                        mergeRemainingFields(user.id, localState, remoteState, localBased, cloudUnchanged);
-                        finalState = localBased;
-                    } else {
-                        // "Restore from cloud" is the one case where the cloud copy should win
-                        if (!options.cloudWins) mergeRemainingFields(user.id, localState, Object.assign({}, remoteState), remoteState, cloudUnchanged);
-                        applyMergedSyncMetadata(localState, remoteState);
-                        finalState = remoteState;
-                    }
+                    const finalState = mergeTwoCopies(localState, remoteState, { base: getSyncBase(user.id), cloudUnchanged, localFirst: !force && localLastMod > 0 && remoteLastMod < localLastMod, otherWins: options.cloudWins });
 
                     // Sync Attendance bidirectionally if merged state carries it
                     if (finalState.attendance && window.AttendanceHub && typeof window.AttendanceHub.loadFromGameState === 'function') {
@@ -4168,21 +4206,7 @@
                         }
                         localStorage.setItem(key, mergedStateJson);
                         saveSyncBaseFields(user.id, cloudFields, hasLocalMergeUpdates ? -1 : finalState.lastModified);
-                        if (user.id === 'adir_moshe' && this.isAdirActive()) {
-                            localStorage.setItem(LEGACY_SAVE_KEY, mergedStateJson);
-                        }
-                        this.syncScopedIntegrationKeys(user.id, finalState);
-                        if (window.setGlobalGameState) {
-                            window.setGlobalGameState(finalState);
-                        }
-                        if (finalState.degreePlan && Array.isArray(finalState.degreePlan)) {
-                            try {
-                                if (window.DegreePlanner && typeof window.DegreePlanner.adoptPlanFromState === 'function') {
-                                    window.DegreePlanner.adoptPlanFromState(finalState.degreePlan, finalState.degreePlanUnassigned);
-                                }
-                            } catch (e) {}
-                        }
-                        this.refreshAllAppViews();
+                        this.showMergedState(user.id, finalState, mergedStateJson);
                         console.log('[AuthSync] Pulled and merged remote state for:', user.name);
                     } finally {
                         isApplyingRemoteUpdate = false;
@@ -4205,6 +4229,71 @@
                 console.warn('[AuthSync] Exception in pullLatestStateFromCloud:', e);
             }
             return null;
+        },
+
+        // Shows a merged record that was just stored on this device
+        showMergedState(uid, finalState, json) {
+            if (uid === 'adir_moshe' && this.isAdirActive()) {
+                localStorage.setItem(LEGACY_SAVE_KEY, json);
+            }
+            this.syncScopedIntegrationKeys(uid, finalState);
+            if (window.setGlobalGameState) {
+                window.setGlobalGameState(finalState);
+            }
+            if (finalState.degreePlan && Array.isArray(finalState.degreePlan)) {
+                try {
+                    if (window.DegreePlanner && typeof window.DegreePlanner.adoptPlanFromState === 'function') {
+                        window.DegreePlanner.adoptPlanFromState(finalState.degreePlan, finalState.degreePlanUnassigned);
+                    }
+                } catch (e) {}
+            }
+            this.refreshAllAppViews();
+        },
+
+        // ---- Sync over the home Wi-Fi (wifi_sync.js) ----
+        // This account's saved record, and a fingerprint of each of its fields
+        getSavedCopy() {
+            const uid = this.getActiveUser().id;
+            let state = null;
+            try { state = JSON.parse(localStorage.getItem(this.getUserStorageKey(uid)) || 'null'); } catch (e) {}
+            return { uid, state };
+        },
+        fingerprintsOf(state) { return stateFingerprints(state); },
+
+        // Joins another device's copy of this account into this device. fields: fingerprints of what both devices last had in common, or null.
+        // Returns the joined record, or null if it could not be used or stored.
+        mergeCopyFromDevice(copy, fields) {
+            const { uid, state: localState } = this.getSavedCopy();
+            if (!copy || typeof copy !== 'object' || !copy.courses || !Object.keys(copy.courses).length || isApplyingRemoteUpdate) return null;
+            const other = sanitizeInboundState(JSON.parse(JSON.stringify(copy)), uid);
+            const localTime = Number(localState && localState.lastModified) || 0, otherTime = Number(other.lastModified) || 0;
+            // Showing a plan stamps it with the current time, so the stamp alone can't say who changed the plan. The fingerprints can.
+            const plan = f => (f.degreePlan || '') + '|' + (f.degreePlanUnassigned || '');
+            if (fields && localState) {
+                const mine = plan(stateFingerprints(localState)), theirs = plan(stateFingerprints(other)), last = plan(fields);
+                const latest = Math.max(Number(localState.degreePlanUpdatedAt) || 0, Number(other.degreePlanUpdatedAt) || 0);
+                if (mine === last && theirs !== last) other.degreePlanUpdatedAt = latest + 1;
+                else if (theirs === last && mine !== last) localState.degreePlanUpdatedAt = latest + 1;
+            }
+            const content = state => canonicalStateForDiff(Object.assign({}, state, { degreePlanUpdatedAt: 0 }));
+            const before = content(localState);
+            const joined = mergeTwoCopies(localState, other, { base: fields ? { fields } : null, localFirst: localTime > otherTime });
+            if (content(joined) === before) return localState;
+            joined.lastModified = Math.max(Date.now(), localTime, otherTime);
+            const json = JSON.stringify(joined);
+            isApplyingRemoteUpdate = true;
+            try {
+                localStorage.setItem(this.getUserStorageKey(uid), json);
+                this.showMergedState(uid, joined, json);
+            } catch (e) {
+                console.warn('[AuthSync] Could not store the copy from the other device:', e);
+                return null;
+            } finally {
+                isApplyingRemoteUpdate = false;
+                pendingSyncAfterRemoteApply = null; // the upload below covers it
+            }
+            if (this.isLoggedIn()) this.triggerDebouncedCloudSync(joined);
+            return JSON.parse(json);
         },
 
         // User clicked Cloud Restore button in Account modal
@@ -4384,7 +4473,7 @@
                             mergeDegreePlanState(remoteSanitized, mergedLocal, mergedLocal);
                             mergeStudyTrackingState(remoteSanitized, mergedLocal, mergedLocal);
                             const cloudUnchanged = Boolean(lastSyncedAt && Date.parse(lastSyncedAt) === Date.parse(remoteRow.updated_at));
-                            mergeRemainingFields(user.id, state, remoteSanitized, mergedLocal, cloudUnchanged);
+                            mergeRemainingFields(state, remoteSanitized, mergedLocal, cloudUnchanged, getSyncBase(user.id));
                             setSyncBase(user.id, remoteSanitized, -1);
                             stateForUpload = mergedLocal;
                             const mergedUploadJson = JSON.stringify(stateForUpload);
