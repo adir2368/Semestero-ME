@@ -1,0 +1,90 @@
+// On a phone: nothing of the timetable shows to the right of the hours while the week is scrolled sideways, and "today" makes sense on Friday and Saturday.
+const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
+const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
+const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
+if (!chrome) { console.log('SKIPPED: Chrome not found'); process.exit(0); }
+let browser, closeBrowser = async () => {}; const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sem-timetable-'));
+const stop = async code => { closeBrowser(); await wait(1500); if (browser) browser.kill(); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} process.exit(code); };
+
+const student = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_student_state.json'), 'utf8')); // lessons from Monday to Thursday
+const withFriday = JSON.parse(JSON.stringify(student));
+withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יום שישי', isFree: false, classes: [{ ...student.timetable.days[1].classes[0], startTime: '09:30', endTime: '11:30' }] });
+
+(async () => {
+    const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml' };
+    const server = http.createServer((q, s) => {
+        const file = decodeURIComponent(q.url.split('?')[0]);
+        if (file === '/blank') { s.writeHead(200, { 'content-type': 'text/html' }); return s.end('<title>blank</title>'); }
+        fs.readFile(path.join(ROOT, file), (e, b) => { s.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' }); s.end(e ? '' : b); });
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const site = `http://127.0.0.1:${server.address().port}`, port = 11500 + process.pid % 300;
+    browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+    let version; for (let i = 0; i < 60 && !version; i++) { await wait(300); try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch {} }
+    const ws = new WebSocket(version.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pending = {};
+    ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { pending[d.id](d.result || { failed: d.error }); delete pending[d.id]; } };
+    const command = (method, params = {}, sessionId) => new Promise(r => { pending[++id] = r; ws.send(JSON.stringify({ id, method, params, sessionId })); });
+    closeBrowser = () => command('Browser.close');
+
+    // Opens the timetable in a new tab, at the given time
+    const open = async (state, time) => {
+        const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
+        const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }); const send = (method, params) => command(method, params, sessionId);
+        const ev = async e => {
+            const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true });
+            if (r.failed || r.exceptionDetails) throw new Error(JSON.stringify(r.failed || (r.exceptionDetails.exception || {}).description || r.exceptionDetails.text));
+            return r.result.value;
+        };
+        await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+        await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Jerusalem' }); await send('Page.enable');
+        await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const Real = Date, shift = new Real('${time}').getTime() - Real.now(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } }; }` });
+        await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*', '*cheesefork.cf*', '*technion-sap-info-fetcher*'] }); await send('Network.setBypassServiceWorker', { bypass: true });
+        await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
+        await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_whats_new_seen', '99'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
+        await send('Page.navigate', { url: site + '/index.html' }); let ready = false;
+        for (let i = 0; i < 200 && !ready; i++) { await wait(200); ready = await ev(`location.pathname === '/index.html' && document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses`).catch(() => false); }
+        assert(ready, 'The app did not start'); await wait(2500);
+        await ev(`document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active')); setActiveMainTab('timetable')`); await wait(800);
+        return {
+            ev, close: () => command('Target.closeTarget', { targetId }),
+            picture: async name => { if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); },
+            look: () => ev(`(() => { const seen = s => [...document.querySelectorAll(s)].filter(e => e.offsetWidth); return {
+                days: seen('#timetable-grid-container .timetable-day-col').map(c => c.dataset.date), note: seen('#timetable-weekend-note').map(e => e.textContent).join(),
+                friday: seen('#tab-pill-friday').length, free: getRemainingClassesToday().isFree }; })()`)
+        };
+    };
+
+    // 1. Scrolled sideways, the hours stay at the right edge and no lesson shows beside them
+    let app = await open(student, '2026-12-24T09:00:00+02:00');
+    assert.deepStrictEqual(await app.look(), { days: ['2026-12-24'], note: '', friday: 0, free: false }, 'Thursday');
+    await app.ev(`document.querySelector('#timetable-day-selector [data-day="all"]').click()`); await wait(500);
+    for (const left of [0, -150, -330, -5000]) {
+        const gap = await app.ev(`(async () => { const s = document.querySelector('#timetable-grid-container .cal-timegrid-scroll-x'); s.scrollLeft = ${left}; await new Promise(r => setTimeout(r, 300));
+            const edge = s.getBoundingClientRect().right; return ['.cal-timegrid-axis', '.cal-timegrid-corner'].map(c => Math.abs(edge - s.querySelector(c).getBoundingClientRect().right)); })()`);
+        assert(gap.every(g => g < 0.6), `Scrolled by ${left}, the hours are ${gap} px away from the right edge`);
+        if (left === -330) { await app.ev(`document.querySelector('#timetable-grid-container').scrollIntoView({ block: 'start', behavior: 'instant' })`); await wait(200); await app.picture('week'); }
+    }
+    await app.close();
+
+    // 2. Friday and Saturday without lessons: the next day with lessons, and a note that says so
+    for (const [time, name] of [['2026-12-25T09:00:00+02:00', 'יום שישי'], ['2026-12-26T12:00:00+02:00', 'שבת']]) {
+        app = await open(student, time); const seen = await app.look();
+        assert.deepStrictEqual({ ...seen, note: '' }, { days: ['2026-12-28'], note: '', friday: 0, free: true }, name);
+        assert(seen.note.includes(name) && seen.note.includes('יום שני, 28/12'), 'The note says: ' + seen.note);
+        await app.picture(name === 'שבת' ? 'saturday' : 'friday');
+        await app.ev(`document.querySelector('#timetable-day-selector [data-day="2"]').click()`); await wait(300);
+        assert.strictEqual((await app.look()).note, '', 'The note must go away when another day is chosen'); await app.close();
+    }
+
+    // 3. A lesson on Friday: this Friday is shown, with a button of its own
+    app = await open(withFriday, '2026-12-25T09:00:00+02:00');
+    assert.deepStrictEqual(await app.look(), { days: ['2026-12-25'], note: '', friday: 1, free: false }, 'Friday with a lesson');
+    await app.picture('friday-lesson'); await app.close();
+    app = await open(withFriday, '2026-12-26T12:00:00+02:00');
+    assert.deepStrictEqual((await app.look()).days, ['2026-12-28'], 'Saturday after a Friday with a lesson'); await app.close();
+
+    // 4. The last weekend before the exams: no lessons are coming up, so nothing is promised
+    app = await open(student, '2027-01-29T09:00:00+02:00');
+    assert.strictEqual((await app.look()).note, '', 'Before the exams'); await app.close();
+
+    console.log('Phone timetable test passed'); stop(0);
+})().catch(e => { console.error('✗', e.message); stop(1); });
