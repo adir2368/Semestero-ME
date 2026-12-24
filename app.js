@@ -10601,7 +10601,7 @@ function renderModalTaskList(course) {
 
         // Generate status select options (Done strictly before Submitted)
         const statuses = [
-            { value: 'not_started', label: '🔴 טרם התחיל (Not Started)' },
+            { value: 'not_started', label: notStartedLabel(task) },
             { value: 'in_progress', label: '🟡 בתהליך (In Progress)' },
             { value: 'done', label: '🟢 בוצע (Done)' },
             { value: 'submitted', label: '🔵 הוגש (Submitted)' },
@@ -10636,7 +10636,7 @@ function renderModalTaskList(course) {
                 ${gradeInputHtml}
 
                 <!-- Notion Status Select -->
-                <select class="quest-status-select ${task.status.replace('_', '-')}" ${isInteractive ? '' : 'disabled'}>
+                <select class="quest-status-select ${task.status.replace('_', '-')}${isTaskDueSoon(task) ? ' due-soon' : ''}" ${isInteractive ? '' : 'disabled'}>
                     ${statusOptions}
                 </select>
                 
@@ -10676,7 +10676,7 @@ function renderModalTaskList(course) {
                 // Adjust status classes
                 const isCompletedStatus = (s) => s === 'done' || s === 'submitted';
                 const wasCompleted = isCompletedStatus(oldStatus);
-                statusSelect.className = `quest-status-select ${newStatus.replace('_', '-')}`;
+                statusSelect.className = `quest-status-select ${newStatus.replace('_', '-')}${isTaskDueSoon(task) ? ' due-soon' : ''}`;
                 if (isDone) {
                     row.classList.add("done");
                     row.classList.remove("in-progress");
@@ -10837,6 +10837,9 @@ function renderModalTaskList(course) {
             const datePicker = row.querySelector(".quest-date-picker");
             datePicker.addEventListener("change", (e) => {
                 task.dueDate = e.target.value;
+                const statusSelect = row.querySelector(".quest-status-select");
+                statusSelect.classList.toggle('due-soon', isTaskDueSoon(task));
+                statusSelect.querySelector('option[value="not_started"]').textContent = notStartedLabel(task);
                 saveState();
             });
 
@@ -13179,6 +13182,14 @@ function populateNotionCourseFilter() {
     }
 }
 
+// A task that wasn't started turns red when less than a week is left (or it is late). Every other one is gray.
+function isTaskDueSoon(task) {
+    return calculateTimeRemaining(task.dueDate, false, task).diffDays < 7;
+}
+function notStartedLabel(task) {
+    return `${isTaskDueSoon(task) ? '🔴' : '⚪'} טרם התחיל (Not Started)`;
+}
+
 // Compute days remaining and return a styled info object
 function calculateTimeRemaining(dueDateStr, isCompleted, taskObj = null) {
     if (isCompleted) {
@@ -14443,7 +14454,7 @@ function renderNotionTasksTable() {
                 </td>
                 <td class="notion-task-time-td">${timeOrCompletedGradeHtml}</td>
                 <td class="notion-task-status-td" style="position: relative;">
-                    <span class="notion-status-pill ${statusClass} ${(statusClass === 'not_started' && timeInfo.isOpened) ? 'is-opened-gray' : ''}" title="שנה סטטוס ישירות מהרשימה">${displayLabel}</span>
+                    <span class="notion-status-pill ${statusClass}${statusClass === 'not_started' && isTaskDueSoon(t) ? ' due-soon' : ''}" title="שנה סטטוס ישירות מהרשימה">${displayLabel}</span>
                 </td>
                 <td class="phone-due-cell ${due.tone}"><strong>${escapeHtml(due.text)}</strong><span>${due.date}</span></td>
             </tr>
@@ -14877,7 +14888,7 @@ function openTaskSidePeek(courseCode, taskId) {
     statusSelect.innerHTML = "";
     
     const statuses = [
-        { val: 'not_started', label: '🔴 טרם התחיל (Not Started)' },
+        { val: 'not_started', label: notStartedLabel(task) },
         { val: 'in_progress', label: '🟡 בתהליך (In Progress)' },
         { val: 'done', label: '🟢 בוצע (Done)' },
         { val: 'submitted', label: '🔵 הוגש (Submitted)' },
@@ -14943,6 +14954,7 @@ function openTaskSidePeek(courseCode, taskId) {
                     if (typeof window.resetTaskToSapOfficial === 'function') {
                         window.resetTaskToSapOfficial(course.code, task.id);
                         dateInput.value = toIsoDateOnly(task.dueDate);
+                        statusSelect.querySelector('option[value="not_started"]').textContent = notStartedLabel(task);
                         renderSapLockBar();
                     }
                 };
@@ -14995,6 +15007,7 @@ function openTaskSidePeek(courseCode, taskId) {
                 updatedAt: syncTs
             };
         }
+        statusSelect.querySelector('option[value="not_started"]').textContent = notStartedLabel(task);
         renderSapLockBar();
         autoUpdateTaskStatusesByDueDate();
         renderNotionTasksTable();

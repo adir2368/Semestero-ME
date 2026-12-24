@@ -1142,8 +1142,8 @@ body.sem-modal-open.sem-modal-open {
     appearance: none;
 }
 .quest-status-select.not-started {
-    background: rgba(239, 68, 68, 0.15);
-    color: #f87171;
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
 }
 .quest-status-select.in-progress {
     background: rgba(245, 158, 11, 0.15);
@@ -1365,10 +1365,17 @@ body.sem-modal-open.sem-modal-open {
     user-select: none;
 }
 .notion-status-pill.not_started {
-    background: rgba(239, 68, 68, 0.1);
-    color: #f87171;
-    border-color: rgba(239, 68, 68, 0.2);
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
+    border-color: rgba(148, 163, 184, 0.35);
 }
+:is(.notion-status-pill.not_started, .quest-status-select.not-started).due-soon {
+    background: rgba(239, 68, 68, 0.15);
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.35);
+}
+body.a11y-light-mode :is(.notion-status-pill.not_started, .quest-status-select.not-started) { color: #475569; }
+body.a11y-light-mode :is(.notion-status-pill.not_started, .quest-status-select.not-started).due-soon { color: #b91c1c; }
 .notion-status-pill.in_progress {
     background: rgba(245, 158, 11, 0.1);
     color: #fbbf24;
@@ -16276,11 +16283,6 @@ tr.is-task-pinned {
 }
 
 /* U-06: Task Tracking Urgency & Status Color Coding */
-.notion-status-pill.not_started.is-opened-gray {
-    background: rgba(148, 163, 184, 0.16);
-    color: #cbd5e1;
-    border-color: rgba(148, 163, 184, 0.35);
-}
 .time-remaining.urgent-purple {
     color: #c084fc;
     font-weight: 700;
@@ -23530,7 +23532,7 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     .notion-task-status-td { grid-area: status; }
     .notion-task-status-td .notion-status-pill { --ring: var(--row-muted); position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 26px; height: 26px; padding: 0; border: 2px solid var(--ring) !important; border-radius: 50%; background: none !important; font-size: 0 !important; overflow: visible; }
     .notion-task-status-td .notion-status-pill::before { content: ''; position: absolute; inset: -14px; }
-    .notion-task-status-td .notion-status-pill.late { --ring: var(--row-late); }
+    .notion-task-status-td .notion-status-pill:is(.late, .due-soon) { --ring: var(--row-late); }
     .notion-task-status-td .notion-status-pill.in_progress { --ring: #f59e0b; background: linear-gradient(to top, #f59e0b 50%, transparent 50%) !important; }
     .notion-task-status-td .notion-status-pill.done { --ring: #10b981; background: #10b981 !important; }
     .notion-task-status-td .notion-status-pill.submitted { --ring: #0ea5e9; background: #0ea5e9 !important; }
