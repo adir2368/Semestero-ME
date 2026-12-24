@@ -14,6 +14,8 @@ const AT_ONCE = 4, LIMIT_MS = 8 * 60 * 1000, root = path.join(__dirname, '..');
 // Every test gets its own temporary folder. Afterwards the folder is deleted (a browser profile is 50-100 MB), together with
 // browsers that are still running in it: stopping a test browser can leave its other processes behind, which slows everything down.
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'semestero-tests-'));
+// Every test also gets its own ten ports, from TEST_PORT up. With the same port, two tests end up in one browser and disturb each other.
+const portOf = name => 20000 + [SLOWEST, ...TESTS].indexOf(name) * 10;
 const finished = child => new Promise(done => { child.on('close', done); child.on('error', done); });
 async function cleanUp(folder) {
     if (fs.readdirSync(folder).length) {
@@ -29,7 +31,7 @@ function run(name) {
     return new Promise(done => {
         const started = Date.now(); let output = '';
         const folder = path.join(temp, name); fs.mkdirSync(folder);
-        const child = spawn(process.execPath, [path.join('tests', name + '.js')], { cwd: root, env: { ...process.env, TEMP: folder, TMP: folder, TMPDIR: folder } });
+        const child = spawn(process.execPath, [path.join('tests', name + '.js')], { cwd: root, env: { ...process.env, TEMP: folder, TMP: folder, TMPDIR: folder, TEST_PORT: String(portOf(name)) } });
         const timer = setTimeout(() => { output += '\nStopped: took too long'; child.kill(); }, LIMIT_MS);
         child.stdout.on('data', d => { output += d; }); child.stderr.on('data', d => { output += d; });
         child.on('close', async code => {
@@ -45,6 +47,9 @@ function run(name) {
 const notes = fs.readFileSync(path.join(root, 'tests', 'README.md'), 'utf8');
 const forgotten = fs.readdirSync(path.join(root, 'tests')).filter(f => f.endsWith('.js') && ![SLOWEST, ...TESTS].includes(f.slice(0, -3)) && !notes.includes('`' + f + '`'));
 if (forgotten.length) { console.log('These tests never run. Add them to scripts/run_tests.js or explain them in tests/README.md: ' + forgotten.join(', ')); process.exit(1); }
+
+const ownPort = [SLOWEST, ...TESTS].filter(name => { const code = fs.readFileSync(path.join(root, 'tests', name + '.js'), 'utf8'); return code.includes('remote-debugging-port') && !/process\.env\.TEST_PORT|remote-debugging-port=0/.test(code); });
+if (ownPort.length) { console.log('These tests choose their own browser port. Use process.env.TEST_PORT, or two tests can end up in one browser: ' + ownPort.join(', ')); process.exit(1); }
 
 (async () => {
     const queue = [SLOWEST, ...TESTS]; const results = [];

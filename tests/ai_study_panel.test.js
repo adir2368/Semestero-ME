@@ -9,8 +9,8 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const APP_PORT = 8300 + Math.floor(Math.random() * 300);
-const CDP_PORT = 9300 + Math.floor(Math.random() * 300);
+const APP_PORT = +process.env.TEST_PORT + 1 || 8300 + Math.floor(Math.random() * 300);
+const CDP_PORT = +process.env.TEST_PORT || 9300 + Math.floor(Math.random() * 300);
 const LIVE = process.env.LIVE_PANGEA === '1';
 const SHOTS = process.env.SHOTS || '';
 const CHROME = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => p && fs.existsSync(p));

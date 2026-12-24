@@ -15,7 +15,7 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
         if (url.pathname === '/icon-test.png') { iconRequests++; return send('image/png', 'icon'); }
         send('text/html', '<title>app</title>');
     });
-    await new Promise(r => server.listen(0, '127.0.0.1', r)); const site = `http://127.0.0.1:${server.address().port}`, port = 13300 + process.pid % 300;
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const site = `http://127.0.0.1:${server.address().port}`, port = +process.env.TEST_PORT || 13300 + process.pid % 300;
     browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', site + '/'], { stdio: 'ignore' });
     let page; for (let i = 0; i < 60 && !page; i++) { await wait(300); try { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page' && x.url.startsWith(site)); } catch {} }
     const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pending = {};
