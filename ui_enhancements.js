@@ -4073,6 +4073,7 @@ ${closeTag}`;
                 const isFs = Boolean(st.subTab === 'tracker' && st.viewMode === 'reader');
                 if (studyWs) {
                     studyWs.classList.toggle('v337-fs-mode', isFs);
+                    document.body.classList.toggle('is-large-reader', isFs); // hides the bottom line, see styles.css
                     if (isFs) {
                         requestAnimationFrame(syncStudyFsTopOffset);
                         setTimeout(syncStudyFsTopOffset, 40);
