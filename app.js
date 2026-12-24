@@ -14328,7 +14328,7 @@ function showNotionStatusDropdown(event, courseCode, taskId, currentStatus) {
     html += `
         <div class="notion-dropdown-footer">
             <div class="notion-dropdown-action" id="notion-dropdown-edit-action">
-                <span>${uiIcon('edit')}</span>
+                <span>${uiIcon('open')}</span>
                 <span>פתח תצוגת צד (Side Peek)</span>
             </div>
         </div>
@@ -17739,7 +17739,7 @@ function renderFlowchartTree() {
             <!-- Row Add Course Button -->
             <g class="fc-sem-add-btn" data-sem="${row.sem}" data-semester="${row.sem}" style="cursor: pointer;" title="הוסף קורס חדש ל${row.term} (${row.year})">
                 <rect x="${TOTAL_WIDTH - 148}" y="${centerY - 15}" width="124" height="30" rx="8" class="fc-sem-add-rect" />
-                <text x="${TOTAL_WIDTH - 86}" y="${centerY + 4}" text-anchor="middle" class="fc-sem-add-text">➕ הוסף לסמסטר</text>
+                <text x="${TOTAL_WIDTH - 86}" y="${centerY + 4}" text-anchor="middle" class="fc-sem-add-text">+ הוסף לסמסטר</text>
             </g>
         `;
     });
@@ -17917,9 +17917,9 @@ function renderFlowchartTree() {
         g.setAttribute("class", `fc-node-group ${course.status || 'locked'}`);
         g.setAttribute("data-code", course.code);
 
-        let badgeText = "🔒 נעול";
-        if (course.status === 'available') badgeText = "🔓 פתוח";
-        else if (course.status === 'active') badgeText = "📘 פעיל";
+        let badgeText = "נעול";
+        if (course.status === 'available') badgeText = "פתוח";
+        else if (course.status === 'active') badgeText = "פעיל";
         else if (course.status === 'mastered') {
             const isBinary = (course.isBinaryPass === true || course.grade === 'עובר' || course.grade === 'PASS');
             if (isBinary) {
@@ -22782,7 +22782,7 @@ const APP_CURRENT_REVISION = {
     version: "3.5.17",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.17: אייקונים אחידים במסך המשימות"
+    description: "v3.5.17: אייקונים אחידים בכל המסכים"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

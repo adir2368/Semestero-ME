@@ -30,6 +30,7 @@ const STATIC_ASSETS = [
     './moodle_sync.js',
     './app.js',
     './whats_new.js',
+    './icons.js',
     './whats_new_picture.webp',
     './ai_render.js',
     './ai_assistant.js',

@@ -25320,6 +25320,11 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
 @keyframes icoTurn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ico.is-turning { animation: none; } }
 body.a11y-stop-animations .ico.is-turning { animation: none; }
+ico-text > .ico { margin-block: -0.2em; vertical-align: -0.08em; } /* the lines around it keep their height */
+.ico.is-good { color: #10b981; }
+.ico.is-bad { color: #ef4444; }
+.ico.is-warn { color: #f59e0b; }
+.ico-dot { display: inline-block; width: 0.7em; height: 0.7em; flex-shrink: 0; border-radius: 50%; }
 .reminders-pulse-icon { color: #fbbf24; }
 .hw-strip-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
 .hw-strip-hint > span { white-space: nowrap; }

@@ -6839,7 +6839,7 @@
 
                     <!-- In-Course Search Input -->
                     <div style="margin-bottom: 12px;">
-                        <input type="text" id="pangea-filter-input-${cleanCode}" class="pangea-filter-input" placeholder="🔍 סנן פרקים, תרגילי בית, מבחנים, נספחים או נוסחאות..." oninput="window.PangeaHub.filterCourseHub('${cleanCode}', this.value)" style="width: 100%; box-sizing: border-box; background: rgba(11, 15, 25, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 7px 10px; color: #fff; font-size: 0.82rem;">
+                        <input type="text" id="pangea-filter-input-${cleanCode}" class="pangea-filter-input" placeholder="סנן פרקים, תרגילי בית, מבחנים, נספחים או נוסחאות..." oninput="window.PangeaHub.filterCourseHub('${cleanCode}', this.value)" style="width: 100%; box-sizing: border-box; background: rgba(11, 15, 25, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 7px 10px; color: #fff; font-size: 0.82rem;">
                     </div>
 
                     <div id="pangea-course-content-${cleanCode}">
