@@ -23008,11 +23008,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.20",
-    version: "3.5.20",
+    code: "REV-2026.12.24-v3.5.21",
+    version: "3.5.21",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.20: כל כפתור מגיב ללחיצה: הוא נלחץ מעט פנימה, וסימן ✓ קצר מופיע כשמשהו נשמר. שינוי שלא נשמר חוזר לאחור עם הודעה. מעל מערכת השעות יש שלושה כפתורים ברורים, וכל השאר נמצא בתפריט ״עוד״ עם הסבר. בטלפון איטי, הרמת האצבע אחרי מחיקה בהחזקה כבר לא לוחצת על הכפתור שמתחת. סנכרון חדש בין הטלפון למחשב ב-Wi-Fi של הבית, גם כשהענן לא זמין: בהגדרות במחשב לוחצים ״חבר טלפון״, ומקלידים בטלפון את הקוד. צריך להתקין את הגרסה החדשה בשני המכשירים."
+    description: "v3.5.21: בטלפון, הכפתור בהודעה הירוקה על גרסה חדשה טוען אותה מיד, בלי להוריד ולהתקין את האפליקציה שוב. תוקן מצב שבו האפליקציה נשארה על הגרסה הקודמת אחרי עדכון."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -25157,11 +25157,10 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                 updateModal.classList.add("active");
             }
 
-            // Mobile Native APK notification banner (Capacitor / Android)
+            // Update banner on Android. The app shows the live site, so its button reloads the page; a new APK would not change what is shown.
             const isNativeAndroid = (window.Capacitor || window.location.protocol === 'capacitor:' || /Android/i.test(navigator.userAgent));
             const apkDownloadUrl = getSemesteroApkDownloadUrl(remoteVer);
             const apkFilename = getSemesteroApkFilename();
-            const isTabletApk = isSemesteroTabletApkEnvironment();
             const apkBtnUpdateModal = document.getElementById("btn-download-apk-update");
             if (apkBtnUpdateModal) {
                 apkBtnUpdateModal.href = apkDownloadUrl;
@@ -25172,10 +25171,10 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                 if (!sessionStorage.getItem(dismissedApkKey) && !document.getElementById('mobile-apk-update-pill')) {
                     const pill = document.createElement('div');
                     pill.id = 'mobile-apk-update-pill';
-                    pill.style.cssText = 'position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 99999; background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 10px 16px; border-radius: 9999px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; font-family: inherit; direction: rtl; border: 1px solid rgba(255,255,255,0.25);';
+                    pill.style.cssText = 'position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 100055; background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 10px 16px; border-radius: 9999px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; font-family: inherit; direction: rtl; border: 1px solid rgba(255,255,255,0.25);';
                     pill.innerHTML = `
-                        <span>${isTabletApk ? `⬇️ עדכון אפליקציה לטאבלט זמין (v${remoteVer})` : `⬇️ עדכון אפליקציה חדש זמין (v${remoteVer})`}</span>
-                        <a href="${apkDownloadUrl}" onclick="event.preventDefault(); window.openExternalUrlOrBrowser(this.href);" target="_blank" rel="noopener noreferrer" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">הורדה ישירה ⬇️</a>
+                        <span>⬇️ גרסה חדשה זמינה (v${remoteVer})</span>
+                        <button type="button" id="mobile-update-now" onclick="window.forceAppUpdate();" style="background: #fff; color: #059669; padding: 4px 10px; border-radius: 20px; text-decoration: none; font-weight: 700; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px; border: none; cursor: pointer; font-family: inherit;">עדכון עכשיו 🔄</button>
                         <button type="button" style="background: transparent; border: none; color: #fff; font-size: 1.1rem; cursor: pointer; padding: 0 4px;" onclick="sessionStorage.setItem('${dismissedApkKey}', 'true'); this.parentElement.remove();">✕</button>
                     `;
                     document.body.appendChild(pill);

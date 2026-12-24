@@ -1,5 +1,5 @@
-// Service Worker for Academic Skill Tree (Semestero ME) - v3.5.20
-const CACHE_NAME = 'semestero-me-v3.5.20';
+// Service Worker for Academic Skill Tree (Semestero ME) - v3.5.21
+const CACHE_NAME = 'semestero-me-v3.5.21';
 
 const STATIC_ASSETS = [
     './',
@@ -112,6 +112,9 @@ self.addEventListener('fetch', (event) => {
     // The phone app sends every outside request through one address, /_capacitor_http_interceptor_?u=<real address>.
     // Caching ignores the part after ?, so the first answer would be returned for all of them.
     if (url.pathname.startsWith('/_capacitor_')) return;
+
+    // The version check reads package.json. A saved copy would hide every later version.
+    if (url.pathname.endsWith('/package.json')) return;
 
     const isAppCode = event.request.mode === 'navigate' || 
                       url.pathname.endsWith('.html') || 
