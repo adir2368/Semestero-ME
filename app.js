@@ -1985,53 +1985,58 @@ function inferNormalizedTaskType(task) {
 window.inferNormalizedTaskType = inferNormalizedTaskType;
 
 // Generates dedicated task type badge (Midterm, Quiz, WebWork, Exam, Lab, Project, Homework, Miluim)
+// An icon from the list at the top of index.html
+function uiIcon(name, extraClass) {
+    return `<svg class="ico${extraClass ? ' ' + extraClass : ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
 function getTaskTypeBadgeHtml(task) {
     const title = (task.title || "").toLowerCase();
     const norm = inferNormalizedTaskType(task);
 
     // 0. Miluim / Reserve Duty
     if (norm === 'miluim') {
-        return `<span class="notion-task-badge miluim" title="משימת מילואים / התאמה" style="background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);"><span class="badge-icon">🪖</span><span class="badge-text">מילואים</span></span>`;
+        return `<span class="notion-task-badge miluim" title="משימת מילואים / התאמה" style="background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35);"><span class="badge-icon">${uiIcon('reserve')}</span><span class="badge-text">מילואים</span></span>`;
     }
 
     // 1a. Midterm (בוחן אמצע)
     if (norm === 'midterm') {
-        return `<span class="notion-task-badge quiz midterm" title="בוחן אמצע" style="background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45);"><span class="badge-icon">⏱️</span><span class="badge-text">בוחן אמצע</span></span>`;
+        return `<span class="notion-task-badge quiz midterm" title="בוחן אמצע" style="background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45);"><span class="badge-icon">${uiIcon('midterm')}</span><span class="badge-text">בוחן אמצע</span></span>`;
     }
 
     // 1b. Quiz (בוחן)
     if (norm === 'quiz') {
-        return `<span class="notion-task-badge quiz" title="בוחן" style="background: rgba(245, 158, 11, 0.14); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35);"><span class="badge-icon">📝</span><span class="badge-text">בוחן</span></span>`;
+        return `<span class="notion-task-badge quiz" title="בוחן" style="background: rgba(245, 158, 11, 0.14); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35);"><span class="badge-icon">${uiIcon('quiz')}</span><span class="badge-text">בוחן</span></span>`;
     }
 
     // 2. WebWork & Electronic / SCORM / Lomda exercises
     if (norm === 'webwork') {
         const badgeLabel = title.includes("לומדה") || title.includes("scorm") ? "לומדה" : (title.includes("אלקטרוני") ? "אלקטרוני" : "WebWork");
-        return `<span class="notion-task-badge webwork" title="מטלה מקוונת / לומדה / WebWork"><span class="badge-icon">🌐</span><span class="badge-text">${badgeLabel}</span></span>`;
+        return `<span class="notion-task-badge webwork" title="מטלה מקוונת / לומדה / WebWork"><span class="badge-icon">${uiIcon('online')}</span><span class="badge-text">${badgeLabel}</span></span>`;
     }
 
     // 3. Exam: official exam indicator
     if (norm === 'exam') {
         const isDone = task.completed || task.status === 'done' || task.status === 'submitted';
-        return `<span class="notion-task-badge exam ${isDone ? 'done' : ''}" title="מבחן סמסטר"><span class="badge-icon">🎓</span><span class="badge-text">${isDone ? 'הושלם' : 'מבחן'}</span></span>`;
+        return `<span class="notion-task-badge exam ${isDone ? 'done' : ''}" title="מבחן סמסטר"><span class="badge-icon">${uiIcon('exam')}</span><span class="badge-text">${isDone ? 'הושלם' : 'מבחן'}</span></span>`;
     }
 
     // 4. Lab: Microscope / Flask
     if (norm === 'lab') {
-        return `<span class="notion-task-badge lab" title="מעבדה / דו&quot;ח"><span class="badge-icon">🧪</span><span class="badge-text">מעבדה</span></span>`;
+        return `<span class="notion-task-badge lab" title="מעבדה / דו&quot;ח"><span class="badge-icon">${uiIcon('lab')}</span><span class="badge-text">מעבדה</span></span>`;
     }
 
     // 5. Project: Shield / Engineering Project
     if (norm === 'project') {
-        return `<span class="notion-task-badge project" title="פרויקט"><span class="badge-icon">🚀</span><span class="badge-text">פרויקט</span></span>`;
+        return `<span class="notion-task-badge project" title="פרויקט"><span class="badge-icon">${uiIcon('project')}</span><span class="badge-text">פרויקט</span></span>`;
     }
 
     // 6. Homework / Sheet (גיליון / תרגיל בית)
     if (norm === 'hw') {
-        return `<span class="notion-task-badge hw" title="שיעורי בית / גיליון"><span class="badge-icon">📝</span><span class="badge-text">גיליון</span></span>`;
+        return `<span class="notion-task-badge hw" title="שיעורי בית / גיליון"><span class="badge-icon">${uiIcon('homework')}</span><span class="badge-text">גיליון</span></span>`;
     }
 
-    return `<span class="notion-task-badge general" title="משימה"><span class="badge-icon">📋</span><span class="badge-text">משימה</span></span>`;
+    return `<span class="notion-task-badge general" title="משימה"><span class="badge-icon">${uiIcon('homework')}</span><span class="badge-text">משימה</span></span>`;
 }
 
 // Academic Skill Tree - Core JS logic
@@ -6385,15 +6390,15 @@ function applyCheeseForkCourse(entry) {
         const hasValidExams = Boolean(isoA || isoB);
         banner.innerHTML = `
             <div class="cf-match-banner-header">
-                <span>✨ זוהה ב-CheeseFork: ${entry.name}</span>
+                <span>🧀 זוהה ב-CheeseFork: ${entry.name}</span>
                 <span class="cf-match-pill">${entry.code6}</span>
             </div>
             <div class="cf-match-banner-details">
                 <span>🏛️ ${entry.faculty || 'הטכניון'}</span>
-                <span>⚖️ ${entry.credits} נק״ז</span>
-                ${isoA ? `<span>📅 מועד א׳: ${isoA} (חורף תשפ״ז)</span>` : ''}
-                ${isoB ? `<span>📅 מועד ב׳: ${isoB} (חורף תשפ״ז)</span>` : ''}
-                ${!hasValidExams ? `<span style="color: #94a3b8;">📅 מועדי בחינות תשפ״ז: טרם פורסמו רשמית</span>` : ''}
+                <span>${entry.credits} נק״ז</span>
+                ${isoA ? `<span>✍ מועד א׳: ${isoA} (חורף תשפ״ז)</span>` : ''}
+                ${isoB ? `<span>✍ מועד ב׳: ${isoB} (חורף תשפ״ז)</span>` : ''}
+                ${!hasValidExams ? `<span style="color: #94a3b8;">✍ מועדי בחינות תשפ״ז: טרם פורסמו רשמית</span>` : ''}
             </div>
             ${entry.syllabus ? `<div style="font-size: 0.72rem; color: #94a3b8; margin-top: 5px; line-height: 1.3;">${entry.syllabus.slice(0, 160)}...</div>` : ''}
         `;
@@ -6423,7 +6428,7 @@ function setupEventListeners() {
         const suggContainer = document.getElementById("cheesefork-suggestions");
 
         if (modalTitle) modalTitle.innerText = "➕ הוספת קורס חדש למפת הקורסים";
-        if (submitBtn) submitBtn.innerText = "הוסף קורס למפה 🚀";
+        if (submitBtn) submitBtn.innerText = "הוסף קורס למפה";
         if (form) form.reset();
         if (banner) {
             banner.style.display = "none";
@@ -7996,7 +8001,7 @@ function buildCourseOfficeHoursCardHtml(course) {
         <div class="course-office-hours-card" id="course-modal-office-hours-card">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
                 <div style="font-weight: 800; color: #fbbf24; font-size: 0.86rem; display: flex; align-items: center; gap: 6px;">
-                    <span>🕐</span> <span>שעות קבלה (מרצים ומתרגלים)</span>
+                    <span>🗣️</span> <span>שעות קבלה (מרצים ומתרגלים)</span>
                 </div>
                 <button type="button" id="btn-toggle-course-oh-form" class="btn btn-xs" style="background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.4); color: #fde68a; border-radius: 6px; padding: 3px 9px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">+ הוסף שעת קבלה</button>
             </div>
@@ -8780,7 +8785,7 @@ function openCourseDetails(code) {
                     </div>
                     <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
                         <button type="button" id="btn-modal-open-timetable" style="background: transparent; border: 1px solid #38bdf8; color: #38bdf8; font-size: 0.76rem; padding: 4px 10px; border-radius: 6px; cursor: pointer;">
-                            📅 פתח במערכת השעות (Timetable Studio)
+                            🕒 פתח במערכת השעות (Timetable Studio)
                         </button>
                     </div>
                 </div>
@@ -8877,7 +8882,7 @@ function openCourseDetails(code) {
                     ${conflictBadge}
                     <div style="display: flex; justify-content: flex-end; margin-top: 8px;">
                         <button type="button" id="btn-modal-malag-timetable" style="background: transparent; border: 1px solid #c084fc; color: #c084fc; font-size: 0.76rem; padding: 4px 10px; border-radius: 6px; cursor: pointer;">
-                            📅 פתח במערכת השעות (Timetable Studio)
+                            🕒 פתח במערכת השעות (Timetable Studio)
                         </button>
                     </div>
                 </div>
@@ -9399,7 +9404,7 @@ function openCourseDetails(code) {
     if (course.status === 'active') {
         importSection.style.display = "block";
         syllabusPasteArea.style.display = "none";
-        toggleSyllabusBtn.innerText = "📝 הדבק סילבוס ידנית";
+        toggleSyllabusBtn.innerText = "🧾 הדבק סילבוס ידנית";
         syllabusTextArea.value = "";
         
         toggleSyllabusBtn.onclick = () => {
@@ -9408,7 +9413,7 @@ function openCourseDetails(code) {
                 toggleSyllabusBtn.innerText = "✖️ סגור סילבוס";
             } else {
                 syllabusPasteArea.style.display = "none";
-                toggleSyllabusBtn.innerText = "📝 הדבק סילבוס ידנית";
+                toggleSyllabusBtn.innerText = "🧾 הדבק סילבוס ידנית";
             }
         };
 
@@ -9549,7 +9554,7 @@ function openCourseDetails(code) {
             
             syllabusTextArea.value = "";
             syllabusPasteArea.style.display = "none";
-            toggleSyllabusBtn.innerText = "📝 הדבק סילבוס ידנית";
+            toggleSyllabusBtn.innerText = "🧾 הדבק סילבוס ידנית";
             
             renderModalTaskList(course);
             renderUI();
@@ -10114,7 +10119,7 @@ function openCourseDetails(code) {
                 const isSlotPerpetual = (typeof isCoursePerpetualDitch === 'function') && isCoursePerpetualDitch(course.code, s.type);
                 return `
                 <div class="modal-schedule-item ${isSlotPerpetual ? 'is-perpetual-slot' : ''}">
-                    <div class="modal-schedule-item-time">⏰ יום ${s.day} | <span class="ui-time-ltr" dir="ltr">${escapeHtml(s.hours)}</span> ${isSlotPerpetual ? '<span style="font-size: 0.68rem; color: #38bdf8; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.28); padding: 1px 6px; border-radius: 6px; margin-right: 4px; font-weight: 600;">🚀 למידה עצמית</span>' : ''}</div>
+                    <div class="modal-schedule-item-time">יום ${s.day} | <span class="ui-time-ltr" dir="ltr">${escapeHtml(s.hours)}</span> ${isSlotPerpetual ? '<span style="font-size: 0.68rem; color: #38bdf8; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.28); padding: 1px 6px; border-radius: 6px; margin-right: 4px; font-weight: 600;">🚀 למידה עצמית</span>' : ''}</div>
                     <div class="modal-schedule-item-desc">${s.type} ${s.group ? `(קבוצה ${s.group})` : ''} ${roomInfo}</div>
                     ${s.lecturer ? `<div class="modal-schedule-item-lecturer">מרצה/מתרגל: ${s.lecturer}</div>` : ''}
                 </div>
@@ -10142,14 +10147,14 @@ function openCourseDetails(code) {
                 const termB = validMoedB ? formatAcademicTermForDate(validMoedB) : '';
                 examsHtml = `
                     <div class="modal-exam-dates-strip">
-                        ${validMoedA ? `<span class="modal-exam-date-badge" title="${termA}">🎓 מועד א': ${escapeHtml(formatDateToDisplay(validMoedA))} (${termA})</span>` : ''}
-                        ${validMoedB ? `<span class="modal-exam-date-badge" title="${termB}">🎓 מועד ב': ${escapeHtml(formatDateToDisplay(validMoedB))} (${termB})</span>` : ''}
+                        ${validMoedA ? `<span class="modal-exam-date-badge" title="${termA}">✍ מועד א': ${escapeHtml(formatDateToDisplay(validMoedA))} (${termA})</span>` : ''}
+                        ${validMoedB ? `<span class="modal-exam-date-badge" title="${termB}">✍ מועד ב': ${escapeHtml(formatDateToDisplay(validMoedB))} (${termB})</span>` : ''}
                     </div>
                 `;
             } else {
                 examsHtml = `
                     <div class="modal-exam-dates-strip" style="background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 6px; padding: 8px 12px; color: #94a3b8; font-size: 0.8rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                        <span>📅 מועדי בחינות (סמסטר חורף תשפ״ז 2026/27): טרם פורסמו רשמית בטכניון</span>
+                        <span>✍ מועדי בחינות (סמסטר חורף תשפ״ז 2026/27): טרם פורסמו רשמית בטכניון</span>
                         <a href="${cfUrl}" target="_blank" rel="noopener noreferrer" style="color: #fbbf24; text-decoration: none; font-size: 0.78rem; font-weight: 600;"><img src="cheesefork_icon.webp" alt="CheeseFork" loading="lazy" decoding="async" style="width: 14px; height: 14px; object-fit: contain; vertical-align: -2px; margin-left: 3px;">בדוק עדכונים ב-CheeseFork ↗</a>
                     </div>
                 `;
@@ -10163,17 +10168,17 @@ function openCourseDetails(code) {
                 <div class="modal-moodle26-syllabus-card" style="margin-top: 10px; background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 12px 14px; text-align: right; direction: rtl;">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
                         <div style="font-weight: 800; color: #38bdf8; font-size: 0.88rem; display: flex; align-items: center; gap: 6px;">
-                            <span>🎓</span> סילבוס והרכב ציון רשמי (Moodle תשפ״ז 2026/27)
+                            <span>🧾</span> סילבוס והרכב ציון רשמי (Moodle תשפ״ז 2026/27)
                         </div>
                         <span style="background: rgba(16, 185, 129, 0.18); color: #34d399; font-size: 0.72rem; padding: 2px 8px; border-radius: 12px; font-weight: 700; border: 1px solid rgba(16, 185, 129, 0.35);">
                             ✓ מאומת מודל 26
                         </span>
                     </div>
                     <div style="font-size: 0.82rem; color: #f1f5f9; margin-bottom: 6px; line-height: 1.55;">
-                        <strong style="color: #38bdf8;">⚖️ הרכב הציון:</strong> ${moodleSyllabus.grading}
+                        <strong style="color: #38bdf8;">📃 הרכב הציון:</strong> ${moodleSyllabus.grading}
                     </div>
                     <div style="font-size: 0.80rem; color: #cbd5e1; margin-bottom: 6px; line-height: 1.5;">
-                        <strong style="color: #94a3b8;">👨‍🏫 סגל ושעות קבלה:</strong> ${moodleSyllabus.staff}
+                        <strong style="color: #94a3b8;">🗣️ סגל ושעות קבלה:</strong> ${moodleSyllabus.staff}
                     </div>
                     ${moodleSyllabus.fileName ? `
                         <div style="font-size: 0.74rem; color: #94a3b8; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; min-width: 0;">
@@ -10194,7 +10199,7 @@ function openCourseDetails(code) {
         if (hasSyllabus) {
             syllabusHtml = `
                 <div style="margin-top: 10px; font-size: 0.78rem; color: #94a3b8; line-height: 1.45; max-height: 85px; overflow-y: auto; background: rgba(0,0,0,0.2); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);">
-                    <strong style="color: #cbd5e1; display: block; margin-bottom: 2px;">📖 תקציר סילבוס (ספר הקורסים):</strong>
+                    <strong style="color: #cbd5e1; display: block; margin-bottom: 2px;">🧾 תקציר סילבוס (ספר הקורסים):</strong>
                     ${course.syllabus}
                 </div>
             `;
@@ -10362,7 +10367,7 @@ function openCourseDetails(code) {
                     </div>
                 </div>
                 ${course.faculty ? `<div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px;">פקולטה: ${course.faculty} ${cfMatch && cfMatch.framework ? `• ${cfMatch.framework}` : ''}</div>` : ''}
-                ${(cfMatch && cfMatch.responsible) ? `<div style="font-size: 0.78rem; color: #cbd5e1; margin-bottom: 6px; background: rgba(0,0,0,0.18); padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.04);"><strong>👨‍🏫 סגל אחראי:</strong> ${cfMatch.responsible}</div>` : ''}
+                ${(cfMatch && cfMatch.responsible) ? `<div style="font-size: 0.78rem; color: #cbd5e1; margin-bottom: 6px; background: rgba(0,0,0,0.18); padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.04);"><strong>🗣️ סגל אחראי:</strong> ${cfMatch.responsible}</div>` : ''}
                 ${(cfMatch && cfMatch.antiRequisites) ? `
                     <div style="font-size: 0.77rem; color: #fca5a5; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 6px; padding: 6px 10px; margin-bottom: 6px; display: flex; align-items: flex-start; gap: 6px;">
                         <span style="font-size: 0.9rem; line-height: 1;">⚠️</span>
@@ -10576,8 +10581,8 @@ function renderModalTaskList(course) {
 
         // Select task icon based on type
         let icon = "📝";
-        if (task.type === 'project') icon = "🚀";
-        if (task.type === 'exam') icon = "🎓";
+        if (task.type === 'project') icon = "📏";
+        if (task.type === 'exam') icon = "✍";
         if (task.type === 'lab') icon = "🧪";
         if (task.title && task.title.toLowerCase().includes('webwork')) icon = "🌐";
 
@@ -12167,7 +12172,7 @@ function getActiveOpenTasksList(coursesCollection, options = {}) {
                     task,
                     urgency: 'upcoming',
                     diffDays: 999,
-                    urgencyText: '📌 משימה פתוחה'
+                    urgencyText: 'משימה פתוחה'
                 });
             }
             return;
@@ -12183,16 +12188,16 @@ function getActiveOpenTasksList(coursesCollection, options = {}) {
 
         if (diffDays < 0) {
             urgency = 'overdue';
-            urgencyText = `🔴 באיחור של ${Math.abs(diffDays)} ימים`;
+            urgencyText = `באיחור של ${Math.abs(diffDays)} ימים`;
         } else if (diffDays === 0) {
             urgency = 'today';
-            urgencyText = `🟠 להגשה היום!`;
+            urgencyText = `להגשה היום!`;
         } else if (diffDays === 1) {
             urgency = 'tomorrow';
-            urgencyText = `🟡 להגשה מחר!`;
+            urgencyText = `להגשה מחר!`;
         } else if (diffDays <= 7) {
             urgency = 'upcoming';
-            urgencyText = `🔵 עוד ${diffDays} ימים`;
+            urgencyText = `עוד ${diffDays} ימים`;
         }
 
         openItems.push({ course, task, urgency, diffDays, urgencyText });
@@ -13774,7 +13779,7 @@ window.refreshTasks = function(options = {}) {
     const btn = document.getElementById("btn-refresh-tasks");
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<span>⏳</span> <span>מרענן...</span>';
+        btn.innerHTML = `<span>${uiIcon('refresh', 'is-turning')}</span> <span>מרענן...</span>`;
     }
     if (!isSilent) {
         renderTaskSkeletons();
@@ -13790,11 +13795,11 @@ window.refreshTasks = function(options = {}) {
 
         // 2. If Moodle is connected and configured, trigger full live sync (which matches, updates changed dates/titles, and deduplicates)
         if (window.MoodleSync && window.MoodleSync.config && window.MoodleSync.config.url) {
-            const onStep = (number, text) => { if (btn) btn.innerHTML = `<span>⏳</span> <span>${number}/2 ${text}</span>`; };
+            const onStep = (number, text) => { if (btn) btn.innerHTML = `<span>${uiIcon('refresh', 'is-turning')}</span> <span>${number}/2 ${text}</span>`; };
             window.MoodleSync.sync({ isSilent: isSilent, onStep }).finally(() => {
                 if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = '<span>🔄</span> <span>רענן משימות</span>';
+                    btn.innerHTML = `<span>${uiIcon('refresh')}</span> <span>רענן משימות</span>`;
                 }
                 // A sync that failed or found nothing new doesn't redraw the table, so the grey rows would stay
                 if (document.querySelector('#notion-tasks-table-body .skeleton-task-tr')) renderNotionTasksTable();
@@ -13820,7 +13825,7 @@ window.refreshTasks = function(options = {}) {
         if (btn && (!window.MoodleSync || !window.MoodleSync.config || !window.MoodleSync.config.url)) {
             setTimeout(() => {
                 btn.disabled = false;
-                btn.innerHTML = '<span>🔄</span> <span>רענן משימות</span>';
+                btn.innerHTML = `<span>${uiIcon('refresh')}</span> <span>רענן משימות</span>`;
             }, 300);
         }
     }
@@ -14085,10 +14090,10 @@ function renderNotionTasksTable() {
         tableBody.innerHTML = `
             <tr>
                 <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
-                    <div style="font-size: 1.15rem; font-weight: 700; color: #cbd5e1; margin-bottom: 8px;">📭 לא נמצאו משימות לפי הסינון הנוכחי</div>
+                    <div style="font-size: 1.15rem; font-weight: 700; color: #cbd5e1; margin-bottom: 8px;">${uiIcon('empty')} לא נמצאו משימות לפי הסינון הנוכחי</div>
                     <div style="font-size: 0.86rem; color: #64748b; margin-bottom: 16px;">מסנני סמסטר, סטטוס, סוג, קורס או חיפוש מסתירים משימות קיימות.</div>
                     <button type="button" class="btn btn-primary btn-sm" onclick="window.resetAllNotionFilters()" style="background: #0284c7; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);">
-                        <span>🔄</span> <span>אפס את כל הסינונים והצג את כל המשימות</span>
+                        <span>${uiIcon('refresh')}</span> <span>אפס את כל הסינונים והצג את כל המשימות</span>
                     </button>
                 </td>
             </tr>
@@ -14115,10 +14120,10 @@ function renderNotionTasksTable() {
         const taskBadgeHtml = getTaskTypeBadgeHtml(t);
         const isPinned = !!t.pinned;
         const isMiluim = !!(t.isMiluim || t.miluim);
-        const miluimBadgeHtml = isMiluim ? `<span class="miluim-task-badge">🪖 מילואים</span>` : '';
+        const miluimBadgeHtml = isMiluim ? `<span class="miluim-task-badge">${uiIcon('reserve')} מילואים</span>` : '';
         const hwModeBadgeHtml = '';
         const pinBtnHtml = `
-            <button type="button" class="notion-pin-task-btn ${isPinned ? 'is-pinned' : ''}" title="${isPinned ? 'בטל נעיצה' : 'נעץ משימה בראש הרשימה'}" data-action="toggle-pin">📌</button>
+            <button type="button" class="notion-pin-task-btn ${isPinned ? 'is-pinned' : ''}" title="${isPinned ? 'בטל נעיצה' : 'נעץ משימה בראש הרשימה'}" data-action="toggle-pin">${uiIcon('pin')}</button>
         `;
 
         let statusClass = t.status || 'not_started';
@@ -14137,7 +14142,7 @@ function renderNotionTasksTable() {
         const safeMoodleUrl = moodleUrl ? escapeHtml(moodleUrl) : '';
         const moodleLinkHtml = moodleUrl ? `
             <a href="${safeMoodleUrl}" data-external-url="${safeMoodleUrl}" target="_blank" rel="noopener noreferrer" class="notion-moodle-link-btn" title="מעבר ישיר למודל (ללא לוח שנה)">
-                <span>🎓 מודל ↗</span>
+                <span>מודל ↗</span>
             </a>
         ` : '';
 
@@ -14146,7 +14151,7 @@ function renderNotionTasksTable() {
         const safePangeaTitle = escapeHtml(`${t.title || 'משימה'} - פנגייה`);
         const resolvedHw = (window.PangeaHub && t) ? window.PangeaHub.resolveTaskHomework(c.code, t.title || t.name) : null;
         const isHwMatch = resolvedHw && resolvedHw.isExactMatch;
-        const pangeaLabel = isHwMatch ? '📝 פתרון בפנגייה ↗' : 'פנגייה ↗';
+        const pangeaLabel = isHwMatch ? 'פתרון בפנגייה ↗' : 'פנגייה ↗';
         const pangeaLinkHtml = pangeaUrl ? `
             <a href="${safePangeaUrl}" data-pangea-url="${safePangeaUrl}" data-pangea-title="${safePangeaTitle}" target="_blank" rel="noopener noreferrer" class="notion-pangea-link-btn ${isHwMatch ? 'pangea-hw-matched-btn' : ''}" title="${isHwMatch ? 'צפייה ישירה בפתרון תרגיל הבית בפנגייה' : 'מעבר ישיר לסיכומי הקורס וחומרי לימוד בפנגייה'}">
                 <img src="pangea_icon.png" alt="Pangea" class="pangea-btn-icon" style="width: 14px; height: 14px; object-fit: contain; vertical-align: -2px; border-radius: 2px;">
@@ -14158,7 +14163,7 @@ function renderNotionTasksTable() {
         const safeFacultyDriveUrl = facultyDriveUrl ? escapeHtml(facultyDriveUrl) : '';
         const facultyDriveLinkHtml = facultyDriveUrl ? `
             <a href="${safeFacultyDriveUrl}" data-external-url="${safeFacultyDriveUrl}" target="_blank" rel="noopener noreferrer" class="notion-drive-link-btn" title="מעבר ישיר לתיקיית רפרנסים ופתרונות בדרייב הפקולטה להנדסת מכונות (אס״ט)">
-                <span>📁 דרייב ↗</span>
+                <span>${uiIcon('folder')} דרייב ↗</span>
             </a>
         ` : '';
 
@@ -14196,7 +14201,7 @@ function renderNotionTasksTable() {
                             ${moodleLinkHtml}
                             ${pangeaLinkHtml}
                             ${facultyDriveLinkHtml}
-                            <button type="button" class="notion-open-peek-btn" title="פתח תצוגת צד">🔲 פתח</button>
+                            <button type="button" class="notion-open-peek-btn" title="פתח תצוגת צד">${uiIcon('open')} פתח</button>
                         </div>
                     </div>
                 </td>
@@ -14323,7 +14328,7 @@ function showNotionStatusDropdown(event, courseCode, taskId, currentStatus) {
     html += `
         <div class="notion-dropdown-footer">
             <div class="notion-dropdown-action" id="notion-dropdown-edit-action">
-                <span>⚙️</span>
+                <span>${uiIcon('open')}</span>
                 <span>פתח תצוגת צד (Side Peek)</span>
             </div>
         </div>
@@ -14399,7 +14404,7 @@ function showTaskCompletionVerificationModal(courseCode, task, newStatus) {
             <div style="display: flex; flex-direction: column; gap: 10px;">
                 ${directMoodleUrl ? `
                 <a href="${directMoodleUrl}" target="_blank" rel="noopener noreferrer" id="btn-check-task-moodle" onclick="if (window.openExternalUrlOrBrowser) { window.openExternalUrlOrBrowser('${directMoodleUrl}'); event.preventDefault(); }" style="background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.88rem; text-decoration: none; transition: all 0.15s ease;">
-                    <span>🎓</span> <span>פתח מטלה במודל לבדיקת הגשה ↗</span>
+                    <span>Ⓜ</span> <span>פתח מטלה במודל לבדיקת הגשה ↗</span>
                 </a>
                 ` : ''}
                 <button type="button" id="btn-confirm-task-done" style="background: linear-gradient(135deg, #0284c7, #2563eb); color: white; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.88rem;">
@@ -14591,11 +14596,11 @@ function openTaskSidePeek(courseCode, taskId) {
     const taskTypeOptions = [
         { val: 'hw', label: '📝 שיעורי בית / גיליון' },
         { val: 'midterm', label: '⏱️ בוחן אמצע' },
-        { val: 'quiz', label: '📝 בוחן' },
-        { val: 'exam', label: '🎓 מבחן סופי' },
+        { val: 'quiz', label: '✏️ בוחן' },
+        { val: 'exam', label: '✍ מבחן סופי' },
         { val: 'webwork', label: '🌐 מטלה מקוונת / WebWork' },
         { val: 'lab', label: '🧪 מעבדה / דו״ח' },
-        { val: 'project', label: '🚀 עבודה / פרויקט' },
+        { val: 'project', label: '📏 עבודה / פרויקט' },
         { val: 'general', label: '📋 משימה כללית' },
         { val: 'miluim', label: '🪖 משימת מילואים / התאמה' }
     ];
@@ -14831,7 +14836,7 @@ function openTaskSidePeek(courseCode, taskId) {
         gradeInput.value = hasSavedGrade ? task.grade : "";
 
         if (task.type === 'exam') {
-            if (gradeLabel) gradeLabel.innerText = "📝 ציון מבחן סוף (Exam Grade)";
+            if (gradeLabel) gradeLabel.innerText = "✍ ציון מבחן סוף (Exam Grade)";
             if (gradeHint) gradeHint.innerText = "ציון המבחן בלבד — הציון הסופי בקורס מורכב מחלקו";
             gradeInput.placeholder = "הזן ציון מבחן...";
 
@@ -15431,7 +15436,7 @@ function renderExamGapRunway() {
         } else if (daysUntilFirst === 1) {
             nextSubtitleHtml = `🎯 <strong>מחר:</strong> בחינה ב-${firstExamNameEsc}!`;
         } else {
-            nextSubtitleHtml = `🎯 <strong>המבחן הבא:</strong> ${firstExamNameEsc} בעוד <strong>${daysUntilFirst} ימים</strong> (${firstExamFormatted})`;
+            nextSubtitleHtml = `✍ <strong>המבחן הבא:</strong> ${firstExamNameEsc} בעוד <strong>${daysUntilFirst} ימים</strong> (${firstExamFormatted})`;
         }
         if (subtitleEl.innerHTML !== nextSubtitleHtml) {
             subtitleEl.innerHTML = nextSubtitleHtml;
@@ -15510,7 +15515,7 @@ function renderExamGapRunway() {
         const hebrewDay = getHebrewDayOfWeek(d);
         const isFirst = (idx === 0);
 
-        const badgeText = isFirst ? `🎯 המבחן הבא` : `📝 ${exam.moed === 'B' ? "מועד ב'" : "מועד א'"}`;
+        const badgeText = isFirst ? `✍ המבחן הבא` : `✍ ${exam.moed === 'B' ? "מועד ב'" : "מועד א'"}`;
         const badgeClass = isFirst ? `runway-node-badge next-up` : `runway-node-badge`;
         const nodeClass = isFirst ? `runway-exam-node is-next-exam` : `runway-exam-node`;
         const examCodeEsc = escapeHtml(exam.courseCode || '');
@@ -17734,7 +17739,7 @@ function renderFlowchartTree() {
             <!-- Row Add Course Button -->
             <g class="fc-sem-add-btn" data-sem="${row.sem}" data-semester="${row.sem}" style="cursor: pointer;" title="הוסף קורס חדש ל${row.term} (${row.year})">
                 <rect x="${TOTAL_WIDTH - 148}" y="${centerY - 15}" width="124" height="30" rx="8" class="fc-sem-add-rect" />
-                <text x="${TOTAL_WIDTH - 86}" y="${centerY + 4}" text-anchor="middle" class="fc-sem-add-text">➕ הוסף לסמסטר</text>
+                <text x="${TOTAL_WIDTH - 86}" y="${centerY + 4}" text-anchor="middle" class="fc-sem-add-text">+ הוסף לסמסטר</text>
             </g>
         `;
     });
@@ -17912,9 +17917,9 @@ function renderFlowchartTree() {
         g.setAttribute("class", `fc-node-group ${course.status || 'locked'}`);
         g.setAttribute("data-code", course.code);
 
-        let badgeText = "🔒 נעול";
-        if (course.status === 'available') badgeText = "🔓 פתוח";
-        else if (course.status === 'active') badgeText = "📘 פעיל";
+        let badgeText = "נעול";
+        if (course.status === 'available') badgeText = "פתוח";
+        else if (course.status === 'active') badgeText = "פעיל";
         else if (course.status === 'mastered') {
             const isBinary = (course.isBinaryPass === true || course.grade === 'עובר' || course.grade === 'PASS');
             if (isBinary) {
@@ -19253,14 +19258,14 @@ function openCalendarSyncModal() {
                 }
                 if (typeof window.triggerConfirmPulse !== 'function') {
                     setTimeout(() => {
-                        copyBtn.innerText = "📋 העתק קישור מנוי";
+                        copyBtn.innerText = "⧉ העתק קישור מנוי";
                     }, 2500);
                 }
             }).catch(() => {
                 prompt("העתק את קישור ה-Webcal הבא:", input.value);
             });
         };
-        copyBtn.innerText = "📋 העתק קישור מנוי";
+        copyBtn.innerText = "⧉ העתק קישור מנוי";
     }
 
     const triggerBtn = document.getElementById("btn-trigger-cloud-sync");
@@ -19810,13 +19815,13 @@ function renderGcalManagerClassList() {
                     <div class="gcal-class-edit-main">
                         <div class="gcal-class-edit-header">
                             <span class="day-badge">יום ${dayLblEsc}</span>
-                            <span class="time-badge">⏰ ${sTimeEsc} - ${eTimeEsc}</span>
+                            <span class="time-badge">${sTimeEsc} - ${eTimeEsc}</span>
                             <span class="type-badge">${typeEsc}</span>
                         </div>
                         <div class="gcal-class-edit-title">${nameEsc} <span class="code-dim">(${codeEsc})</span></div>
                         <div class="gcal-class-edit-details">
                             ${roomClean ? `<span class="room-chip">📍 <strong>${roomEsc}</strong></span>` : '<span class="room-chip dim">📍 ללא מיקום</span>'}
-                            ${c.lecturer ? `<span class="lecturer-chip">👨‍🏫 <strong>${lectEsc}</strong></span>` : ''}
+                            ${c.lecturer ? `<span class="lecturer-chip"><strong>${lectEsc}</strong></span>` : ''}
                         </div>
                     </div>
                     <div class="gcal-class-edit-actions">
@@ -20218,7 +20223,7 @@ const SPECTRUM_20_COLORS = [
     '#d946ef', '#ec4899', '#f43f5e', '#fb7185', '#94a3b8'
 ];
 
-const CALENDAR_REPEAT_SVG = '<svg class="cal-repeat-vector-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:3px;opacity:0.9;" aria-label="אירוע חוזר"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
+const CALENDAR_REPEAT_SVG = '<svg class="cal-repeat-vector-icon" width="12" height="12" viewBox="0 0 24 24" style="display:inline-block;vertical-align:-2px;margin-right:3px;opacity:0.9;" aria-label="אירוע חוזר"><use href="#i-refresh"/></svg>';
 
 let currentEditingPersonalEventId = null;
 
@@ -20398,7 +20403,7 @@ function renderCourseModalRetakeSection(course) {
             <select id="retake-target-semester-select" aria-label="בחר סמסטר לחזרה על הקורס" style="flex: 1; min-width: 170px; padding: 6px 10px; font-size: 0.8rem; background: #0b0f19; border: 1px solid #334155; color: #f8fafc; border-radius: 7px;">
                 ${optsHtml}
             </select>
-            <button type="button" class="btn btn-sm btn-primary" id="btn-schedule-course-retake" ${futureOptions.length === 0 ? 'disabled' : ''} style="padding: 6px 14px; font-weight: 700; font-size: 0.8rem; border-radius: 7px;">📅 שבץ חזרה על הקורס</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btn-schedule-course-retake" ${futureOptions.length === 0 ? 'disabled' : ''} style="padding: 6px 14px; font-weight: 700; font-size: 0.8rem; border-radius: 7px;">➕ שבץ חזרה על הקורס</button>
         </div>
     `;
 
@@ -21311,7 +21316,7 @@ function renderFinalsCalendar() {
     const headerExportBtn = document.getElementById("btn-export-google-tasks");
 
     if (gameState.isFinalsMode) {
-        if (headerTitleEl) headerTitleEl.innerText = "📅 מרתון מבחני עבר ומועדי בחינות";
+        if (headerTitleEl) headerTitleEl.innerText = "✍ מרתון מבחני עבר ומועדי בחינות";
         if (subTitleEl) subTitleEl.innerText = "תצוגה שבועית/חודשית של כל מועדי הבחינות, מרתון מבחני עבר ומבחנים לתרגול";
         if (headerExportBtn) headerExportBtn.innerText = "📤 ייצוא מרתון ל-Google";
     } else {
@@ -21439,7 +21444,7 @@ function renderFinalsCalendar() {
                     icon = "🌐";
                 } else if (task.type === 'project' || lowerTitle.includes('פרויקט') || lowerTitle.includes('project')) {
                     typeClass = "project";
-                    icon = "🚀";
+                    icon = "📏";
                 } else if (lowerTitle.includes('גיליון') || lowerTitle.includes('מטלה') || task.type === 'hw') {
                     typeClass = "sheet";
                     icon = "📝";
@@ -21558,7 +21563,7 @@ function renderFinalsCalendar() {
                             timed.push({
                                 startMin: sMin,
                                 endMin: eMin,
-                                title: `🕐 קבלה: ${oh.staffName || course.name}`,
+                                title: `🗣️ קבלה: ${oh.staffName || course.name}`,
                                 timeText: `${oh.startTime}${oh.endTime ? ' - ' + oh.endTime : ''}`,
                                 accentColor: '#f59e0b',
                                 attrs: `data-tg-action="open-course" data-course-code="${escapeHtml(course.code)}"`
@@ -21804,7 +21809,7 @@ function createCalendarDayCell(dateStr, dayNum, isToday, itemsByDate, isOtherMon
                 </div>
                 <div class="cal-week-mobile-day-meta">
                     <span style="font-size:0.72rem;color:#94a3b8;font-family:var(--font-mono);">${dayItems.length > 0 ? dayItems.length + ' פריטים' : ''}</span>
-                    <button type="button" class="cal-mobile-open-day-btn" data-date="${dateStr}" title="פתח תצוגת יום">📍 יום</button>
+                    <button type="button" class="cal-mobile-open-day-btn" data-date="${dateStr}" title="פתח תצוגת יום">🌞 יום</button>
                     <button type="button" class="cal-mobile-open-day-btn btn-add-day-item" data-date="${dateStr}" title="הוסף אירוע ליום זה">+</button>
                 </div>
             </div>
@@ -22773,11 +22778,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.16",
-    version: "3.5.16",
+    code: "REV-2026.12.24-v3.5.17",
+    version: "3.5.17",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.16: חלון \"עדכון חדש\" לעדכונים חשובים בלבד"
+    description: "v3.5.17: אייקונים אחידים בכל המסכים"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -25135,7 +25140,7 @@ window.getFormattedChangelogHTML = function() {
             const itemsHtml = listItems.map(li => `<li>${li.innerHTML}</li>`).join('');
             latestListCard = `<div style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px; padding: 12px;">
                 <div style="font-weight: 700; color: #34d399; display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
-                    <span>✨</span> <span>עדכונים אחרונים (<bdi dir="ltr">v${escapeHtml(ver)}</bdi>)</span>
+                    <span>📢</span> <span>עדכונים אחרונים (<bdi dir="ltr">v${escapeHtml(ver)}</bdi>)</span>
                 </div>
                 <ul style="margin: 0; padding-right: 20px; font-size: 0.82rem; color: #e2e8f0; line-height: 1.55;">${itemsHtml}</ul>
             </div>`;
@@ -25440,14 +25445,14 @@ function syncTimetableViewModeUI() {
     const topIcon = document.getElementById('timetable-view-mode-icon');
     const topLabel = document.getElementById('timetable-view-mode-label');
     if (topBtn) topBtn.classList.toggle('active', isCards);
-    if (topIcon) topIcon.textContent = isCards ? '🕒' : '🗂️';
+    if (topIcon) topIcon.textContent = isCards ? '🕒' : '🎴';
     if (topLabel) topLabel.textContent = isCards ? 'תצוגת לו״ז שעות' : 'תצוגת כרטיסיות מפורטת';
 
     const pillBtn = document.getElementById('btn-pill-timetable-view-mode');
     const pillIcon = document.getElementById('pill-timetable-view-icon');
     const pillLabel = document.getElementById('pill-timetable-view-label');
     if (pillBtn) pillBtn.classList.toggle('active', isCards);
-    if (pillIcon) pillIcon.textContent = isCards ? '🕒' : '🗂️';
+    if (pillIcon) pillIcon.textContent = isCards ? '🕒' : '🎴';
     if (pillLabel) {
         const nextText = isCards ? 'לו״ז שעות' : 'כרטיסיות';
         pillLabel.setAttribute('data-text', nextText);
@@ -25800,7 +25805,7 @@ function renderTimetableWeekNavigator(schedule) {
                     ${weekDateRange ? `<span class="week-nav-date-range">(${weekDateRange})</span>` : ''}
                 </div>
                 <button type="button" class="btn-week-step" ${selectedWeek >= 13 ? 'disabled' : ''} onclick="if (window.AttendanceHub) window.AttendanceHub.setSelectedWeek(${selectedWeek + 1});" title="עבור לשבוע הבא">הבא ◀</button>
-                ${selectedWeek !== currentWeek ? `<button type="button" class="btn-week-jump-current" onclick="if (window.AttendanceHub) window.AttendanceHub.setSelectedWeek(${currentWeek});">📍 חזור להשבוע (${currentWeek})</button>` : ''}
+                ${selectedWeek !== currentWeek ? `<button type="button" class="btn-week-jump-current" onclick="if (window.AttendanceHub) window.AttendanceHub.setSelectedWeek(${currentWeek});">↩️ חזור להשבוע (${currentWeek})</button>` : ''}
             </div>
             <div class="week-nav-stats-strip">
                 <span class="week-stat-chip" title="סימון נוכחות בשבוע ${selectedWeek}">
@@ -25989,7 +25994,6 @@ function renderTimetableGrid() {
             const isSport = (c.type && (c.type.includes('אימון') || c.type.includes('ספורט')));
             const instructorRole = isTut ? 'מתרגל/ת' : (isSport ? 'מאמן/ת' : 'מרצה');
             const instructorClass = isTut ? 'is-tutorial' : (isSport ? 'is-sport' : 'is-lecture');
-            const instructorIcon = isTut ? '🧑‍🏫' : (isSport ? '🏃' : '👨‍🏫');
 
             const durMeta = getClassDurationMetadata(c.startTime, c.endTime);
             if (!c.duration || c.duration.trim() === '') c.duration = durMeta.text;
@@ -26008,12 +26012,12 @@ function renderTimetableGrid() {
                 <div class="timetable-card-top">
                     <span class="timetable-tag">${escapeHtml(c.type || '')}</span>
                     ${isPerpetual ? `<span class="timetable-perpetual-badge" title="למידה עצמית">🚀</span>` : ''}
-                    <span class="timetable-duration-pill ${durMeta.pillClass}">⏱️ ${escapeHtml(durMeta.text)}</span>
+                    <span class="timetable-duration-pill ${durMeta.pillClass}">${escapeHtml(durMeta.text)}</span>
                 </div>
                 <div class="timetable-card-title">${escapeHtml(c.courseName)} <span class="course-code-dim">(${escapeHtml(c.courseId)})</span></div>
-                <div class="timetable-card-time">⏰ <span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span></div>
+                <div class="timetable-card-time"><span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span></div>
                 ${(c.room && c.room.trim() && c.room !== 'כיתת טכניון') ? `<div class="timetable-card-room-bar"><span class="room-icon">📍</span><span class="room-text">${escapeHtml(c.room)}</span></div>` : ''}
-                ${c.lecturer ? `<div class="timetable-lecturer ${instructorClass}"><span>${instructorIcon} ${instructorRole}:</span> <strong>${escapeHtml(c.lecturer)}</strong></div>` : ''}
+                ${c.lecturer ? `<div class="timetable-lecturer ${instructorClass}"><span>${instructorRole}:</span> <strong>${escapeHtml(c.lecturer)}</strong></div>` : ''}
                 ${isPerpetual ? `
                     <div class="attendance-card-actions is-perpetual-actions">
                         <a href="${escapeHtml(resUrls.panoptoUrl)}" target="_blank" rel="noopener noreferrer" class="btn-attendance-action btn-perpetual-panopto">📺 פנאופטו</a>
@@ -26047,18 +26051,18 @@ function renderTimetableGrid() {
             timedItems.push({
                 startMin: sMin,
                 endMin: eMin,
-                title: `🕐 קבלה: ${oh.staffName}`,
+                title: `🗣️ קבלה: ${oh.staffName}`,
                 timeText: `${oh.startTime}${oh.endTime ? ' - ' + oh.endTime : ''}`,
                 accentColor: '#f59e0b',
                 extraClasses: 'timetable-office-hour-card',
                 attrs: `data-tt-action="open-course" data-course-code="${escapeHtml(oh.courseCode || '')}"`,
                 innerHtml: `
                     <div class="oh-card-top">
-                        <span class="oh-badge">🕐 קבלה • ${escapeHtml(oh.role || 'מרצה')}</span>
+                        <span class="oh-badge">🗣️ קבלה • ${escapeHtml(oh.role || 'מרצה')}</span>
                         <span class="oh-time ui-time-ltr" dir="ltr">${escapeHtml(oh.startTime)}${oh.endTime ? ' - ' + escapeHtml(oh.endTime) : ''}</span>
                     </div>
                     <div class="oh-staff">${escapeHtml(oh.staffName)}</div>
-                    <div class="oh-meta"><span>📚 ${escapeHtml(oh.courseName)}</span>${oh.location ? `<span>📍 ${escapeHtml(oh.location)}</span>` : ''}</div>
+                    <div class="oh-meta"><span>${escapeHtml(oh.courseName)}</span>${oh.location ? `<span>📍 ${escapeHtml(oh.location)}</span>` : ''}</div>
                 `
             });
         });
@@ -26106,7 +26110,7 @@ function renderTimetableGrid() {
             const cardsHtml = sortedItems.map(ev => {
                 const body = ev.innerHtml || `
                     <div class="timetable-card-title">${escapeHtml(ev.title || '')}</div>
-                    ${ev.timeText ? `<div class="timetable-card-time">⏰ <span class="ui-time-ltr" dir="ltr">${escapeHtml(ev.timeText)}</span></div>` : ''}
+                    ${ev.timeText ? `<div class="timetable-card-time"><span class="ui-time-ltr" dir="ltr">${escapeHtml(ev.timeText)}</span></div>` : ''}
                 `;
                 return `
                     <div class="${ev.extraClasses || 'timetable-card'}" ${ev.attrs || ''} style="--ev-accent: ${escapeHtml(ev.accentColor || '#38bdf8')}; --course-accent: ${escapeHtml(ev.accentColor || '#38bdf8')};">
@@ -26122,7 +26126,7 @@ function renderTimetableGrid() {
             return `
                 <div class="timetable-day-col${col.isToday ? ' is-today' : ''}${col.hidden ? ' is-hidden-day-col' : ''}" data-day-col="${col.dayIndex}" data-date="${escapeHtml(col.dateStr)}">
                     <div class="timetable-day-header">
-                        ${col.isToday ? '<span class="today-star-indicator">⭐ היום</span>' : ''}
+                        ${col.isToday ? '<span class="today-star-indicator">🌞 היום</span>' : ''}
                         <span class="timetable-day-title">${escapeHtml(col.dayTitle)} <span class="ui-time-ltr" dir="ltr" style="font-size: 0.78rem; color: #94a3b8; font-weight: 500;">${escapeHtml(col.dateShort)}</span></span>
                         <span class="timetable-day-badge ${col.classCount > 0 ? 'active-day' : 'free-day'}">${col.classCount > 0 ? `${col.classCount} שיעורים` : 'חופשי'}</span>
                     </div>
@@ -26256,7 +26260,7 @@ function renderTimetableOfficeHoursPanel() {
         return `
             <div class="oh-course-box has-course-accent" style="--course-accent: ${ohBoxAccent};">
                 <div class="oh-course-box-header">
-                    <span class="oh-course-open-trigger" data-course-code="${escapeHtml(c.code)}" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0;"><span class="course-color-dot" style="background: ${escapeHtml(ohBoxAccent)}; flex-shrink: 0;"></span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">📚 ${escapeHtml(c.name)} <span style="color: #94a3b8; font-size: 0.74rem;">(${escapeHtml(c.code)})</span></span></span>
+                    <span class="oh-course-open-trigger" data-course-code="${escapeHtml(c.code)}" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0;"><span class="course-color-dot" style="background: ${escapeHtml(ohBoxAccent)}; flex-shrink: 0;"></span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)} <span style="color: #94a3b8; font-size: 0.74rem;">(${escapeHtml(c.code)})</span></span></span>
                     <button type="button" class="btn-quick-course-oh" data-course-code="${escapeHtml(c.code)}" style="background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a; border-radius: 6px; padding: 2px 7px; font-size: 0.72rem; cursor: pointer; white-space: nowrap; flex-shrink: 0;">+ הוסף</button>
                 </div>
                 ${rowsHtml}
@@ -26267,7 +26271,7 @@ function renderTimetableOfficeHoursPanel() {
     panel.innerHTML = `
         <div class="oh-panel-header">
             <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 1.15rem;">🕐</span>
+                <span style="font-size: 1.15rem;">🗣️</span>
                 <div>
                     <h3 style="margin: 0; font-size: 1rem; font-weight: 800; color: #f8fafc;">שעות קבלה — מרצים ומתרגלים</h3>
                     <span style="font-size: 0.74rem; color: #94a3b8;">הוסף או ערוך שעות קבלה לכל קורס (מוצגות גם בתוך מערכת השעות לפי ימים)</span>
@@ -26365,7 +26369,7 @@ function renderTodayTimetableBanner() {
                     <span>הלו״ז שלך להיום - יום ${dayName} (${dateFormatted})</span>
                 </div>
                 <div class="today-banner-badge free">
-                    ✨ טרם הוגדרה מערכת שעות
+                    📅 טרם הוגדרה מערכת שעות
                 </div>
             </div>
             <div class="today-free-day-msg">
@@ -26393,7 +26397,7 @@ function renderTodayTimetableBanner() {
                 <span>הלו״ז שלך להיום - יום ${dayName} (${dateFormatted})</span>
             </div>
             <div class="today-banner-badge ${isFree ? 'free' : ''}">
-                ${isFree ? '✨ יום חופשי מלימודים' : `📚 ${classes.length} שיעורים היום`}
+                ${isFree ? '🏖️ יום חופשי מלימודים' : `${classes.length} שיעורים היום`}
             </div>
         </div>
     `;
@@ -26435,7 +26439,7 @@ function renderTodayTimetableBanner() {
             bodyHtml += `
                 <div class="${itemClass} has-course-accent" data-course-code="${escapeHtml(c.courseId || '')}" style="--course-accent: ${escapeHtml(todayAccent)}; cursor: pointer;">
                     <div class="today-class-top">
-                        <span class="today-class-time">⏰ <span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span> (${escapeHtml(durMeta.text)})</span>
+                        <span class="today-class-time"><span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span> (${escapeHtml(durMeta.text)})</span>
                         ${isPerpetual 
                             ? `<span class="today-class-status perpetual" title="בלמידה עצמית (הברזה נצחית)">🚀 למידה עצמית</span>` 
                             : `<span class="today-class-status ${escapeHtml(status.code)}">${escapeHtml(status.text)}</span>`
@@ -26491,7 +26495,7 @@ function updateDailyTimetableFocus() {
                 if (!badge) {
                     badge = document.createElement('span');
                     badge.className = 'today-star-indicator';
-                    badge.innerHTML = '⭐ היום';
+                    badge.innerHTML = '🌞 היום';
                     header.insertBefore(badge, header.firstChild);
                 }
             } else {
@@ -27663,7 +27667,7 @@ function renderInAppNotificationHub() {
         if (listTasks) {
             listTasks.innerHTML = `
                 <div class="notif-card-empty-msg">
-                    ✨ אין משימות ממתינות. כל המשימות שלך מעודכנות והושלמו!
+                    ✅ אין משימות ממתינות. כל המשימות שלך מעודכנות והושלמו!
                 </div>
             `;
         }
@@ -28005,7 +28009,7 @@ async function trigger10MinClassAlert(classItem, isTest = false) {
     const startTime = classItem.startTime || '';
     const endTime = classItem.endTime || '';
     const room = (classItem.room && classItem.room !== 'כיתת טכניון') ? `📍 כיתה: ${classItem.room}` : '';
-    const lecturer = classItem.lecturer ? `👨‍🏫 מרצה: ${classItem.lecturer}` : '';
+    const lecturer = classItem.lecturer ? `מרצה: ${classItem.lecturer}` : '';
 
     // Calculate real-time relative difference to actual current clock time
     const now = new Date();
@@ -29877,15 +29881,15 @@ function renderNotionHomeworkPolicyStrip() {
             metaExtra += ` &bull; <strong style="color: #38bdf8;" title="ממוצע ${Math.min(hwStatus.bestN, hwStatus.gradedCount)} הגיליונות הגבוהים ביותר (ממוצע גולמי ${hwStatus.rawAverage})">ממוצע ש״ב: ${hwStatus.bestNAverage}</strong>`;
         }
         if (hwStatus.submittedCount > 0) {
-            metaExtra += ` &bull; <strong style="color: #60a5fa;">${hwStatus.submittedCount} הוגשו 🔵</strong>`;
+            metaExtra += ` &bull; <strong style="color: #60a5fa;">${hwStatus.submittedCount} הוגשו</strong>`;
         }
         if (hwStatus.inProgressCount > 0) {
-            metaExtra += ` &bull; <strong style="color: #eab308;">${hwStatus.inProgressCount} בתהליך 🟡</strong>`;
+            metaExtra += ` &bull; <strong style="color: #eab308;">${hwStatus.inProgressCount} בתהליך</strong>`;
         }
         if (hwStatus.openCount > 0) {
-            metaExtra += ` &bull; <span style="color: #ef4444;">${hwStatus.openCount} לא התחילו 🔴</span>`;
+            metaExtra += ` &bull; <span style="color: #ef4444;">${hwStatus.openCount} לא התחילו</span>`;
         } else if (hwStatus.completedCount === 0 && hwStatus.submittedCount === 0 && hwStatus.inProgressCount === 0) {
-            metaExtra += ` &bull; <span style="color: #94a3b8;">טרם נפתחו תרגילים 🔒</span>`;
+            metaExtra += ` &bull; <span style="color: #94a3b8;">טרם נפתחו תרגילים</span>`;
         }
 
         const hwAccent = getCourseAccentColor(course.code);
@@ -29902,7 +29906,7 @@ function renderNotionHomeworkPolicyStrip() {
                     </span>
                 </div>
                 <div class="capsule-meta-row">
-                    <span class="capsule-policy-label">🎯 ${safePolicyLabel}</span>
+                    <span class="capsule-policy-label">${safePolicyLabel}</span>
                     <span style="font-size: 0.70rem; color: #94a3b8;">
                         ${hwStatus.remaining > 0 ? `נותרו עוד ${hwStatus.remaining}` : 'היעד הובטח!'}
                         ${metaExtra}
@@ -29918,13 +29922,18 @@ function renderNotionHomeworkPolicyStrip() {
     stripContainer.innerHTML = `
         <div class="hw-strip-header">
             <div class="hw-strip-title">
-                <span>🎯</span>
+                <span>${uiIcon('best-n')}</span>
                 <span>מעקב הגשת שיעורי בית ("הטובים מ-N")</span>
                 <span class="hw-strip-badge">סמסטר ${curActiveSem} פעיל</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <div class="hw-strip-hint">
-                    💡 מקרא צבעים: 🔴 לא התחיל | 🟡 בתהליך | 🟢 בוצע (הסתיים) | 🔵 הוגש | 🔒 טרם נפתח
+                    מקרא צבעים:
+                    <span><i class="hw-legend-dot open"></i>לא התחיל</span>
+                    <span><i class="hw-legend-dot in_progress"></i>בתהליך</span>
+                    <span><i class="hw-legend-dot done"></i>בוצע (הסתיים)</span>
+                    <span><i class="hw-legend-dot submitted"></i>הוגש</span>
+                    <span>${uiIcon('lock')} טרם נפתח</span>
                 </div>
                 <button type="button" id="btn-toggle-hw-collapse" class="btn-toggle-hw-collapse" aria-expanded="${!isCollapsed}" title="מזער / הרחב מעקב הגשת שיעורי בית לצמצום ויזואלי">
                     <span id="hw-collapse-icon">${isCollapsed ? '▼' : '▲'}</span>
@@ -30182,7 +30191,7 @@ function renderCourseModalHomeworkPolicy(course) {
             <div class="modal-hw-header">
                 <div class="modal-hw-title-group">
                     <h3>
-                        <span>🎯 מעקב הגשת שיעורי בית ("${hwStatus.policy.policyLabel}")</span>
+                        <span>📝 מעקב הגשת שיעורי בית ("${hwStatus.policy.policyLabel}")</span>
                     </h3>
                     <div class="modal-hw-subtitle">
                         משקל: ${hwStatus.policy.weightLabel} &bull; ${statusMsg}

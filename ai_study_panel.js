@@ -386,7 +386,7 @@
                 <div class="sm-ai-atts" id="sm-ai-atts"></div>
                 <textarea id="sm-ai-q" rows="2" placeholder="שאל על העמוד הפתוח..." aria-label="שאלה על העמוד הפתוח"></textarea>
                 <div class="sm-ai-actions">
-                    <button type="button" class="btn btn-sm btn-outline" data-act="pick">🎯 בחר מהעמוד</button>
+                    <button type="button" class="btn btn-sm btn-outline" data-act="pick">👈 בחר מהעמוד</button>
                     <button type="button" class="btn btn-sm btn-primary" data-act="send" id="sm-ai-send">שלח</button>
                 </div>
             </footer>`;

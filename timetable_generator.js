@@ -2214,7 +2214,7 @@
                             const c = d.classes[i];
                             const isTut = (c.type && (c.type.includes('תרגול') || c.type.includes('מעבדה')));
                             const isSport = (c.type && (c.type.includes('אימון') || c.type.includes('ספורט') || c.courseId === '03940805'));
-                            const instructorLabel = isTut ? '🧑‍🏫 מתרגל/ת:' : (isSport ? '🏃 מאמן/ת:' : '👨‍🏫 מרצה:');
+                            const instructorLabel = isTut ? 'מתרגל/ת:' : (isSport ? 'מאמן/ת:' : 'מרצה:');
                             const instructorColor = isTut ? '#c084fc' : (isSport ? '#34d399' : '#38bdf8');
                             const instructorBg = isTut ? 'rgba(192, 132, 252, 0.15)' : (isSport ? 'rgba(52, 211, 153, 0.15)' : 'rgba(56, 189, 248, 0.15)');
                             const instructorBorder = isTut ? 'rgba(192, 132, 252, 0.35)' : (isSport ? 'rgba(52, 211, 153, 0.35)' : 'rgba(56, 189, 248, 0.35)');
@@ -2262,7 +2262,7 @@
                                             <span class="timetable-tag" style="background: rgba(255, 255, 255, 0.08); padding: 2px 6px; border-radius: 4px; font-weight: 700;">${escHtml(c.type)}</span>
                                             ${anchorBadgeHtml}
                                         </div>
-                                        <span class="timetable-card-time">⏰ <span class="ui-time-ltr" dir="ltr">${escHtml(c.startTime)} - ${escHtml(c.endTime)}</span></span>
+                                        <span class="timetable-card-time"><span class="ui-time-ltr" dir="ltr">${escHtml(c.startTime)} - ${escHtml(c.endTime)}</span></span>
                                     </div>
                                     <!-- שורה 2: חדר או מיקום (רק אם קיים) -->
                                     ${(c.room && c.room.trim() && c.room !== 'כיתת טכניון') ? `

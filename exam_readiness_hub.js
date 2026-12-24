@@ -330,7 +330,7 @@
                                 <span>📁</span> דרייב מבחנים ↗
                             </a>
                             <a href="${moodleUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline" style="color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); border-radius: 6px; padding: 4px 10px; font-size: 0.76rem; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
-                                <span>🎓</span> מודל 26 ↗
+                                <span>Ⓜ</span> מודל 26 ↗
                             </a>
                         </div>
                     </div>

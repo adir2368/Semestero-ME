@@ -20,7 +20,7 @@
         curriculum: 'curriculum', planner: 'planner', tasks: 'tasks', notion: 'tasks', calendar: 'calendar', timetable: 'calendar',
         exams: 'calendar', events: 'calendar', study: 'study', pangea: 'study', attendance: 'study'
     };
-    const STATUS = { waiting: '⏳ ממתין לשליחה', refused: '⚠️ לא התקבל', new: '📨 נשלח', working: '🔧 בטיפול', fixed: '✅ תוקן', closed: '📁 נסגר' };
+    const STATUS = { waiting: '⏳ ממתין לשליחה', refused: '⚠️ לא התקבל', new: '📤 נשלח', working: '🔧 בטיפול', fixed: '✅ תוקן', closed: '📁 נסגר' };
 
     let lastWorkTab = '';
     let flushing = null;
@@ -174,13 +174,20 @@
         return node;
     }
 
+    // icons.js leaves a student's own words alone.
+    function asWritten(tag, className, text) {
+        const node = el(tag, className, text);
+        node.dataset.keepEmoji = '';
+        return node;
+    }
+
     function renderMine() {
         const mine = readStore().filter(r => r.uid === activeUid()).reverse();
         $('bug-report-mine').hidden = !mine.length;
         $('bug-report-mine-list').replaceChildren(...mine.map(r => {
             const row = el('li', 'bug-report-row');
             const fixed = r.status === 'fixed' && r.fixedIn ? ` (גרסה ${r.fixedIn})` : '';
-            row.append(el('span', 'bug-report-row-text', r.text), el('span', 'bug-report-row-status', (STATUS[r.status] || '') + fixed));
+            row.append(asWritten('span', 'bug-report-row-text', r.text), el('span', 'bug-report-row-status', (STATUS[r.status] || '') + fixed));
             return row;
         }));
     }
@@ -274,7 +281,7 @@
         const when = new Date(r.created_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' });
         card.append(
             el('div', 'bug-report-card-head', `${STATUS[r.status].replace('נשלח', 'חדש')} · ${AREAS[r.area] || r.area}`),
-            el('div', 'bug-report-card-meta', `${who} · ${when}`), el('p', 'bug-report-card-body', r.body), details, actions
+            el('div', 'bug-report-card-meta', `${who} · ${when}`), asWritten('p', 'bug-report-card-body', r.body), details, actions
         );
         return card;
     }

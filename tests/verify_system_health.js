@@ -1991,7 +1991,7 @@ async function run() {
                 const modal = document.getElementById('version-update-modal');
                 if (modal) { modal.style.display = 'none'; modal.classList.remove('active'); }
                 return {
-                    ok: !statusText.includes('לא ניתן להתחבר') && !badgeText.includes('🔄') && (badgeText.includes('✓') || badgeText.includes('⬆️')),
+                    ok: !statusText.includes('לא ניתן להתחבר') && !badgeText.includes('🔄') && ((badgeText.includes('✓') || Boolean(badge.querySelector('[href="#i-tick"]'))) || badgeText.includes('⬆️')),
                     badgeText,
                     badgeTitle,
                     statusText
@@ -2294,11 +2294,13 @@ async function run() {
                 const arrow = document.getElementById('runway-toggle-arrow');
 
                 const initialCollapsedDisplay = track ? getComputedStyle(track).display : '';
-                const initialArrow = arrow ? arrow.innerText.trim() : '';
+                // icons.js shows the arrow as an icon a moment after the text is set
+                const arrowSign = () => !arrow ? '' : arrow.querySelector('[href="#i-down"]') ? '▾' : arrow.querySelector('[href="#i-up"]') ? '▴' : arrow.innerText.trim();
+                const initialArrow = arrowSign();
 
                 if (hdr) hdr.click();
                 const expandedDisplay = track ? getComputedStyle(track).display : '';
-                const expandedArrow = arrow ? arrow.innerText.trim() : '';
+                const expandedArrow = arrowSign();
 
                 const banner = track ? track.querySelector('.runway-conflict-banner.clean') : null;
                 const bannerAnim = banner ? getComputedStyle(banner).animationName : 'missing';
@@ -2308,7 +2310,7 @@ async function run() {
 
                 if (hdr) hdr.click();
                 const reCollapsedDisplay = track ? getComputedStyle(track).display : '';
-                const reCollapsedArrow = arrow ? arrow.innerText.trim() : '';
+                const reCollapsedArrow = arrowSign();
 
                 // 2. Timetable tab: Weekly view day columns on 390px phone are ~2/3 of viewport (~66vw = ~257px)
                 if (typeof window.setActiveMainTab === 'function') window.setActiveMainTab('timetable');
