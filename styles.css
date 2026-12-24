@@ -23639,7 +23639,7 @@ body.a11y-light-mode #update-modal-current-text { color: #475569; }
     max-width: 460px; margin-inline: auto; padding: 8px 14px 8px 6px; border-radius: 16px; display: flex; align-items: center; gap: 8px;
     background: #047857; color: #fff; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
 }
-body:has(.modal-overlay.active, .modal-backdrop.active) #mobile-apk-update-pill { display: none; } /* it waits until the open window is closed */
+:is(.modal-overlay, .modal-backdrop).active ~ #mobile-apk-update-pill { display: none; } /* it waits until the open window is closed */
 #mobile-apk-update-pill button { min-height: 44px; border: 0; font-family: inherit; cursor: pointer; }
 .update-banner-words { flex: 1 1 auto; min-width: 0; padding: 0; background: none; color: #fff; text-align: start; line-height: 1.35; }
 .update-banner-title { display: block; font-size: 0.95rem; font-weight: 700; }
