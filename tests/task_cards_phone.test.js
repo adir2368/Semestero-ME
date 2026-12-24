@@ -63,10 +63,22 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '×
     for (const [what, ...how] of [['a short swipe', 'c1', 60], ['a slanted scroll', 'c1', 110, 110], ['a swipe from the edge of the screen', 'c1', 200, 0, 10], ['swiping a finished exam', 'c5', 180]]) { await swipe(...how); if (await tasks() !== before) problems.push(`${what} changed the tasks`); }
     for (const [id, dx, want] of [['c1', 180, 'done'], ['c1', -180, 'in_progress'], ['c3', 180, 'not_started']]) {
         const pulses = await swipe(id, dx); if (await status(id) !== want) problems.push(`swiping ${id} by ${dx} px gave ${await status(id)}, not ${want}`);
-        if (pulses.length < 3 || pulses.some((p, i) => i && p <= pulses[i - 1])) problems.push('the vibration does not grow with the swipe: ' + pulses);
+        const growing = pulses.slice(0, pulses.indexOf(60)); // 60 is the first pulse at the far end
+        if (growing.length < 3 || growing.some((p, i) => i && p <= growing[i - 1])) problems.push('the vibration does not grow with the swipe: ' + pulses);
         await undo(); if (await tasks() !== before) problems.push(`undo did not bring back ${id}`);
     }
-    await ev(`localStorage.setItem('semestero_swipe_vibration', 'off')`); if ((await swipe('c1', 60)).length) problems.push('it vibrates although the setting is off'); await ev(`localStorage.removeItem('semestero_swipe_vibration')`);
+    // At the far end it keeps buzzing until the finger goes back, lifts, or the list is redrawn under it
+    const touch = (type, x, y) => send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const pulsesIn = async ms => { await ev(`pulses.length = 0`); await wait(ms); return (await ev(`pulses.slice()`)).filter(Boolean).length; };
+    for (const [what, end] of [['going back', (x, y) => touch('touchMove', x + 40, y)], ['letting go', () => touch('touchEnd')], ['a redrawn list', () => ev(`renderNotionTasksTable()`)]]) {
+        const y = await ev(`(() => { const r = document.querySelector('tr[data-task-id="c1"]').getBoundingClientRect(); return r.top + r.height / 2; })()`);
+        await touch('touchStart', 100, y); for (const x of [130, 170, 210, 250]) await touch('touchMove', x, y);
+        const held = await pulsesIn(900); if (held < 6) problems.push(`holding a task at the far end gives only ${held} pulses`);
+        await end(100, y); await wait(150); const after = await pulsesIn(500); if (after) problems.push(`it still vibrates after ${what}`);
+        await touch('touchEnd'); await wait(400); if (await tasks() !== before) await undo();
+        if (await tasks() !== before) problems.push(`${what} left the tasks changed`);
+    }
+    await ev(`localStorage.setItem('semestero_swipe_vibration', 'off')`); if ((await swipe('c1', 180)).filter(Boolean).length) problems.push('it vibrates although the setting is off'); await undo(); await ev(`localStorage.removeItem('semestero_swipe_vibration')`);
 
     // 2. Phones, upright and sideways, hide the link buttons and the due date in the list. Larger screens keep them, and the side panel always has them.
     const shown = selector => ev(`[...document.querySelectorAll('${selector}')].some(e => e.getClientRects().length)`);

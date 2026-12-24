@@ -13925,9 +13925,9 @@ function phoneTaskDue({ task, dueTime }) {
 }
 
 // The vibration grows with the drag. Browsers control only its length; the Android app also controls its strength.
-function vibrateForSwipe(strength) {
+function vibrateForSwipe(strength, ms = Math.round(8 + strength * 22)) {
     if (localStorage.getItem('semestero_swipe_vibration') === 'off') return;
-    const ms = Math.round(8 + strength * 22), bridge = window.SemesteroWidgetBridge;
+    const bridge = window.SemesteroWidgetBridge;
     try {
         if (bridge && typeof bridge.vibrateSwipe === 'function') bridge.vibrateSwipe(ms, Math.round(30 + strength * 225));
         else if (navigator.vibrate) navigator.vibrate(ms);
@@ -13946,7 +13946,28 @@ function initPhoneTaskSwipe(tableBody) {
     const ENOUGH = 88, STEP = 11, EDGE = 24; // px. A swipe that starts at the edge of the screen is the phone's own "back"
     let drag = null;
     const taskOf = row => ((resolveCourseForTask(row.dataset.courseCode) || {}).tasks || []).find(t => t.id === row.dataset.taskId);
+    // Past the point where letting go marks the task, it buzzes wildly until the finger lifts or goes back.
+    // It also stops by itself: a list redrawn under the finger never reports that the finger lifted.
+    const BUZZ = [60, 35, 55, 25, 60, 45];
+    let buzz = null;
+    const stopBuzz = () => {
+        if (!buzz) return;
+        clearInterval(buzz);
+        buzz = null;
+        try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+    };
+    const startBuzz = () => {
+        if (buzz) return;
+        let beat = 0;
+        const pulse = () => {
+            if (!drag || !drag.row.isConnected || document.hidden) return stopBuzz();
+            vibrateForSwipe(1, BUZZ[beat++ % BUZZ.length]);
+        };
+        buzz = setInterval(pulse, 75);
+        pulse();
+    };
     const release = () => {
+        stopBuzz();
         if (!drag) return;
         const { row, label } = drag;
         drag = null;
@@ -13980,12 +14001,13 @@ function initPhoneTaskSwipe(tableBody) {
         drag.dx = dx;
         drag.action = action;
         drag.row.style.transform = `translateX(${Math.sign(dx) * shown}px)`;
+        if (action && far >= ENOUGH) startBuzz(); else stopBuzz();
         if (!action) { if (drag.label) drag.label.remove(); drag.label = null; return; }
         if (!drag.label) { drag.label = document.createElement('td'); drag.label.setAttribute('aria-hidden', 'true'); drag.row.appendChild(drag.label); }
         drag.label.className = `phone-swipe-label ${dx > 0 ? 'from-left' : 'from-right'} to-${action.status}${far >= ENOUGH ? ' is-ready' : ''}`;
         drag.label.textContent = action.label;
         const step = Math.min(Math.floor(far / STEP), ENOUGH / STEP);
-        if (step > drag.step) vibrateForSwipe(step / (ENOUGH / STEP));
+        if (step > drag.step && !buzz) vibrateForSwipe(step / (ENOUGH / STEP));
         drag.step = step;
     }, { passive: false });
 
