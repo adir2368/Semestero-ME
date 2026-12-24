@@ -25284,3 +25284,20 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
 @media (pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 500px) {
     .notion-title-actions, .notion-tasks-table .notion-th-date-cell, .notion-tasks-table .notion-table-date-cell { display: none; }
 }
+
+/* Recent searches in the Pangea search window */
+.pangea-recent { display: flex; flex-direction: column; gap: 4px; }
+.pangea-recent-head { display: flex; justify-content: space-between; align-items: center; color: #94a3b8; font-size: 0.8rem; }
+.pangea-recent button { background: none; border: none; font: inherit; cursor: pointer; min-height: 44px; border-radius: 8px; }
+.pangea-recent .pangea-recent-clear { color: #38bdf8; padding: 0 12px; }
+.pangea-recent .pangea-recent-item { color: #f8fafc; text-align: start; padding: 0 10px; font-size: 0.92rem; }
+.pangea-recent button:hover, .pangea-recent button:focus-visible { background: rgba(56, 189, 248, 0.12); }
+
+/* What is wrong with a pasted Moodle link, right under its field */
+.moodle-url-check { margin-top: 6px; font-size: 0.8rem; line-height: 1.45; text-align: right; }
+.moodle-url-check:empty { display: none; }
+.moodle-url-check[data-state="bad"] { color: #f87171; }
+.moodle-url-check[data-state="good"] { color: #34d399; }
+
+/* While it is refreshing, the button carries the progress text, so it must stay readable */
+#btn-refresh-tasks:disabled { opacity: 1 !important; filter: none; }
