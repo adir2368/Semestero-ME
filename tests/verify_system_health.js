@@ -27,7 +27,7 @@ function resolveChromePath() {
 }
 
 const CHROME_PATH = resolveChromePath();
-const PORT = 9700 + Math.floor(Math.random() * 200);
+const PORT = +process.env.TEST_PORT || 9700 + Math.floor(Math.random() * 200);
 const PROFILE_DIR = path.join(os.tmpdir(), `chrome_qa_health_${Date.now()}`);
 const SERVER_PORT = 8080;
 const TARGET_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_health_test=${Date.now()}`;

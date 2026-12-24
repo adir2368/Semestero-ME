@@ -10,7 +10,7 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
     await new Promise(r => server.listen(0, '127.0.0.1', r));
     // One device after the other: three browsers at once, next to the other tests, can bring the release machine to a standstill
     const onDevice = async (number, width, height, touch, tests) => {
-    const port = 10300 + process.pid % 300 * 3 + number, browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'sem-hold-')), '--no-first-run', 'about:blank'], { stdio: 'ignore' }); browsers.push(browser);
+    const port = (+process.env.TEST_PORT || 10300 + process.pid % 300 * 3) + number, browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'sem-hold-')), '--no-first-run', 'about:blank'], { stdio: 'ignore' }); browsers.push(browser);
     let page; for (let i = 0; i < 200 && !page; i++) { await wait(300); try { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }
     const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0, popups = 0; const pending = {};
     const send = (method, params = {}) => new Promise(r => { pending[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
