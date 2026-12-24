@@ -72,13 +72,13 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '�
     // What replaced the buttons removed in v3.5.14, and the buttons that stay
     for (const [width, height] of [[1366, 768], [390, 844]]) {
         await size(width, height);
-        for (const part of ['#btn-open-moodle-sync-modal', '#btn-sync-tasks-ics', '#btn-refresh-tasks', '#btn-open-miluim-advisor', '#btn-add-custom-task', '#btn-toggle-task-filters']) if (!(await shown(part))) problems.push(`${width} px: ${part} is missing`);
-        for (const [tab, part] of [['study', '#study-workspace [onclick*="openGlobalSearch"]'], ['timetable', '[data-sched-sub="attendance"]']]) { await ev(`setActiveMainTab('${tab}')`); await wait(600); if (!(await shown(part))) problems.push(`${width} px: ${part} is missing in ${tab}`); }
+        for (const part of ['#btn-open-moodle-sync-modal', '#btn-sync-tasks-ics', '#btn-refresh-tasks', '#btn-add-custom-task', '#btn-toggle-task-filters']) if (!(await shown(part))) problems.push(`${width} px: ${part} is missing`);
+        for (const [tab, part] of [['study', '#study-workspace [onclick*="openGlobalSearch"]'], ['timetable', '[data-sched-sub="attendance"]'], ['settings', '#btn-open-miluim-advisor']]) { await ev(`setActiveMainTab('${tab}')`); await wait(600); if (!(await shown(part))) problems.push(`${width} px: ${part} is missing in ${tab}`); }
         await ev(`setActiveMainTab('tasks')`); await wait(400);
     }
     // The advisor's button shows only reserve duty tasks, and the type filter brings the others back
     const titles = () => ev(`[...document.querySelectorAll('#notion-tasks-table-body .notion-title-editable')].map(e => e.innerText).join()`);
-    await ev(`MiluimRightsAdvisor.openModal(); document.getElementById('btn-filter-miluim-tasks-from-advisor').click()`); await wait(500);
+    await ev(`document.getElementById('btn-open-miluim-advisor').click(); document.getElementById('btn-filter-miluim-tasks-from-advisor').click()`); await wait(500);
     if (await titles()) problems.push('the reserve duty filter shows: ' + await titles());
     await ev(`document.getElementById('filter-opt-type-hw').click()`);
     if (!(await titles()).includes('גיליון 7')) problems.push('the type filter cannot bring homework back');
