@@ -13387,10 +13387,12 @@ function wireHoldToDelete(btn, question, onDelete) {
     };
     // The finger is still down when the item disappears: its release must not press whatever is underneath
     const ignoreRelease = () => {
-        const swallow = (e) => { e.preventDefault(); e.stopPropagation(); };
+        // On a slow phone the click can come long after the finger was lifted, so this waits for the click itself or for a new press
+        const stop = () => { document.removeEventListener('click', swallow, true); window.removeEventListener('pointerdown', newPress, true); };
+        const swallow = (e) => { if (e.detail === 0) return; e.preventDefault(); e.stopPropagation(); stop(); }; // 0: keyboard
+        const newPress = (e) => { if (e.isPrimary) stop(); };
         document.addEventListener('click', swallow, true);
-        const stop = () => setTimeout(() => document.removeEventListener('click', swallow, true), 60);
-        ['pointerup', 'pointercancel'].forEach(type => window.addEventListener(type, stop, { once: true, capture: true }));
+        window.addEventListener('pointerdown', newPress, true);
     };
 
     btn.addEventListener('pointerdown', (e) => {
