@@ -38,9 +38,13 @@ state.courses['114052'].tasks = [{ id: 'tap-1', title: 'גיליון 1', type: '
     await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*', '*idofangbentov*'] }); await send('Network.setBypassServiceWorker', { bypass: true });
     await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
     await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_whats_new_seen', '99'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
-    await send('Page.navigate', { url: site + '/index.html' }); let ready = false;
-    for (let i = 0; i < 200 && !ready; i++) { await wait(200); ready = await ev(`location.pathname === '/index.html' && document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses`).catch(() => false); }
-    assert(ready, 'The app did not start'); await wait(2500);
+    await send('Page.navigate', { url: site + '/index.html' });
+    const started = async () => {
+        let ready = false;
+        for (let i = 0; i < 200 && !ready; i++) { await wait(200); ready = await ev(`!window.beforeReload && location.pathname === '/index.html' && document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses`).catch(() => false); }
+        assert(ready, 'The app did not start'); await wait(2500);
+    };
+    await started();
     const problems = [];
 
     const step = async (what, fn) => { try { await fn(); console.log('✓', what); } catch (e) { problems.push(what); console.error('✗', what, '\n   ', String(e.message).slice(0, 500)); } };
@@ -81,7 +85,7 @@ state.courses['114052'].tasks = [{ id: 'tap-1', title: 'גיליון 1', type: '
     });
     await step('a tap that saves nothing shows no check mark', async () => {
         await tap(find('#tab-tasks'), 600); assert.equal(await ev('currentActiveTab'), 'tasks'); assert.equal(await marks(), 0);
-        await tap(find('#btn-toggle-task-filters'), 400); assert.equal(await marks(), 0); await send('Page.reload'); await wait(4500);
+        await tap(find('#btn-toggle-task-filters'), 400); assert.equal(await marks(), 0); await ev('window.beforeReload = true'); await send('Page.reload'); await started();
     });
 
     await step('full storage: the attendance mark goes back, and the message says so', async () => {
