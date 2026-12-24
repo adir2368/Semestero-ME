@@ -1272,7 +1272,7 @@
                                 🛡️ חובה
                             </button>
                             <button type="button" data-att-tab="history" class="attendance-tab-btn ${this.activeTab === 'history' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('history')" style="flex: 1; min-width: 110px; padding: 8px 8px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer; background: ${this.activeTab === 'history' ? '#10b981' : 'transparent'}; color: ${this.activeTab === 'history' ? '#fff' : '#94a3b8'}; transition: all 0.15s ease;">
-                                📅 יומן (${Object.keys(this.records).length})
+                                🕰 יומן (${Object.keys(this.records).length})
                             </button>
                         </div>
 
@@ -1335,7 +1335,7 @@
                     <div class="v331-inline-att-header">
                         <div>
                             <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
-                                <span>📋</span>
+                                <span>🙋</span>
                                 <span>נוכחות, מעקב שבועי ותור השלמות</span>
                             </h3>
                             <p style="margin: 2px 0 0; font-size: 0.78rem; color: #94a3b8;">מוצג ישירות כאן (ללא מעבר לחלונית נפרדת) • מעקב 13 שבועות + למידה עצמית ופנגייה</p>
@@ -1355,7 +1355,7 @@
                             🛡️ חובה
                         </button>
                         <button type="button" data-att-tab="history" class="attendance-tab-btn ${this.activeTab === 'history' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('history')" style="flex: 1; min-width: 100px; padding: 8px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer; background: ${this.activeTab === 'history' ? '#10b981' : 'transparent'}; color: ${this.activeTab === 'history' ? '#fff' : '#94a3b8'};">
-                            📅 יומן (${histCount})
+                            🕰 יומן (${histCount})
                         </button>
                     </div>
                     <div id="attendance-hub-inline-body"></div>
@@ -1385,7 +1385,7 @@
                 const histBtn = modalEl.querySelector('.attendance-tab-btn[data-att-tab="history"]');
                 if (catchupBtn) catchupBtn.textContent = `📹 תור השלמות (${this.catchupQueue.filter(i => i.status !== 'completed').length})`;
                 if (selfBtn) selfBtn.textContent = `🚀 למידה עצמית (${this.getSelfStudyCount()})`;
-                if (histBtn) histBtn.textContent = `📅 יומן (${Object.keys(this.records).length})`;
+                if (histBtn) histBtn.textContent = `🕰 יומן (${Object.keys(this.records).length})`;
             }
             const bodyEl = document.getElementById('attendance-hub-modal-body');
             if (!bodyEl) return;
@@ -1723,7 +1723,7 @@
                 <div style="background: rgba(244, 63, 94, 0.08); border: 1px solid rgba(244, 63, 94, 0.35); border-radius: 12px; padding: 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
                     <div>
                         <div style="font-size: 1rem; font-weight: 800; color: #fb7185; margin-bottom: 2px;">
-                            ${pending.length === 0 ? '✨ אין שיעורים הממתינים להשלמה!' : `נותרו ${pending.length} שיעורים להשלמה`}
+                            ${pending.length === 0 ? '✅ אין שיעורים הממתינים להשלמה!' : `נותרו ${pending.length} שיעורים להשלמה`}
                         </div>
                         <div style="font-size: 0.78rem; color: #cbd5e1;">
                             השלמת שיעורים מחזקת את רצף הלמידה ומונעת הצטברות חובות פנאופטו לקראת תקופת המבחנים.
@@ -1820,7 +1820,7 @@
                                         🎬 פנאופטו (הקלטות) ↗
                                     </a>
                                     <a href="${item.moodleUrl || 'https://moodle26.technion.ac.il/my/'}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline" style="font-size: 0.74rem; padding: 4px 10px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); border-radius: 6px; text-decoration: none;" title="מעבר ישיר לדף הקורס במודל 26">
-                                        🎓 מודל 26 ↗
+                                        Ⓜ מודל 26 ↗
                                     </a>
                                     <button type="button" class="btn btn-sm ${isWatching ? 'btn-primary' : 'btn-outline'}" onclick="window.AttendanceHub.setCatchupStatus(decodeURIComponent('${idArg}'), '${isWatching ? 'pending' : 'watching'}')" style="font-size: 0.74rem; padding: 4px 8px; border-radius: 6px;">
                                         ${isWatching ? 'בצפייה כעת 📺' : 'סמן בצפייה'}

@@ -25,7 +25,8 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }); const send = (method, params) => command(method, params, sessionId);
     const ev = async e => {
-        const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true });
+        let timer; const silent = new Promise((_, no) => { timer = setTimeout(() => no(new Error('The page did not answer for 30 s: ' + e.slice(0, 120))), 30000); });
+        const r = await Promise.race([send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }), silent]).finally(() => clearTimeout(timer));
         if (r.failed || r.exceptionDetails) throw new Error(JSON.stringify(r.failed || (r.exceptionDetails.exception || {}).description || r.exceptionDetails.text));
         return r.result.value;
     };

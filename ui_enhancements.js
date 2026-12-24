@@ -112,10 +112,7 @@
             btn.title = 'חזרה לראש העמוד (Top) 🔝';
             btn.setAttribute('aria-label', 'חזרה לראש העמוד');
             btn.innerHTML = `
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e9d5ff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="12" y1="19" x2="12" y2="5"></line>
-                    <polyline points="5 12 12 5 19 12"></polyline>
-                </svg>
+                <svg width="22" height="22" viewBox="0 0 24 24" color="#e9d5ff"><use href="#i-to-top"/></svg>
             `;
             document.body.appendChild(btn);
         }
@@ -469,10 +466,10 @@
         // 1. Quick Navigation Tabs
         const tabs = [
             { id: 'tab-tree', title: 'עץ מיומנויות אקדמי (Skill Tree)', icon: '🌳', shortcut: '1', action: () => window.switchTab && window.switchTab('tree') },
-            { id: 'tab-planner', title: 'תכנון תואר רב-סמסטריאלי (Degree Planner)', icon: '📅', shortcut: '2', action: () => window.switchTab && window.switchTab('planner') },
+            { id: 'tab-planner', title: 'תכנון תואר רב-סמסטריאלי (Degree Planner)', icon: '🎓', shortcut: '2', action: () => window.switchTab && window.switchTab('planner') },
             { id: 'tab-timetable', title: 'מערכת שעות שבועית (Timetable)', icon: '🕒', shortcut: '3', action: () => window.switchTab && window.switchTab('timetable') },
             { id: 'tab-tasks', title: 'לוח משימות ומודל (Tasks Kanban)', icon: '📋', shortcut: '4', action: () => window.switchTab && window.switchTab('tasks') },
-            { id: 'tab-exams', title: 'לוח מבחנים ומועדים (Exams)', icon: '📝', shortcut: '5', action: () => window.switchTab && window.switchTab('exams') },
+            { id: 'tab-exams', title: 'לוח מבחנים ומועדים (Exams)', icon: '✍', shortcut: '5', action: () => window.switchTab && window.switchTab('exams') },
             { id: 'tab-settings', title: 'הגדרות מערכת וגיבוי (Settings)', icon: '⚙️', shortcut: '6', action: () => window.switchTab && window.switchTab('settings') }
         ];
         tabs.forEach(t => items.push({ ...t, type: 'nav', group: 'ניווט מהיר' }));
@@ -480,10 +477,10 @@
         // 2. Global Actions
         const actions = [
             { id: 'act-tour', title: 'מדריך מערכת וסיור אינטראקטיבי (Tutorial Academy)', icon: '🧭', shortcut: 'T', action: () => (window.openTutorialHubModal ? window.openTutorialHubModal() : window.startInteractiveTour && window.startInteractiveTour()) },
-            { id: 'act-grade-sheet', title: 'גיליון ציונים אישי וסימולטור ציונים (Academic Grade Sheet & What-If)', icon: '🎓', shortcut: 'Ctrl+Shift+G', action: () => window.openGradeSheetModal && window.openGradeSheetModal() },
+            { id: 'act-grade-sheet', title: 'גיליון ציונים אישי וסימולטור ציונים (Academic Grade Sheet & What-If)', icon: '📃', shortcut: 'Ctrl+Shift+G', action: () => window.openGradeSheetModal && window.openGradeSheetModal() },
             { id: 'act-audit', title: 'בדיקת זכאות לתואר ודרישות סיום (Graduation Audit)', icon: '🎓', shortcut: 'Ctrl+G', action: () => window.DegreePlanner && (window.DegreePlanner.openGraduationClearanceModal ? window.DegreePlanner.openGraduationClearanceModal() : window.DegreePlanner.openGraduationAuditModal && window.DegreePlanner.openGraduationAuditModal()) },
-            { id: 'act-faq', title: 'מרכז זכויות ושאלות נפוצות (Technion FAQ & Rights)', icon: '📖', shortcut: 'Ctrl+H', action: () => window.openFaqModal() },
-            { id: 'act-compare', title: 'השוואת קורסי בחירה צד-מול-צד (Course Comparator)', icon: '⚖️', shortcut: '', action: () => window.openCourseComparisonModal() },
+            { id: 'act-faq', title: 'מרכז זכויות ושאלות נפוצות (Technion FAQ & Rights)', icon: '📓', shortcut: 'Ctrl+H', action: () => window.openFaqModal() },
+            { id: 'act-compare', title: 'השוואת קורסי בחירה צד-מול-צד (Course Comparator)', icon: '🆚', shortcut: '', action: () => window.openCourseComparisonModal() },
             { id: 'act-downloads', title: 'מרכז הורדה ישירה (Android APK / מחשב)', icon: '⬇️', shortcut: 'Ctrl+D', action: () => window.openDownloadModal() },
             { id: 'act-watch', title: 'שעון חכם - תצוגת Galaxy Watch 8 (Wear OS Companion)', icon: '⌚', shortcut: 'Ctrl+Shift+W', action: () => window.open('watch.html', '_blank', 'width=460,height=460,resizable=no') },
             { id: 'act-sync', title: 'סנכרון מיידי לענן (Supabase Cloud Sync)', icon: '🔄', shortcut: 'Ctrl+S', action: () => window.AuthSync && window.AuthSync.syncToCloud && window.AuthSync.syncToCloud() },
@@ -1105,7 +1102,7 @@
             <div class="modal-content comparison-modal-content" onclick="event.stopPropagation()">
                 <div class="modal-header">
                     <h2 style="display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.25rem; color: #f8fafc; font-weight: 800;">
-                        <span>⚖️</span> <span>השוואת קורסי בחירה צד-מול-צד (Course Comparator)</span>
+                        <span>🆚</span> <span>השוואת קורסי בחירה צד-מול-צד (Course Comparator)</span>
                     </h2>
                     <button type="button" class="modal-close" onclick="window.closeCourseComparisonModal()">&times;</button>
                 </div>
@@ -1391,14 +1388,14 @@
                             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                                 <button type="button" class="btn btn-xs btn-primary" onclick="window.quickScheduleFromComparator('${c1.code}')">➕ שבץ בתכנון תואר</button>
                                 <button type="button" class="btn btn-xs btn-outline" onclick="CourseWishlist.toggle({code: '${c1.code}', name: '${safeName1}', credits: ${c1.credits}})">⭐ מועדפים</button>
-                                <button type="button" class="btn btn-xs btn-outline" onclick="window.copyToClipboard('${c1.altCode || c1.code}', 'קוד קורס ${c1.altCode || c1.code} הועתק!')">📋 העתק קוד</button>
+                                <button type="button" class="btn btn-xs btn-outline" onclick="window.copyToClipboard('${c1.altCode || c1.code}', 'קוד קורס ${c1.altCode || c1.code} הועתק!')">⧉ העתק קוד</button>
                             </div>
                         </td>
                         <td class="compare-val">
                             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                                 <button type="button" class="btn btn-xs btn-primary" onclick="window.quickScheduleFromComparator('${c2.code}')">➕ שבץ בתכנון תואר</button>
                                 <button type="button" class="btn btn-xs btn-outline" onclick="CourseWishlist.toggle({code: '${c2.code}', name: '${safeName2}', credits: ${c2.credits}})">⭐ מועדפים</button>
-                                <button type="button" class="btn btn-xs btn-outline" onclick="window.copyToClipboard('${c2.altCode || c2.code}', 'קוד קורס ${c2.altCode || c2.code} הועתק!')">📋 העתק קוד</button>
+                                <button type="button" class="btn btn-xs btn-outline" onclick="window.copyToClipboard('${c2.altCode || c2.code}', 'קוד קורס ${c2.altCode || c2.code} הועתק!')">⧉ העתק קוד</button>
                             </div>
                         </td>
                     </tr>
@@ -1495,7 +1492,7 @@
             <div class="modal-content faq-modal-content" onclick="event.stopPropagation()">
                 <div class="modal-header">
                     <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.25rem; color: #f8fafc; font-weight: 800;">
-                        <span>📖</span> <span>מדריך זכויות, נהלים ושאלות נפוצות בטכניון</span>
+                        <span>📓</span> <span>מדריך זכויות, נהלים ושאלות נפוצות בטכניון</span>
                     </h2>
                     <button type="button" class="modal-close" onclick="window.closeFaqModal()">&times;</button>
                 </div>
@@ -1563,7 +1560,7 @@
                 <div class="faq-content">
                     ${escHtml(item.content).replace(/\n/g, '<br>')}
                     <div style="margin-top: 8px; text-align: left;">
-                        <button type="button" class="btn btn-xs btn-outline btn-faq-copy" data-faq-idx="${idx}">📋 העתק תשובה</button>
+                        <button type="button" class="btn btn-xs btn-outline btn-faq-copy" data-faq-idx="${idx}">⧉ העתק תשובה</button>
                     </div>
                 </div>
             </details>
@@ -2327,7 +2324,7 @@
                 toggleBtn.style.display = '';
                 toggleBtn.innerHTML = isExpanded
                     ? '▲ הסתר עדכונים קודמים'
-                    : `📜 הצג היסטוריית גרסאות קודמות (${archivedCount})`;
+                    : `🕰 הצג היסטוריית גרסאות קודמות (${archivedCount})`;
             }
         },
 
@@ -4414,10 +4411,10 @@ ${closeTag}`;
                                         </div>
                                         <div class="v331-study-progress-track"><div class="v331-study-progress-fill" style="width:${p}%;"></div></div>
                                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; font-size:0.75rem; color:#a3a9b8; flex-wrap:wrap;">
-                                            <span>📌 המשך מפרק ${prog.resume}</span>
+                                            <span>המשך מפרק ${prog.resume}</span>
                                             <span style="color:#4cc38a;">${p}% הושלם</span>
                                         </div>
-                                        <div style="font-size:0.78rem; font-weight:700; color:#38bdf8; text-align:right; width:100%;">📖 לרשימת העמודים (${tot}) ←</div>
+                                        <div style="font-size:0.78rem; font-weight:700; color:#38bdf8; text-align:right; width:100%;">לרשימת העמודים (${tot}) ←</div>
                                     </button>
                                 `;
                             }).join('')}
@@ -4488,7 +4485,7 @@ ${closeTag}`;
                         </div>
                         <div class="v331-study-panel">
                             <div style="display:flex; align-items:center; justify-content:space-between; font-size:0.82rem;">
-                                <span style="font-weight:700;">📝 הערות מהירות (${studyEsc(curCourse.name || curCourse.code)})</span>
+                                <span style="font-weight:700;">✏️ הערות מהירות (${studyEsc(curCourse.name || curCourse.code)})</span>
                                 <span style="color:#4cc38a;">נשמר אוטומטית ✓</span>
                             </div>
                             <textarea id="v331-study-notes" class="v331-study-notes" placeholder="רשום נקודות מהרצאה חיה או מהשלמה עצמית בפנגייה...">${studyEsc(st.notes[curCourse.code] || '')}</textarea>
@@ -4603,7 +4600,7 @@ ${closeTag}`;
                                     <iframe class="v331-study-iframe" id="v331-study-iframe" data-pangea-url="${studyEsc(window.unwrapCleanPangeaUrl(curHist.url || baseUrl))}" src="about:blank" title="קורא פנגייה"></iframe>
                                     <aside class="v3313-reader-notes-drawer" id="v3313-reader-notes-drawer" ${st.readerNotesOpen ? '' : 'hidden'}>
                                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:0.8rem;">
-                                            <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📝 הערות (${studyEsc(curCourse.name || curCourse.code)})</span>
+                                            <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">✏️ הערות (${studyEsc(curCourse.name || curCourse.code)})</span>
                                             <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
                                                 <span style="color:#4cc38a; font-size:0.72rem;">נשמר ✓</span>
                                                 <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v3313-study-notes-close" style="width:26px !important; height:26px !important; min-width:26px !important; font-size:0.78rem !important;" title="סגור הערות" aria-label="סגור הערות">✕</button>
@@ -5167,7 +5164,7 @@ ${closeTag}`;
                         },
                         {
                             key: 'grades',
-                            title: '🎓 ציונים, מגן וגיליונות ש״ב',
+                            title: '📃 ציונים, מגן וגיליונות ש״ב',
                             openDefault: false,
                             els: [
                                 document.getElementById('modal-grade-section'),
@@ -5178,7 +5175,7 @@ ${closeTag}`;
                         },
                         {
                             key: 'tasks',
-                            title: '📋 סילבוס, מטלות וייבוא ממודל',
+                            title: '🧾 סילבוס, מטלות וייבוא ממודל',
                             openDefault: false,
                             els: [
                                 findParentDetails('modal-questline-container'),
@@ -5387,12 +5384,7 @@ ${closeTag}`;
                 const iconEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
                 iconEl.setAttribute('class', 'eu-date-icon');
                 iconEl.setAttribute('viewBox', '0 0 24 24');
-                iconEl.setAttribute('fill', 'none');
-                iconEl.setAttribute('stroke', 'currentColor');
-                iconEl.setAttribute('stroke-width', '2');
-                iconEl.setAttribute('stroke-linecap', 'round');
-                iconEl.setAttribute('stroke-linejoin', 'round');
-                iconEl.innerHTML = '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>';
+                iconEl.innerHTML = '<use href="#i-calendar"/>';
 
                 display.appendChild(textEl);
                 display.appendChild(iconEl);

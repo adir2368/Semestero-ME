@@ -476,8 +476,8 @@
     const RESET_RESEND_SECONDS = 60;
     const RESET_CODE_LENGTH = 8; // must match Supabase > Authentication > Email > "Email OTP length"
     const NEW_PASSWORD_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
-    const EYE_OPEN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
-    const EYE_CLOSED = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></svg>';
+    const EYE_OPEN = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#i-eye"/></svg>';
+    const EYE_CLOSED = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#i-eye-off"/></svg>';
 
     // A password field with a button that shows or hides what was typed
     function passwordFieldHtml(id, placeholder, autocomplete, extra = '') {
@@ -3377,7 +3377,7 @@
                             <span>🌐</span> <span>פתח את Moodle הטכניון</span>
                         </a>
                         <button type="button" onclick="if(window.MoodleSync && typeof window.MoodleSync.openModal==='function') { window.MoodleSync.openModal(); } else { const h=document.getElementById('moodle-help-tooltip'); if(h) h.style.display = h.style.display === 'none' ? 'block' : 'none'; }" style="background: none; border: none; color: #94a3b8; cursor: pointer; text-decoration: underline; padding: 0;">
-                            📖 פתח אשף מדריך מודל
+                            📓 פתח אשף מדריך מודל
                         </button>
                     </div>
                     <div id="moodle-help-tooltip" style="display: none; margin-top: 8px; padding: 8px; background: rgba(15, 23, 42, 0.8); border-radius: 6px; font-size: 0.72rem; color: #cbd5e1; line-height: 1.4; border-right: 3px solid #38bdf8;">
@@ -3641,7 +3641,7 @@
                                     <label style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">סמל אישי (Avatar Icon):</label>
                                     <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
                                         ${['🎓', '⚡', '⚙️', '🚀', '🔬', '🤖', '🦁', '🦉', '🦅', '💻', '📐', '🛠️', '🏎️', '🪐', '🎯', '💡'].map(sym => `
-                                            <button type="button" class="btn-avatar-pick-item" onclick="document.getElementById('edit-profile-avatar').value='${sym}'; document.querySelectorAll('.btn-avatar-pick-item').forEach(b => b.style.borderColor='rgba(255,255,255,0.12)'); this.style.borderColor='#38bdf8';" style="width: 34px; height: 34px; border-radius: 6px; border: 1.5px solid ${(user.avatar === sym || (!user.avatar && sym === '🎓')) ? '#38bdf8' : 'rgba(255,255,255,0.12)'}; background: rgba(15,23,42,0.85); font-size: 1.15rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s;">
+                                            <button type="button" class="btn-avatar-pick-item" data-keep-emoji onclick="document.getElementById('edit-profile-avatar').value='${sym}'; document.querySelectorAll('.btn-avatar-pick-item').forEach(b => b.style.borderColor='rgba(255,255,255,0.12)'); this.style.borderColor='#38bdf8';" style="width: 34px; height: 34px; border-radius: 6px; border: 1.5px solid ${(user.avatar === sym || (!user.avatar && sym === '🎓')) ? '#38bdf8' : 'rgba(255,255,255,0.12)'}; background: rgba(15,23,42,0.85); font-size: 1.15rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s;">
                                                 ${sym}
                                             </button>
                                         `).join('')}
@@ -3736,7 +3736,7 @@
                                 🔑 התחברות
                             </button>
                             <button type="button" class="btn btn-sm btn-outline" onclick="AuthSync.closeAuthModal(); AuthSync.openOnboardingWizard();" style="flex: 1;">
-                                ✨ הרשמה (סטודנט חדש)
+                                👤 הרשמה (סטודנט חדש)
                             </button>
                         </div>
 
@@ -3787,7 +3787,7 @@
                                 </button>
                                 <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.12);">
                                     <button type="button" class="btn btn-secondary btn-block auth-secondary-cta" id="btn-switch-to-register" onclick="AuthSync.closeAuthModal(); AuthSync.openOnboardingWizard();" style="border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc;">
-                                        <span>✨</span> <span>צור חשבון חדש (סטודנט חדש) ←</span>
+                                        <span>👤</span> <span>צור חשבון חדש (סטודנט חדש) ←</span>
                                     </button>
                                     <button type="button" class="btn btn-ghost btn-block auth-ghost-cta" onclick="AuthSync.closeAuthModal(); sessionStorage.setItem('ast_auth_prompt_dismissed', 'true');">
                                         <span>👀</span> <span>נסה את המערכת כאורח (ללא התחברות) ←</span>
@@ -3826,7 +3826,7 @@
                                     <input type="email" id="reg-email-input" class="form-input" style="width: 100%; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem;" placeholder="your.name@gmail.com (או כל אימייל)" required>
                                 </div>
                                 <button type="submit" class="btn btn-primary btn-block">
-                                    ✨ צור חשבון והתחל בסיור
+                                    👤 צור חשבון והתחל בסיור
                                 </button>
                                 <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 10px;">
                                     <button type="button" class="btn btn-ghost btn-block auth-ghost-cta" onclick="AuthSync.closeAuthModal(); sessionStorage.setItem('ast_auth_prompt_dismissed', 'true');">
