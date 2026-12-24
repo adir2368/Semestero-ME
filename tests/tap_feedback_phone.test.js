@@ -43,6 +43,8 @@ state.courses['114052'].tasks = [{ id: 'tap-1', title: 'גיליון 1', type: '
         let ready = false;
         for (let i = 0; i < 200 && !ready; i++) { await wait(200); ready = await ev(`!window.beforeReload && location.pathname === '/index.html' && document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses`).catch(() => false); }
         assert(ready, 'The app did not start'); await wait(2500);
+        // A check mark stays for less than a second. On a slow machine it can be gone before the test looks, so the page counts them.
+        await ev(`window.checkMarks = 0; new MutationObserver(all => all.forEach(m => m.addedNodes.forEach(n => { if (n.classList?.contains('tap-saved-check')) checkMarks++; }))).observe(document.body, { childList: true }); 0`);
     };
     await started();
     const problems = [];
@@ -54,9 +56,11 @@ state.courses['114052'].tasks = [{ id: 'tap-1', title: 'גיליון 1', type: '
         const [x, y] = await ev(`(() => { const r = ${element}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`); return { x, y };
     };
     const touch = (type, at) => send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
-    const tap = async (element, pause = 60) => { const at = await place(element); await touch('touchStart', at); await wait(60); await touch('touchEnd'); await wait(pause); };
+    const tap = async (element, pause = 60) => { const at = await place(element); await ev('checkMarks = 0'); await touch('touchStart', at); await wait(60); await touch('touchEnd'); await wait(pause); };
     const widthNow = element => ev(`Math.round(${element}.getBoundingClientRect().width / ${element}.offsetWidth * 100) / 100`);
-    const marks = () => ev(`document.querySelectorAll('.tap-saved-check').length`), quiet = () => wait(1500);
+    const until = async e => { for (let i = 0; i < 50 && !(await ev(e)); i++) await wait(100); };
+    const marks = () => ev('checkMarks'), oneMark = async () => { await until('checkMarks > 0'); assert.equal(await marks(), 1, 'check marks after one tap'); };
+    const quiet = async () => { await until(`!document.querySelector('.tap-saved-check')`); assert.equal(await ev(`document.querySelectorAll('.tap-saved-check').length`), 0); await wait(600); };
     const messages = () => ev(`[...document.querySelectorAll('.ast-toast:not(.is-exiting) .ast-toast-text')].map(e => e.textContent).join(' | ')`);
     const clearMessages = () => ev(`document.querySelectorAll('.ast-toast').forEach(e => e.remove())`);
     const saved = () => ev(`Object.values(${hub}.records).map(r => r.status).join()`), taskStatus = () => ev(`gameState.courses['114052'].tasks.find(t => t.id === 'tap-1').status`);
@@ -81,7 +85,7 @@ state.courses['114052'].tasks = [{ id: 'tap-1', title: 'גיליון 1', type: '
         await touch('touchCancel'); await ev(`document.documentElement.classList.remove('a11y-stop-animations')`); await wait(300); assert(width > 0.99); assert.match(filter, /brightness/);
     });
     await step('a tap that saves shows one check mark, which goes away', async () => {
-        await tap(attended, 250); await picture('saved'); assert.equal(await saved(), 'attended'); assert.equal(await marks(), 1); await quiet(); assert.equal(await marks(), 0);
+        await tap(attended, 250); await picture('saved'); await oneMark(); assert.equal(await saved(), 'attended'); await quiet(); assert.equal(await marks(), 1);
     });
     await step('a tap that saves nothing shows no check mark', async () => {
         await tap(find('#tab-tasks'), 600); assert.equal(await ev('currentActiveTab'), 'tasks'); assert.equal(await marks(), 0);
@@ -103,7 +107,7 @@ state.courses['114052'].tasks = [{ id: 'tap-1', title: 'גיליון 1', type: '
     });
     await step('with room again, the same tap is saved', async () => {
         await fill(false); await clearMessages(); await tap(find('#task-side-peek [data-status="done"]'), 300);
-        assert.equal(await taskStatus(), 'done'); assert.equal(await marks(), 1); assert.doesNotMatch(await messages(), /לא נשמר/);
+        await oneMark(); assert.equal(await taskStatus(), 'done'); assert.doesNotMatch(await messages(), /לא נשמר/);
         assert.match(await ev(`localStorage.getItem('ast_user_state_guest')`), /"id":"tap-1"[^}]*"status":"done"/); await quiet();
     });
     await step('full storage: typed text is never thrown away', async () => {
