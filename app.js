@@ -10475,6 +10475,19 @@ function openCourseDetails(code) {
 }
 window.openCourseDetails = openCourseDetails;
 
+// Draws an open course window and an open task panel again, after the saved record was put back
+window.refreshOpenCourseWindows = function() {
+    const modal = document.getElementById('course-modal'), shown = (document.getElementById('modal-course-code') || {}).innerText;
+    const course = modal && modal.classList.contains('active') && Object.values(gameState.courses).find(c => c && String(c.code).toUpperCase() === shown);
+    if (course) {
+        const scrolled = [...modal.querySelectorAll('*')].filter(el => el.scrollTop > 0).map(el => [el, el.scrollTop]);
+        openCourseDetails(course.code);
+        scrolled.forEach(([el, top]) => { el.scrollTop = top; });
+    }
+    const panel = document.getElementById('task-side-peek');
+    if (panel && panel.classList.contains('active') && currentNotionTask) openTaskSidePeek(currentNotionTask.courseCode, currentNotionTask.taskId);
+};
+
 const PEER_CONSENSUS_DATA = {
     "104041": { diff: 4.8, diffLabel: "תובעני ביותר", hours: 14.5, recommendPct: 92, tip: "חובה לפתור מבחנים מלאים משנים אחרונות. תרגילי הבית דורשים זמן רב — אל תדחו לסופ״ש." },
     "104043": { diff: 4.7, diffLabel: "תובעני מאוד", hours: 13.0, recommendPct: 88, tip: "אינטגרלים כפולים ומשולשים ומשפטי שדה דורשים תרגול טכני מרובה בידיים." },
@@ -13387,10 +13400,12 @@ function wireHoldToDelete(btn, question, onDelete) {
     };
     // The finger is still down when the item disappears: its release must not press whatever is underneath
     const ignoreRelease = () => {
-        const swallow = (e) => { e.preventDefault(); e.stopPropagation(); };
-        document.addEventListener('click', swallow, true);
-        const stop = () => setTimeout(() => document.removeEventListener('click', swallow, true), 60);
-        ['pointerup', 'pointercancel'].forEach(type => window.addEventListener(type, stop, { once: true, capture: true }));
+        // On a slow phone the click can come long after the finger was lifted, so this waits for the click itself or for a new press
+        const stop = () => { window.removeEventListener('click', swallow, true); window.removeEventListener('pointerdown', newPress, true); };
+        const swallow = (e) => { if (e.detail === 0) return; e.preventDefault(); e.stopPropagation(); stop(); }; // 0: keyboard
+        const newPress = (e) => { if (e.isPrimary) stop(); };
+        window.addEventListener('click', swallow, true); // on window, so nothing else in the page sees this click
+        window.addEventListener('pointerdown', newPress, true);
     };
 
     btn.addEventListener('pointerdown', (e) => {
@@ -22993,11 +23008,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.19",
-    version: "3.5.19",
+    code: "REV-2026.12.24-v3.5.20",
+    version: "3.5.20",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.19: בטלפון: משיכת מסך המשימות למטה מרעננת, והרטט בהחלקה נמשך עד שמרימים את האצבע. במערכת השעות השעות נשארות צמודות לצד ימין, ו״היום״ עובד גם בשישי ובשבת. סימוני נוכחות מופיעים מיד, ומערכת השעות קריאה במצב בהיר."
+    description: "v3.5.20: כל כפתור מגיב ללחיצה: הוא נלחץ מעט פנימה, וסימן ✓ קצר מופיע כשמשהו נשמר. שינוי שלא נשמר חוזר לאחור עם הודעה. מעל מערכת השעות יש שלושה כפתורים ברורים, וכל השאר נמצא בתפריט ״עוד״ עם הסבר. בטלפון איטי, הרמת האצבע אחרי מחיקה בהחזקה כבר לא לוחצת על הכפתור שמתחת."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -25734,7 +25749,7 @@ function syncTimetableViewModeUI() {
     const topLabel = document.getElementById('timetable-view-mode-label');
     if (topBtn) topBtn.classList.toggle('active', isCards);
     if (topIcon) topIcon.textContent = isCards ? '🕒' : '🎴';
-    if (topLabel) topLabel.textContent = isCards ? 'תצוגת לו״ז שעות' : 'תצוגת כרטיסיות מפורטת';
+    if (topLabel) topLabel.textContent = isCards ? 'תצוגת שעות' : 'תצוגת כרטיסיות';
 
     const pillBtn = document.getElementById('btn-pill-timetable-view-mode');
     const pillIcon = document.getElementById('pill-timetable-view-icon');
@@ -26205,6 +26220,8 @@ function renderTimetableGrid() {
     const showOhOverlay = isOfficeHoursOverlayEnabled();
     const ohBtn = document.getElementById('btn-toggle-office-hours-timetable');
     if (ohBtn) ohBtn.classList.toggle('active', showOhOverlay);
+    const ohMenuItem = document.querySelector('[data-delegate-click="btn-toggle-office-hours-timetable"]');
+    if (ohMenuItem) ohMenuItem.setAttribute('aria-checked', String(showOhOverlay));
 
     const officeHoursByDay = {};
     if (showOhOverlay) {
