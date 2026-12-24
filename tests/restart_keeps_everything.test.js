@@ -103,7 +103,7 @@ const problems = (before, after, shown) => {
             assert(ready, 'The app did not start'); await wait(3000); // delayed start-up jobs also save
         };
         await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
-        await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
+        await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_whats_new_seen', '99'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
         // Versions up to v3.5.12 also saved a second copy of the plan
         if (state.degreePlan) await ev(`localStorage.setItem('atlas_me_custom_degree_plan_v2_guest', ${JSON.stringify(JSON.stringify({ ownerUserId: 'guest', semesters: state.degreePlan, unassigned: [] }))})`);
         await restart();

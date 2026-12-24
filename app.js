@@ -22773,11 +22773,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.24-v3.5.15",
-    version: "3.5.15",
+    code: "REV-2026.12.24-v3.5.16",
+    version: "3.5.16",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.15: חיפושים אחרונים בפנגייה, שלבי סנכרון ממודל ובדיקת הקישור בזמן ההדבקה"
+    description: "v3.5.16: חלון \"עדכון חדש\" לעדכונים חשובים בלבד"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -22857,11 +22857,6 @@ function syncApplicationVersionDOM() {
     const updateModalVer = document.getElementById("update-modal-version-text");
     if (updateModalVer && updateModalVer.textContent.includes("העדכנית ביותר")) {
         updateModalVer.textContent = `גרסה v${ver} (העדכנית ביותר) ✓`;
-    }
-
-    const notifUpdateBadge = document.getElementById("notif-system-update-badge");
-    if (notifUpdateBadge) {
-        notifUpdateBadge.textContent = `v${ver} • חדש`;
     }
 
     const apkBtn = document.getElementById("btn-download-apk-update");

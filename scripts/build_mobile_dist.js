@@ -22,6 +22,8 @@ const FILES_TO_COPY = [
     'utils.js',
     'app.js',
     'bug_report.js',
+    'whats_new.js',
+    'whats_new_picture.webp',
     'preloaded_user_state.js',
     'styles.css',
     'planner_module.js',
