@@ -13388,10 +13388,10 @@ function wireHoldToDelete(btn, question, onDelete) {
     // The finger is still down when the item disappears: its release must not press whatever is underneath
     const ignoreRelease = () => {
         // On a slow phone the click can come long after the finger was lifted, so this waits for the click itself or for a new press
-        const stop = () => { document.removeEventListener('click', swallow, true); window.removeEventListener('pointerdown', newPress, true); };
+        const stop = () => { window.removeEventListener('click', swallow, true); window.removeEventListener('pointerdown', newPress, true); };
         const swallow = (e) => { if (e.detail === 0) return; e.preventDefault(); e.stopPropagation(); stop(); }; // 0: keyboard
         const newPress = (e) => { if (e.isPrimary) stop(); };
-        document.addEventListener('click', swallow, true);
+        window.addEventListener('click', swallow, true); // on window, so nothing else in the page sees this click
         window.addEventListener('pointerdown', newPress, true);
     };
 
