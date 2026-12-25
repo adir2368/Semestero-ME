@@ -25532,7 +25532,7 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     if (k.startsWith('semestero_auto_updated_to_')) localStorage.removeItem(k);
                 });
             } catch (e) {}
-            // An app that can't say its version gets no notice: installing a new file next to it would not make the notice go away.
+            // An app that can't say its version gets no notice: not knowing the version doesn't mean that it is old.
             const installedApk = getInstalledApkVersion();
             const openedKey = 'semestero_apk_notice_opened_' + installedApk;
             let fileWasOpened = false;
@@ -25544,7 +25544,7 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     version: remoteVer,
                     text: `נדרש עדכון APK ${device}לתיקון תצוגת המקלדת`,
                     button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => {
-                        try { localStorage.setItem(openedKey, 'true'); } catch (e) {} // asked once; a tablet can hold an old copy that the new file doesn't replace
+                        try { localStorage.setItem(openedKey, 'true'); } catch (e) {} // asked once for each installed version
                         window.VersionWindow.hideBanner();
                         window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl());
                     } }
