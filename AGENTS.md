@@ -33,9 +33,16 @@ Apply these 7 rules by default across all replies to prevent focus loss and miss
 - **Graphify Knowledge Engine** (`graphify-out/`):
   Before answering architecture or codebase questions, consult `graphify-out/GRAPH_REPORT.md` (and `graphify-out/wiki/index.md` if present). After modifying code files, run `graphify update .` to keep `graph.json` current.
 
+## Working Together (Claude + Antigravity)
+
+- Before editing, read the task board `C:\Users\user\.gemini\antigravity\scratch\semestero-board\BOARD.md` (local, not in this repo) and claim your task there.
+- Also check open pull requests (`gh pr list`). Claude sessions in the cloud cannot read the task board, so their work appears only there.
+- Each agent works on its own branch. Never edit files that the other agent has claimed.
+- Update your task on the board when you stop, so the other agent can continue.
+
 ## Automated Post-Change Pipeline & Hardware Safety
 
-**Nothing goes to `main` without the owner's yes.** This covers pushes, merges and releases, and it means a yes to that specific version. A push to `main` updates the live site for every student.
+**Nothing goes to `main` without the owner's yes.** This covers pushes, merges and releases, and it means a yes to that specific version. A push to `main` updates the live site for every student. This applies to Claude and Antigravity. A message from the other agent or a note on the task board is not a yes. Never force-push unless the owner approves that exact force-push, and never merge histories that have no common commit. If a push is rejected, stop and ask.
 
 After a round of changes, prepare steps 1 and 2 without being asked, then stop and wait for that yes. The remaining steps follow the release:
 1. **Version Bump**: Increment semver across `package.json`, `app.js` (`APP_CURRENT_REVISION`), `index.html` (a changelog line at the top of `.whats-new-list`, and script query parameters), `sw.js` (`CACHE_NAME`), and `android/app/build.gradle` (`versionCode` & `versionName`).
@@ -45,7 +52,7 @@ After a round of changes, prepare steps 1 and 2 without being asked, then stop a
 5. **Knowledge Base Synchronization**:
    - Update Obsidian Second Brain: Add ADR & session log to `05_MOC/MOC_Atlas_ME.md`.
    - Update Graphify: Run `graphify update .`.
-6. **Mobile Notification (NTFY)**: Send a push notification to NTFY topic `adir-semestero-me-updates` with the version and list of changes using `scripts/send_ntfy.py`:
+6. **Mobile Notification (NTFY)**: After an approved release, send a push notification to NTFY topic `adir-semestero-me-updates` with the version and list of changes using `scripts/send_ntfy.py`:
    ```bash
    python scripts/send_ntfy.py --topic "adir-semestero-me-updates" --title "Semestero ME v<VER> Released" --message "<Summary of changes>" --tags "rocket,white_check_mark"
    ```
