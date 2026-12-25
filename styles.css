@@ -19477,7 +19477,6 @@ a.btn:focus-visible {
 /* ==============================================================================
    Pass 1b Sub-Modal Alignment, Pangea Mobile Header & Interactive Histogram
    ============================================================================== */
-#add-course-modal .modal-header,
 #course-comparison-modal .modal-header {
     display: flex;
     justify-content: space-between;
@@ -19656,23 +19655,8 @@ a.btn:focus-visible {
 }
 
 #modal-add-custom-task .modal-header {
-    position: relative;
-    padding: 18px 22px 12px 88px !important;
+    padding: 18px 22px 12px !important;
     flex-shrink: 0;
-}
-
-#modal-add-custom-task-close {
-    top: 14px !important;
-    left: 14px !important;
-    z-index: 3;
-}
-
-#modal-add-custom-task .modal-header > .btn-modal-help {
-    position: absolute;
-    top: 17px;
-    left: 52px;
-    margin: 0 !important;
-    z-index: 3;
 }
 
 #modal-add-custom-task .modal-body {
@@ -19790,16 +19774,8 @@ html:is(.is-mobile-device, .is-iphone) body.sem-bulk-open.sem-bulk-open #tasks-t
 }
 
 #moodle-sync-modal .modal-header {
-    position: relative;
-    padding: 4px 4px 10px 84px !important;
+    padding: 4px 4px 10px !important;
     margin-bottom: 10px !important;
-}
-
-#moodle-sync-modal .modal-header > .btn-modal-help {
-    position: absolute;
-    top: 4px;
-    left: 44px;
-    margin: 0 !important;
 }
 
 #moodle-sync-modal .modal-body {
@@ -19863,12 +19839,6 @@ html:is(.is-mobile-device, .is-iphone) body.sem-bulk-open.sem-bulk-open #tasks-t
 body[data-active-tab="tasks"] .btn-back-to-top {
     left: 22px !important;
     right: auto !important;
-}
-
-#moodle-sync-modal-close {
-    z-index: 4 !important;
-    top: 14px !important;
-    left: 14px !important;
 }
 
 /* === Pass 4 Calendar & Unified Sync Hardening (v3.1.16 wave) === */
@@ -20317,6 +20287,7 @@ body[data-active-tab="tasks"] .btn-back-to-top {
 
 .modal-header > .modal-close,
 .modal-header-actions .modal-close,
+.ttg-modal-header-actions .modal-close,
 .a11y-header .a11y-close-btn,
 .privacy-modal-header .a11y-close-btn {
     position: static !important;
@@ -20325,8 +20296,24 @@ body[data-active-tab="tasks"] .btn-back-to-top {
 }
 
 /* The font draws the × a little above the middle of its line. This brings it level with the help button. */
-.modal-header-actions .modal-close {
+.modal-header-actions .modal-close,
+.ttg-modal-header-actions .modal-close {
     translate: 0 0.045em;
+}
+
+#add-course-modal .modal-header { /* one line of title, level with the buttons */
+    align-items: center !important;
+}
+
+/* The login window draws its title bar again on every screen, so its help and close buttons have a row above it */
+#auth-modal .modal-content > .modal-header-actions {
+    justify-content: flex-end;
+    padding: 10px 14px 0;
+}
+
+#modal-miluim-rights .modal-header { /* the window has its own space around it */
+    padding-top: 0;
+    padding-inline-end: 0;
 }
 
 /* Global Modal Bounds: Desktop calc(100dvh - 32px) */
