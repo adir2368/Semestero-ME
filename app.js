@@ -17801,8 +17801,13 @@ function setupFlowchartTouchGestures(scrollWrap) {
 
     let active = null;
     let bgTap = null;
+    let suppressNextTouchend = false;
 
     const isTouchOrPen = (e) => e.pointerType === 'touch' || e.pointerType === 'pen';
+    const isInsideScrollWrap = (clientX, clientY) => {
+        const wr = scrollWrap.getBoundingClientRect();
+        return clientX >= wr.left && clientX <= wr.right && clientY >= wr.top && clientY <= wr.bottom;
+    };
     const isCompletedCourse = (course) => Boolean(
         course && (
             course.status === 'mastered' ||
@@ -17851,7 +17856,7 @@ function setupFlowchartTouchGestures(scrollWrap) {
             active.ghostEl.style.left = `${clientX}px`;
             active.ghostEl.style.top = `${clientY}px`;
         }
-        const band = findSemesterBandAtY(clientY);
+        const band = isInsideScrollWrap(clientX, clientY) ? findSemesterBandAtY(clientY) : null;
         const sem = band ? parseFloat(band.getAttribute('data-sem')) : null;
         const semLabel = band ? (band.getAttribute('data-sem-label') || `סמסטר ${sem}`) : '';
         if (band === active.hoveredBandEl) return;
@@ -17962,6 +17967,7 @@ function setupFlowchartTouchGestures(scrollWrap) {
     scrollWrap.addEventListener('pointerdown', (e) => {
         if (!isTouchOrPen(e)) return;
         window._fcLastTouchAt = Date.now();
+        suppressNextTouchend = false;
 
         if (active) {
             cancelGesture();
@@ -18042,6 +18048,7 @@ function setupFlowchartTouchGestures(scrollWrap) {
             if (!bgTap.moved && window._pinnedFlowchartCode) {
                 window._pinnedFlowchartCode = null;
                 clearFlowchartHighlight();
+                suppressNextTouchend = true;
             }
             bgTap = null;
         }
@@ -18050,9 +18057,10 @@ function setupFlowchartTouchGestures(scrollWrap) {
 
         const state = active;
         if (state.dragging) {
-            const bandNow = findSemesterBandAtY(e.clientY);
-            const targetSem = bandNow ? parseFloat(bandNow.getAttribute('data-sem')) : state.hoveredSem;
+            const bandNow = isInsideScrollWrap(e.clientX, e.clientY) ? findSemesterBandAtY(e.clientY) : null;
+            const targetSem = bandNow ? parseFloat(bandNow.getAttribute('data-sem')) : null;
             cancelGesture();
+            suppressNextTouchend = true;
             if (targetSem !== null && !isNaN(targetSem) && Number(targetSem) !== Number(state.sourceSem)) {
                 if (window.DegreePlanner && typeof window.DegreePlanner.setCourseSemester === 'function') {
                     window.DegreePlanner.setCourseSemester(state.code, targetSem);
@@ -18062,11 +18070,13 @@ function setupFlowchartTouchGestures(scrollWrap) {
         }
 
         if (state.holdBlocked || state.moved) {
+            if (state.holdBlocked) suppressNextTouchend = true;
             cancelGesture();
             return;
         }
 
         cancelGesture();
+        suppressNextTouchend = true;
         if (window._pinnedFlowchartCode === state.code) {
             window._pinnedFlowchartCode = null;
             clearFlowchartHighlight();
@@ -18077,9 +18087,24 @@ function setupFlowchartTouchGestures(scrollWrap) {
         }
     });
 
+    scrollWrap.addEventListener('touchend', (e) => {
+        if (!suppressNextTouchend) return;
+        suppressNextTouchend = false;
+        if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    scrollWrap.addEventListener('click', (e) => {
+        if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
+        if (!window._pinnedFlowchartCode) return;
+        if (e.target.closest('.fc-node-group') || e.target.closest('.fc-sem-add-btn') || e.target.closest('button')) return;
+        window._pinnedFlowchartCode = null;
+        clearFlowchartHighlight();
+    });
+
     window.addEventListener('pointercancel', (e) => {
         if (active && e.pointerId === active.pointerId) cancelGesture();
         if (bgTap && e.pointerId === bgTap.pointerId) bgTap = null;
+        suppressNextTouchend = false;
     });
 
     scrollWrap.addEventListener('contextmenu', (e) => {
@@ -18519,6 +18544,7 @@ function renderFlowchartTree() {
 
         // Hover effect (desktop mouse only; touch/pen uses tap-to-pin prerequisites)
         g.addEventListener("mouseenter", () => {
+            if (window._pinnedFlowchartCode) return;
             if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
             highlightFlowchartPath(course.code);
         });
@@ -18538,6 +18564,18 @@ function renderFlowchartTree() {
 
     window.FLOWCHART_SEMESTER_ROWS = SEMESTER_ROWS;
     window.FLOWCHART_ROW_HEIGHT = ROW_HEIGHT;
+
+    if (window._pinnedFlowchartCode) {
+        const pinnedCourse = findCourseObj(window._pinnedFlowchartCode);
+        const pinnedNode = pinnedCourse && nodesGroup.querySelector(`.fc-node-group[data-code="${pinnedCourse.code}"]`);
+        if (pinnedNode) {
+            window._pinnedFlowchartCode = pinnedCourse.code;
+            highlightFlowchartPath(pinnedCourse.code);
+        } else {
+            window._pinnedFlowchartCode = null;
+            clearFlowchartHighlight();
+        }
+    }
 
     if (!window.flowchartInitialZoomDone) {
         window.flowchartInitialZoomDone = true;

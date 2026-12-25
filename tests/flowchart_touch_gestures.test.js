@@ -249,7 +249,7 @@ async function withPage(site, port, opts, fn) {
 }
 
 async function runTouchProfile(site, port, label, opts, fullDragChecks) {
-    await withPage(site, port, { ...opts, touch: true, mobile: true }, async ({ ev, touchTap, touchLongDrag, scrollAndGetNodeCenter, findEmptyCanvasPoint, findTestCandidate, alignNodeAndBand }) => {
+    await withPage(site, port, { ...opts, touch: true, mobile: true }, async ({ send, ev, touchTap, touchLongDrag, scrollAndGetNodeCenter, findEmptyCanvasPoint, findTestCandidate, alignNodeAndBand }) => {
         const cand = await findTestCandidate();
         if (fullDragChecks) {
             // Ensure fit-width mode so adjacent semester rows are comfortably visible together for dragging
@@ -274,6 +274,34 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
             modalOpen: false
         }, `${label}: single tap failed (${JSON.stringify(afterTap1)})`);
 
+        // 1b. Redraw keeps pinned highlight; missing pinned code clears pin & highlight
+        await ev(`renderFlowchartTree();`);
+        await wait(100);
+        const afterRedraw = await ev(`(() => ({
+            hasHighlight: document.getElementById('flowchart-svg').classList.contains('has-highlight'),
+            pinned: window._pinnedFlowchartCode,
+            targetHighlighted: Boolean(document.querySelector('.fc-node-group[data-code="${cand.code}"].highlighted-target'))
+        }))()`);
+        assert.deepEqual(afterRedraw, {
+            hasHighlight: true,
+            pinned: cand.code,
+            targetHighlighted: true
+        }, `${label}: redraw lost pinned highlight (${JSON.stringify(afterRedraw)})`);
+
+        await ev(`window._pinnedFlowchartCode = 'NO_SUCH_COURSE_999'; renderFlowchartTree();`);
+        await wait(100);
+        const afterMissingRedraw = await ev(`(() => ({
+            hasHighlight: document.getElementById('flowchart-svg').classList.contains('has-highlight'),
+            pinned: window._pinnedFlowchartCode || null
+        }))()`);
+        assert.deepEqual(afterMissingRedraw, {
+            hasHighlight: false,
+            pinned: null
+        }, `${label}: redraw did not clear missing pinned course`);
+
+        // Re-pin for step 2
+        await touchTap(p1.x, p1.y);
+
         // 2. Tap empty canvas clears highlight
         const emptyPt = await findEmptyCanvasPoint();
         await touchTap(emptyPt.x, emptyPt.y);
@@ -289,8 +317,9 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
         const pinnedAgain = await ev(`window._pinnedFlowchartCode`);
         assert.equal(pinnedAgain, cand.code, `${label}: first tap of double-tap did not pin course`);
         await touchTap(p2.x, p2.y);
+        await wait(250);
         const afterTap2 = await ev(`document.getElementById('course-modal').classList.contains('active')`);
-        assert.equal(afterTap2, true, `${label}: second tap did not open course details modal`);
+        assert.equal(afterTap2, true, `${label}: second tap did not open course details modal (or synthetic click closed it)`);
         await ev(`document.getElementById('course-modal-close').click();`);
         await wait(200);
 
@@ -321,21 +350,57 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
                 ghostLeft: false
             }, `${label}: valid long-press drag failed (${JSON.stringify(afterValidDrag)})`);
 
-            // 5. Long press & drag to an invalid semester is refused
+            // 5. Long press & drag to an invalid semester is refused and shows a message
+            await ev(`const pt = document.getElementById('planner-active-toast'); if (pt) pt.remove();`);
             const invalidCoords = await alignNodeAndBand(cand.code, cand.invalidSem);
             await touchLongDrag(invalidCoords.fromX, invalidCoords.fromY, invalidCoords.toX, invalidCoords.toY, true);
-            const afterInvalidDrag = await ev(`(() => ({
+            const afterInvalidDrag = await ev(`(() => {
+                const pt = document.getElementById('planner-active-toast');
+                return {
+                    semester: Number(gameState.courses['${cand.code}'].semester),
+                    modalOpen: document.getElementById('course-modal').classList.contains('active'),
+                    ghostLeft: Boolean(document.getElementById('fc-touch-drag-ghost')),
+                    toastText: pt ? pt.textContent.trim() : ''
+                };
+            })()`);
+            assert.equal(afterInvalidDrag.semester, Number(cand.validSem), `${label}: invalid long-press drag must keep previous semester`);
+            assert.equal(afterInvalidDrag.modalOpen, false, `${label}: invalid long-press drag must not open modal`);
+            assert.equal(afterInvalidDrag.ghostLeft, false, `${label}: invalid long-press drag left ghost`);
+            assert.ok(afterInvalidDrag.toastText.length > 0, `${label}: invalid long-press drag did not show a toast message`);
+
+            // 5b. Dropping outside scrollWrap cancels without moving the course
+            const outsideCoords = await alignNodeAndBand(cand.code, cand.invalidSem);
+            await touchLongDrag(outsideCoords.fromX, outsideCoords.fromY, outsideCoords.fromX, 2, true);
+            const afterOutsideDrag = await ev(`(() => ({
                 semester: Number(gameState.courses['${cand.code}'].semester),
-                modalOpen: document.getElementById('course-modal').classList.contains('active'),
                 ghostLeft: Boolean(document.getElementById('fc-touch-drag-ghost'))
             }))()`);
-            assert.deepEqual(afterInvalidDrag, {
+            assert.deepEqual(afterOutsideDrag, {
                 semester: Number(cand.validSem),
-                modalOpen: false,
                 ghostLeft: false
-            }, `${label}: invalid long-press drag must keep previous semester`);
+            }, `${label}: dropping outside the map should cancel without moving`);
 
-            // 6. Completed course blocks drag and does not open modal
+            // 5c. A second finger (pinch) cancels an active drag without moving
+            const pinchCoords = await alignNodeAndBand(cand.code, cand.validSem);
+            await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pinchCoords.fromX, y: pinchCoords.fromY, id: 1 }] });
+            await wait(540);
+            const ghostBeforePinch = await ev(`Boolean(document.getElementById('fc-touch-drag-ghost'))`);
+            assert.equal(ghostBeforePinch, true, `${label}: expected drag ghost before pinch cancel`);
+            await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pinchCoords.fromX, y: pinchCoords.fromY, id: 1 }, { x: pinchCoords.fromX + 40, y: pinchCoords.fromY + 20, id: 2 }] });
+            await wait(120);
+            await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await wait(200);
+            const afterPinch = await ev(`(() => ({
+                semester: Number(gameState.courses['${cand.code}'].semester),
+                ghostLeft: Boolean(document.getElementById('fc-touch-drag-ghost'))
+            }))()`);
+            assert.deepEqual(afterPinch, {
+                semester: Number(cand.validSem),
+                ghostLeft: false
+            }, `${label}: pinch did not cancel drag cleanly`);
+
+            // 6. Completed course blocks drag, shows a toast, and does not open modal
+            await ev(`document.querySelectorAll('.ast-toast').forEach(el => el.remove());`);
             const doneInfo = await ev(`(() => {
                 const bands = [...document.querySelectorAll('.fc-semester-band[data-sem]')].map(b => parseFloat(b.getAttribute('data-sem'))).filter(n => !isNaN(n));
                 const nodes = [...document.querySelectorAll('.fc-node-group[data-code]')];
@@ -360,12 +425,12 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
             await touchLongDrag(doneCoords.fromX, doneCoords.fromY, doneCoords.toX, doneCoords.toY, false);
             const afterDoneDrag = await ev(`(() => ({
                 semester: Number(gameState.courses['${doneInfo.code}'].semester),
-                modalOpen: document.getElementById('course-modal').classList.contains('active')
+                modalOpen: document.getElementById('course-modal').classList.contains('active'),
+                toastCount: document.querySelectorAll('.ast-toast').length
             }))()`);
-            assert.deepEqual(afterDoneDrag, {
-                semester: Number(doneInfo.srcSem),
-                modalOpen: false
-            }, `${label}: completed course should not move or open modal on long press`);
+            assert.equal(afterDoneDrag.semester, Number(doneInfo.srcSem), `${label}: completed course should not move`);
+            assert.equal(afterDoneDrag.modalOpen, false, `${label}: completed course should not open modal on long press`);
+            assert.ok(afterDoneDrag.toastCount >= 1, `${label}: completed course long press did not show a toast message`);
         }
 
         console.log(`✓ ${label}: single tap pins prerequisites, tap empty clears, double tap opens details${fullDragChecks ? ', long press drags valid/invalid/completed properly' : ''}`);
@@ -410,7 +475,23 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
             await wait(250);
             const modalOpen = await ev(`document.getElementById('course-modal').classList.contains('active')`);
             assert.equal(modalOpen, true, 'desktop single click did not open course details modal');
-            console.log('✓ desktop mouse (1280x800): hover highlights, leave clears, single click opens details');
+            await ev(`document.getElementById('course-modal-close').click();`);
+            await wait(150);
+
+            // Desktop mouse respects an active pin on hover, and clicking empty canvas clears it
+            await ev(`window._pinnedFlowchartCode = '${cand.code}'; highlightFlowchartPath('${cand.code}');`);
+            await ev(`window._fcLastTouchAt = 0;`);
+            await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: empty.x, y: empty.y });
+            await wait(100);
+            const stillPinnedAfterLeave = await ev(`document.getElementById('flowchart-svg').classList.contains('has-highlight') && window._pinnedFlowchartCode === '${cand.code}'`);
+            assert.equal(stillPinnedAfterLeave, true, 'desktop mouse leave cleared pinned highlight');
+            await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: empty.x, y: empty.y, button: 'left', clickCount: 1 });
+            await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: empty.x, y: empty.y, button: 'left', clickCount: 1 });
+            await wait(150);
+            const clearedByMouse = await ev(`!document.getElementById('flowchart-svg').classList.contains('has-highlight') && !window._pinnedFlowchartCode`);
+            assert.equal(clearedByMouse, true, 'desktop mouse click on empty canvas did not clear pinned highlight');
+
+            console.log('✓ desktop mouse (1280x800): hover highlights, leave clears, single click opens details, respects pin');
         });
     } finally {
         server.close();
