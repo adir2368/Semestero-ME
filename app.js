@@ -17740,6 +17740,7 @@ function setupFlowchartPanAndWheel() {
 
     scrollWrap.addEventListener("touchstart", (e) => {
         if (e.touches.length === 2) {
+            if (typeof scrollWrap._cancelFcTouchGesture === 'function') scrollWrap._cancelFcTouchGesture();
             touchStartDist = Math.hypot(
                 e.touches[0].pageX - e.touches[1].pageX,
                 e.touches[0].pageY - e.touches[1].pageY
@@ -17780,6 +17781,312 @@ function setupFlowchartPanAndWheel() {
         touchStartDist = 0;
         isTouchPanning = false;
     }, { passive: true });
+
+    setupFlowchartTouchGestures(scrollWrap);
+}
+
+// Course Map touch gestures (phone & tablet):
+// - Single tap on a course pins its prerequisites/dependents highlight
+// - Tap on empty canvas clears the pinned highlight
+// - Second tap on the pinned course opens Course Details
+// - Long press (420 ms) drags a non-completed course to another semester row
+function setupFlowchartTouchGestures(scrollWrap) {
+    if (!scrollWrap || scrollWrap._fcTouchGesturesBound) return;
+    scrollWrap._fcTouchGesturesBound = true;
+
+    const HOLD_MS = 420;
+    const MOVE_CANCEL_PX = 10;
+    const EDGE_ZONE_PX = 56;
+    const EDGE_SCROLL_STEP = 8;
+
+    let active = null;
+    let bgTap = null;
+
+    const isTouchOrPen = (e) => e.pointerType === 'touch' || e.pointerType === 'pen';
+    const isCompletedCourse = (course) => Boolean(
+        course && (
+            course.status === 'mastered' ||
+            course.isExempt === true ||
+            (course.grade !== undefined && course.grade !== null && course.grade !== '' && Number(course.grade) >= 55)
+        )
+    );
+    const resolveCourse = (code) => {
+        const courses = (typeof gameState !== 'undefined' && gameState && gameState.courses) || {};
+        if (courses[code]) return courses[code];
+        return Object.values(courses).find(c => c && (c.code === code || c.altCode === code)) || null;
+    };
+    const findSemesterBandAtY = (clientY) => {
+        const bands = scrollWrap.querySelectorAll('.fc-semester-band[data-sem]');
+        for (let i = 0; i < bands.length; i++) {
+            const rect = bands[i].getBoundingClientRect();
+            if (clientY >= rect.top && clientY <= rect.bottom) return bands[i];
+        }
+        return null;
+    };
+    const clearBandHighlights = () => {
+        scrollWrap.querySelectorAll('.fc-drop-target, .fc-drop-target-invalid').forEach(el => {
+            el.classList.remove('fc-drop-target', 'fc-drop-target-invalid');
+        });
+    };
+
+    const cancelGesture = () => {
+        if (active) {
+            if (active.holdTimer) clearTimeout(active.holdTimer);
+            if (active.autoScrollRaf) cancelAnimationFrame(active.autoScrollRaf);
+            if (active.ghostEl && active.ghostEl.parentNode) active.ghostEl.parentNode.removeChild(active.ghostEl);
+            if (active.nodeEl) active.nodeEl.classList.remove('fc-node-dragging');
+            active = null;
+        }
+        scrollWrap.classList.remove('fc-dragging-course');
+        clearBandHighlights();
+        bgTap = null;
+    };
+    scrollWrap._cancelFcTouchGesture = cancelGesture;
+
+    const updateDragPosition = (clientX, clientY) => {
+        if (!active || !active.dragging) return;
+        active.curX = clientX;
+        active.curY = clientY;
+        if (active.ghostEl) {
+            active.ghostEl.style.left = `${clientX}px`;
+            active.ghostEl.style.top = `${clientY}px`;
+        }
+        const band = findSemesterBandAtY(clientY);
+        const sem = band ? parseFloat(band.getAttribute('data-sem')) : null;
+        const semLabel = band ? (band.getAttribute('data-sem-label') || `סמסטר ${sem}`) : '';
+        if (band === active.hoveredBandEl) return;
+
+        clearBandHighlights();
+        active.hoveredBandEl = band;
+        active.hoveredSem = sem;
+
+        const targetEl = active.ghostEl ? active.ghostEl.querySelector('.fc-drag-ghost-target') : null;
+        if (!band || isNaN(sem)) {
+            if (targetEl) {
+                targetEl.textContent = 'גרור לסמסטר יעד';
+                targetEl.classList.remove('valid', 'invalid');
+            }
+            return;
+        }
+        if (Number(sem) === Number(active.sourceSem)) {
+            if (targetEl) {
+                targetEl.textContent = 'אותו סמסטר';
+                targetEl.classList.remove('valid', 'invalid');
+            }
+            return;
+        }
+
+        if (!(sem in active.moveCheckCache)) {
+            active.moveCheckCache[sem] = (window.DegreePlanner && typeof window.DegreePlanner.checkCourseMove === 'function')
+                ? window.DegreePlanner.checkCourseMove(active.code, sem)
+                : { valid: true };
+        }
+        const check = active.moveCheckCache[sem];
+        if (check && check.valid) {
+            band.classList.add('fc-drop-target');
+            if (targetEl) {
+                targetEl.textContent = `← ${semLabel}`;
+                targetEl.classList.add('valid');
+                targetEl.classList.remove('invalid');
+            }
+        } else {
+            band.classList.add('fc-drop-target-invalid');
+            if (targetEl) {
+                targetEl.textContent = `✕ ${semLabel} (לא ניתן)`;
+                targetEl.classList.add('invalid');
+                targetEl.classList.remove('valid');
+            }
+        }
+    };
+
+    const startAutoScrollLoop = () => {
+        const tick = () => {
+            if (!active || !active.dragging) return;
+            const wrapRect = scrollWrap.getBoundingClientRect();
+            let scrolled = false;
+            if (active.curY < wrapRect.top + EDGE_ZONE_PX && scrollWrap.scrollTop > 0) {
+                scrollWrap.scrollTop -= EDGE_SCROLL_STEP;
+                scrolled = true;
+            } else if (active.curY > wrapRect.bottom - EDGE_ZONE_PX) {
+                const prev = scrollWrap.scrollTop;
+                scrollWrap.scrollTop += EDGE_SCROLL_STEP;
+                scrolled = scrollWrap.scrollTop !== prev;
+            }
+            if (scrolled) updateDragPosition(active.curX, active.curY);
+            active.autoScrollRaf = requestAnimationFrame(tick);
+        };
+        active.autoScrollRaf = requestAnimationFrame(tick);
+    };
+
+    const beginCourseDrag = () => {
+        if (!active || active.moved) return;
+        active.holdTimer = null;
+
+        if (isCompletedCourse(active.course)) {
+            active.holdBlocked = true;
+            if (typeof showToastNotification === 'function') {
+                showToastNotification(`הקורס "${active.course.name}" כבר הושלם ואינו ניתן להזזה.`, 'warning');
+            }
+            return;
+        }
+
+        active.dragging = true;
+        window._pinnedFlowchartCode = null;
+        clearFlowchartHighlight();
+
+        scrollWrap.classList.add('fc-dragging-course');
+        if (active.nodeEl) active.nodeEl.classList.add('fc-node-dragging');
+
+        try {
+            if (typeof vibrateForSwipe === 'function') vibrateForSwipe(0.65, 22);
+            else if (navigator.vibrate) navigator.vibrate(22);
+        } catch (_) {}
+
+        const existing = document.getElementById('fc-touch-drag-ghost');
+        if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+        const safeName = typeof escapeHtml === 'function' ? escapeHtml(active.course.name || active.code) : String(active.course.name || active.code);
+        const safeCode = typeof escapeHtml === 'function' ? escapeHtml(active.code) : String(active.code);
+        const credits = active.course.credits !== undefined ? `${active.course.credits} נק״ז` : '';
+        const ghost = document.createElement('div');
+        ghost.id = 'fc-touch-drag-ghost';
+        ghost.className = 'fc-drag-ghost';
+        ghost.innerHTML = `<div class="fc-drag-ghost-title">${safeName}</div><div class="fc-drag-ghost-sub">${safeCode}${credits ? ` • ${credits}` : ''}</div><div class="fc-drag-ghost-target">גרור לסמסטר יעד</div>`;
+        document.body.appendChild(ghost);
+        active.ghostEl = ghost;
+
+        updateDragPosition(active.curX, active.curY);
+        startAutoScrollLoop();
+    };
+
+    scrollWrap.addEventListener('pointerdown', (e) => {
+        if (!isTouchOrPen(e)) return;
+        window._fcLastTouchAt = Date.now();
+
+        if (active) {
+            cancelGesture();
+            return;
+        }
+
+        const nodeEl = e.target.closest('.fc-node-group');
+        if (!nodeEl) {
+            if (!e.target.closest('.fc-sem-add-btn') && !e.target.closest('button')) {
+                bgTap = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+            }
+            return;
+        }
+
+        const code = nodeEl.getAttribute('data-code');
+        const course = resolveCourse(code);
+        if (!course) return;
+        const rawSem = Number(course.semester);
+        const sourceSem = rawSem === 9 ? 2.5 : (rawSem || 1);
+
+        active = {
+            pointerId: e.pointerId,
+            code: course.code,
+            course,
+            sourceSem,
+            nodeEl,
+            startX: e.clientX,
+            startY: e.clientY,
+            curX: e.clientX,
+            curY: e.clientY,
+            moved: false,
+            dragging: false,
+            holdBlocked: false,
+            holdTimer: null,
+            ghostEl: null,
+            hoveredSem: null,
+            hoveredBandEl: null,
+            moveCheckCache: {},
+            autoScrollRaf: null
+        };
+        active.holdTimer = setTimeout(beginCourseDrag, HOLD_MS);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (bgTap && e.pointerId === bgTap.pointerId) {
+            if (Math.hypot(e.clientX - bgTap.startX, e.clientY - bgTap.startY) > MOVE_CANCEL_PX) {
+                bgTap.moved = true;
+            }
+        }
+        if (!active || e.pointerId !== active.pointerId) return;
+        window._fcLastTouchAt = Date.now();
+
+        if (active.dragging) {
+            updateDragPosition(e.clientX, e.clientY);
+            return;
+        }
+        if (Math.hypot(e.clientX - active.startX, e.clientY - active.startY) > MOVE_CANCEL_PX) {
+            active.moved = true;
+            if (active.holdTimer) {
+                clearTimeout(active.holdTimer);
+                active.holdTimer = null;
+            }
+        }
+    });
+
+    scrollWrap.addEventListener('touchmove', (e) => {
+        if (active && active.dragging) {
+            e.preventDefault();
+            if (e.touches && e.touches[0]) {
+                updateDragPosition(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }
+    }, { passive: false });
+
+    window.addEventListener('pointerup', (e) => {
+        if (bgTap && e.pointerId === bgTap.pointerId) {
+            window._fcLastTouchAt = Date.now();
+            if (!bgTap.moved && window._pinnedFlowchartCode) {
+                window._pinnedFlowchartCode = null;
+                clearFlowchartHighlight();
+            }
+            bgTap = null;
+        }
+        if (!active || e.pointerId !== active.pointerId) return;
+        window._fcLastTouchAt = Date.now();
+
+        const state = active;
+        if (state.dragging) {
+            const bandNow = findSemesterBandAtY(e.clientY);
+            const targetSem = bandNow ? parseFloat(bandNow.getAttribute('data-sem')) : state.hoveredSem;
+            cancelGesture();
+            if (targetSem !== null && !isNaN(targetSem) && Number(targetSem) !== Number(state.sourceSem)) {
+                if (window.DegreePlanner && typeof window.DegreePlanner.setCourseSemester === 'function') {
+                    window.DegreePlanner.setCourseSemester(state.code, targetSem);
+                }
+            }
+            return;
+        }
+
+        if (state.holdBlocked || state.moved) {
+            cancelGesture();
+            return;
+        }
+
+        cancelGesture();
+        if (window._pinnedFlowchartCode === state.code) {
+            window._pinnedFlowchartCode = null;
+            clearFlowchartHighlight();
+            openCourseDetails(state.code);
+        } else {
+            window._pinnedFlowchartCode = state.code;
+            highlightFlowchartPath(state.code);
+        }
+    });
+
+    window.addEventListener('pointercancel', (e) => {
+        if (active && e.pointerId === active.pointerId) cancelGesture();
+        if (bgTap && e.pointerId === bgTap.pointerId) bgTap = null;
+    });
+
+    scrollWrap.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('.fc-node-group') && (window.matchMedia('(pointer: coarse)').matches || Date.now() - (window._fcLastTouchAt || 0) < 1000)) {
+            e.preventDefault();
+        }
+    });
 }
 
 // Renders the clean Mermaid-style Flowchart DAG of courses with aligned tracks & NO arrow heads
@@ -17939,7 +18246,7 @@ function renderFlowchartTree() {
         const altClass = idx % 2 === 0 ? "fc-semester-band" : "fc-semester-band alt";
 
         bgHtml += `
-            <rect x="0" y="${topY}" width="${TOTAL_WIDTH}" height="${h}" rx="10" class="${altClass}" />
+            <rect x="0" y="${topY}" width="${TOTAL_WIDTH}" height="${h}" rx="10" class="${altClass}" data-sem="${row.sem}" data-sem-label="${row.year} • ${row.term}" />
             <line x1="16" y1="${topY}" x2="${TOTAL_WIDTH - 16}" y2="${topY}" class="fc-semester-divider" />
             <line x1="${LEFT_MARGIN - 15}" y1="${topY}" x2="${LEFT_MARGIN - 15}" y2="${topY + h}" class="fc-semester-col-divider" />
             
@@ -18210,16 +18517,19 @@ function renderFlowchartTree() {
             <text x="${pos.x}" y="${badgeY}" text-anchor="middle" direction="rtl" fill="${badgeColor}" style="fill: ${badgeColor} !important; font-weight: 700; direction: rtl; unicode-bidi: isolate; white-space: nowrap;" class="fc-node-badge">${badgeText}</text>
         `;
 
-        // Hover effect: highlight incoming prerequisites AND outgoing dependents
+        // Hover effect (desktop mouse only; touch/pen uses tap-to-pin prerequisites)
         g.addEventListener("mouseenter", () => {
+            if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
             highlightFlowchartPath(course.code);
         });
         g.addEventListener("mouseleave", () => {
+            if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
             clearFlowchartHighlight();
         });
 
-        // Click opens Course Details Modal
+        // Single click opens Course Details Modal on desktop mouse only (touch/pen uses double-tap)
         g.addEventListener("click", () => {
+            if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
             openCourseDetails(course.code);
         });
 
