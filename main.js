@@ -368,13 +368,15 @@ function startWifiServer() {
         unseal: (data) => encrypted ? safeStorage.decryptString(data) : data.toString('utf8'),
         account: () => askPage('window.WifiSync.account()'),
         onSync: (request) => askPage(`window.WifiSync.receive(${JSON.stringify(request)})`),
-        onChange: () => { askPage('window.WifiSync.render()'); }
+        onChange: () => { askPage('window.WifiSync.render()'); },
+        onJoin: () => { if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isFocused()) mainWindow.flashFrame(true); }
     });
     wifiServer.start();
 }
 ipcMain.handle('wifi-status', () => wifiServer.status());
 ipcMain.handle('wifi-pair', () => wifiServer.startPairing());
 ipcMain.handle('wifi-pair-stop', () => wifiServer.stopPairing());
+ipcMain.handle('wifi-answer', (_event, id, yes) => wifiServer.answerRequest(String(id), yes === true));
 ipcMain.handle('wifi-forget', (_event, id) => wifiServer.forget(String(id)));
 
 // App lifecycle listeners

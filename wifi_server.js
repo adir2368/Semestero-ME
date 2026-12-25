@@ -6,6 +6,7 @@ const net = require('net'); const crypto = require('crypto'); const fs = require
 const PORT = 47631; // also in WifiSync.java
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // without characters that look alike
 const CODE_LENGTH = 10, CODE_MINUTES = 5, CODE_TRIES = 5, CODE_ROUNDS = 300000; // CODE_ROUNDS is also in wifi_sync.js
+const JOIN_MS = 2 * 60000, JOIN_GONE_MS = 10000, JOIN_REFUSALS = 3; // a new device waits for approval; it asks again every 1.5 seconds while it waits
 const NONCE_MS = 60000, MAX_NONCES = 500, MAX_LINE = 12 * 1024 * 1024;
 
 const isHomeAddress = address => /^(::ffff:)?(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(String(address || ''));
@@ -25,9 +26,10 @@ function unlock(key, box, aad) {
 }
 
 // file: where the paired phones are kept. seal/unseal: protects that file. onSync(request): merges a phone's copy and returns
-// { state, baseId } or { error }. account(): the signed-in account. onChange(): something shown in Settings changed.
-function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.toString('utf8'), onSync, account, onChange = () => {}, port = PORT }) {
-    let server = null, pairing = null, problem = '', saved = { pcId: crypto.randomUUID(), devices: {} };
+// { state, baseId } or { error }. account(): the signed-in account. onChange(): something shown on the page changed.
+// onJoin(): a new device waits for approval.
+function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.toString('utf8'), onSync, account, onChange = () => {}, onJoin = () => {}, port = PORT }) {
+    let server = null, pairing = null, joining = null, refusals = 0, problem = '', saved = { pcId: crypto.randomUUID(), devices: {} };
     const nonces = new Map();
     try { const read = JSON.parse(unseal(fs.readFileSync(file))); if (read && read.pcId && read.devices) saved = read; } catch (_) {}
     const store = () => fs.writeFileSync(file, seal(JSON.stringify(saved)));
@@ -39,8 +41,63 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
     }
     function useNonce(nonce) { const at = nonces.get(nonce); nonces.delete(nonce); return Boolean(at) && Date.now() - at <= NONCE_MS; }
 
+    function addDevice(name) {
+        const id = crypto.randomUUID(), key = crypto.randomBytes(32).toString('base64');
+        saved.devices[id] = { key, name: String(name || '').slice(0, 40), addedAt: Date.now(), lastAt: 0 };
+        store(); return { deviceId: id, key };
+    }
+
+    // ---- Joining without a code: both screens show a number, and the person approves on the computer ----
+    // The two sides agree on a key (ECDH). The number is made from both public keys and a random part of each side, and the computer
+    // commits to its part (commit) before it sees the device's. So someone in between, who would need a key of their own with each
+    // side, can't choose keys that give the same number on both screens: every try has a chance of one in a million.
+    const canJoin = () => Boolean(pairing) || (refusals < JOIN_REFUSALS && Object.keys(saved.devices).length > 0);
+    const hash = (...parts) => { const h = crypto.createHash('sha256'); parts.forEach(p => h.update(p)); return h.digest(); };
+    function endJoin() { if (joining) clearInterval(joining.timer); joining = null; onChange(); }
+
+    async function answerJoin(ask) {
+        if (ask.step === 'start') {
+            if (!canJoin()) return { error: 'closed' };
+            if (joining) return { error: 'waiting' };
+            const theirs = Buffer.from(String(ask.pub), 'base64'); if (theirs.length !== 65) return { error: 'format' };
+            const pair = crypto.createECDH('prime256v1'), pub = pair.generateKeys(); const secret = pair.computeSecret(theirs), random = crypto.randomBytes(32);
+            const now = joining = { id: crypto.randomUUID(), key: hash('semestero-wifi-1|join|', secret, theirs, pub), pub, theirs, random, number: '', name: '', state: 'new', startedAt: Date.now(), seenAt: Date.now() };
+            now.timer = setInterval(() => {
+                if (joining !== now || (Date.now() - now.startedAt < JOIN_MS && Date.now() - now.seenAt < JOIN_GONE_MS)) return;
+                if (now.state === 'asked' && Date.now() - now.startedAt >= JOIN_MS) refusals += 1; // nobody answered
+                endJoin();
+            }, 1000);
+            if (now.timer.unref) now.timer.unref();
+            return { join: now.id, pub: pub.toString('base64'), commit: hash(pub, theirs, random).toString('base64') };
+        }
+        const now = joining; if (!now || now.id !== ask.join) return { error: 'closed' };
+        const aad = part => label(saved.pcId, now.id, 'join', ask.step + part);
+        now.seenAt = Date.now();
+        if (ask.step === 'number') {
+            if (now.state !== 'new') return { error: 'closed' };
+            let request; try { request = unlock(now.key, ask, aad('ask')); } catch (_) { endJoin(); return { error: 'closed' }; }
+            const theirRandom = Buffer.from(String(request.random), 'base64'); if (theirRandom.length !== 32) { endJoin(); return { error: 'format' }; }
+            now.number = String(hash('number|', now.theirs, now.pub, theirRandom, now.random).readUInt32BE(0) % 1000000).padStart(6, '0');
+            now.name = String(request.name || '').slice(0, 40); now.uid = String(request.uid); now.state = 'asked';
+            onChange(); onJoin();
+            return { random: now.random.toString('base64') };
+        }
+        if (ask.step !== 'wait') return { error: 'format' };
+        if (now.state === 'refused') { endJoin(); return { error: 'refused' }; }
+        if (now.state !== 'approved') return { wait: true };
+        if (now.uid !== String(await account())) { endJoin(); return { error: 'account' }; }
+        if (!now.device) { now.device = addDevice(now.name); if (pairing) stopPairing(); else update(); } // asked again after a lost answer: the same device
+        return lock(now.key, now.device, aad('answer'));
+    }
+    function answerRequest(id, yes) {
+        if (!joining || joining.id !== id || joining.state !== 'asked') return status();
+        joining.state = yes ? 'approved' : 'refused'; refusals = yes ? 0 : refusals + 1;
+        onChange(); return status();
+    }
+
     async function answer(line) {
         let ask; try { ask = JSON.parse(line); } catch (_) { return { error: 'format' }; }
+        if (ask && ask.from === 'join') return answerJoin(ask);
         if (!ask || typeof ask.from !== 'string' || !useNonce(ask.nonce)) return { error: 'expired' };
         const aad = part => label(saved.pcId, ask.nonce, ask.from, part);
         if (ask.from === 'pair') {
@@ -53,10 +110,8 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
             }
             if (String(request.uid) !== String(await account())) return { error: 'account' };
             if (pairing !== now) return { error: 'closed' };
-            const id = crypto.randomUUID(), secret = crypto.randomBytes(32).toString('base64');
-            saved.devices[id] = { key: secret, name: String(request.name || '').slice(0, 40), addedAt: Date.now(), lastAt: 0 };
-            store(); stopPairing();
-            return lock(key, { deviceId: id, key: secret }, aad('answer'));
+            const device = addDevice(request.name); stopPairing();
+            return lock(key, device, aad('answer'));
         }
         const device = Object.prototype.hasOwnProperty.call(saved.devices, ask.from) ? saved.devices[ask.from] : null;
         if (!device) return { error: 'unknown' };
@@ -72,7 +127,7 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
         if (!isHomeAddress(socket.remoteAddress)) { socket.destroy(); return; }
         const parts = []; let size = 0, busy = false;
         socket.setTimeout(30000, () => socket.destroy()); socket.on('error', () => socket.destroy());
-        socket.write(JSON.stringify({ semestero: 1, id: saved.pcId, nonce: newNonce(), pairing: Boolean(pairing) }) + '\n');
+        socket.write(JSON.stringify({ semestero: 1, id: saved.pcId, nonce: newNonce(), pairing: Boolean(pairing), join: canJoin() }) + '\n');
         socket.on('data', async chunk => {
             if (busy) return;
             size += chunk.length; if (size > MAX_LINE) { socket.destroy(); return; }
@@ -100,16 +155,18 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
         const key = new Promise((ok, no) => crypto.pbkdf2(code, saved.pcId, CODE_ROUNDS, 32, 'sha256', (e, k) => e ? no(e) : ok(k)));
         pairing = { code, key, tries: 0, until: Date.now() + CODE_MINUTES * 60000, timer: setTimeout(stopPairing, CODE_MINUTES * 60000) };
         if (pairing.timer.unref) pairing.timer.unref();
+        refusals = 0;
         update(); return status();
     }
     function stopPairing() { if (pairing) clearTimeout(pairing.timer); pairing = null; update(); return status(); }
     function forget(id) { delete saved.devices[id]; store(); update(); return status(); }
     function status() {
         return { problem, code: pairing ? pairing.code : '', until: pairing ? pairing.until : 0,
+            request: joining && joining.state === 'asked' ? { id: joining.id, number: joining.number, name: joining.name } : null,
             devices: Object.entries(saved.devices).map(([id, d]) => ({ id, name: d.name, addedAt: d.addedAt, lastAt: d.lastAt })) };
     }
-    function close() { if (pairing) clearTimeout(pairing.timer); pairing = null; if (server) server.close(); server = null; }
-    return { start: update, startPairing, stopPairing, forget, status, close };
+    function close() { if (pairing) clearTimeout(pairing.timer); pairing = null; if (joining) clearInterval(joining.timer); joining = null; if (server) server.close(); server = null; }
+    return { start: update, startPairing, stopPairing, answerRequest, forget, status, close };
 }
 
 module.exports = { createWifiServer, isHomeAddress, PORT };
