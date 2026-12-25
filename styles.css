@@ -23708,3 +23708,69 @@ body.a11y-stop-animations .settings-group-arrow { transition: none; }
     .settings-group-body { padding: 4px 8px 10px; }
     .settings-group-body .settings-card { padding: 14px 12px; }
 }
+
+/* Course map and degree planner on a phone held sideways. The screen is only about 390 px high, so everything above the courses fits in one row.
+   The width limits leave out upright phones with an open keyboard, and tablets. */
+@media (pointer: coarse) and (min-width: 560px) and (max-width: 1000px) and (max-height: 500px) {
+    html:root { --side-start: max(6px, env(safe-area-inset-right, 0px)); --side-end: max(6px, env(safe-area-inset-left, 0px)); --menu: calc(48px + env(safe-area-inset-bottom, 0px)); }
+
+    /* The menu is at the bottom, as on an upright phone, with each name beside its icon */
+    html:root body .hud-nav-tabs { min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: none !important; }
+    html:root body .hud-nav-tabs .nav-tabs-left {
+        position: fixed !important; inset: auto 0 0 0 !important; z-index: 1000 !important; display: flex !important; gap: 4px !important; box-sizing: border-box !important; width: 100% !important; max-width: none !important;
+        height: var(--menu) !important; margin: 0 !important; padding: 3px var(--side-start) calc(3px + env(safe-area-inset-bottom, 0px)) var(--side-end) !important; border-radius: 0 !important; background: rgba(10, 15, 29, 0.98) !important;
+    }
+    html.a11y-light-mode:root body .hud-nav-tabs .nav-tabs-left { background: #ffffff !important; }
+    html:root body .hud-nav-tabs .nav-tab { flex: 1 1 0 !important; flex-direction: row !important; justify-content: center !important; align-items: center !important; gap: 5px !important; min-width: 0 !important; height: 100% !important; min-height: 0 !important; padding: 0 4px !important; white-space: nowrap !important; }
+    html:root body .hud-nav-tabs .nav-tab-label { font-size: 0.74rem !important; }
+    html:root body .app-global-footer { bottom: var(--menu) !important; }
+
+    /* As on an upright phone, the header shows only above the course map */
+    html:root body:not([data-active-tab="curriculum"]) .hud-header { display: none !important; }
+    html:root body .hud-header {
+        flex-flow: row nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: 8px !important; min-height: 0 !important;
+        padding: max(4px, env(safe-area-inset-top, 0px)) var(--side-start) 4px var(--side-end) !important;
+    }
+    html:root body .hud-top-right-bar { order: 0 !important; width: auto !important; flex: 0 0 auto !important; margin: 0 !important; padding: 0 !important; border: none !important; }
+    html:root body .hud-logo-text-col { display: none !important; }
+    html:root body .character-card { order: 1 !important; flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; padding: 3px 8px !important; }
+    html:root body .char-info { min-width: 0 !important; }
+    html:root body .hud-stats { order: 2 !important; display: flex !important; flex: 0 0 auto !important; width: auto !important; gap: 4px !important; }
+    html:root body .stat-item { min-width: 0 !important; min-height: 40px !important; padding: 2px 6px !important; }
+    html:root body .stat-gpa-sub { display: none !important; }
+    html:root body #global-sync-popover { max-height: calc(100dvh - 72px) !important; overflow-y: auto !important; } /* its last button is below the screen otherwise */
+
+    html:root body :is(.hud-workspace, #planner-workspace) { padding: 4px var(--side-start) calc(var(--menu) + 4px) var(--side-end) !important; }
+    html:root body:not([data-active-tab="curriculum"]) :is(.hud-workspace, #planner-workspace) { padding-top: max(4px, env(safe-area-inset-top, 0px)) !important; }
+
+    /* Course map: the buttons in one row, the rest is the map */
+    html:root body .flowchart-toolbar { flex-wrap: nowrap !important; gap: 8px !important; padding: 2px 6px !important; }
+    html:root body .flowchart-toolbar .tree-legend { flex: 0 1 auto !important; width: auto !important; gap: 8px !important; }
+    html:root body .flowchart-toolbar .flowchart-actions { flex: 1 0 auto !important; width: auto !important; flex-wrap: nowrap !important; justify-content: flex-end !important; }
+
+    /* Planner: the view buttons and the tools share one row. The tools scroll sideways. */
+    html:root body .planner-wrapper { display: grid !important; grid-template: "views tools" auto "whatif whatif" auto "main main" minmax(220px, 1fr) / auto minmax(0, 1fr) !important; overflow: hidden auto !important; }
+    html:root body #planner-whatif-container { grid-area: whatif; min-width: 0; }
+    html:root body .planner-mobile-view-tabs { grid-area: views; display: flex !important; align-items: center; width: auto !important; padding: 3px 0 3px 6px !important; gap: 4px !important; }
+    html:root body .btn-planner-view-tab { min-height: 40px; padding: 0 8px !important; }
+    html:root body .planner-header-banner { grid-area: tools; flex-flow: row nowrap !important; justify-content: flex-start !important; align-items: center !important; gap: 6px !important; padding: 3px 6px !important; overflow: auto hidden !important; scrollbar-width: none; }
+    html:root body .planner-header-banner:not(.collapsed) :is(.planner-header-left, .planner-header-right) { display: flex !important; flex-flow: row nowrap !important; flex: 0 0 auto !important; width: auto !important; gap: 6px !important; }
+    html:root body .planner-header-banner :is(.planner-mode-switch, .planner-summary-stats) { width: auto !important; flex: 0 0 auto !important; }
+    html:root body .planner-header-banner :is(.btn, .btn-planner-mode, .planner-stat-pill, .planner-track-select-wrap) { flex: 0 0 auto !important; white-space: nowrap !important; }
+    html:root body .planner-header-banner :is(.btn, .btn-planner-mode) { min-height: 36px !important; padding: 0 10px !important; }
+
+    /* "Everything" shows the semesters and the course list side by side. Each scrolls by itself. */
+    html:root body .planner-main-container { grid-area: main; flex-direction: row !important; gap: 8px !important; height: auto !important; min-height: 0 !important; padding: 4px 0 0 !important; overflow: hidden !important; }
+    html:root body .planner-wrapper:not([data-mobile-view="catalog"]) .planner-board-area { display: flex !important; flex: 1 1 0 !important; min-width: 0 !important; height: 100% !important; min-height: 0 !important; }
+    html:root body .planner-semesters-scroll { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; padding-bottom: 0 !important; }
+    html:root body .planner-semester-col { flex: 0 0 250px !important; width: 250px !important; min-width: 0 !important; height: auto !important; max-height: none !important; }
+    html:root body .planner-course-list { min-height: 0 !important; overflow-y: auto !important; }
+    html:root body .semester-col-header { padding-block: 5px !important; }
+    html:root body .planner-sidebar { width: 42% !important; min-width: 0 !important; max-width: none !important; height: 100% !important; padding-bottom: 8px !important; overflow: hidden auto !important; }
+    html:root body .planner-wrapper[data-mobile-view="catalog"] .planner-sidebar { width: 100% !important; }
+    html:root body :is(.planner-wrapper[data-mobile-view="board"] .planner-sidebar, .planner-wrapper[data-mobile-view="catalog"] .planner-board-area) { display: none !important; }
+}
+/* The smallest phones: the buttons stay, the figures and the colour key give way */
+@media (pointer: coarse) and (min-width: 560px) and (max-width: 799px) and (max-height: 500px) {
+    html:root body :is(.hud-stats, .hud-logo, .flowchart-toolbar .tree-legend) { display: none !important; }
+}
