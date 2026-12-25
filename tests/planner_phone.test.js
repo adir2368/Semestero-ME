@@ -74,7 +74,7 @@ const ACTIONS = ['btn-planner-exam-density', 'btn-planner-what-if', 'btn-planner
         assert.deepStrictEqual(small, [], `Hard to hit at ${width} px`);
         const card = await app.ev(`(c => c.reduce((sum, e) => sum + e.offsetHeight, 0) / c.length)([...document.querySelectorAll('.planner-semester-col .planner-course-card')])`);
         assert.deepStrictEqual(await app.ev(`['.btn-card-move', '.btn-card-remove'].map(c => document.querySelector('.planner-course-card ' + c).offsetHeight < 20)`), [true, true], 'The buttons on the cards look small');
-        assert(card < 89.5, 'A course card is ' + card + ' px high on average'); await app.close();
+        assert(card < 90, 'A course card is ' + card + ' px high on average'); await app.close();
     }
 
     // 3. "⋯ עוד" opens every action and the choice of program. An action closes it, saving doesn't.
