@@ -288,6 +288,26 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
             targetHighlighted: true
         }, `${label}: redraw lost pinned highlight (${JSON.stringify(afterRedraw)})`);
 
+        // 1c. The whole chain is lit in both directions, with one color and one number for each step
+        await ev(`highlightFlowchartPath('034054')`);
+        await wait(400); // the card colors fade in
+        const chain = await ev(`(() => {
+            const info = code => {
+                const ng = document.querySelector('.fc-node-group[data-code="' + code + '"]');
+                const badge = ng.querySelectorAll('.fc-step-badge text');
+                return [badge.length === 1 ? badge[0].textContent : badge.length, getComputedStyle(ng.querySelector('.fc-node-rect')).stroke];
+            };
+            const chain = {};
+            for (const code of ['104041', '034028', '034053', '034054', '034371', '034379', '034380', '114051']) chain[code] = info(code);
+            const line = document.querySelector('.fc-beam[data-from="034379"][data-to="034380"]');
+            chain.line = line && line.classList.contains('highlighted') && line.style.getPropertyValue('--fc-step-color');
+            return chain;
+        })()`);
+        const steps = codes => codes.map(code => chain[code][0]);
+        assert.deepEqual(steps(['104041', '034028', '034053', '034054', '034371', '034379', '034380', '114051']), ['3', '2', '1', 0, '1', '2', '3', 0], `${label}: wrong step numbers (${JSON.stringify(chain)})`);
+        assert.equal(new Set(['104041', '034028', '034053', '034054', '034371', '034379', '034380'].map(code => chain[code][1])).size, 7, `${label}: two steps share a color (${JSON.stringify(chain)})`);
+        assert.equal(chain.line, '#fb923c', `${label}: the line to the third step ahead has the wrong color`);
+
         await ev(`window._pinnedFlowchartCode = 'NO_SUCH_COURSE_999'; renderFlowchartTree();`);
         await wait(100);
         const afterMissingRedraw = await ev(`(() => ({
@@ -306,7 +326,7 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
         const emptyPt = await findEmptyCanvasPoint();
         await touchTap(emptyPt.x, emptyPt.y);
         const afterEmpty = await ev(`(() => ({
-            hasHighlight: document.getElementById('flowchart-svg').classList.contains('has-highlight'),
+            hasHighlight: document.getElementById('flowchart-svg').classList.contains('has-highlight') || Boolean(document.querySelector('.fc-step-badge')),
             pinned: window._pinnedFlowchartCode || null
         }))()`);
         assert.deepEqual(afterEmpty, { hasHighlight: false, pinned: null }, `${label}: tapping empty canvas did not clear highlight`);

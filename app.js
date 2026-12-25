@@ -18728,130 +18728,98 @@ function findCourseObj(code) {
     return null;
 }
 
-// Multi-Generational Flowchart Path Tracing:
-// 1. Recursively traces the FULL prerequisite chain backwards (parents, grandparents, great-grandparents to roots)
-// 2. Traces EXACTLY 1 generation forward (direct downstream courses that require this course as a prerequisite)
+// Course chain on the map: a tapped course lights up everything it needs (back) and everything it leads to (ahead).
+// Each step away has its own color and a number on the card. Steps back walk this list from the start and steps ahead
+// from its end, so the two directions share a color only in a chain of more than 7 steps.
+const FLOWCHART_STEP_COLORS = ["#38bdf8", "#a78bfa", "#f472b6", "#f87171", "#fb923c", "#facc15", "#34d399"];
+
+function getFlowchartStepColor(step) {
+    const last = FLOWCHART_STEP_COLORS.length - 1;
+    const index = Math.min(Math.abs(step) - 1, last);
+    return FLOWCHART_STEP_COLORS[step < 0 ? index : last - index];
+}
+
+// How far every course is from the given one: -1 is a direct prerequisite, 1 is a course it opens directly
+function getFlowchartSteps(targetCode, resolveCode) {
+    const needs = new Map();
+    const opens = new Map();
+    Object.values(gameState.courses || {}).forEach(course => {
+        if (!course) return;
+        const prereqs = new Set((course.prerequisites || []).map(resolveCode));
+        prereqs.delete(course.code);
+        needs.set(course.code, prereqs);
+        prereqs.forEach(code => {
+            if (!opens.has(code)) opens.set(code, new Set());
+            opens.get(code).add(course.code);
+        });
+    });
+
+    const steps = new Map([[targetCode, 0]]);
+    [[needs, -1], [opens, 1]].forEach(([links, direction]) => {
+        let current = [targetCode];
+        for (let step = direction; current.length > 0; step += direction) {
+            const next = [];
+            current.forEach(code => (links.get(code) || []).forEach(other => {
+                if (steps.has(other)) return;
+                steps.set(other, step);
+                next.push(other);
+            }));
+            current = next;
+        }
+    });
+    return steps;
+}
+
 function highlightFlowchartPath(rawCode) {
     const svgEl = document.getElementById("flowchart-svg");
     if (!svgEl) return;
+    removeFlowchartHighlight(svgEl);
     svgEl.classList.add("has-highlight");
 
-    const targetCourse = findCourseObj(rawCode);
-    const targetCode = targetCourse ? targetCourse.code : normalizeCourseCodeForFlowchart(rawCode);
+    const resolveCode = code => findCourseObj(code)?.code || normalizeCourseCodeForFlowchart(code);
+    const steps = getFlowchartSteps(resolveCode(rawCode), resolveCode);
 
-    // 1. Ancestors: Traverse backwards recursively through all prerequisites
-    const ancestorNodes = new Set();
-    const ancestorBeams = new Set();
-    const queue = [targetCode];
-    const visited = new Set([targetCode]);
-
-    while (queue.length > 0) {
-        const currCode = queue.shift();
-        const currCourse = findCourseObj(currCode);
-        if (currCourse && currCourse.prerequisites && currCourse.prerequisites.length > 0) {
-            currCourse.prerequisites.forEach(preCode => {
-                const preCourse = findCourseObj(preCode);
-                const resolvedPreCode = preCourse ? preCourse.code : normalizeCourseCodeForFlowchart(preCode);
-                
-                ancestorNodes.add(resolvedPreCode);
-                ancestorBeams.add(`${resolvedPreCode}->${currCourse.code}`);
-                ancestorBeams.add(`${preCode}->${currCourse.code}`);
-                ancestorBeams.add(`${resolvedPreCode}->${currCode}`);
-
-                if (!visited.has(resolvedPreCode)) {
-                    visited.add(resolvedPreCode);
-                    queue.push(resolvedPreCode);
-                }
-            });
-        }
-    }
-
-    // 2. Children: Find courses for which targetCode is a direct prerequisite (Generation +1 ONLY)
-    const childNodes = new Set();
-    const childBeams = new Set();
-
-    Object.values(gameState.courses || {}).forEach(other => {
-        if (!other || !other.prerequisites) return;
-        if (other.code === targetCode) return;
-
-        const isDirectPrereq = other.prerequisites.some(p => {
-            const pCourse = findCourseObj(p);
-            const pResolved = pCourse ? pCourse.code : normalizeCourseCodeForFlowchart(p);
-            return pResolved === targetCode || p === targetCode || (targetCourse && p === targetCourse.altCode);
-        });
-
-        if (isDirectPrereq) {
-            childNodes.add(other.code);
-            childBeams.add(`${targetCode}->${other.code}`);
-            if (targetCourse && targetCourse.altCode) {
-                childBeams.add(`${targetCourse.altCode}->${other.code}`);
-            }
-        }
+    // A line takes the color of its end that is farther from the tapped course
+    svgEl.querySelectorAll(".fc-beam").forEach(b => {
+        const from = steps.get(resolveCode(b.dataset.from));
+        const to = steps.get(resolveCode(b.dataset.to));
+        if (from === undefined || to === undefined) return;
+        const isBack = from < 0 && to <= 0;
+        const isAhead = from >= 0 && to > 0;
+        if (!isBack && !isAhead) return;
+        b.classList.add("highlighted");
+        b.style.setProperty("--fc-step-color", getFlowchartStepColor(isBack ? from : to));
     });
 
-    // 3. Update Beams with distinct ancestor and child glowing classes
-    const beams = document.querySelectorAll(".fc-beam");
-    beams.forEach(b => {
-        const from = b.dataset.from;
-        const to = b.dataset.to;
-        const key = `${from}->${to}`;
+    svgEl.querySelectorAll(".fc-node-group").forEach(ng => {
+        const step = steps.get(resolveCode(ng.getAttribute("data-code")));
+        if (step === undefined) return;
+        ng.classList.add("highlighted-node", step === 0 ? "highlighted-target" : "highlighted-step");
+        if (step === 0) return;
+        ng.style.setProperty("--fc-step-color", getFlowchartStepColor(step));
 
-        b.classList.remove("highlighted", "highlighted-ancestor", "highlighted-child");
-
-        let isAncestor = ancestorBeams.has(key);
-        if (!isAncestor) {
-            const fromResolved = findCourseObj(from)?.code || normalizeCourseCodeForFlowchart(from);
-            const toResolved = findCourseObj(to)?.code || normalizeCourseCodeForFlowchart(to);
-            isAncestor = ancestorBeams.has(`${fromResolved}->${toResolved}`);
-        }
-
-        let isChild = childBeams.has(key);
-        if (!isChild) {
-            const fromResolved = findCourseObj(from)?.code || normalizeCourseCodeForFlowchart(from);
-            const toResolved = findCourseObj(to)?.code || normalizeCourseCodeForFlowchart(to);
-            isChild = childBeams.has(`${fromResolved}->${toResolved}`);
-        }
-
-        if (isAncestor) {
-            b.classList.add("highlighted", "highlighted-ancestor");
-        } else if (isChild) {
-            b.classList.add("highlighted", "highlighted-child");
-        }
+        const rect = ng.querySelector(".fc-node-rect");
+        const badge = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        badge.setAttribute("class", "fc-step-badge");
+        badge.setAttribute("transform", `translate(${Number(rect.getAttribute("x")) + 6}, ${Number(rect.getAttribute("y")) + 4})`);
+        badge.innerHTML = `<circle r="13"></circle><text text-anchor="middle" dy="5.5">${Math.abs(step)}</text>`;
+        ng.appendChild(badge);
     });
+}
 
-    // 4. Update Node Cards with targeted, ancestor, and child styles
-    const nodeGroups = document.querySelectorAll(".fc-node-group");
-    nodeGroups.forEach(ng => {
-        const cCode = ng.getAttribute("data-code");
-        const cCourse = findCourseObj(cCode);
-        const resolvedCode = cCourse ? cCourse.code : normalizeCourseCodeForFlowchart(cCode);
-
-        ng.classList.remove("highlighted-node", "highlighted-target", "highlighted-ancestor", "highlighted-child");
-
-        if (resolvedCode === targetCode || cCode === targetCode) {
-            ng.classList.add("highlighted-node", "highlighted-target");
-        } else if (ancestorNodes.has(resolvedCode) || ancestorNodes.has(cCode)) {
-            ng.classList.add("highlighted-node", "highlighted-ancestor");
-        } else if (childNodes.has(resolvedCode) || childNodes.has(cCode)) {
-            ng.classList.add("highlighted-node", "highlighted-child");
-        }
+function removeFlowchartHighlight(svgEl) {
+    svgEl.classList.remove("has-highlight");
+    svgEl.querySelectorAll(".fc-step-badge").forEach(badge => badge.remove());
+    svgEl.querySelectorAll(".fc-beam, .fc-node-group").forEach(el => {
+        el.classList.remove("highlighted", "highlighted-node", "highlighted-target", "highlighted-step");
+        el.style.removeProperty("--fc-step-color");
     });
 }
 
 function clearFlowchartHighlight() {
     if (window._pinnedFlowchartCode) return; // Keep pinned if active
     const svgEl = document.getElementById("flowchart-svg");
-    if (svgEl) svgEl.classList.remove("has-highlight");
-
-    const beams = document.querySelectorAll(".fc-beam");
-    beams.forEach(b => {
-        b.classList.remove("highlighted", "highlighted-ancestor", "highlighted-child");
-    });
-
-    const nodeGroups = document.querySelectorAll(".fc-node-group");
-    nodeGroups.forEach(ng => {
-        ng.classList.remove("highlighted-node", "highlighted-target", "highlighted-ancestor", "highlighted-child");
-    });
+    if (svgEl) removeFlowchartHighlight(svgEl);
 }
 
 
@@ -29629,6 +29597,7 @@ function exportSvgToPng(svgElement, fileName = 'Semestero_ME_Course_Flowchart.pn
         });
 
         // Connector Beams
+        svgClone.querySelectorAll('.fc-step-badge').forEach(badge => badge.remove()); // step numbers belong to the tapped course, not to the picture
         svgClone.querySelectorAll('.fc-beam').forEach(beam => {
             beam.setAttribute('fill', 'none');
             if (beam.classList.contains('mastered')) {
