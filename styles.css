@@ -21672,6 +21672,8 @@ body.mobile-keyboard-open .app-global-footer {
 #timetable-workspace.v331-sched-mode-attendance #timetable-grid-container,
 #timetable-workspace.v331-sched-mode-attendance #timetable-day-selector,
 #timetable-workspace.v331-sched-mode-attendance #timetable-sync-bar,
+#timetable-workspace.v331-sched-mode-attendance #timetable-weekend-note,
+#timetable-workspace.v331-sched-mode-attendance #timetable-weekend-tasks,
 #timetable-workspace.v331-sched-mode-attendance #timetable-today-banner {
     display: none !important;
 }

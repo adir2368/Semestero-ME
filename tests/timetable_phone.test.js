@@ -79,6 +79,10 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
         assert((await bar()).startsWith('6 משימות פתוחות'), 'The bar says: ' + await bar());
         await app.ev(`Object.assign(gameState.courses['034035'].tasks.find(t => t.id === 't2'), { status: 'done', completed: true }); notifyStateChanged()`); await wait(300);
         assert((await bar()).startsWith('5 משימות פתוחות'), 'After finishing a task the bar says: ' + await bar());
+        await app.ev(`document.querySelector('[data-sched-sub="attendance"]').click()`); await wait(300); await app.picture('attendance');
+        assert.strictEqual((await app.look()).note + await bar(), '', 'The note and the bar do not belong in attendance and office hours');
+        await app.ev(`document.querySelector('[data-sched-sub="timetable"]').click()`); await wait(300);
+        assert((await bar()).startsWith('5 '), 'The bar is back in the timetable');
         await app.ev(`document.querySelector('#timetable-day-selector [data-day="all"]').click()`); await wait(300);
         assert((await bar()).startsWith('5 '), 'The bar must show in the whole week too');
         await app.ev(`document.getElementById('timetable-weekend-tasks').click()`); await wait(500);
