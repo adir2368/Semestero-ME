@@ -23521,6 +23521,14 @@ body.a11y-stop-animations .settings-group-arrow { transition: none; }
 .sched-lesson { padding: 10px 12px; border-block: 1px solid rgba(255, 255, 255, 0.08); border-inline-end: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; }
 .sched-time { font-size: 0.78rem; font-weight: 700; color: #38bdf8; }
 .btn-del-tt-oh { min-width: 32px; min-height: 32px; border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 6px; background: rgba(15, 23, 42, 0.55); color: #cbd5e1; cursor: pointer; }
+/* The rows of buttons fill the whole width, without an empty side */
+#timetable-day-selector .day-tab-pill,
+#cal-view-mode-toggle .day-tab-pill,
+.v331-inline-att-tabs .day-tab-pill { flex: 1 1 auto; justify-content: center; }
+@media (max-width: 1100px) { /* the calendar's buttons have a row of their own */
+    .cal-toolbar .timetable-sync-actions { flex: 1 1 100%; }
+    .cal-toolbar .timetable-sync-actions .btn-sync-action { flex-grow: 1; justify-content: center; }
+}
 @media (max-width: 768px) {
     .notion-tasks-container.shows-calendar { padding: 4px 6px 12px !important; }
     .cal-toolbar .timetable-sync-actions .btn-sync-action { min-height: 40px; flex-grow: 1; justify-content: center; padding-inline: 8px !important; }
