@@ -29,7 +29,7 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     closeBrowser = () => command('Browser.close');
 
     // Opens the timetable in a new tab, at the given time
-    const open = async (state, time) => {
+    const open = async (state, time, width = 390, height = 844) => {
         const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
         const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }); const send = (method, params) => command(method, params, sessionId);
         const ev = async e => {
@@ -37,7 +37,7 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
             if (r.failed || r.exceptionDetails) throw new Error(JSON.stringify(r.failed || (r.exceptionDetails.exception || {}).description || r.exceptionDetails.text));
             return r.result.value;
         };
-        await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true });
         await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Jerusalem' }); await send('Page.enable');
         await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const Real = Date, shift = new Real('${time}').getTime() - Real.now(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } }; }` });
         await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*', '*cheesefork.cf*', '*technion-sap-info-fetcher*'] }); await send('Network.setBypassServiceWorker', { bypass: true });
@@ -91,6 +91,14 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
         assert.strictEqual((await app.look()).note + await bar(), '', 'The note and the bar must go away when another day is chosen'); await app.close();
     }
 
+    // A tablet on Friday: today's schedule is one line and holds the task button, and the CheeseFork line is beside the buttons
+    app = await open(student, '2026-12-25T09:00:00+02:00', 876, 1185);
+    const top = await app.ev(`(() => { const box = e => e.getBoundingClientRect(), card = document.getElementById('timetable-today-banner'); return { card: box(card).height, bar: box(document.getElementById('timetable-sync-bar')).height,
+        tasks: [...document.querySelectorAll('.timetable-weekend-tasks')].filter(e => e.offsetWidth).map(e => card.contains(e) + e.textContent).join() }; })()`);
+    assert.strictEqual(top.tasks, 'true6 משימות פתוחות ‹', 'One task button, inside the card'); assert(top.card < 70 && top.bar < 60, 'One line each: ' + JSON.stringify(top));
+    await app.picture('tablet-friday'); await app.ev(`document.querySelector('#timetable-today-banner .timetable-weekend-tasks').click()`); await wait(500);
+    assert.strictEqual(await app.ev(`window.currentActiveTab`), 'tasks', 'The button in the card opens the task board'); await app.close();
+
     // 3. A lesson on Friday: this Friday is shown, with a button of its own
     app = await open(withFriday, '2026-12-25T09:00:00+02:00');
     assert.deepStrictEqual(await app.look(), { days: ['2026-12-25'], note: '', friday: 1, free: false }, 'Friday with a lesson');
@@ -117,6 +125,26 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     assert.deepStrictEqual([before, await officeHours()], ['falsefalsefalse', 'truetruetrue'], 'Office hours are switched on, the menu shows it and closes');
     await openMenu(); await app.ev(`document.querySelector('[data-delegate-click="btn-export-timetable-ics"]').click()`); await wait(300);
     assert(await app.ev(`!!document.getElementById('modal-unified-calendar-sync').offsetWidth`), 'The phone calendar window opens'); await app.close();
+
+    // 6. The calendar, the timetable and attendance start at the same place, so switching between them doesn't make the page jump
+    app = await open(student, '2026-12-24T09:00:00+02:00'); const places = [];
+    for (const name of ['calendar', 'timetable', 'attendance', 'calendar']) {
+        await app.ev(`[...document.querySelectorAll('[data-sched-sub="${name}"]')].find(e => e.offsetWidth).click()`); await wait(700);
+        places.push(await app.ev(`(() => { const bar = [...document.querySelectorAll('.v331-schedule-subtabs')].find(e => e.offsetWidth), next = [...bar.parentElement.children].find(e => e !== bar && e.offsetWidth && e.getBoundingClientRect().top > bar.getBoundingClientRect().top);
+            const r = bar.getBoundingClientRect(), n = next.getBoundingClientRect(); return [r.left, r.right, r.top, n.left, n.right].map(Math.round).join(); })()`));
+        await app.picture('tab-' + name);
+    }
+    assert.strictEqual(new Set(places).size, 1, 'The three tabs start at different places: ' + places.join(' | '));
+    // The arrows sit together at the right edge, and the length of the date beside them doesn't move them
+    const arrows = await app.ev(`(async () => { const seen = [], box = id => document.getElementById(id).getBoundingClientRect(), bar = box('cal-paging-bar');
+        for (const view of ['month', 'week', 'day']) { document.getElementById('btn-view-' + view).click(); for (let i = 0; i < 6; i++) { document.getElementById('cal-nav-next').click(); await new Promise(r => setTimeout(r, 60));
+            const prev = box('cal-nav-prev'), next = box('cal-nav-next'), text = box('cal-current-month-title'); seen.push({ at: [prev.right, next.right].map(Math.round).join(), gap: prev.left - next.right, edge: bar.right - prev.right, text: Math.round(text.width), fits: text.left >= 0 }); } }
+        document.getElementById('btn-view-month').click(); document.getElementById('cal-nav-today').click(); return seen; })()`);
+    assert(new Set(arrows.map(a => a.text)).size > 1, 'The dates have different lengths');
+    assert.strictEqual(new Set(arrows.map(a => a.at)).size, 1, 'The arrows moved: ' + JSON.stringify(arrows));
+    assert(arrows.every(a => a.gap >= 0 && a.gap < 12 && a.edge < 1 && a.fits), 'The arrows are together at the right edge: ' + JSON.stringify(arrows[0]));
+    await app.ev(`setActiveMainTab('tasks')`); await wait(500);
+    assert.strictEqual(await app.ev(`document.querySelectorAll('.shows-calendar').length`), 0, 'The task board keeps its own frame'); await app.close();
 
     console.log('Phone timetable test passed'); stop(0);
 })().catch(e => { console.error('✗', e.message); stop(1); });

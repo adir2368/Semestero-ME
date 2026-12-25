@@ -1,4 +1,4 @@
-// Checks that the line with the credit, accessibility, privacy and version is on every screen of a tablet, in real Chrome.
+// Checks on every screen of a tablet, in real Chrome: the line with the credit, accessibility, privacy and version is there, and no empty strip covers the content under the header.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -32,7 +32,9 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
     const tabs = ['curriculum', 'planner', 'tasks', 'timetable', 'study', 'settings'];
     for (const [width, height] of [[1280, 800], [800, 1280], [753, 1205]]) {
         await open(width, height, 'SM-X710) AppleWebKit/537.36 Chrome/120.0');
-        for (const tab of tabs) { await ev(`setActiveMainTab('${tab}')`); await until(true, `Tablet ${width}x${height}, ${tab}`); }
+        for (const tab of tabs) { await ev(`setActiveMainTab('${tab}')`); await until(true, `Tablet ${width}x${height}, ${tab}`);
+            const strip = await ev(`Math.round([...document.querySelectorAll('.hud-workspace')].find(w => w.offsetHeight).getBoundingClientRect().top - Math.max(0, document.querySelector('header.hud-header').getBoundingClientRect().bottom))`);
+            assert(strip < 2, `Tablet ${width}x${height}, ${tab}: ${strip} empty px under the header`); }
     }
     await ev(`(() => { const i = document.createElement('input'); i.id = 'typing'; document.body.appendChild(i); i.focus(); })()`); await until(false, 'Tablet while typing');
     await ev(`document.getElementById('typing').blur()`); await until(true, 'Tablet after typing');
