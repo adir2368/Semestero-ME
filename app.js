@@ -5226,7 +5226,7 @@ function recalculateCourseStates() {
         }
     });
     
-    // Calculate total open tasks count (1:1 parity with renderTasksReminderBanner sequential eligibility)
+    // The number at the top counts every open task, like the button in the timetable. The reminders show only the urgent ones.
     const deletedIdsSet = new Set(Array.isArray(gameState.deletedTaskIds) ? gameState.deletedTaskIds.map(String) : []);
     // Retired non-existent seed tasks to purge from any legacy cached/cloud state
     const RETIRED_SEED_TASK_IDS = new Set(['114052_ww1', '104228_ww1', '034056_p1']);
@@ -5262,10 +5262,7 @@ function recalculateCourseStates() {
             });
         }
     });
-    const activeOpenTasks = (typeof getActiveOpenTasksList === 'function')
-        ? getActiveOpenTasksList(uniqueCourses, { winterStarted })
-        : [];
-    const openTasksCount = activeOpenTasks.length;
+    const openTasksCount = getUpcomingPriorityTasks().totalOpen;
 
     gameState.credits = totalCredits;
     gameState.completedCourses = completedCount;
@@ -12101,9 +12098,7 @@ function showToastNotification(msg, type = 'info', options) {
 
 function getTaskCategoryKey(task) {
     const title = (task.title || "").toLowerCase();
-    const normalizedType = inferNormalizedTaskType(task);
-    // Electronic assignments, by the same words that the Moodle sync uses to tell them apart from written homework
-    if (normalizedType === "webwork" || (["hw", "general"].includes(normalizedType) && /אלקטרוני|שאלון|דיגיטלי|מקוון|לומדה|scorm|webwork/.test(title))) return "webwork";
+    if (title.includes("webwork")) return "webwork";
     if (title.includes("גיליון") || title.includes("תרגיל בית") || title.includes("מטלת בית") || title.includes("מטלה") || task.type === "hw") return "hw";
     if (title.includes("מעבדה") || title.includes("דוח") || task.type === "lab") return "lab";
     if (title.includes("פרויקט") || title.includes("פרוייקט") || task.type === "project") return "project";
@@ -12175,8 +12170,7 @@ function getActiveOpenTasksList(coursesCollection, options = {}) {
         });
         candidateItems.push(groupList[0]);
         for (let i = 1; i < groupList.length; i++) {
-            // Of written homework only the next one counts, but every electronic assignment is a task of its own
-            if (groupList[i].task.source === 'manual' || groupList[i].task.pinned || getTaskCategoryKey(groupList[i].task) === 'webwork') {
+            if (groupList[i].task.source === 'manual' || groupList[i].task.pinned) {
                 candidateItems.push(groupList[i]);
             }
         }
@@ -12237,7 +12231,7 @@ function renderTasksReminderBanner() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // 1. Unified Open Tasks & Reminders Eligibility (1:1 with HUD openTasks)
+    // 1. Urgent tasks only: late or due within 14 days, and the next one of each kind in a course
     const openItems = getActiveOpenTasksList(Object.values(gameState.courses || {}), { now: today });
 
     // 4. Sort openItems by urgency: overdue -> today -> tomorrow -> upcoming
@@ -14468,9 +14462,8 @@ function renderNotionTasksTable() {
     });
     tableBody.innerHTML = rowsHtml;
     if (typeof updateTasksBulkToolbar === 'function') updateTasksBulkToolbar();
-    if (typeof getActiveOpenTasksList === 'function' && typeof gameState !== 'undefined' && gameState) {
-        const syncedOpen = getActiveOpenTasksList(Object.values(gameState.courses || {}));
-        gameState.openTasks = syncedOpen.length;
+    if (typeof gameState !== 'undefined' && gameState) {
+        gameState.openTasks = getUpcomingPriorityTasks().totalOpen;
         const openTasksEl = document.getElementById("stat-open-tasks");
         if (openTasksEl) {
             if (window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.renderOdometerValue === 'function') {
@@ -27480,7 +27473,7 @@ function getUpcomingPriorityTasks(limit = 15) {
 
         // Keep 1:1 deduplication parity with renderNotionTasksTable so duplicate Moodle/seed tasks never leak to Widgets or Watch
         if (window.MoodleSync && typeof window.MoodleSync.deduplicateCourseTasks === 'function') {
-            window.MoodleSync.deduplicateCourseTasks(course);
+            window.MoodleSync.deduplicateCourseTasks(course, gameState);
         }
 
         const seenInCourse = new Set();
