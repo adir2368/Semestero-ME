@@ -19514,6 +19514,29 @@ a.btn:focus-visible {
     }
 }
 
+/* Degree planner on an upright tablet: the semesters use the whole width and end at two thirds of the screen, and the rules and
+   the course list are side by side under them. A long semester scrolls inside its column, the rest scrolls as one page.
+   The height of the device, unlike the height of the window, doesn't change when the keyboard opens; it leaves out phones held sideways. */
+@media (any-pointer: coarse) and (min-width: 769px) and (max-width: 1000px) and (min-device-height: 501px) {
+    .planner-main-container { flex-direction: column; overflow: hidden auto; container-type: size; }
+    /* 100cqh reaches to 98px above the bottom of the screen: 12px padding, and 86px for the bottom line and the menu */
+    .planner-board-area { flex: none; height: max(300px, calc(100cqh + 98px - 100vh / 3)); }
+    .planner-semesters-scroll { padding-bottom: 0; }
+    /* About three semesters, and the edge of the next one shows that there are more */
+    .planner-semester-col { flex-basis: max(236px, calc((100% - 36px) / 3.25)); min-width: 0; }
+    /* A long name, or the active semester with its badge, puts the buttons on a second line instead of over the badge */
+    .semester-col-header { flex-wrap: wrap; gap: 4px; padding-block: 6px; }
+    .semester-col-title { white-space: nowrap; }
+    /* Lower cards, so about five courses are visible at once */
+    .planner-semester-col .cheesefork-workload-widget { flex-direction: row; justify-content: center; gap: 10px; margin-block: 4px 0; padding-block: 3px; }
+    .planner-semester-col .cf-wl-header { margin: 0; }
+    .planner-semester-col .planner-course-list { padding-block: 6px !important; gap: 5px !important; }
+    .planner-semester-col .planner-course-card { flex-shrink: 0; gap: 1px; padding-block: 5px !important; }
+    .planner-semester-col .course-card-top { margin-bottom: 0 !important; }
+    .planner-semester-col .course-card-bottom { margin-top: 0; }
+    .planner-sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; width: 100%; max-width: none; padding: 0 0 12px !important; overflow: visible !important; }
+}
+
 @media (max-width: 768px) {
     html,
     body,
