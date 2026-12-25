@@ -12,13 +12,13 @@ const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java
 (async () => {
     const cloud = await createCloudDb({ students: ['a', 'b'].map(n => ({ id: 'st_' + n, name: n, email: n + '@x.com', password: 'pass-' + n, state: copy(start) })) }); await cloud.close();
     const login = async n => { const d = device(cloud); assert.equal(await d.A.loginWithPassword(n + '@x.com', 'pass-' + n), true); d.net.status = 402; return d; };
-    const pc = await login('a'), phone = await login('a'), stranger = await login('b');
-    const load = (d, extra) => { Object.assign(d.win, { TextEncoder, TextDecoder, Uint8Array, btoa, atob, setInterval: () => 0 }, extra); vm.runInContext(source, d.win); };
-    load(pc, { electronAPI: { wifiStatus: async () => server.status() } });
+    const tablet = await login('a'), pc = await login('a'), phone = await login('a'), stranger = await login('b');
+    const load = (d, extra) => { Object.assign(d.win, { TextEncoder, TextDecoder, Uint8Array, DataView, Blob, btoa, atob, setInterval: () => 0 }, extra); vm.runInContext(source, d.win); };
+    let server; load(pc, { electronAPI: { wifiStatus: async () => server ? server.status() : { devices: [] } } });
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'wifi-')), file = path.join(folder, 'wifi.dat');
     const probe = net.createServer(); const port = await new Promise(r => probe.listen(0, () => { const p = probe.address().port; probe.close(() => r(p)); }));
     const make = () => createWifiServer({ file, port, account: async () => pc.win.WifiSync.account(), onSync: async q => copy(pc.win.WifiSync.receive(copy(q))) });
-    let server = make(); server.start();
+    server = make(); server.start();
     let loseAnswer = false; const traffic = [];
     const connect = d => { // the native bridge of the Android app
         const results = {};
@@ -29,10 +29,10 @@ const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java
             } catch (e) { results[id] = ''; }
             d.win.WifiSync.nativeDone(id);
         } } });
-        const input = { value: '' }; let button = null; const boxes = { 'settings-card-wifi': {}, 'wifi-sync-content': { replaceChildren(...c) { button = c.find(x => ['חבר', 'סנכרן עכשיו'].includes(x.textContent)); boxes.text = c.map(x => x.textContent).join(' '); } }, 'wifi-code-input': input };
+        const input = { value: '' }; let button = null, joinButton = null; const boxes = { 'settings-card-wifi': {}, 'wifi-sync-content': { replaceChildren(...c) { button = c.find(x => ['חבר', 'סנכרן עכשיו'].includes(x.textContent)) || button; joinButton = c.find(x => x.textContent === 'חבר למחשב'); boxes.text = c.map(x => x.textContent).join(' '); } }, 'wifi-code-input': input };
         const before = d.win.document.getElementById; d.win.document.getElementById = id => boxes[id] || before(id);
-        d.win.document.createElement = () => ({ append() {}, setAttribute() {}, classList: { toggle() {} } });
-        return { text: () => boxes.text, async pair(code) { await d.win.WifiSync.render(); input.value = code; await d.win.WifiSync.render(); await button.onclick(); return boxes.text; } };
+        d.win.document.createElement = () => ({ append(...c) { button = c.find(x => x && x.textContent === 'חבר') || button; }, setAttribute() {}, classList: { toggle() {} } });
+        return { text: () => boxes.text, async join() { await d.win.WifiSync.render(); return joinButton.onclick(); }, async pair(code) { await d.win.WifiSync.render(); input.value = code; await d.win.WifiSync.render(); await button.onclick(); return boxes.text; } };
     };
     const card = connect(phone), other = connect(stranger);
     const sync = async () => { await phone.win.WifiSync.sync(false); assert(!/#|לא /.test(card.text().replace('עוד לא סונכרן', '')), card.text()); };
@@ -63,6 +63,34 @@ const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java
     await edit(phone, s => { s.degreePlan = plan('1', '2'); s.degreePlanUpdatedAt = Date.now(); }); await edit(pc, s => { s.degreePlanUpdatedAt = Date.now() + 5000; }); await sync(); both(s => codes(s) === '1,2');
     await edit(pc, s => { s.degreePlan = plan('2'); s.degreePlanUpdatedAt = Date.now(); }); await edit(phone, s => { s.degreePlanUpdatedAt = Date.now() + 9000; }); await sync(); both(s => codes(s) === '2');
     console.log('ok: changes and deletions on both devices');
+
+    // One tap: the same number on both screens, and nothing happens without the approval
+    const tcard = connect(tablet), until = async check => { for (let i = 0; i < 80; i++) { const v = check(); if (v) return v; await wait(50); } assert.fail('Never happened: ' + check); };
+    const shown = c => (c.text().match(/\d{3} \d{3}/) || [''])[0].replace(' ', ''), devices = () => server.status().devices.length;
+    let done = tcard.join(), request = await until(() => server.status().request); await until(() => shown(tcard)); assert.equal(shown(tcard), request.number, 'the numbers differ'); assert.equal(devices(), 1);
+    await wait(1800); assert.equal(devices(), 1, 'joined without approval'); server.answerRequest('another', true); assert(server.status().request, 'an approval for another request counted');
+    server.answerRequest(request.id, false); await done; assert.match(tcard.text(), /לא אושר/); assert.equal(devices(), 1); assert.equal(server.status().request, null);
+    done = other.join(); request = await until(() => server.status().request); server.answerRequest(request.id, true); await done; assert.match(other.text(), /חשבונות שונים/, 'another account must be refused'); assert.equal(devices(), 1);
+    done = tcard.join(); request = await until(() => server.status().request); server.answerRequest(request.id, true); await done; assert.equal(devices(), 2);
+    assert(tablet.win.gameState.courses['104031'].grade === 91 && codes(tablet.win.gameState) === '2', 'the tablet did not get the data');
+    await edit(tablet, s => { s.pastExamsBank.t = 1; }); await tablet.win.WifiSync.sync(false); await sync(); both(s => s.pastExamsBank.t === 1);
+    // Someone in between has a key of their own with each side, so the two numbers differ
+    const talk = async v => JSON.parse(await line(port, JSON.stringify({ from: 'join', ...v }))), numbers = new Set();
+    const attempt = async () => { // a device written out by hand, up to the number
+        const e = crypto.createECDH('prime256v1'), mine = e.generateKeys(), a = await talk({ step: 'start', pub: mine.toString('base64') }); if (a.error) return a;
+        const pcKey = Buffer.from(a.pub, 'base64'), key = crypto.createHash('sha256').update('semestero-wifi-1|join|').update(e.computeSecret(pcKey)).update(mine).update(pcKey).digest(), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', key, iv);
+        c.setAAD(Buffer.from(['semestero-wifi-1', JSON.parse(await line(port, '')).id, a.join, 'join', 'numberask'].join('|')));
+        const data = Buffer.concat([c.update(JSON.stringify({ random: crypto.randomBytes(32).toString('base64'), uid: 'st_a', name: 'x' })), c.final(), c.getAuthTag()]);
+        assert.equal((await talk({ step: 'number', join: a.join, iv: iv.toString('base64'), data: data.toString('base64') })).error, undefined); return a;
+    };
+    for (let i = 0; i < 3; i++) {
+        let a = await attempt(); for (let k = 0; k < 60 && a.error === 'waiting'; k++) { await wait(250); a = await attempt(); } assert(!a.error, a.error);
+        const q = server.status().request; numbers.add(q.number); assert.equal((await talk({ step: 'number', join: a.join })).error, 'closed', 'the number can be asked for only once'); assert.equal((await talk({ step: 'wait', join: a.join })).wait, true);
+        server.answerRequest(q.id, false); assert.equal((await talk({ step: 'wait', join: a.join })).error, 'refused');
+    }
+    assert.equal(numbers.size, 3, 'the same keys give a new number each time'); assert.equal((await attempt()).error, 'closed', 'after three refusals no more windows open'); assert.equal(devices(), 2);
+    server.startPairing(); assert.equal(JSON.parse(await line(port, '')).join, true, 'the button on the computer allows requests again'); server.stopPairing();
+    server.forget(server.status().devices[1].id); console.log('ok: joining with one tap');
 
     // The answer is lost after the computer already saved: its change must not be undone by the phone's older value
     await edit(pc, s => { s.currentActiveSemester = 6; }); loseAnswer = true; await phone.win.WifiSync.sync(false); loseAnswer = false; assert.match(card.text(), /המחשב לא נמצא/);
