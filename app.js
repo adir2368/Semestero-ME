@@ -23420,7 +23420,7 @@ const APP_CURRENT_REVISION = {
     version: "3.5.28",
     build: "20261225_02",
     date: "2026-12-25 16:30",
-    description: "v3.5.28: v3.5.28: שיפורי מפת הקורסים, מתכנן התואר, חלונות וסטטיסטיקה."
+    description: "v3.5.28: שיפורי מפת הקורסים, מתכנן התואר, חלונות וסטטיסטיקה."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -27431,6 +27431,7 @@ function getUpcomingPriorityTasks(limit = 15) {
     const coursesList = (typeof getDeduplicatedCoursesList === 'function')
         ? getDeduplicatedCoursesList(gameState.courses)
         : Object.values(gameState.courses);
+    const hasExplicitActive = coursesList.some(c => c && c.status === 'active');
 
     coursesList.forEach(course => {
         if (!course) return;
@@ -27439,7 +27440,7 @@ function getUpcomingPriorityTasks(limit = 15) {
         const cSem = Number(course.semester || 0);
         const isCompletedCourse = course.status === 'mastered' || course.status === 'completed' || hasPassingGrade;
         const isCurrentSemCourse = (course.status === 'active') ||
-            (!isCompletedCourse && (cSem === curActiveSem || (!cSem && course.status === 'available')));
+            (!hasExplicitActive && !isCompletedCourse && (cSem === curActiveSem || (!cSem && course.status === 'available')));
         if (!isCurrentSemCourse || hasPassingGrade) return;
         if (!isWinterSemesterStarted() && (cSem || 1) > Number(gameState.currentActiveSemester || 2)) return;
 

@@ -82,6 +82,32 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
             await ev(`document.getElementById('modal-settings-trigger').click()`); assert.equal(await ev(`document.querySelector('${button}').style.display`), 'none', 'offered for a course without registration'); await ev(`document.body.click()`);
             await press('.ast-toast-action', 60); assert.equal(await record(), before); assert.equal(await ev(`!!document.getElementById('btn-register-course')`), false, 'the window still shows the old state'); await ev(`delete AttendanceHub.records.holdrec`);
         });
+        if (device === 'phone') {
+            await ok(`${device}: unregistering a current-semester course drops the open task count, and undo restores it`, async () => {
+                await keepToasts();
+                const { before, prevGuard } = await ev(`(() => {
+                    const sem = Number(gameState.currentActiveSemester || 3);
+                    const prevGuard = gameState.semesterGuardMode;
+                    gameState.semesterGuardMode = 'unlocked';
+                    gameState.courses.HOLD.semester = sem;
+                    gameState.courses.HOLD_OTHER = { code: 'HOLD_OTHER', name: 'קורס פעיל אחר', semester: sem, credits: 2, status: 'active', prerequisites: [], tasks: [] };
+                    recalculateCourseStates();
+                    renderUI();
+                    return { before: getUpcomingPriorityTasks().totalOpen, prevGuard };
+                })()`);
+                assert(before >= 3, `expected at least 3 open tasks before unregister, got ${before}`);
+                try {
+                    await course(); await menu(); await press(button, 1100);
+                    const afterUnreg = await ev(`getUpcomingPriorityTasks().totalOpen`);
+                    assert.equal(afterUnreg, before - 3, `expected ${before - 3} open tasks after unregister, got ${afterUnreg}`);
+                    await press('.ast-toast-action', 60);
+                    const afterUndo = await ev(`getUpcomingPriorityTasks().totalOpen`);
+                    assert.equal(afterUndo, before, `expected ${before} open tasks after undo, got ${afterUndo}`);
+                } finally {
+                    await ev(`delete gameState.courses.HOLD_OTHER; gameState.semesterGuardMode = ${JSON.stringify(prevGuard)};`);
+                }
+            });
+        }
     };
     await onDevice(0, 390, 844, true, async ({ keepToasts, ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
             await ok('phone: a tap on "delete course" deletes nothing, explains, and keeps the menu open', async () => { await course(); await menu(); await finger('#modal-btn-delete-course', 80); assert(await ev(`!!gameState.courses.HOLD`)); assert(await hint()); assert.equal(await dialog(), false); await spot('#modal-btn-delete-course'); });
