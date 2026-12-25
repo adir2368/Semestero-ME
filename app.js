@@ -26658,7 +26658,6 @@ function renderTodayTimetableBanner() {
 function updateDailyTimetableFocus() {
     const now = new Date();
     const dayOfWeek = now.getDay();
-    const dateFormatted = now.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' });
 
     // 0a. Sync mobile filter attribute & active day pills BEFORE rendering grid (prevents stale filter on first render)
     applyTimetableMobileFilter(currentMobileDayFilter, true);
@@ -26699,16 +26698,18 @@ function updateDailyTimetableFocus() {
     if (syncText) {
         const hasCheeseFork = !!getResolvedCheeseForkUrl();
         const curSt = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
-        let syncedLabel = dateFormatted;
+        const shortDate = date => date.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+        let syncedLabel = shortDate(now);
         if (curSt && curSt.timetable && curSt.timetable.syncedAt) {
             const parsedSync = new Date(curSt.timetable.syncedAt);
             if (!isNaN(parsedSync.getTime())) {
-                syncedLabel = parsedSync.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' });
+                syncedLabel = shortDate(parsedSync);
             }
         }
         syncText.innerText = hasCheeseFork
-            ? `CheeseFork סונכרן ב-${syncedLabel}`
+            ? `סונכרן ב-${syncedLabel}`
             : 'CheeseFork אינו מחובר';
+        syncText.title = hasCheeseFork ? 'הסנכרון האחרון מ-CheeseFork' : '';
     }
 
     // 3.5. Update Timetable Header Card dynamically
