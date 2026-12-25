@@ -28,7 +28,7 @@
     let showHandled = false;
 
     const $ = (id) => document.getElementById(id);
-    const toast = (msg, type) => { if (typeof showToastNotification === 'function') showToastNotification(msg, type); };
+    const toast = (msg, type, options) => { if (typeof showToastNotification === 'function') showToastNotification(msg, type, options); };
     const isOwner = () => !!(window.AuthSync && window.AuthSync.isAdirActive && window.AuthSync.isAdirActive());
     const activeUid = () => (window.AuthSync && window.AuthSync.isLoggedIn && window.AuthSync.isLoggedIn() ? window.AuthSync.getActiveUser().id : 'guest');
     const token = () => (window.AuthSync && window.AuthSync.getCloudToken && window.AuthSync.getCloudToken()) || null;
@@ -350,7 +350,7 @@
             await refreshStatuses();
             if (!isOwner() || !token()) return;
             const count = await loadInbox();
-            if (count) toast(`🐛 ${count} דיווחי תקלות חדשים מחכים בהגדרות`, 'info');
+            if (count) toast(`🐛 דיווחי תקלות חדשים: ${count}`, 'info', { action: { text: 'פתח', run: () => window.openBugReportModal() } });
         }, 8000);
     });
 })(window);

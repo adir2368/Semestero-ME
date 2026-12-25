@@ -32,9 +32,9 @@ function resolveChromePath() {
 }
 
 const CHROME_PATH = resolveChromePath();
-const PORT = 9880 + Math.floor(Math.random() * 100);
+const PORT = +process.env.TEST_PORT || 9880 + Math.floor(Math.random() * 100);
 const PROFILE_DIR = path.join(os.tmpdir(), `chrome_extended_tour_${Date.now()}`);
-const SERVER_PORT = 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
+const SERVER_PORT = +process.env.TEST_PORT + 1 || 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
 const APP_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_extended_tour=${Date.now()}`;
 
 function delay(ms) {

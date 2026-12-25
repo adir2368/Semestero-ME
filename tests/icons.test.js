@@ -19,7 +19,7 @@ const stop = async code => { closeBrowser(); await wait(1000); if (browser) brow
 setTimeout(() => { console.error('Chrome did not answer'); stop(1); }, 120000).unref();
 
 (async () => {
-    const port = 13300 + process.pid % 300;
+    const port = +process.env.TEST_PORT || 13300 + process.pid % 300;
     browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
     let version; for (let i = 0; i < 100 && !version; i++) { await wait(300); try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch {} }
     const ws = new WebSocket(version.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pending = {};

@@ -1,4 +1,5 @@
 // A phone must reach a new version: when it arrives right after a page reload, and from the button in the green banner.
+// Before that, "מה השתנה?" in the banner must show the changes of the new version, not of the one that is installed.
 // Runs the real app in Chrome, from a server that starts to serve "the next version" on request.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms)), NOW = require('../package.json').version, NEXT = '99.0.0';
@@ -8,15 +9,17 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 let browser; const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sem-update-'));
 const stop = async code => { if (browser) browser.kill(); await wait(800); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} process.exit(code); };
 (async () => {
-    let next = false, nextWorker = false;
+    let next = false, nextWorker = false, notes = true;
+    const LINE = `<li><strong>v${NEXT} (01/01/2027):</strong> שם קצר: שורה חדשה. עוד שורה. תוקן: משהו שתוקן.</li>`;
     const server = http.createServer((q, s) => {
         const name = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'), file = path.join(ROOT, name);
         if (!file.startsWith(ROOT) || !fs.existsSync(file)) { s.writeHead(404); return s.end(); }
+        if (q.url.includes('version_notes') && !notes) { s.writeHead(500); return s.end(); }
         let body = fs.readFileSync(file); const isNext = name === '/sw.js' ? nextWorker : next;
-        if (isNext && /\.(html|js|json)$/.test(name)) body = body.toString('utf8').split(NOW).join(NEXT);
+        if (isNext && /\.(html|js|json)$/.test(name)) body = body.toString('utf8').replace(/(<li><strong>v)(?=\d)/, LINE + '$1').split('<li><strong>v' + NOW).map(part => part.split(NOW).join(NEXT)).join('<li><strong>v' + NOW);
         s.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' }); s.end(body);
     });
-    await new Promise(r => server.listen(0, '127.0.0.1', r)); const site = `http://127.0.0.1:${server.address().port}`, port = 13700 + process.pid % 300;
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const site = `http://127.0.0.1:${server.address().port}`, port = +process.env.TEST_PORT || 13700 + process.pid % 300;
     browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--no-first-run', '--window-size=412,892', '--proxy-server=127.0.0.1:9', '--proxy-bypass-list=127.0.0.1',
         '--user-agent=Mozilla/5.0 (Linux; Android 16; SM-S928B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36', 'about:blank'], { stdio: 'ignore' });
     let page; for (let i = 0; i < 60 && !page; i++) { await wait(300); try { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }
@@ -32,6 +35,22 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
     await ev(`window.checkRemoteAppVersion(false)`);
     await until(`!!document.getElementById('mobile-update-now')`, 'the banner has no update button');
     assert.equal(await ev(`document.querySelectorAll('#mobile-apk-update-pill a').length`), 0, 'the banner still sends to a file download');
+
+    const tap = id => ev(`document.getElementById('${id}').click()`), isOpen = () => ev(`document.getElementById('version-update-modal').classList.contains('active')`);
+    assert.equal(await isOpen(), false, 'the window opened without a tap');
+    await tap('mobile-update-details'); await until(`document.querySelectorAll('#update-modal-notes li').length > 0`, 'the list of changes did not load');
+    const seen = await ev(`(() => { const box = id => document.getElementById(id).getBoundingClientRect(), notes = document.getElementById('update-modal-notes');
+        return { title: document.getElementById('update-modal-title').textContent, under: document.getElementById('update-modal-current-text').textContent, bold: notes.querySelector('li strong').textContent,
+            lists: [...notes.querySelectorAll('h3')].map(h => [h.textContent, ...[...h.nextElementSibling.children].map(li => li.textContent)]),
+            visible: ['btn-force-refresh-app', 'btn-later-update'].every(id => box(id).height > 40 && box(id).bottom <= innerHeight), banner: getComputedStyle(document.getElementById('mobile-apk-update-pill')).display }; })()`);
+    assert.deepEqual(seen, { title: `גרסה ${NEXT} זמינה`, under: `אצלך מותקנת ${NOW}`, bold: 'שם קצר', lists: [['חדש', 'שם קצר: שורה חדשה.', 'עוד שורה.'], ['תוקן', 'משהו שתוקן.']], visible: true, banner: 'none' });
+    assert.equal(await ev(`caches.keys().then(async names => { for (const n of names) for (const r of await (await caches.open(n)).keys()) if (r.url.includes('version_notes')) return true; return false; })`), false, 'the newer page was saved among the files of this version');
+    await tap('btn-later-update'); assert.equal(await isOpen(), false); await ev(`window.checkRemoteAppVersion(false)`);
+    assert.equal(await ev(`!!document.getElementById('mobile-apk-update-pill')`), false, 'the banner came back after "not now"');
+    notes = false; await ev(`window.checkRemoteAppVersion(true)`); await until(`document.getElementById('update-modal-notes').textContent.includes('לא נטענה')`, 'no message when the list does not load');
+    assert(await ev(`document.getElementById('btn-force-refresh-app').offsetHeight > 0`), 'no update button when the list does not load'); await tap('btn-close-version-update-modal');
+    notes = true; await ev(`sessionStorage.removeItem('dismissed_apk_banner_${NEXT}')`); await ev(`window.checkRemoteAppVersion(false)`);
+    console.log('✓ "מה השתנה?" shows the changes of the new version, and "not now" puts the banner away');
     if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
     await ev(`localStorage.setItem('update_test', 'kept')`);
     await ev(`document.getElementById('mobile-update-now').click()`);

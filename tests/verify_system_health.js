@@ -27,7 +27,7 @@ function resolveChromePath() {
 }
 
 const CHROME_PATH = resolveChromePath();
-const PORT = 9700 + Math.floor(Math.random() * 200);
+const PORT = +process.env.TEST_PORT || 9700 + Math.floor(Math.random() * 200);
 const PROFILE_DIR = path.join(os.tmpdir(), `chrome_qa_health_${Date.now()}`);
 const SERVER_PORT = 8080;
 const TARGET_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_health_test=${Date.now()}`;
@@ -1862,7 +1862,9 @@ async function run() {
                     }
                 }
 
-                const changelogHtml = typeof window.getFormattedChangelogHTML === 'function' ? window.getFormattedChangelogHTML() : '';
+                window.VersionWindow.showInstalled(window.APP_VERSION);
+                const changelogHtml = document.getElementById('version-update-modal').innerText;
+                window.VersionWindow.close();
                 const changelogCleanNoLegacy26 = changelogHtml.includes(window.APP_VERSION || '3.0.4')
                     && !changelogHtml.includes('2.6.2')
                     && !changelogHtml.includes('גרסה 2.6:')

@@ -182,6 +182,13 @@ const explicitOpenFar = test2Ctx.calculateTimeRemaining(dueIn35Days, false, { ti
 assert.strictEqual(explicitOpenFar.isOpened, true, 'Task with openDate <= now must have isOpened === true');
 console.log('  ✅ PASS: U-06 isOpened window behaves strictly as designed.\n');
 
+// The owner's rule (2026-12-24): a task that wasn't started is red with less than 7 days left, gray otherwise
+vm.runInContext(extractFunctionSource(appCode, 'isTaskDueSoon'), test2Ctx);
+const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
+for (const [days, red] of [[-2, true], [0, true], [6, true], [7, false], [35, false]]) assert.strictEqual(test2Ctx.isTaskDueSoon({ dueDate: inDays(days) }), red, `A task due in ${days} days must ${red ? '' : 'not '}be red`);
+assert.strictEqual(test2Ctx.isTaskDueSoon({ dueDate: '' }), false, 'A task without a date must be gray');
+console.log('  ✅ PASS: red under 7 days, gray otherwise.\n');
+
 // =========================================================================
 // TEST 3 & 4: Load PRELOADED_USER_STATE, MoodleSync & AuthSync in global mock
 // =========================================================================

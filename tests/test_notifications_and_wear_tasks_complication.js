@@ -393,4 +393,58 @@ assert.strictEqual(
 );
 console.log('   ✓ PASS: Tablet Edition APK routing verified for both phone and tablet.');
 
-console.log('\n🎉 ALL MOBILE NOTIFICATIONS & WEAR OS TASKS COMPLICATION TESTS PASSED SUCCESSFULLY!\n');
+// -------------------------------------------------------------
+// Test 8: The tablet app never opens Android's "Alarms & reminders" screen
+// -------------------------------------------------------------
+async function testAlarmScreen() {
+    console.log('\n[Test 8] Verifying that the tablet app never opens the "Alarms & reminders" screen...');
+    const part = (from, to) => {
+        const start = appJsContent.indexOf(from), end = appJsContent.indexOf(to, start);
+        assert(start !== -1 && end > start, 'Could not extract ' + from);
+        return appJsContent.slice(start, end);
+    };
+    const code = [
+        part('function isSemesteroTabletApkEnvironment()', 'function getSemesteroApkFilename()'),
+        part('function scheduleOnAndroid(', '// 10. Schedule exact').split('// Helper: Show native')[0],
+        part('async function showNativeNotification(', "    if (!('Notification' in window)) return false;") + '}',
+        part('function scheduleTodayClassTimeouts()', '\n}\n') + '\n}',
+        part('function scheduleDaily730MorningBriefing()', '\n}\n') + '\n}'
+    ].join('\n').replace(/\r/g, '');
+
+    // Like the real plugin: a notification asks for an exact alarm unless isExactNotification is false
+    const run = async (tablet) => {
+        const sent = [];
+        const LocalNotifications = {
+            checkPermissions: async () => ({ display: 'granted' }),
+            schedule: async ({ notifications }) => { sent.push(...notifications); }
+        };
+        // Sunday 2026-11-01, 08:00, with a class at 10:30
+        class FixedDate extends Date { constructor(...a) { a.length ? super(...a) : super(2026, 10, 1, 8, 0, 0); } }
+        const ctx = {
+            window: { Capacitor: { Plugins: { LocalNotifications } }, SemesteroWidgetBridge: { isTabletEdition: () => tablet } },
+            Date: FixedDate, console: { log() {}, warn: console.warn, error: console.error }, setTimeout() {},
+            localStorage: { getItem: () => null, setItem() {} }, gameState: { notificationPreferences: {} },
+            isCapacitorPlatform: () => true, ensureCapacitorNotificationChannel: async () => {},
+            ensureNotificationPreferencesDefaults() {}, scheduleNativeTimestampTrigger() {},
+            generateMorning730BriefingData: () => ({ title: 't', body: 'b' }),
+            getActiveTimetableSchedule: () => ({ days: [{ dayIndex: 0, classes: [{ courseId: '1', courseName: 'x', startTime: '10:30', endTime: '12:30' }] }] })
+        };
+        vm.runInNewContext(code, ctx);
+        ctx.scheduleTodayClassTimeouts();
+        ctx.scheduleDaily730MorningBriefing();
+        assert.strictEqual(await ctx.showNativeNotification('now', {}), true);
+        await new Promise(done => setImmediate(done));
+        assert.strictEqual(sent.length, 3, 'Expected a class reminder, the morning briefing and an immediate notification');
+        return { timed: sent.filter(n => n.schedule), now: sent.filter(n => !n.schedule) };
+    };
+    const asks = n => n.isExactNotification !== false;
+    const tablet = await run(true), phone = await run(false);
+    assert.strictEqual(tablet.timed.length, 2);
+    assert(![...tablet.timed, ...tablet.now].some(asks), 'The tablet app must never ask for exact alarms');
+    assert(phone.timed.length === 2 && phone.timed.every(asks), 'The phone app must keep exact class and morning reminders');
+    assert(!phone.now.some(asks), 'A notification shown right away needs no alarm');
+    assert.strictEqual(appJsContent.split('LocalNotifications.schedule(').length - 1, 1, 'Schedule notifications only through scheduleOnAndroid');
+    console.log('   ✓ PASS: No alarm permission request on the tablet; phone reminders stay exact.');
+}
+
+testAlarmScreen().then(() => console.log('\n🎉 ALL MOBILE NOTIFICATIONS & WEAR OS TASKS COMPLICATION TESTS PASSED SUCCESSFULLY!\n')).catch(e => { console.error(e); process.exit(1); });

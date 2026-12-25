@@ -19,10 +19,9 @@ assert(appJsContent.includes('window.openExternalUrlOrBrowser'), 'app.js must de
 assert(appJsContent.includes('!isNativeAndroid'), 'Auto-update reload loop must be guarded against native Android');
 console.log("  ✅ PASS: app.js defines window.openExternalUrlOrBrowser and guards auto-update on native Android");
 
-const indexHtmlPath = path.join(__dirname, '..', 'index.html');
-const indexHtmlContent = fs.readFileSync(indexHtmlPath, 'utf8');
+const versionWindow = fs.readFileSync(path.join(__dirname, '..', 'version_window.js'), 'utf8');
 
-assert(indexHtmlContent.includes('openExternalUrlOrBrowser'), 'index.html update button must invoke openExternalUrlOrBrowser');
-console.log("  ✅ PASS: index.html download buttons invoke openExternalUrlOrBrowser");
+assert(versionWindow.includes('openExternalUrlOrBrowser(WINDOWS_DOWNLOAD)') && /onTap: \(\) => window\.openExternalUrlOrBrowser\(getSemesteroApkDownloadUrl/.test(appJsContent), 'The update button must invoke openExternalUrlOrBrowser');
+console.log("  ✅ PASS: the update window and the APK banner invoke openExternalUrlOrBrowser");
 
 console.log("🎉 All Native Download Bridge checks PASSED 100%!\n");
