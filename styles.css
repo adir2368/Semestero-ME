@@ -10517,6 +10517,11 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     gap: 24px;
 }
 
+#analytics-section-summary > * + *,
+#analytics-section-deep > * + * {
+    margin-top: 16px;
+}
+
 /* 4 KPI Summary Cards Grid */
 .analytics-kpi-grid {
     display: grid;
@@ -10558,7 +10563,20 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     color: #f8fafc;
     font-family: 'Orbitron', 'Rubik', sans-serif;
     letter-spacing: -0.5px;
-    line-height: 1.1;
+    line-height: 1.8rem; /* one height for all four cards, so the lines below start together */
+}
+
+.analytics-kpi-value small {
+    font-size: 0.85rem;
+    line-height: 1;
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+#analytics-kpi-best-term {
+    font-size: 1.35rem;
+    font-family: 'Rubik', sans-serif;
+    white-space: nowrap;
 }
 
 .analytics-kpi-sub {
@@ -10678,8 +10696,8 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 /* Two-Column Middle Section: Donut + Category Breakdown */
 .analytics-mid-split {
     display: grid;
-    grid-template-columns: 1fr 1.2fr;
-    gap: 20px;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
 }
 
 /* Donut Chart Visual */
@@ -10688,7 +10706,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     align-items: center;
     justify-content: center;
     gap: 24px;
-    padding: 10px 0;
 }
 
 .analytics-donut-svg-box {
@@ -10727,16 +10744,36 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 .analytics-donut-legend {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
     flex-grow: 1;
 }
 
 .donut-legend-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
+    gap: 8px;
     font-size: 0.78rem;
     color: #cbd5e1;
+}
+
+.donut-legend-row > div {
+    display: flex;
+    align-items: baseline;
+}
+
+.donut-legend-row strong,
+.analytics-cat-header > :last-child {
+    white-space: nowrap;
+}
+
+/* The English name sits in a line of its own under the Hebrew one */
+.analytics-label small {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 400;
+    color: #94a3b8;
+    text-align: right;
 }
 
 .donut-legend-dot {
@@ -10752,6 +10789,8 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 .analytics-categories-list {
     display: flex;
     flex-direction: column;
+    flex-grow: 1;
+    justify-content: space-between;
     gap: 14px;
 }
 
@@ -10764,6 +10803,7 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 .analytics-cat-header {
     display: flex;
     justify-content: space-between;
+    gap: 8px;
     font-size: 0.8rem;
     font-weight: 600;
     color: #cbd5e1;
@@ -10834,8 +10874,25 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     unicode-bidi: isolate;
 }
 
+/* Four cards side by side on an upright tablet */
+@media (max-width: 960px) {
+    .analytics-kpi-value {
+        font-size: 1.4rem;
+    }
+    #analytics-kpi-best-term {
+        font-size: 1.1rem;
+    }
+    .analytics-kpi-value small,
+    #analytics-kpi-best-term span + span {
+        font-size: 0.8rem !important;
+    }
+}
+
 /* Responsive adjustment for Mobile & Tablet */
 @media (max-width: 768px) {
+    #analytics-kpi-best-term {
+        white-space: normal;
+    }
     .analytics-kpi-grid {
         grid-template-columns: repeat(2, 1fr) !important;
         gap: 10px !important;
@@ -10845,6 +10902,7 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     }
     .analytics-kpi-value {
         font-size: 1.35rem !important;
+        line-height: 1.2;
     }
     .analytics-panel {
         padding: 14px 12px !important;
@@ -10855,6 +10913,10 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     .analytics-donut-container {
         flex-direction: column;
         gap: 16px !important;
+    }
+    .analytics-donut-legend {
+        width: 100%;
+        max-width: 260px;
     }
     .analytics-histogram-bars {
         gap: 8px !important;
@@ -13745,6 +13807,12 @@ tr.is-task-pinned {
     box-shadow: 0 4px 16px rgba(147, 51, 234, 0.4);
 }
 
+.grade-sheet-toolbar-right {
+    display: flex;
+    align-items: center;
+    padding-left: 44px; /* the close button floats in the corner, the help button sits beside it */
+}
+
 .grade-sheet-toolbar-right .modal-close {
     background: transparent;
     border: none;
@@ -13821,8 +13889,6 @@ tr.is-task-pinned {
 }
 
 .grade-sheet-date-box {
-    text-align: left;
-    direction: ltr;
     font-size: 0.82rem;
     color: #94a3b8;
     line-height: 1.6;
@@ -17727,7 +17793,6 @@ td {
 }
 
 .analytics-kpi-value,
-.analytics-kpi-sub,
 .gs-kpi-sub,
 .sem-gpa-badge,
 .sem-header-stats,
@@ -19375,13 +19440,22 @@ a.btn:focus-visible {
     .analytics-kpi-value {
         font-size: clamp(1.02rem, 4.2vw, 1.28rem) !important;
         direction: ltr;
+        text-align: right;
         unicode-bidi: isolate;
         max-width: 100%;
         overflow-wrap: anywhere;
     }
+    #analytics-kpi-best-term {
+        direction: rtl;
+    }
 }
 
 @media (max-width: 640px) {
+    .grade-sheet-doc-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+    }
     .grade-sheet-scrollable-wrap {
         padding: 12px;
     }

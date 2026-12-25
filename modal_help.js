@@ -1038,6 +1038,8 @@
                 targetContainer = modalEl.querySelector('.a11y-header');
             } else if (modalId === 'privacy-policy-modal') {
                 targetContainer = modalEl.querySelector('.privacy-modal-header');
+            } else if (modalId === 'modal-grade-sheet') {
+                targetContainer = modalEl.querySelector('.grade-sheet-toolbar-right');
             } else if (modalId === 'notif-drawer-panel') {
                 targetContainer = modalEl.querySelector('.notif-drawer-top-controls') || modalEl.querySelector('.notif-drawer-actions') || modalEl.querySelector('.notif-drawer-header');
             } else {
