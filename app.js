@@ -9634,6 +9634,12 @@ function openCourseDetails(code) {
         deleteCourse(course.code);
     });
 
+    // Modal unregister listener: only in the menu, and only for a course the student is registered to
+    const unregisterBtn = document.getElementById("modal-btn-unregister-course");
+    unregisterBtn.style.display = course.status === 'active' ? 'block' : 'none';
+    wireHoldToDelete(unregisterBtn, `לבטל את הרישום לקורס ${course.name}? המשימות והציונים נשמרים.`, () => unregisterCourse(course.code),
+        { title: 'ביטול רישום לקורס', confirmText: 'בטל רישום', cancelText: 'חזרה', hint: 'כדי לבטל את הרישום, החזק את הכפתור לחוץ כשנייה.' });
+
     // Register / Activate trigger panel
     const actionBox = document.getElementById("register-action-box");
     actionBox.innerHTML = "";
@@ -9670,30 +9676,7 @@ function openCourseDetails(code) {
             }
         }
     } else if (course.status === 'active') {
-        actionBox.innerHTML = `
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <p style="color: var(--accent-blue); font-weight: bold; margin: 0;">📚 אתה רשום לקורס זה כעת. השלם את המשימות והמבחן כדי להשלים את הקורס בהצלחה.</p>
-                <button class="btn btn-outline" id="btn-unregister-course" style="border-color: #ef4444; color: #ef4444; padding: 4px 12px; font-size: 0.85rem;" title="בטל רישום והחזר קורס למצב ממתין/פתוח">↩️ בטל רישום לקורס</button>
-            </div>
-        `;
-        const btnUnregister = document.getElementById("btn-unregister-course");
-        if (btnUnregister) {
-            btnUnregister.addEventListener("click", () => {
-                if (confirm(`האם לבטל את הרישום לקורס ${course.name}? המשימות שלו יוסרו מרשימת המשימות הפעילות.`)) {
-                    course.status = 'available';
-                    if (course.tasks) {
-                        course.tasks.forEach(t => {
-                            if (t.status !== 'done') {
-                                t.completed = false;
-                                t.status = 'not_started';
-                            }
-                        });
-                    }
-                    notifyStateChanged();
-                    openCourseDetails(code);
-                }
-            });
-        }
+        actionBox.innerHTML = `<p style="color: var(--accent-blue); font-weight: bold; margin: 0;">📚 אתה רשום לקורס זה כעת. השלם את המשימות והמבחן כדי להשלים את הקורס בהצלחה.</p>`;
     } else if (course.status === 'mastered') {
         actionBox.innerHTML = `<p style="color: var(--color-mastered); font-weight: bold;">🏆 הקורס הושלם בהצלחה! נקודות הזכות (${course.credits} נק״ז) נוספו למדדים שלך.</p>`;
     }
@@ -11679,9 +11662,9 @@ async function importFromCheesefork(url) {
 // Puts back only what the deletion removed, so anything changed in the meantime stays as it is.
 const activeAccountId = () => { try { return window.AuthSync.isLoggedIn() ? window.AuthSync.getActiveUser().id : 'guest'; } catch (e) { return 'guest'; } };
 
-function offerUndo(message, restore, restoredMessage) {
+function offerUndo(message, restore, restoredMessage, buttonText = 'ביטול') {
     const account = activeAccountId();
-    showToastNotification(message, 'success', { action: { text: 'ביטול', run: () => {
+    showToastNotification(message, 'success', { action: { text: buttonText, run: () => {
         if (activeAccountId() !== account) return; // never restore into another account
         restore();
         recalculateCourseStates();
@@ -11743,6 +11726,24 @@ function captureCourseBeforeDelete() {
             }
         };
     };
+}
+
+// Only the registration changes: tasks, grades and attendance stay, so registering again continues from the same place
+function unregisterCourse(code) {
+    const course = resolveCourseForTask(code);
+    if (!course || course.status !== 'active') return;
+    course.status = 'available';
+    stampCourseEdit(course);
+    notifyStateChanged();
+    openCourseDetails(code);
+    offerUndo(`הרישום לקורס "${course.name}" בוטל`, () => {
+        const now = resolveCourseForTask(code); // a sync may have replaced the course in the meantime
+        if (!now || now.status === 'active' || now.status === 'mastered') return;
+        now.status = 'active';
+        stampCourseEdit(now);
+        const shown = document.getElementById('modal-course-code').innerText;
+        if (document.getElementById('course-modal').classList.contains('active') && shown === String(now.code).toUpperCase()) openCourseDetails(code);
+    }, `הרישום לקורס "${course.name}" הוחזר`, 'החזר רישום');
 }
 
 function deleteCourse(code) {
@@ -13375,9 +13376,9 @@ function duplicateSelectedTasks() {
 const HOLD_TO_DELETE_MS = 900;
 
 // For the keyboard and screen readers, where holding a button is not possible
-function askBeforeDelete(question, onDelete) {
+function askBeforeDelete(question, onDelete, { title = 'אישור מחיקה', confirmText = 'מחק', cancelText = 'ביטול' } = {}) {
     if (window.SemesteroDialog && typeof window.SemesteroDialog.confirm === 'function') {
-        window.SemesteroDialog.confirm({ title: 'אישור מחיקה', message: question, confirmText: 'מחק', cancelText: 'ביטול', danger: true })
+        window.SemesteroDialog.confirm({ title, message: question, confirmText, cancelText, danger: true })
             .then(ok => { if (ok) onDelete(); });
     } else if (confirm(question)) {
         onDelete();
@@ -13394,11 +13395,12 @@ function browserIsResponding() {
 }
 
 // Pressing and holding the button deletes; a short press only explains how. Safe to call again on the same button.
-function wireHoldToDelete(btn, question, onDelete) {
+// words: { title, confirmText, cancelText, hint } for a button that does something other than deleting
+function wireHoldToDelete(btn, question, onDelete, words = {}) {
     if (!btn) return;
     btn.onclick = null;
     const firstTime = !btn._holdToDelete;
-    btn._holdToDelete = { question, onDelete };
+    btn._holdToDelete = { question, onDelete, words };
     if (!firstTime) return;
 
     btn.classList.add('hold-to-delete');
@@ -13454,8 +13456,8 @@ function wireHoldToDelete(btn, question, onDelete) {
     btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation(); // keeps an open menu open, so the button can be held
-        if (e.detail === 0) askBeforeDelete(btn._holdToDelete.question, () => btn._holdToDelete.onDelete()); // keyboard or screen reader
-        else showToastNotification('כדי למחוק, החזק את הכפתור לחוץ כשנייה.', 'info');
+        if (e.detail === 0) askBeforeDelete(btn._holdToDelete.question, () => btn._holdToDelete.onDelete(), btn._holdToDelete.words); // keyboard or screen reader
+        else showToastNotification(btn._holdToDelete.words.hint || 'כדי למחוק, החזק את הכפתור לחוץ כשנייה.', 'info');
     });
 }
 

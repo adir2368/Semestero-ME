@@ -62,11 +62,33 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
     await send('Page.enable'); await load(width, height, touch); await tests({ setup, keepToasts, ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send });
     ws.close(); browser.kill();
     };
+    // The same on every device: "press" is a finger or a mouse
+    const unregisterTests = async (device, press, { keepToasts, ok, ev, shot, spot, dialog, course, menu }) => {
+        const button = '#modal-btn-unregister-course', record = () => ev(`(() => { const c = gameState.courses.HOLD; return JSON.stringify([c.status, c.grade, c.tasks.map(t => [t.status, t.completed, t.grade ?? null, t.dueDate]), AttendanceHub.records.holdrec?.status]); })()`);
+        const started = () => ev(`(() => { const c = gameState.courses.HOLD; Object.assign(c.tasks[0], { status: 'in_progress' }); Object.assign(c.tasks[1], { status: 'submitted', completed: true }); Object.assign(c.tasks[2], { status: 'done', completed: true, grade: 91 }); AttendanceHub.records.holdrec = { courseId: 'HOLD', dayIndex: 1, startTime: '10:30', slotKey: 'x', status: 'attended' }; })()`);
+        await ok(`${device}: ✕, ? and ⋮ of the course window stand on one line and don't touch`, async () => {
+            await course(); await spot('#modal-settings-trigger');
+            const [x, q, dots] = await ev(`['.modal-close', '.btn-modal-help', '#modal-settings-trigger'].map(s => { const b = document.querySelector('#course-modal ' + s), box = b.getBoundingClientRect(), r = (b.querySelector('svg') || b).getBoundingClientRect(); return { middle: r.top + r.height / 2, left: box.left, right: box.right }; })`);
+            assert(Math.abs(x.middle - q.middle) < 1 && Math.abs(dots.middle - q.middle) < 1, `heights ${x.middle}, ${q.middle}, ${dots.middle}`); assert(q.left - x.right >= 6 && dots.left - q.right >= 6, 'too close to each other');
+        });
+        await ok(`${device}: unregistering is only in the course menu, and a tap there changes nothing`, async () => {
+            await started(); const before = await record(); await course();
+            assert.equal(await ev(`document.querySelectorAll('#register-action-box button').length`), 0); assert.equal(await ev(`document.querySelector('${button}').offsetParent`), null, 'visible before the menu is opened');
+            await menu(); await press(button, 80); assert.equal(await record(), before); assert.equal(await dialog(), false); assert(await ev(`window.shownToasts.some(t => /כדי לבטל את הרישום, החזק/.test(t))`)); await shot(`${device}_unregister_menu`); await spot(button);
+        });
+        await ok(`${device}: holding unregisters and keeps tasks, grades and attendance; the message brings the registration back`, async () => {
+            await keepToasts(); await started(); const before = await record(); await course(); await menu(); await press(button, 1100);
+            assert.equal(await record(), before.replace('"active"', '"available"')); assert(await ev(`gameState.courses.HOLD.statusUpdatedAt > 0`), 'not marked, so a sync would undo it'); assert.equal(await ev(`!!document.getElementById('btn-register-course')`), true); await shot(`${device}_unregistered`);
+            await ev(`document.getElementById('modal-settings-trigger').click()`); assert.equal(await ev(`document.querySelector('${button}').style.display`), 'none', 'offered for a course without registration'); await ev(`document.body.click()`);
+            await press('.ast-toast-action', 60); assert.equal(await record(), before); assert.equal(await ev(`!!document.getElementById('btn-register-course')`), false, 'the window still shows the old state'); await ev(`delete AttendanceHub.records.holdrec`);
+        });
+    };
     await onDevice(0, 390, 844, true, async ({ keepToasts, ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
             await ok('phone: a tap on "delete course" deletes nothing, explains, and keeps the menu open', async () => { await course(); await menu(); await finger('#modal-btn-delete-course', 80); assert(await ev(`!!gameState.courses.HOLD`)); assert(await hint()); assert.equal(await dialog(), false); await spot('#modal-btn-delete-course'); });
             await ok('phone: holding deletes the course', async () => { await course(); await menu();
                 await finger('#modal-btn-delete-course', 1100, async () => { await shot('course_holding'); assert.deepEqual(await ev(`[document.getElementById('modal-btn-delete-course').classList.contains('is-holding'), !!gameState.courses.HOLD]`), [true, true], 'after 0.8 seconds the button must still be filling'); });
                 assert.equal(await ev(`!!gameState.courses.HOLD`), false); assert.equal(await ev(`document.getElementById('course-modal').classList.contains('active')`), false); });
+            await unregisterTests('phone', finger, { keepToasts, ok, ev, shot, spot, dialog, course, menu });
             await ok('phone: sliding the finger away cancels', async () => { await course(); await menu(); await finger('#modal-btn-delete-course', 1300, null, 160); assert(await ev(`!!gameState.courses.HOLD`)); });
             await ok('phone: holding × deletes one task, and lifting the finger presses nothing else', async () => { await course(); await finger('#course-modal .btn-delete-quest', 1100, () => shot('task_holding')); assert.equal((await tasks()).split(',').length, 2); assert.equal(await ev(`gameState.deletedTaskIds.length`), 1, 'the deletion is not recorded, so a sync would bring the task back'); assert.equal(await dialog(), false); assert.equal(await hint(), false); await finger('#course-modal .btn-delete-quest', 80); assert.equal((await tasks()).split(',').length, 2); });
             await ok('phone: a click that arrives long after the finger was lifted presses nothing, and the next tap works', async () => {
@@ -97,7 +119,8 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
                 assert.equal(await ev(`[gameState.courses.HOLD.semester, AttendanceHub.records.holdrec?.status, gameState.courses[otherCode].prerequisites.includes('HOLD'), gameState.courses[otherCode].note].join()`), '3,attended,true,new'); await ev(`delete AttendanceHub.records.holdrec`);
             });
         });
-    await onDevice(1, 820, 1180, true, async ({ ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
+    await onDevice(1, 820, 1180, true, async ({ keepToasts, ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
+            await unregisterTests('tablet', finger, { keepToasts, ok, ev, shot, spot, dialog, course, menu });
             await ok('tablet: the selected-tasks bar is above the bottom menu, and holding its delete button works', async () => { await select(); await finger('#btn-bulk-delete-tasks', 1100, () => shot('tablet_holding')); assert.equal(await tasks(), 'hold3'); });
         });
     await onDevice(2, 1280, 850, false, async ({ setup, keepToasts, ok, ev, shot, spot, finger, mouse, key, tasks, dialog, hint, select, course, menu, send }) => {
@@ -108,6 +131,8 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
                 await setup(); await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 900, y: 200 }); // The page measures this itself: on a slow computer an answer from outside can come too late
                 const shown = await ev(`(async () => { const t0 = performance.now(); deleteSingleTask('HOLD', 'hold1', true); await new Promise(r => setTimeout(r, 300)); if (!document.querySelector('.ast-toast-action')) return 0; while (document.querySelector('.ast-toast-action') && performance.now() - t0 < 60000) await new Promise(r => setTimeout(r, 100)); return performance.now() - t0; })()`); assert(shown >= 5500 && shown < 60000, `the undo button was there for ${shown} ms`);
             });
+            await unregisterTests('computer', mouse, { keepToasts, ok, ev, shot, spot, dialog, course, menu });
+            await ok('keyboard: unregistering asks first, in its own words', async () => { await course(); await menu(); await ev(`document.getElementById('modal-btn-unregister-course').focus()`); await key('Enter', 13); assert(await dialog()); const text = await ev(`document.getElementById('semestero-nonblocking-dialog').textContent`); assert.match(text, /בטל רישום/); assert.doesNotMatch(text, /מחק/); await key('Escape', 27); assert.equal(await ev(`gameState.courses.HOLD.status`), 'active'); });
             await ok('mouse: right-click menu', async () => { await select(); await ev(`(() => { const m = document.getElementById('task-context-menu'); m.style.display = 'block'; m.style.left = '300px'; m.style.top = '200px'; })()`); await mouse('#ctx-task-delete', 1100); assert.equal(await tasks(), 'hold3'); assert.equal(await ev(`document.getElementById('task-context-menu').style.display`), 'none'); });
             await ok('keyboard: the button asks first, Cancel keeps the task, Enter on "delete" removes it', async () => { await course(); const open = async () => { await ev(`document.querySelector('#course-modal .btn-delete-quest').focus()`); await key('Enter', 13); assert(await dialog(), 'no question'); }; await open(); await shot('keyboard_question'); await ev(`document.querySelector('.sem-dialog-cancel').focus()`); await key('Enter', 13); assert.equal(await dialog(), false); assert.equal((await tasks()).split(',').length, 3); await open(); await key('Enter', 13); assert.equal((await tasks()).split(',').length, 2); });
             await ok('keyboard: the Delete key asks once and Escape cancels', async () => { await select(); await ev(`document.activeElement.blur()`); await key('Delete', 46); assert(await dialog()); await key('Escape', 27); assert.equal(await tasks(), 'hold1,hold2,hold3'); await select(); await key('Delete', 46); await key('Enter', 13); assert.equal(await tasks(), 'hold3'); });

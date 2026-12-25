@@ -1029,6 +1029,55 @@ body.sem-modal-open.sem-modal-open {
     color: #ef4444;
 }
 
+/* Course window: ✕, ? and ⋮ on one line, with 8px between them, as in the other windows */
+#course-modal .modal-close {
+    top: 10px;
+    left: 10px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+}
+#course-modal .course-settings-container {
+    position: absolute;
+    top: 10px;
+    left: 62px;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+}
+#course-modal .btn-modal-help {
+    width: 26px !important; /* the button brings its own smaller size */
+    height: 26px !important;
+}
+#modal-settings-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+#course-modal .modal-close svg,
+#modal-settings-trigger svg {
+    display: block;
+    margin: 0;
+    transform: none; /* icons are lowered a little to sit well beside text */
+}
+#modal-settings-dropdown {
+    top: 44px !important;
+}
+#course-modal .modal-badges-strip {
+    padding-left: 122px !important; /* room for the three buttons */
+}
+
 /* Course Settings Dropdown */
 .settings-trigger:hover {
     color: var(--text-light) !important;
