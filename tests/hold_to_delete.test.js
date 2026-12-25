@@ -66,6 +66,11 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
     const unregisterTests = async (device, press, { keepToasts, ok, ev, shot, spot, dialog, course, menu }) => {
         const button = '#modal-btn-unregister-course', record = () => ev(`(() => { const c = gameState.courses.HOLD; return JSON.stringify([c.status, c.grade, c.tasks.map(t => [t.status, t.completed, t.grade ?? null, t.dueDate]), AttendanceHub.records.holdrec?.status]); })()`);
         const started = () => ev(`(() => { const c = gameState.courses.HOLD; Object.assign(c.tasks[0], { status: 'in_progress' }); Object.assign(c.tasks[1], { status: 'submitted', completed: true }); Object.assign(c.tasks[2], { status: 'done', completed: true, grade: 91 }); AttendanceHub.records.holdrec = { courseId: 'HOLD', dayIndex: 1, startTime: '10:30', slotKey: 'x', status: 'attended' }; })()`);
+        await ok(`${device}: ✕, ? and ⋮ of the course window stand on one line and don't touch`, async () => {
+            await course(); await spot('#modal-settings-trigger');
+            const [x, q, dots] = await ev(`['.modal-close', '.btn-modal-help', '#modal-settings-trigger'].map(s => { const b = document.querySelector('#course-modal ' + s), box = b.getBoundingClientRect(), r = (b.querySelector('svg') || b).getBoundingClientRect(); return { middle: r.top + r.height / 2, left: box.left, right: box.right }; })`);
+            assert(Math.abs(x.middle - q.middle) < 1 && Math.abs(dots.middle - q.middle) < 1, `heights ${x.middle}, ${q.middle}, ${dots.middle}`); assert(q.left - x.right >= 6 && dots.left - q.right >= 6, 'too close to each other');
+        });
         await ok(`${device}: unregistering is only in the course menu, and a tap there changes nothing`, async () => {
             await started(); const before = await record(); await course();
             assert.equal(await ev(`document.querySelectorAll('#register-action-box button').length`), 0); assert.equal(await ev(`document.querySelector('${button}').offsetParent`), null, 'visible before the menu is opened');
