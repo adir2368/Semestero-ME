@@ -23413,6 +23413,15 @@ function isSemesteroTabletApkEnvironment() {
     return false;
 }
 
+// The version of the installed Android app (the site inside it has its own version), or null when the app can't say
+function getInstalledApkVersion() {
+    try {
+        const version = String(window.SemesteroWidgetBridge.getNativeApkVersion()).trim();
+        return /^\d+\.\d+\.\d+/.test(version) && !version.startsWith('0.0.0') ? version : null;
+    } catch (_) { return null; }
+}
+window.getInstalledApkVersion = getInstalledApkVersion;
+
 function getSemesteroApkFilename() {
     return isSemesteroTabletApkEnvironment() ? 'Semestero-ME-Tablet-Clean.apk' : 'Semestero-ME.apk';
 }
@@ -25523,29 +25532,22 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     if (k.startsWith('semestero_auto_updated_to_')) localStorage.removeItem(k);
                 });
             } catch (e) {}
-            const hasNativeBridge = Boolean(window.SemesteroWidgetBridge);
-            let installedNativeVer = null;
-            if (hasNativeBridge) {
-                try {
-                    installedNativeVer = typeof window.SemesteroWidgetBridge.getNativeApkVersion === 'function'
-                        ? String(window.SemesteroWidgetBridge.getNativeApkVersion() || '0.0.0').trim()
-                        : '0.0.0';
-                } catch (e) {
-                    installedNativeVer = '0.0.0';
-                }
-            }
-            const needsNativeApkUpgrade = Boolean(
-                hasNativeBridge &&
-                installedNativeVer !== null &&
-                compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installedNativeVer) > 0 &&
-                compareSemver(remoteVer, MIN_REQUIRED_NATIVE_APK_VERSION) >= 0
-            );
+            // An app that can't say its version gets no notice: installing a new file next to it would not make the notice go away.
+            const installedApk = getInstalledApkVersion();
+            const openedKey = 'semestero_apk_notice_opened_' + installedApk;
+            let fileWasOpened = false;
+            try { fileWasOpened = Boolean(localStorage.getItem(openedKey)); } catch (e) {}
+            const needsNativeApkUpgrade = Boolean(installedApk) && compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installedApk) > 0 && !fileWasOpened;
             if (needsNativeApkUpgrade) {
                 const device = isSemesteroTabletApkEnvironment() ? 'לטאבלט ' : '';
                 window.VersionWindow.showBanner({
                     version: remoteVer,
                     text: `נדרש עדכון APK ${device}לתיקון תצוגת המקלדת`,
-                    button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl()) }
+                    button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => {
+                        try { localStorage.setItem(openedKey, 'true'); } catch (e) {} // asked once; a tablet can hold an old copy that the new file doesn't replace
+                        window.VersionWindow.hideBanner();
+                        window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl());
+                    } }
                 });
             } else {
                 window.VersionWindow.hideBanner();
