@@ -6568,7 +6568,7 @@ html.is-iphone .app-global-footer {
 
 .oh-panel-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
     gap: 10px;
 }
 
