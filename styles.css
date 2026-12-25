@@ -23631,6 +23631,10 @@ body.a11y-light-mode #update-modal-current-text { color: #475569; }
 #update-modal-notes ul { margin: 0; padding: 0; padding-inline-start: 18px; list-style: disc; display: flex; flex-direction: column; gap: 7px; font-size: 0.88rem; line-height: 1.55; }
 #update-modal-notes ul + h3 { margin-top: 16px; }
 .version-notes-message { margin: 0; font-size: 0.88rem; line-height: 1.55; }
+.files-note { margin: 0; padding: 10px 14px; border-inline-start: 3px solid #f59e0b; border-radius: 8px; background: rgba(245, 158, 11, 0.12); color: #fde68a; font-size: 0.84rem; line-height: 1.5; }
+.files-note[hidden] { display: none; }
+body.a11y-light-mode .files-note { color: #78350f; }
+#update-files-note { margin: 0 20px 14px; }
 .update-modal-footer { display: flex; gap: 10px; padding: 12px 20px 14px; border-top: 1px solid rgba(148, 163, 184, 0.2); }
 .update-modal-footer .btn { flex: 1 1 0; min-height: 44px; justify-content: center; }
 .update-modal-footer .btn-primary { flex-grow: 1.5; }

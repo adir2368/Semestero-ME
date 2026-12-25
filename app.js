@@ -25281,6 +25281,7 @@ window.openDownloadModal = function() {
     if (modal) {
         modal.style.display = "flex";
         modal.classList.add("active");
+        window.VersionWindow.noteFiles('download-files-note', APP_CURRENT_REVISION.version, () => modal.classList.contains("active"));
         if (typeof window.pushMobileBackHistory === 'function') {
             window.pushMobileBackHistory('download-modal');
         }
