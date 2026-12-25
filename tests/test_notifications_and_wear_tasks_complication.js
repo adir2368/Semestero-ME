@@ -238,7 +238,7 @@ console.log('   ✓ PASS: Task counter algorithm passed all edge scenarios.');
 console.log('\n[Test 4] Verifying Mobile Native Notification BigTextStyle in app.js...');
 
 const appJsPath = path.join(__dirname, '..', 'app.js');
-const appJsContent = fs.readFileSync(appJsPath, 'utf8');
+const appJsContent = fs.readFileSync(appJsPath, 'utf8').replace(/\r/g, ''); // GitHub's Windows machine checks it out with \r\n
 
 assert.strictEqual(
     appJsContent.includes('largeBody: largeBody'),
