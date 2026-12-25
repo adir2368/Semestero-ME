@@ -17,6 +17,7 @@
     const STORAGE_KEY_RECORDS = 'semestero_attendance_records_v2';
     const STORAGE_KEY_CATCHUP = 'semestero_catchup_queue_v2';
     const STORAGE_KEY_QUOTAS = 'semestero_mandatory_quotas_v2';
+    const STORAGE_KEY_CATCHUP_SORT = 'semestero_catchup_sort';
 
     // Standard Technion courses with mandatory attendance requirements
     const DEFAULT_MANDATORY_QUOTAS = {
@@ -1684,6 +1685,38 @@
             bodyEl.innerHTML = html;
         },
 
+        // How the waiting list is ordered: 'date' (default) or 'course'. Remembered on this device.
+        getCatchupSort: function() {
+            if (!this._catchupSort) {
+                try { this._catchupSort = localStorage.getItem(STORAGE_KEY_CATCHUP_SORT); } catch (_) {}
+            }
+            return this._catchupSort === 'course' ? 'course' : 'date';
+        },
+
+        setCatchupSort: function(sort) {
+            this._catchupSort = sort === 'course' ? 'course' : 'date';
+            try { localStorage.setItem(STORAGE_KEY_CATCHUP_SORT, this._catchupSort); } catch (_) {}
+            this.renderModalBody();
+        },
+
+        // Oldest class first. By course: courses by name, and inside each course the oldest class first.
+        sortCatchups: function(items) {
+            const when = item => `${item.date || '9999-12-31'} ${String(item.startTime || '').padStart(5, '0')}`;
+            const byDate = (a, b) => when(a).localeCompare(when(b));
+            if (this.getCatchupSort() === 'date') return [...items].sort(byDate);
+            const course = item => this.normalizeCourseCode(item.courseId);
+            // One name per course, so a class added by hand under another spelling stays with its course
+            const names = {};
+            [...items].sort(byDate).forEach(item => {
+                const isManual = String(item.slotKey || '').startsWith('manual_');
+                if (!names[course(item)] || (names[course(item)].isManual && !isManual)) {
+                    names[course(item)] = { isManual, name: String(item.courseName || '').replace(/^[\d\s]+/, '') };
+                }
+            });
+            return [...items].sort((a, b) => names[course(a)].name.localeCompare(names[course(b)].name, 'he')
+                || course(a).localeCompare(course(b)) || byDate(a, b));
+        },
+
         togglePendingCatchupCollapse: function() {
             this._pendingCatchupCollapsed = !this._pendingCatchupCollapsed;
             this.renderModalBody();
@@ -1704,7 +1737,7 @@
         },
 
         renderCatchupTab: function(bodyEl) {
-            const pending = this.catchupQueue.filter(i => i.status !== 'completed');
+            const pending = this.sortCatchups(this.catchupQueue.filter(i => i.status !== 'completed'));
             const completed = this.catchupQueue.filter(i => i.status === 'completed');
             if (this._pendingCatchupCollapsed === undefined) {
                 this._pendingCatchupCollapsed = pending.length > 2;
@@ -1794,6 +1827,17 @@
                     </div>
                 `;
             } else {
+                if (pending.length > 1) {
+                    const sort = this.getCatchupSort();
+                    const sortButton = (value, label) => `<button type="button" class="btn btn-xs ${sort === value ? 'btn-primary' : 'btn-outline'}" data-catchup-sort="${value}" aria-pressed="${sort === value}" onclick="window.AttendanceHub.setCatchupSort('${value}')" style="font-size: 0.74rem; padding: 5px 14px;">${label}</button>`;
+                    html += `
+                    <div role="group" aria-label="סדר הרשימה" style="display: flex; align-items: center; gap: 6px; font-size: 0.76rem; color: #94a3b8;">
+                        <span>סדר לפי:</span>
+                        ${sortButton('date', 'תאריך')}
+                        ${sortButton('course', 'קורס')}
+                    </div>
+                    `;
+                }
                 pending.forEach(item => {
                     const isWatching = item.status === 'watching';
                     const idArg = encArg(item.id);

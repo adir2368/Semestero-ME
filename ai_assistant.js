@@ -1821,7 +1821,7 @@ Return JSON strictly in this schema:
             btn.setAttribute('role', 'menuitem');
             btn.innerHTML = '<span>✨ יועץ מערכת</span><small>המלצות AI לפי ההעדפות שלך</small>';
             btn.addEventListener('click', openTimetableAdvisor);
-            ttMenu.insertBefore(btn, ttMenu.children[1] || null);
+            ttMenu.prepend(btn);
         }
 
         // Tool 5: Course grade section

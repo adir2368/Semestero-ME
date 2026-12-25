@@ -122,17 +122,15 @@ def main():
 - `Semestero-ME-Windows-x64.zip`: מחשב Windows
 """
 
-    req_tag = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/tags/{TAG}", headers=headers)
-    release = None
+    # The list also has drafts, for example one that an earlier run could not finish
+    req_list = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases?per_page=30", headers=headers)
     try:
-        with urllib.request.urlopen(req_tag) as res:
-            release = json.loads(res.read().decode())
-            print(f"[Release] Found existing release for tag {TAG} (id={release['id']})")
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            print(f"[Release] Release for {TAG} does not exist yet. Creating...")
-        else:
-            print(f"[Release] Error querying tag: {e}")
+        with urllib.request.urlopen(req_list) as res:
+            release = next((r for r in json.loads(res.read().decode()) if r["tag_name"] == TAG), None)
+    except Exception as e:
+        print(f"[Release] Failed to list releases: {e}")
+        sys.exit(1)
+    print(f"[Release] Found existing release for tag {TAG} (id={release['id']})" if release else f"[Release] Release for {TAG} does not exist yet. Creating...")
 
     if not release:
         payload = {
@@ -140,7 +138,7 @@ def main():
             "target_commitish": "main",
             "name": NAME,
             "body": body_notes,
-            "draft": False,
+            "draft": True, # students see it only when all its files are in: "latest" would otherwise lead to missing files
             "prerelease": False
         }
         create_req = urllib.request.Request(
@@ -180,23 +178,30 @@ def main():
         print("[Release] No upload_url in release object.")
         sys.exit(1)
 
-    # Clean existing assets if present before uploading fresh binaries
-    delete_existing_asset_if_any(release["id"], "Semestero-ME.apk", headers)
-    delete_existing_asset_if_any(release["id"], "Semestero-ME-Tablet-Clean.apk", headers)
-    delete_existing_asset_if_any(release["id"], "Semestero-ME-Watch.apk", headers)
-    delete_existing_asset_if_any(release["id"], "Semestero-ME-Windows-x64.zip", headers)
+    # A file that is already there is deleted only right before its new copy goes up
+    apk = "application/vnd.android.package-archive"
+    for path, content_type in ((APK_PATH, apk), (TABLET_APK_PATH, apk), (WATCH_APK_PATH, apk), (ZIP_PATH, "application/zip")):
+        if not os.path.exists(path):
+            print(f"[Release] {path} is missing. {TAG} is not published.")
+            sys.exit(1)
+        delete_existing_asset_if_any(release["id"], os.path.basename(path), headers)
+        if not upload_asset(upload_url, path, content_type, headers):
+            print(f"[Release] {os.path.basename(path)} did not upload. Run the release again.")
+            sys.exit(1)
 
-    # 1. Upload Android Mobile APK
-    upload_asset(upload_url, APK_PATH, "application/vnd.android.package-archive", headers)
-
-    # 2. Upload Conflict-Free Tablet Clean APK
-    upload_asset(upload_url, TABLET_APK_PATH, "application/vnd.android.package-archive", headers)
-
-    # 3. Upload Galaxy Watch Companion APK
-    upload_asset(upload_url, WATCH_APK_PATH, "application/vnd.android.package-archive", headers)
-
-    # 4. Upload Windows x64 Desktop ZIP
-    upload_asset(upload_url, ZIP_PATH, "application/zip", headers)
+    if release.get("draft"):
+        publish_req = urllib.request.Request(
+            f"https://api.github.com/repos/{REPO}/releases/{release['id']}",
+            data=json.dumps({"draft": False, "make_latest": "true"}).encode("utf-8"),
+            headers=headers,
+            method="PATCH"
+        )
+        try:
+            with urllib.request.urlopen(publish_req):
+                pass
+        except Exception as e:
+            print(f"[Release] Failed to publish the draft: {e}")
+            sys.exit(1)
 
     print(f"\n🚀 Release {TAG} published successfully with all 4 assets attached!")
 

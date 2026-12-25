@@ -346,7 +346,7 @@ assert.strictEqual(
 );
 assert.strictEqual(
     appJsContent.includes('function getSemesteroApkFilename()') &&
-    appJsContent.includes('function getSemesteroApkDownloadUrl(version)'),
+    appJsContent.includes('function getSemesteroApkDownloadUrl()'),
     true,
     'app.js must define getSemesteroApkFilename and getSemesteroApkDownloadUrl'
 );
@@ -360,6 +360,14 @@ assert.strictEqual(
     false,
     'app.js must not hardcode Semestero-ME.apk in syncApplicationVersionDOM'
 );
+
+// The site is live before the files of its version are built, and the release has exactly these four files
+const RELEASE_FILES = ['Semestero-ME.apk', 'Semestero-ME-Tablet-Clean.apk', 'Semestero-ME-Watch.apk', 'Semestero-ME-Windows-x64.zip'];
+for (const file of ['app.js', 'version_window.js', 'index.html', 'guide.html', 'watch.html', 'widgets.html', 'README.md']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    assert(!text.includes('Semestero-ME/releases/download/'), file + ' links to the files of one version, which are missing while they are being built');
+    for (const [, name] of text.matchAll(/releases\/latest\/download\/([\w.-]+)/g)) assert(RELEASE_FILES.includes(name), file + ' links to a file that no release has: ' + name);
+}
 
 // Runtime check of resolver functions in isolated VM
 const vm = require('vm');
@@ -376,8 +384,8 @@ const phoneCtx = {
 vm.runInNewContext(resolverCode, phoneCtx);
 assert.strictEqual(phoneCtx.getSemesteroApkFilename(), 'Semestero-ME.apk');
 assert.strictEqual(
-    phoneCtx.getSemesteroApkDownloadUrl('3.2.30'),
-    'https://github.com/adir2368/Semestero-ME/releases/download/v3.2.30/Semestero-ME.apk'
+    phoneCtx.getSemesteroApkDownloadUrl(),
+    'https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk'
 );
 
 const tabletCtx = {
@@ -388,8 +396,8 @@ const tabletCtx = {
 vm.runInNewContext(resolverCode, tabletCtx);
 assert.strictEqual(tabletCtx.getSemesteroApkFilename(), 'Semestero-ME-Tablet-Clean.apk');
 assert.strictEqual(
-    tabletCtx.getSemesteroApkDownloadUrl('3.2.30'),
-    'https://github.com/adir2368/Semestero-ME/releases/download/v3.2.30/Semestero-ME-Tablet-Clean.apk'
+    tabletCtx.getSemesteroApkDownloadUrl(),
+    'https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME-Tablet-Clean.apk'
 );
 console.log('   ✓ PASS: Tablet Edition APK routing verified for both phone and tablet.');
 

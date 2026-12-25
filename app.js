@@ -23021,11 +23021,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.25-v3.5.23",
-    version: "3.5.23",
+    code: "REV-2026.12.25-v3.5.24",
+    version: "3.5.24",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.23: כדי לסנכרן טלפון או טאבלט עם המחשב ב-Wi-Fi כבר לא צריך להקליד קוד: לוחצים במכשיר על ״חבר למחשב״, ומאשרים במחשב אם מופיע בו אותו מספר. צריך את הגרסה הזאת גם באפליקציית המחשב."
+    description: "v3.5.24: תוקן: קישורי ההורדה של האפליקציה מובילים תמיד לקובץ מוכן, גם בזמן שהקבצים של גרסה חדשה עדיין נבנים."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -23064,13 +23064,10 @@ function getSemesteroApkFilename() {
     return isSemesteroTabletApkEnvironment() ? 'Semestero-ME-Tablet-Clean.apk' : 'Semestero-ME.apk';
 }
 
-function getSemesteroApkDownloadUrl(version) {
-    const filename = getSemesteroApkFilename();
-    const cleanVer = String(version || '').replace(/^v/i, '').trim();
-    if (cleanVer) {
-        return `https://github.com/adir2368/Semestero-ME/releases/download/v${cleanVer}/${filename}`;
-    }
-    return `https://github.com/adir2368/Semestero-ME/releases/latest/download/${filename}`;
+// Always the newest file that is ready. The site goes live before the files of the same version are built, so an address
+// with the version in it would lead to a missing page until then.
+function getSemesteroApkDownloadUrl() {
+    return `https://github.com/adir2368/Semestero-ME/releases/latest/download/${getSemesteroApkFilename()}`;
 }
 
 window.isSemesteroTabletApkEnvironment = isSemesteroTabletApkEnvironment;
@@ -25195,7 +25192,7 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                 window.VersionWindow.showBanner({
                     version: remoteVer,
                     text: `נדרש עדכון APK ${device}לתיקון תצוגת המקלדת`,
-                    button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl(remoteVer)) }
+                    button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl()) }
                 });
             } else {
                 window.VersionWindow.hideBanner();
@@ -25284,6 +25281,7 @@ window.openDownloadModal = function() {
     if (modal) {
         modal.style.display = "flex";
         modal.classList.add("active");
+        window.VersionWindow.noteFiles('download-files-note', APP_CURRENT_REVISION.version, () => modal.classList.contains("active"));
         if (typeof window.pushMobileBackHistory === 'function') {
             window.pushMobileBackHistory('download-modal');
         }

@@ -36,14 +36,18 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
     await until(`!!document.getElementById('mobile-update-now')`, 'the banner has no update button');
     assert.equal(await ev(`document.querySelectorAll('#mobile-apk-update-pill a').length`), 0, 'the banner still sends to a file download');
 
+    const rows = () => ev(`(() => { const box = e => e.getBoundingClientRect(), banner = box(document.getElementById('mobile-apk-update-pill')), below = ['.hud-header', 'main'].map(q => box(document.querySelector(q))).filter(b => b.height);
+        return banner.top === 0 && banner.height > 40 && below.length > 0 && below.every(b => b.top >= banner.bottom - 1 && b.bottom <= innerHeight); })()`);
+    for (const tab of ['tab-tasks', 'tab-curriculum']) { await ev(`document.getElementById('${tab}').click()`); await wait(300); assert.equal(await rows(), true, 'the banner covers part of the page on ' + tab); }
+
     const tap = id => ev(`document.getElementById('${id}').click()`), isOpen = () => ev(`document.getElementById('version-update-modal').classList.contains('active')`);
     assert.equal(await isOpen(), false, 'the window opened without a tap');
     await tap('mobile-update-details'); await until(`document.querySelectorAll('#update-modal-notes li').length > 0`, 'the list of changes did not load');
     const seen = await ev(`(() => { const box = id => document.getElementById(id).getBoundingClientRect(), notes = document.getElementById('update-modal-notes');
         return { title: document.getElementById('update-modal-title').textContent, under: document.getElementById('update-modal-current-text').textContent, bold: notes.querySelector('li strong').textContent,
             lists: [...notes.querySelectorAll('h3')].map(h => [h.textContent, ...[...h.nextElementSibling.children].map(li => li.textContent)]),
-            visible: ['btn-force-refresh-app', 'btn-later-update'].every(id => box(id).height > 40 && box(id).bottom <= innerHeight), banner: getComputedStyle(document.getElementById('mobile-apk-update-pill')).display }; })()`);
-    assert.deepEqual(seen, { title: `גרסה ${NEXT} זמינה`, under: `אצלך מותקנת ${NOW}`, bold: 'שם קצר', lists: [['חדש', 'שם קצר: שורה חדשה.', 'עוד שורה.'], ['תוקן', 'משהו שתוקן.']], visible: true, banner: 'none' });
+            visible: ['btn-force-refresh-app', 'btn-later-update'].every(id => box(id).height > 40 && box(id).bottom <= innerHeight), bannerOnTop: !!document.elementFromPoint(200, 20).closest('#mobile-apk-update-pill') }; })()`);
+    assert.deepEqual(seen, { title: `גרסה ${NEXT} זמינה`, under: `אצלך מותקנת ${NOW}`, bold: 'שם קצר', lists: [['חדש', 'שם קצר: שורה חדשה.', 'עוד שורה.'], ['תוקן', 'משהו שתוקן.']], visible: true, bannerOnTop: false });
     assert.equal(await ev(`caches.keys().then(async names => { for (const n of names) for (const r of await (await caches.open(n)).keys()) if (r.url.includes('version_notes')) return true; return false; })`), false, 'the newer page was saved among the files of this version');
     await tap('btn-later-update'); assert.equal(await isOpen(), false); await ev(`window.checkRemoteAppVersion(false)`);
     assert.equal(await ev(`!!document.getElementById('mobile-apk-update-pill')`), false, 'the banner came back after "not now"');
@@ -55,6 +59,15 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
     await ev(`localStorage.setItem('update_test', 'kept')`);
     await ev(`document.getElementById('mobile-update-now').click()`);
     await started(NEXT); assert.equal(await ev(`localStorage.getItem('update_test')`), 'kept'); console.log('✓ the button in the banner loads the new version and keeps the data');
+
+    // The notice about an old Android app: only below the version that fixed the keyboard, and with the file of the same device
+    next = false; await ev(`window.forceAppUpdate()`); await started(NOW); await wait(6000); await started(NOW);
+    const notice = (tablet, installed) => ev(`(async () => { window.SemesteroWidgetBridge = { isTabletEdition: () => ${tablet}, getNativeApkVersion: () => '${installed}' }; window.openExternalUrlOrBrowser = url => { window.openedFile = url; };
+        window.VersionWindow.hideBanner(); window.openedFile = null; await window.checkRemoteAppVersion(false); const b = document.getElementById('mobile-apk-download'); if (b) b.click(); return window.openedFile; })()`);
+    const LATEST = 'https://github.com/adir2368/Semestero-ME/releases/latest/download/';
+    assert.equal(await notice(true, '3.2.18'), LATEST + 'Semestero-ME-Tablet-Clean.apk'); assert.equal(await notice(false, '3.2.18'), LATEST + 'Semestero-ME.apk');
+    for (const fine of ['3.2.19', '3.10.0', NOW]) assert.equal(await notice(true, fine), null, 'the notice appears on ' + fine);
+    await ev(`delete window.SemesteroWidgetBridge`); console.log('✓ the notice about an old Android app appears only below 3.2.19, and leads to the file of the same device');
 
     // Back to this version, then the next one arrives less than 5 seconds after a reload
     next = false; await ev(`window.forceAppUpdate()`); await started(NOW); await wait(6000); await started(NOW);

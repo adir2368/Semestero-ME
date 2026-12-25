@@ -6,7 +6,8 @@
 (function() {
     const SITE = 'https://semestero.me/Semestero-ME/';
     const WINDOWS_DOWNLOAD = 'https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME-Windows-x64.zip';
-    const LOAD_LIMIT_MS = 8000, LONGEST_TITLE = 40;
+    const NEWEST_RELEASE = 'https://api.github.com/repos/adir2368/Semestero-ME/releases/latest';
+    const LOAD_LIMIT_MS = 8000, LONGEST_TITLE = 40, FILES_CHECK_MS = 90000;
     const el = id => document.getElementById(id);
     const isDesktopApp = () => Boolean(window.electronAPI || /Electron/.test(navigator.userAgent));
     const isPartOfTheApp = () => isDesktopApp() || Boolean(window.Capacitor) || !/^https?:$/.test(location.protocol);
@@ -69,6 +70,37 @@
         el('update-modal-notes').replaceChildren(...parts); el('update-modal-notes').scrollTop = 0;
     }
 
+    // ---- "The files are still being made" ----
+    // The site goes live some minutes before the files of the same version. A release appears only when all its files are in it, so
+    // the newest release says which version can be downloaded. The note is a line inside a window that offers a file. It never opens
+    // anything, it checks only while that window is open, and it disappears by itself. When GitHub doesn't answer, there is no note.
+    let readyVersion = null;
+    async function filesAreReady(version) {
+        if (readyVersion && !newer(version, readyVersion)) return true;
+        const stop = new AbortController(), timer = setTimeout(() => stop.abort(), LOAD_LIMIT_MS);
+        try {
+            const answer = await fetch(NEWEST_RELEASE, { cache: 'no-store', signal: stop.signal });
+            const tag = answer.ok && /\d+\.\d+\.\d+/.exec((await answer.json()).tag_name);
+            if (!tag) return true;
+            readyVersion = tag[0];
+            return !newer(version, readyVersion);
+        } catch (e) { return true; } finally { clearTimeout(timer); }
+    }
+
+    // onChange(ready) is called after every check
+    async function noteFiles(noteId, version, isStillOpen, onChange = () => {}) {
+        const note = el(noteId), check = note.filesCheck = {}; // a later call for the same note replaces this one
+        note.hidden = true;
+        while (isStillOpen() && note.filesCheck === check) {
+            const ready = await filesAreReady(version);
+            if (!isStillOpen() || note.filesCheck !== check) return;
+            if (!ready) note.textContent = `הקבצים של גרסה ${version} עדיין בהכנה, בדרך כלל עד רבע שעה. בינתיים האפליקציה עובדת כרגיל.`;
+            note.hidden = ready; onChange(ready);
+            if (ready) return;
+            await new Promise(done => setTimeout(done, FILES_CHECK_MS));
+        }
+    }
+
     // ---- The window ----
     let focusBefore = null, opening = 0, offered = null;
     const isOpen = () => Boolean(el('version-update-modal') && el('version-update-modal').classList.contains('active'));
@@ -77,11 +109,15 @@
         el('update-modal-title').textContent = title; el('update-modal-current-text').textContent = underTitle;
         el('btn-force-refresh-app').hidden = !offered;
         el('btn-force-refresh-app').textContent = isDesktopApp() ? 'הורדת הגרסה החדשה' : 'עדכון עכשיו';
+        el('btn-force-refresh-app').disabled = false;
         el('btn-later-update').textContent = offered ? 'לא עכשיו' : 'סגירה';
         if (!isOpen()) focusBefore = document.activeElement;
         const modal = el('version-update-modal');
         modal.style.display = 'flex'; modal.classList.add('active');
         el('update-modal-title').focus({ preventScroll: true });
+        // Only the computer app gets a new version from a file. Before the file is ready, its button would download the old version again.
+        el('update-files-note').hidden = true;
+        if (offered && isDesktopApp()) noteFiles('update-files-note', offered, isOpen, ready => { el('btn-force-refresh-app').disabled = !ready; });
     }
 
     function close() {
@@ -122,7 +158,8 @@
         try { sessionStorage.setItem(bannerKey(version), 'true'); } catch (e) {}
         hideBanner();
     }
-    function hideBanner() { const b = el('mobile-apk-update-pill'); if (b) b.remove(); }
+    const pageMoved = () => window.dispatchEvent(new Event('resize')); // the large reader measures where it starts
+    function hideBanner() { const b = el('mobile-apk-update-pill'); if (b) { b.remove(); pageMoved(); } }
 
     // text: the first line. onDetails: adds "מה השתנה?". button: { id, label, onTap }
     function showBanner({ version, text, onDetails, button }) {
@@ -139,7 +176,8 @@
             make('button', { type: 'button', className: 'update-banner-close', textContent: '✕', onclick: () => dismissBanner(version) }));
         banner.dataset.version = version; banner.lastChild.setAttribute('aria-label', 'סגירת ההודעה');
         banner.setAttribute('role', 'region'); banner.setAttribute('aria-label', 'עדכון גרסה');
-        document.body.append(banner);
+        document.querySelector('.hud-container').prepend(banner); // part of the page, so it pushes the page down and covers nothing
+        pageMoved();
     }
 
     function offerNew(version, current) {
@@ -155,6 +193,6 @@
         modal.addEventListener('click', e => { if (e.target === modal) close(); });
     }
 
-    window.VersionWindow = { showNew, showInstalled, close, offerNew, showBanner, hideBanner, readChangelog, sortChanges };
+    window.VersionWindow = { showNew, showInstalled, close, offerNew, showBanner, hideBanner, noteFiles, readChangelog, sortChanges };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
