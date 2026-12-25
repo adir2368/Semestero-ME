@@ -566,27 +566,21 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
         await runTouchProfile(site, BASE_PORT + 2, 'tablet landscape (1024x768)', { width: 1024, height: 768 }, false);
 
         // Desktop mouse regression: hover highlights, move off clears, single click opens details immediately
-        await withPage(site, BASE_PORT + 3, { width: 1280, height: 800, mobile: false, touch: false }, async ({ send, ev, scrollAndGetNodeCenter, findEmptyCanvasPoint, findTestCandidate }) => {
+        await withPage(site, BASE_PORT + 3, { width: 1280, height: 800, mobile: false, touch: false }, async ({ send, ev, until, scrollAndGetNodeCenter, findEmptyCanvasPoint, findTestCandidate }) => {
             const cand = await findTestCandidate();
             const pt = await scrollAndGetNodeCenter(cand.code);
             await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
-            await wait(200);
-            const hovered = await ev(`document.getElementById('flowchart-svg').classList.contains('has-highlight')`);
-            assert.equal(hovered, true, 'desktop mouse hover did not highlight prerequisites');
+            await until(`document.getElementById('flowchart-svg').classList.contains('has-highlight')`, 'desktop mouse hover did not highlight prerequisites', 25);
 
             const empty = await findEmptyCanvasPoint();
             await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: empty.x, y: empty.y });
-            await wait(200);
-            const cleared = await ev(`document.getElementById('flowchart-svg').classList.contains('has-highlight')`);
-            assert.equal(cleared, false, 'desktop mouse leave did not clear highlight');
+            await until(`!document.getElementById('flowchart-svg').classList.contains('has-highlight')`, 'desktop mouse leave did not clear highlight', 25);
 
             await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
             await wait(100);
             await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
             await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
-            await wait(250);
-            const modalOpen = await ev(`document.getElementById('course-modal').classList.contains('active')`);
-            assert.equal(modalOpen, true, 'desktop single click did not open course details modal');
+            await until(`document.getElementById('course-modal').classList.contains('active')`, 'desktop single click did not open course details modal', 25);
             await ev(`document.getElementById('course-modal-close').click();`);
             await wait(150);
 
@@ -599,9 +593,7 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
             assert.equal(stillPinnedAfterLeave, true, 'desktop mouse leave cleared pinned highlight');
             await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: empty.x, y: empty.y, button: 'left', clickCount: 1 });
             await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: empty.x, y: empty.y, button: 'left', clickCount: 1 });
-            await wait(150);
-            const clearedByMouse = await ev(`!document.getElementById('flowchart-svg').classList.contains('has-highlight') && !window._pinnedFlowchartCode`);
-            assert.equal(clearedByMouse, true, 'desktop mouse click on empty canvas did not clear pinned highlight');
+            await until(`!document.getElementById('flowchart-svg').classList.contains('has-highlight') && !window._pinnedFlowchartCode`, 'desktop mouse click on empty canvas did not clear pinned highlight', 25);
 
             console.log('✓ desktop mouse (1280x800): hover highlights, leave clears, single click opens details, respects pin');
         });
