@@ -320,8 +320,98 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
         await wait(250);
         const afterTap2 = await ev(`document.getElementById('course-modal').classList.contains('active')`);
         assert.equal(afterTap2, true, `${label}: second tap did not open course details modal (or synthetic click closed it)`);
+
+        // Capture a visible button position inside #course-modal for tap-through checks (1)-(3)
+        const modalBtnRect = await ev(`(() => {
+            const btn = document.getElementById('course-modal-close');
+            if (!btn) return null;
+            const r = btn.getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+        })()`);
+        assert.ok(modalBtnRect && modalBtnRect.w > 0 && modalBtnRect.h > 0, `${label}: course modal close button has no layout rect`);
         await ev(`document.getElementById('course-modal-close').click();`);
         await wait(200);
+
+        if (fullDragChecks && label.startsWith('phone portrait')) {
+            const checkTapThrough = async (delayMs, busyMs) => {
+                await ev(`(() => {
+                    window.__t19BtnClicks = 0;
+                    const btn = document.getElementById('course-modal-close');
+                    if (window.__t19ClickSpy) btn.removeEventListener('click', window.__t19ClickSpy, true);
+                    window.__t19ClickSpy = () => { window.__t19BtnClicks++; };
+                    btn.addEventListener('click', window.__t19ClickSpy, true);
+                    if (${busyMs} > 0) {
+                        const orig = window.openCourseDetails;
+                        window.__t19OrigOpen = orig;
+                        window.openCourseDetails = function(...args) {
+                            const res = orig.apply(this, args);
+                            const end = Date.now() + ${busyMs};
+                            while (Date.now() < end) {}
+                            return res;
+                        };
+                    }
+                })()`);
+                const pt = await scrollAndGetNodeCenter(cand.code);
+                // First tap pins
+                await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 1 }] });
+                await wait(40);
+                await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                await wait(120);
+                // Second tap opens modal (fire third touch after delayMs from touchEnd)
+                await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 1 }] });
+                await wait(40);
+                await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                if (delayMs > 0) await wait(delayMs);
+                // Third touch directly over #course-modal-close
+                await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: modalBtnRect.x, y: modalBtnRect.y, id: 2 }] });
+                await wait(40);
+                await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                await wait(180);
+                const state = await ev(`(() => {
+                    if (window.__t19OrigOpen) {
+                        window.openCourseDetails = window.__t19OrigOpen;
+                        window.__t19OrigOpen = null;
+                    }
+                    const btn = document.getElementById('course-modal-close');
+                    const open = document.getElementById('course-modal').classList.contains('active');
+                    const clicks = window.__t19BtnClicks || 0;
+                    const shieldLeft = Boolean(document.getElementById('fc-tap-shield'));
+                    if (btn && window.__t19ClickSpy) btn.removeEventListener('click', window.__t19ClickSpy, true);
+                    return { open, clicks, shieldLeft };
+                })()`);
+                return state;
+            };
+
+            // (1) Third touch 30, 100, and 250 ms after second tap
+            for (const d of [30, 100, 250]) {
+                const res = await checkTapThrough(d, 0);
+                assert.equal(res.open, true, `${label}: T19(1) third touch at ${d}ms closed course modal (clicks=${res.clicks})`);
+                assert.equal(res.clicks, 0, `${label}: T19(1) third touch at ${d}ms clicked modal button (clicks=${res.clicks})`);
+                await wait(900);
+                await ev(`if (document.getElementById('course-modal').classList.contains('active')) document.getElementById('course-modal-close').click();`);
+                await wait(150);
+            }
+
+            // (2) Same with page busy for 300 ms while modal opens
+            for (const d of [30, 100, 250]) {
+                const res = await checkTapThrough(d, 300);
+                assert.equal(res.open, true, `${label}: T19(2) busy 300ms + third touch at ${d}ms closed course modal (clicks=${res.clicks})`);
+                assert.equal(res.clicks, 0, `${label}: T19(2) busy 300ms + third touch at ${d}ms clicked modal button (clicks=${res.clicks})`);
+                await wait(900);
+                if (d === 250) {
+                    // (3) One second later the button works via real touch and no shield is left
+                    const shieldNow = await ev(`Boolean(document.getElementById('fc-tap-shield'))`);
+                    assert.equal(shieldNow, false, `${label}: T19(3) tap shield was still left after 1s`);
+                    await touchTap(modalBtnRect.x, modalBtnRect.y);
+                    await wait(150);
+                    const stillOpen = await ev(`document.getElementById('course-modal').classList.contains('active')`);
+                    assert.equal(stillOpen, false, `${label}: T19(3) modal close button did not work 1s after opening`);
+                } else {
+                    await ev(`if (document.getElementById('course-modal').classList.contains('active')) document.getElementById('course-modal-close').click();`);
+                    await wait(150);
+                }
+            }
+        }
 
         if (fullDragChecks) {
             // 4. Long press & drag to a valid semester moves the course
