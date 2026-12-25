@@ -19629,6 +19629,61 @@ a.btn:focus-visible {
 }
 
 
+/* Degree planner on an upright phone. 560px is below every tablet and below a phone held sideways, and unlike
+   "orientation: portrait" it doesn't change when the keyboard opens. */
+.btn-planner-more { display: none; }
+@media (max-width: 560px) {
+    /* One row with the two plans and "⋯ עוד", and one line with the credits. The rest opens under it. */
+    .planner-header-left { flex-flow: row wrap !important; align-items: center; }
+    .planner-mode-switch { flex: 1 1 0; width: auto !important; min-width: 0; padding: 0 !important; }
+    .planner-mode-switch .btn-planner-mode { min-height: 44px; padding: 2px 4px !important; font-size: 0.8rem !important; }
+    .planner-mode-en { display: none; }
+    .btn-planner-more { display: block; flex: none; min-width: 62px; min-height: 46px; padding: 0 10px; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; background: rgba(56, 189, 248, 0.08); color: #38bdf8; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+    .btn-planner-more[aria-expanded="true"] { background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; }
+    .planner-stat-pill { white-space: nowrap; font-size: 0.68rem !important; gap: 4px; }
+    .planner-stat-pill .pill-value { font-size: 0.72rem; }
+    .planner-header-banner:not(.phone-menu-open) :is(.planner-track-select-wrap, .planner-header-right) { display: none !important; }
+    .planner-track-select-wrap { order: 1; width: 100%; margin: 0 !important; }
+    .planner-track-select-wrap .planner-track-select { flex: 1; min-height: 44px; }
+    .planner-header-right .btn { min-height: 44px !important; font-size: 0.8rem !important; }
+    .planner-header-banner.collapsed { padding: 2px 8px !important; }
+    .planner-header-collapsed-bar button { min-height: 44px; min-width: 44px; white-space: nowrap; }
+    .planner-collapsed-pill { white-space: nowrap; font-size: 0.72rem; padding: 3px 6px; }
+    .planner-header-right .btn-modal-help { position: relative; margin-inline: 9px; }
+    .planner-header-right .btn-modal-help::after { content: ""; position: absolute; inset: -9px; }
+    .planner-mobile-view-tabs { padding: 4px 6px; }
+    .btn-planner-view-tab { min-height: 44px; }
+
+    /* Small buttons on the cards look a little bigger and react to a finger around them (::after), so the cards hardly grow */
+    #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button { position: relative; }
+    #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button::after { content: ""; position: absolute; inset: -8px 0; }
+    .semester-col-header { padding-block: 6px; }
+    .semester-col-header button { min-width: 56px; min-height: 28px; }
+    .planner-course-card { padding-bottom: 4px !important; }
+    .planner-course-card .course-card-top { margin-bottom: 0 !important; }
+    .course-card-bottom { min-height: 28px; white-space: nowrap; }
+    .course-card-bottom .course-card-whatif-wrap { padding-inline: 3px; }
+    .planner-course-card .course-card-bottom button { min-height: 28px; justify-content: center; }
+    #planner-workspace .planner-course-card .course-card-bottom button::after { inset: -4px -2px -12px; }
+    .btn-course-workload { min-width: 50px; padding-inline: 3px; font-size: 0.72rem; }
+    .planner-course-card :is(.btn-card-move, .btn-card-remove) { min-width: 40px; font-size: 0.86rem; opacity: 1; }
+    .planner-course-card .btn-select-sport-club { min-height: 42px; } /* cuts off its overflow, so ::after can't help it */
+    #planner-workspace .planner-add-summer-col-wrap .btn-add-summer-col::after { inset: 0 -6px; }
+
+    /* The course list under the semesters */
+    .btn-add-to-plan { flex: none; min-width: 44px; min-height: 32px; }
+    #planner-workspace .planner-pool-item .btn-add-to-plan::after { inset: -6px 0; }
+    .planner-sidebar :is(.filter-pill, .planner-cluster-pill, .catalog-load-more-btn, .btn-restore-all-mandatory, .btn-restore-mandatory, select, .btn, input[type="search"], input[type="text"]) { min-height: 44px; }
+    #btn-toggle-classification-card { min-width: 44px; min-height: 44px; margin: -12px 0 -12px -12px; }
+    .btn-whatif-preset { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 375px) {
+    .planner-stat-pill { padding: 3px 4px !important; font-size: 0.6rem !important; letter-spacing: -0.02em; }
+    .planner-stat-pill .pill-value { font-size: 0.62rem; letter-spacing: -0.04em; }
+    .planner-mobile-view-tabs { gap: 4px; padding-inline: 2px; }
+    .btn-planner-view-tab { padding-inline: 2px; font-size: 0.68rem; }
+}
+
 /* === Pass 2 Visual Audit Follow-up (P2-7 & P2-8) === */
 #modal-course-code {
     display: inline-flex !important;

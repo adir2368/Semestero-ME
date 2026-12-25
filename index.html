@@ -662,12 +662,14 @@
                     <div class="planner-header-left">
                         <div class="planner-mode-switch">
                             <button type="button" class="btn-planner-mode active" id="btn-planner-mode-custom">
-                                <span>📋 התוכנית שלי (Your Plan)</span>
+                                <span>📋 התוכנית שלי <span class="planner-mode-en">(Your Plan)</span></span>
                             </button>
                             <button type="button" class="btn-planner-mode" id="btn-planner-mode-suggested">
-                                <span>🏛️ שיבוץ מומלץ (Suggested Syllabus)</span>
+                                <span>🏛️ שיבוץ מומלץ <span class="planner-mode-en">(Suggested Syllabus)</span></span>
                             </button>
                         </div>
+                        <!-- Only on an upright phone: shows and hides the program choice and the action buttons -->
+                        <button type="button" class="btn-planner-more" id="btn-planner-more" aria-expanded="false" aria-controls="planner-header-actions" onclick="if(window.setPlannerPhoneMenu) window.setPlannerPhoneMenu();" title="כל הפעולות והגדרות התוכנית">⋯ עוד</button>
                         <!-- Cohort & Program Track Selector -->
                         <div class="planner-track-select-wrap" style="display: flex; align-items: center; gap: 6px; margin-right: 8px;">
                             <label for="planner-track-select" style="font-size: 0.76rem; color: #94a3b8; font-weight: 600;">תוכנית/שנתון:</label>
@@ -690,7 +692,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="planner-header-right">
+                    <div class="planner-header-right" id="planner-header-actions">
                         <button type="button" class="btn btn-sm btn-outline" id="btn-planner-exam-density" onclick="if(window.openExamDensityModal) window.openExamDensityModal();" title="מנתח צפיפות תקופת מבחנים, ימי למידה נטו ואסטרטגיית פיצול למועד ב׳">
                             <span>מנתח מבחנים ומועדי ב׳</span>
                         </button>
