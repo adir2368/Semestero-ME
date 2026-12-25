@@ -6280,7 +6280,7 @@ html.is-iphone .app-global-footer {
     /* The menu is as wide as the row of buttons, so it always fits on the screen */
     .timetable-sync-actions { position: relative; width: 100%; gap: 6px; }
     .timetable-sync-actions .v331-overflow-wrap { position: static; }
-    #timetable-sync-bar .timetable-sync-actions .btn-sync-action { min-height: 40px; flex-grow: 1; justify-content: center; padding-inline: 8px !important; }
+    #timetable-sync-bar .timetable-sync-actions .btn-sync-action { min-height: 40px; flex-grow: 1; justify-content: center; padding-inline: 6px !important; }
     .timetable-sync-actions .v331-overflow-menu { left: 0; }
 
     .timetable-day-selector {

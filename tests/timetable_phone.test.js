@@ -98,16 +98,16 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     app = await open(student, '2027-01-29T09:00:00+02:00');
     assert.strictEqual((await app.look()).note, '', 'Before the exams'); await app.close();
 
-    // 5. The buttons above the timetable: three, in one row. The rest is in a menu that is not cut off, and every item in it works
+    // 5. The buttons above the timetable: five, in two rows. The rest is in a menu that is not cut off, and every item in it works
     app = await open(student, '2026-12-24T09:00:00+02:00');
     const buttons = await app.ev(`[...document.querySelectorAll('#timetable-sync-bar .btn-sync-action')].filter(e => e.offsetWidth).map(e => ({ id: e.id, top: Math.round(e.getBoundingClientRect().top) }))`);
-    assert.deepStrictEqual(buttons.map(b => b.id), ['btn-add-timetable-event', 'btn-toggle-timetable-view-mode', 'btn-tt-overflow-toggle'], 'The buttons above the timetable');
-    assert(buttons.every(b => Math.abs(b.top - buttons[0].top) < 3), 'The buttons are in one row');
+    assert.deepStrictEqual(buttons.map(b => b.id), ['btn-add-timetable-event', 'btn-open-timetable-generator', 'btn-open-cheesefork', 'btn-toggle-timetable-view-mode', 'btn-tt-overflow-toggle'], 'The buttons above the timetable');
+    assert(buttons.every(b => b.top - buttons[0].top < 60), 'The buttons take at most two rows');
     const openMenu = async () => { await app.ev(`document.getElementById('btn-tt-overflow-toggle').click()`); await wait(300); };
     await openMenu(); await app.picture('menu');
     const items = await app.ev(`[...document.querySelectorAll('#v331-tt-overflow-menu .v331-overflow-item')].filter(e => e.offsetWidth).map(e => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
         return { name: e.textContent, target: !!document.getElementById(e.dataset.delegateClick), onTop: e.contains(at), fits: r.left >= 0 && r.right <= innerWidth }; })`);
-    assert.strictEqual(items.length, 7, 'Without an AI key the menu has 7 items'); for (const i of items) assert(i.target && i.onTop && i.fits, 'Cut off, covered or without an action: ' + i.name);
+    assert.strictEqual(items.length, 5, 'Without an AI key the menu has 5 items'); for (const i of items) assert(i.target && i.onTop && i.fits, 'Cut off, covered or without an action: ' + i.name);
     const officeHours = () => app.ev(`document.querySelector('[data-delegate-click="btn-toggle-office-hours-timetable"]').getAttribute('aria-checked') + isOfficeHoursOverlayEnabled() + document.getElementById('v331-tt-overflow-menu').hidden`);
     const before = await officeHours(); await app.ev(`document.querySelector('[data-delegate-click="btn-toggle-office-hours-timetable"]').click()`); await wait(300);
     assert.deepStrictEqual([before, await officeHours()], ['falsefalsefalse', 'truetruetrue'], 'Office hours are switched on, the menu shows it and closes');
