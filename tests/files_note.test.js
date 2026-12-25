@@ -28,10 +28,12 @@ const SETUP = `sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); loca
     const until = async (e, what) => { for (let i = 0; i < 75; i++) { if (await ev(e).catch(() => false)) return; await wait(200); } throw new Error(what); };
     const picture = async name => { if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
     const shown = note => `(() => { const n = document.getElementById('${note}'); return !n.hidden && n.offsetHeight > 0; })()`;
-    let script; const visit = async extra => {
+    let script, visitId = 0; const visit = async extra => {
+        const id = ++visitId;
         if (script) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script });
-        script = (await send('Page.addScriptToEvaluateOnNewDocument', { source: SETUP + extra })).identifier;
-        await send('Page.navigate', { url: site + '/index.html' }); await until(`document.readyState === 'complete' && window.github && window.VersionWindow && window.APP_VERSION === '${NOW}'`, 'the app did not start');
+        script = (await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__filesNoteVisit = ${id};\n` + SETUP + extra })).identifier;
+        await send('Page.navigate', { url: `${site}/index.html?qa_files_note=${id}` });
+        await until(`window.__filesNoteVisit === ${id} && document.readyState === 'complete' && window.github && window.VersionWindow && typeof window.openDownloadModal === 'function' && window.APP_VERSION === '${NOW}'`, 'the app did not start');
     };
     await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: +process.env.SCALE || 1, mobile: true });
 
