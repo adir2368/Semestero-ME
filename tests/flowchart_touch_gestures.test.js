@@ -377,15 +377,16 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
                 await wait(40);
                 await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 await wait(120);
-                // Second tap opens modal (fire third touch after delayMs from touchEnd)
+                // Second tap opens modal (do not await touchEnd ack before sending the third touch)
                 await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 1 }] });
                 await wait(40);
-                await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                const pEnd = send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 if (delayMs > 0) await wait(delayMs);
                 // Third touch directly over #course-modal-close
                 await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: modalBtnRect.x, y: modalBtnRect.y, id: 2 }] });
                 await wait(40);
                 await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                await pEnd;
                 await wait(180);
                 const state = await ev(`(() => {
                     if (window.__t19OrigOpen) {
