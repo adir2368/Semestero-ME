@@ -12101,7 +12101,9 @@ function showToastNotification(msg, type = 'info', options) {
 
 function getTaskCategoryKey(task) {
     const title = (task.title || "").toLowerCase();
-    if (title.includes("webwork")) return "webwork";
+    const normalizedType = inferNormalizedTaskType(task);
+    // Electronic assignments, by the same words that the Moodle sync uses to tell them apart from written homework
+    if (normalizedType === "webwork" || (["hw", "general"].includes(normalizedType) && /אלקטרוני|שאלון|דיגיטלי|מקוון|לומדה|scorm|webwork/.test(title))) return "webwork";
     if (title.includes("גיליון") || title.includes("תרגיל בית") || title.includes("מטלת בית") || title.includes("מטלה") || task.type === "hw") return "hw";
     if (title.includes("מעבדה") || title.includes("דוח") || task.type === "lab") return "lab";
     if (title.includes("פרויקט") || title.includes("פרוייקט") || task.type === "project") return "project";
@@ -12173,7 +12175,8 @@ function getActiveOpenTasksList(coursesCollection, options = {}) {
         });
         candidateItems.push(groupList[0]);
         for (let i = 1; i < groupList.length; i++) {
-            if (groupList[i].task.source === 'manual' || groupList[i].task.pinned) {
+            // Of written homework only the next one counts, but every electronic assignment is a task of its own
+            if (groupList[i].task.source === 'manual' || groupList[i].task.pinned || getTaskCategoryKey(groupList[i].task) === 'webwork') {
                 candidateItems.push(groupList[i]);
             }
         }

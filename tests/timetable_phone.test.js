@@ -146,5 +146,15 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     await app.ev(`setActiveMainTab('tasks')`); await wait(500);
     assert.strictEqual(await app.ev(`document.querySelectorAll('.shows-calendar').length`), 0, 'The task board keeps its own frame'); await app.close();
 
+    // 7. Electronic assignments are open tasks: the box at the top, the reminders and the timetable's button count each of them, also next to written homework
+    const moodle = (id, title, dueDate, extra) => homework(id, title, dueDate, { source: 'moodle', ...extra }), withElectronic = JSON.parse(JSON.stringify(student));
+    withElectronic.courses['034035'].tasks = [moodle('w1', 'גיליון 7', '2026-12-28'), moodle('e1', 'תרגיל אלקטרוני 3', '2026-12-30'), moodle('e2', 'תרגיל אלקטרוני 4', '2027-01-04'), moodle('e3', 'לומדה - סיווג', '2027-01-05', { type: 'webwork' }),
+        moodle('e4', 'תרגיל אלקטרוני 2', '2026-12-20', { status: 'done', completed: true })];
+    app = await open(withElectronic, '2026-12-25T09:00:00+02:00', 876, 1185); await app.ev(`setActiveMainTab('tasks')`); await wait(1500);
+    const counts = () => app.ev(`({ top: gameState.openTasks, box: document.getElementById('stat-open-tasks').textContent.replace(/\\s/g, ''), reminders: document.querySelectorAll('#reminders-banner-body .reminder-chip').length,
+        timetable: parseInt(document.querySelector('#timetable-today-banner .timetable-weekend-tasks').textContent), board: document.querySelectorAll('#notion-tasks-table-body tr[data-task-id]').length })`);
+    const all = await counts(); await app.picture('electronic');
+    assert.deepStrictEqual([all.top, all.box, all.reminders, all.timetable, all.board], [4, '4', 4, 4, 5], 'Every place counts the electronic assignments (the board also lists the finished one): ' + JSON.stringify(all)); await app.close();
+
     console.log('Phone timetable test passed'); stop(0);
 })().catch(e => { console.error('✗', e.message); stop(1); });
