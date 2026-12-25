@@ -12377,6 +12377,7 @@ function setupNotionDashboard() {
     const settingsWorkspace = document.getElementById("settings-workspace");
     const tablePane = document.getElementById("tasks-table-view-pane");
     const calPane = document.getElementById("tasks-calendar-view-pane");
+    const tasksFrame = calPane ? calPane.parentElement : null; // the calendar shares it with the task board, but shows without the frame, like the timetable
 
     // Global Tab Switcher helper
 window.switchTab = function(tabNameOrNumber) {
@@ -12521,6 +12522,7 @@ window.switchTab = function(tabNameOrNumber) {
             if (settingsWorkspace) settingsWorkspace.style.display = "none";
             if (tablePane) tablePane.style.display = "block";
             if (calPane) calPane.style.display = "none";
+            if (tasksFrame) tasksFrame.classList.remove("shows-calendar");
             populateNotionCourseFilter();
             renderNotionTasksTable();
             renderTasksReminderBanner();
@@ -12533,6 +12535,7 @@ window.switchTab = function(tabNameOrNumber) {
             if (settingsWorkspace) settingsWorkspace.style.display = "none";
             if (tablePane) tablePane.style.display = "none";
             if (calPane) calPane.style.display = "block";
+            if (tasksFrame) tasksFrame.classList.add("shows-calendar");
             const calGridEl = document.getElementById("finals-calendar-grid");
             const runwayTrackEl = document.getElementById("exam-gap-runway-track");
             const needsCalRender = viewsDirtyState.calendar || !calGridEl || calGridEl.children.length === 0;
@@ -21554,17 +21557,11 @@ function renderFinalsCalendar() {
     const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     const isMobile = window.innerWidth <= 768;
 
-    const subTitleEl = document.querySelector(".finals-calendar-header-bar .cal-subtitle");
-    const headerTitleEl = document.querySelector(".finals-calendar-header-bar .finals-calendar-title");
     const headerExportBtn = document.getElementById("btn-export-google-tasks");
 
     if (gameState.isFinalsMode) {
-        if (headerTitleEl) headerTitleEl.innerText = "✍ מרתון מבחני עבר ומועדי בחינות";
-        if (subTitleEl) subTitleEl.innerText = "תצוגה שבועית/חודשית של כל מועדי הבחינות, מרתון מבחני עבר ומבחנים לתרגול";
         if (headerExportBtn) headerExportBtn.innerText = "📤 ייצוא מרתון ל-Google";
     } else {
-        if (headerTitleEl) headerTitleEl.innerText = "📅 לוח שנה: משימות ושיעורי בית לפי קורסים";
-        if (subTitleEl) subTitleEl.innerText = "סנכרון מלא של כל משימות הקורסים, שיעורי בית, WebWork, מעבדות, מילואים ואירועים";
         if (headerExportBtn) headerExportBtn.innerText = "📅 סנכרן משימות ליומן / Tasks";
     }
 
@@ -22004,6 +22001,14 @@ function renderFinalsCalendar() {
             const dateStr = `${currentCalendarYear}-${String(currentCalendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             const isToday = (dateStr === todayStr);
             const cell = createCalendarDayCell(dateStr, day, isToday, itemsByDate, false);
+            grid.appendChild(cell);
+        }
+
+        // The last row is filled with the first days of the next month
+        for (let next = 1; (firstDayOfWeek + daysInMonth + next - 1) % 7 !== 0; next++) {
+            const cell = document.createElement("div");
+            cell.className = "cal-day-cell other-month";
+            cell.innerHTML = `<div class="cal-day-num">${next}</div>`;
             grid.appendChild(cell);
         }
     }
@@ -23021,11 +23026,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.25-v3.5.24",
-    version: "3.5.24",
+    code: "REV-2026.12.25-v3.5.25",
+    version: "3.5.25",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.24: תוקן: קישורי ההורדה של האפליקציה מובילים תמיד לקובץ מוכן, גם בזמן שהקבצים של גרסה חדשה עדיין נבנים."
+    description: "v3.5.25: לוח השנה, הנוכחות ושעות הקבלה נראים כמו מערכת השעות."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -26040,18 +26045,20 @@ function renderTimetableWeekendHints(schedule) {
     const { nextLessonDate } = getTimetableTodayFocus(schedule);
     const isUpcomingWeek = !hub || typeof hub.getDefaultTimetableWeek !== 'function' || hub.getSelectedWeek() === hub.getDefaultTimetableWeek();
     note.hidden = !(nextLessonDate && currentMobileDayFilter === 'today' && isUpcomingWeek);
-    note.textContent = note.hidden ? '' : `היום ${new Date().getDay() === 5 ? 'יום שישי' : 'שבת'}, אין שיעורים. מוצג יום ראשון.${nextLessonDate.getDay() === 0 ? '' : ` השיעורים הבאים: ${getHebrewDayOfWeek(nextLessonDate)}, ${nextLessonDate.getDate()}/${nextLessonDate.getMonth() + 1}`}`;
+    note.textContent = note.hidden ? '' : `${new Date().getDay() === 5 ? 'יום שישי' : 'שבת'}, אין שיעורים. מוצג יום ראשון.${nextLessonDate.getDay() === 0 ? '' : ` השיעורים הבאים: ${getHebrewDayOfWeek(nextLessonDate)}, ${nextLessonDate.getDate()}/${nextLessonDate.getMonth() + 1}`}`;
 }
 
-// On Friday and Saturday: a small bar with the number of open tasks, which opens the task board. Hidden while another single day is chosen.
+// On Friday and Saturday: a small button with the number of open tasks, which opens the task board. It is in the card of today's
+// schedule. Phones don't show that card, so there it is next to the weekend note, and hidden while another single day is chosen.
 function renderTimetableWeekendTasks() {
-    const bar = document.getElementById('timetable-weekend-tasks');
-    if (!bar) return;
-    const isWeekend = new Date().getDay() >= 5 && ['today', 'all'].includes(currentMobileDayFilter);
-    const open = isWeekend ? getUpcomingPriorityTasks().totalOpen : 0;
-    bar.hidden = open === 0;
-    bar.innerHTML = open ? `<strong>${open === 1 ? 'משימה פתוחה אחת' : `${open} משימות פתוחות`}</strong><span>ללוח המשימות ‹</span>` : '';
-    bar.onclick = () => setActiveMainTab('tasks');
+    const open = new Date().getDay() >= 5 ? getUpcomingPriorityTasks().totalOpen : 0;
+    document.querySelectorAll('.timetable-weekend-tasks').forEach(button => {
+        const isBesideNote = button.id === 'timetable-weekend-tasks';
+        button.hidden = open === 0 || (isBesideNote && !['today', 'all'].includes(currentMobileDayFilter));
+        button.textContent = button.hidden ? '' : `${open === 1 ? 'משימה פתוחה אחת' : `${open} משימות פתוחות`} ‹`;
+        button.title = 'ללוח המשימות';
+        button.onclick = () => setActiveMainTab('tasks');
+    });
 }
 
 function renderTimetableGrid() {
@@ -26453,10 +26460,10 @@ function renderTimetableOfficeHoursPanel() {
             : list.map(it => `
                 <div class="oh-entry-row">
                     <div style="display: flex; flex-direction: column; gap: 1px;">
-                        <span style="font-weight: 700; color: #f8fafc;">${escapeHtml(it.staffName)} <span style="color: #fbbf24; font-weight: 600;">(${escapeHtml(it.role || 'מרצה')})</span></span>
-                        <span style="color: #cbd5e1; font-size: 0.72rem;">יום ${escapeHtml(it.dayName)} • <span class="ui-time-ltr" dir="ltr">${escapeHtml(it.startTime)}${it.endTime ? ' - ' + escapeHtml(it.endTime) : ''}</span>${it.location ? ' • 📍 ' + escapeHtml(it.location) : ''}</span>
+                        <span class="sched-time">יום ${escapeHtml(it.dayName)} • <span class="ui-time-ltr" dir="ltr">${escapeHtml(it.startTime)}${it.endTime ? ' - ' + escapeHtml(it.endTime) : ''}</span></span>
+                        <span style="color: #cbd5e1; font-size: 0.76rem;">${escapeHtml(it.staffName)} (${escapeHtml(it.role || 'מרצה')})${it.location ? ' • 📍 ' + escapeHtml(it.location) : ''}</span>
                     </div>
-                    <button type="button" class="btn-del-tt-oh" data-course-code="${escapeHtml(c.code)}" data-oh-id="${escapeHtml(it.id)}" title="הסר שעת קבלה" style="background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; border-radius: 6px; padding: 3px 7px; font-size: 0.7rem; cursor: pointer;">✕</button>
+                    <button type="button" class="btn-del-tt-oh" data-course-code="${escapeHtml(c.code)}" data-oh-id="${escapeHtml(it.id)}" title="הסר שעת קבלה" aria-label="הסר שעת קבלה">✕</button>
                 </div>
             `).join('');
 
@@ -26465,7 +26472,7 @@ function renderTimetableOfficeHoursPanel() {
             <div class="oh-course-box has-course-accent" style="--course-accent: ${ohBoxAccent};">
                 <div class="oh-course-box-header">
                     <span class="oh-course-open-trigger" data-course-code="${escapeHtml(c.code)}" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0;"><span class="course-color-dot" style="background: ${escapeHtml(ohBoxAccent)}; flex-shrink: 0;"></span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)} <span style="color: #94a3b8; font-size: 0.74rem;">(${escapeHtml(c.code)})</span></span></span>
-                    <button type="button" class="btn-quick-course-oh" data-course-code="${escapeHtml(c.code)}" style="background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a; border-radius: 6px; padding: 2px 7px; font-size: 0.72rem; cursor: pointer; white-space: nowrap; flex-shrink: 0;">+ הוסף</button>
+                    <button type="button" class="btn-sync-action btn-quick-course-oh" data-course-code="${escapeHtml(c.code)}">+ הוסף</button>
                 </div>
                 ${rowsHtml}
             </div>
@@ -26481,7 +26488,7 @@ function renderTimetableOfficeHoursPanel() {
                     <span style="font-size: 0.74rem; color: #94a3b8;">הוסף או ערוך שעות קבלה לכל קורס (מוצגות גם בתוך מערכת השעות לפי ימים)</span>
                 </div>
             </div>
-            <button type="button" id="btn-toggle-tt-oh-form" class="btn btn-xs" style="background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; border-radius: 8px; padding: 6px 12px; font-weight: 700; cursor: pointer;">+ הוסף שעת קבלה</button>
+            <button type="button" id="btn-toggle-tt-oh-form" class="btn-sync-action is-main">+ הוסף שעת קבלה</button>
         </div>
         <div id="tt-oh-add-form" class="oh-form-grid" style="display: none; margin-bottom: 12px;">
             <select id="tt-oh-course" class="oh-form-select">
@@ -26500,7 +26507,7 @@ function renderTimetableOfficeHoursPanel() {
             <input type="text" id="tt-oh-start" class="oh-form-input" value="12:30" placeholder="שעת התחלה (12:30)">
             <input type="text" id="tt-oh-end" class="oh-form-input" value="13:30" placeholder="שעת סיום (13:30)">
             <input type="text" id="tt-oh-location" class="oh-form-input" placeholder="חדר / זום">
-            <button type="button" id="btn-save-tt-oh" style="background: #f59e0b; color: #0f172a; border: none; border-radius: 6px; font-weight: 800; padding: 6px 12px; cursor: pointer; font-size: 0.78rem;">✓ שמור שעת קבלה</button>
+            <button type="button" id="btn-save-tt-oh" class="btn-sync-action is-main" style="justify-content: center;">✓ שמור שעת קבלה</button>
         </div>
         <div class="oh-panel-grid">${cardsHtml || '<div style="color:#94a3b8;font-size:0.8rem;">אין קורסים פעילים עדיין.</div>'}</div>
     `;
@@ -26594,8 +26601,9 @@ function renderTodayTimetableBanner() {
     const isFree = isWeekend || (dayConfig && dayConfig.isFree) || (!dayConfig);
     const classes = (dayConfig && dayConfig.classes) ? dayConfig.classes : [];
 
-    let headerHtml = `
-        <div class="today-banner-header">
+    // A free day is one line
+    const headerHtml = `
+        <div class="today-banner-header${isFree ? ' is-only-line' : ''}">
             <div class="today-banner-title">
                 <span>📅</span>
                 <span>הלו״ז שלך להיום - יום ${dayName} (${dateFormatted})</span>
@@ -26603,32 +26611,12 @@ function renderTodayTimetableBanner() {
             <div class="today-banner-badge ${isFree ? 'free' : ''}">
                 ${isFree ? '🏖️ יום חופשי מלימודים' : `${classes.length} שיעורים היום`}
             </div>
+            <button type="button" class="timetable-weekend-tasks" hidden></button>
         </div>
     `;
 
     let bodyHtml = '';
-    if (isFree) {
-        let msg = `יום חופשי מלימודים פרונטליים! זמן מומלץ לחזרה, שיעורי בית, פרויקטים ומנוחה.`;
-        if (dayOfWeek === 0) {
-            msg = `יום ראשון חופשי מלימודים פרונטליים! הזדמנות מעולה לסגור מטלות שבועיות, עבודות בית ו-WebWork.`;
-        } else if (dayOfWeek === 5) {
-            msg = `יום שישי חופשי! סוף שבוע נעים, מנוחה והכנה לשבוע הבא.`;
-        } else if (dayOfWeek === 6) {
-            msg = `שבת שלום ומנוחה לקראת השבוע האקדמי החדש.`;
-        }
-
-        bodyHtml = `
-            <div class="today-free-day-msg">
-                <span class="emoji">🏖️</span>
-                <div>
-                    <div style="font-weight: 700; color: #f1f5f9; font-size: 0.92rem;">${msg}</div>
-                    <div style="font-size: 0.78rem; color: #94a3b8; margin-top: 3px;">
-                        מערכת השעות מתעדכנת אוטומטית בכל יום לפי הלו״ז האקדמי שלך.
-                    </div>
-                </div>
-            </div>
-        `;
-    } else {
+    if (!isFree) {
         bodyHtml = '<div class="today-classes-list">';
         classes.forEach(c => {
             const status = getLiveClassStatus(c.startTime, c.endTime);
@@ -26661,6 +26649,7 @@ function renderTodayTimetableBanner() {
     }
 
     banner.innerHTML = headerHtml + bodyHtml;
+    renderTimetableWeekendTasks();
     banner.querySelectorAll('.today-class-item[data-course-code]').forEach(el => {
         el.addEventListener('click', () => {
             const code = el.getAttribute('data-course-code');
@@ -26672,7 +26661,6 @@ function renderTodayTimetableBanner() {
 function updateDailyTimetableFocus() {
     const now = new Date();
     const dayOfWeek = now.getDay();
-    const dateFormatted = now.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' });
 
     // 0a. Sync mobile filter attribute & active day pills BEFORE rendering grid (prevents stale filter on first render)
     applyTimetableMobileFilter(currentMobileDayFilter, true);
@@ -26713,16 +26701,18 @@ function updateDailyTimetableFocus() {
     if (syncText) {
         const hasCheeseFork = !!getResolvedCheeseForkUrl();
         const curSt = (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
-        let syncedLabel = dateFormatted;
+        const shortDate = date => date.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+        let syncedLabel = shortDate(now);
         if (curSt && curSt.timetable && curSt.timetable.syncedAt) {
             const parsedSync = new Date(curSt.timetable.syncedAt);
             if (!isNaN(parsedSync.getTime())) {
-                syncedLabel = parsedSync.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' });
+                syncedLabel = shortDate(parsedSync);
             }
         }
         syncText.innerText = hasCheeseFork
-            ? `🟢 מחובר ל-CheeseFork | סונכרן לאחרונה: ${syncedLabel}`
-            : `מערכת שעות מקומית | CheeseFork אינו מחובר`;
+            ? `סונכרן ב-${syncedLabel}`
+            : 'CheeseFork אינו מחובר';
+        syncText.title = hasCheeseFork ? 'הסנכרון האחרון מ-CheeseFork' : '';
     }
 
     // 3.5. Update Timetable Header Card dynamically
