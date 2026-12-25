@@ -18042,6 +18042,82 @@ function setupFlowchartTouchGestures(scrollWrap) {
         }
     }, { passive: false });
 
+    const openCourseDetailsWithTapShield = (code) => {
+        const prevShield = document.getElementById('fc-tap-shield');
+        if (prevShield && prevShield.parentNode) prevShield.parentNode.removeChild(prevShield);
+
+        const shield = document.createElement('div');
+        shield.id = 'fc-tap-shield';
+        shield.setAttribute('aria-hidden', 'true');
+        shield.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:transparent;touch-action:none;pointer-events:auto;';
+
+        let activeTouches = 0;
+        let timerDone = false;
+        let removed = false;
+        let removeTimer = null;
+
+        const removeShield = () => {
+            if (removed) return;
+            removed = true;
+            if (removeTimer) { clearTimeout(removeTimer); removeTimer = null; }
+            if (shield.parentNode) shield.parentNode.removeChild(shield);
+        };
+
+        const maybeRemove = () => {
+            if (timerDone && activeTouches <= 0) removeShield();
+        };
+
+        const swallow = (ev) => {
+            ev.stopPropagation();
+            if (ev.cancelable) ev.preventDefault();
+        };
+
+        shield.addEventListener('touchstart', (ev) => {
+            activeTouches = ev.touches ? ev.touches.length : (activeTouches + 1);
+            swallow(ev);
+        }, { passive: false, capture: true });
+        shield.addEventListener('touchmove', swallow, { passive: false, capture: true });
+        shield.addEventListener('touchend', (ev) => {
+            activeTouches = ev.touches ? ev.touches.length : Math.max(0, activeTouches - 1);
+            swallow(ev);
+            maybeRemove();
+        }, { passive: false, capture: true });
+        shield.addEventListener('touchcancel', (ev) => {
+            activeTouches = ev.touches ? ev.touches.length : 0;
+            swallow(ev);
+            maybeRemove();
+        }, { passive: false, capture: true });
+        ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'click'].forEach(evt => {
+            shield.addEventListener(evt, swallow, { capture: true });
+        });
+
+        document.body.appendChild(shield);
+
+        const scheduleRemoval = () => {
+            if (removed) return;
+            removeTimer = setTimeout(() => {
+                timerDone = true;
+                maybeRemove();
+            }, 400);
+        };
+
+        try {
+            openCourseDetails(code);
+        } catch (err) {
+            removeShield();
+            throw err;
+        }
+
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => requestAnimationFrame(scheduleRemoval));
+        } else {
+            scheduleRemoval();
+        }
+        setTimeout(() => {
+            if (!removed && activeTouches <= 0) removeShield();
+        }, 2000);
+    };
+
     window.addEventListener('pointerup', (e) => {
         if (bgTap && e.pointerId === bgTap.pointerId) {
             window._fcLastTouchAt = Date.now();
@@ -18080,7 +18156,7 @@ function setupFlowchartTouchGestures(scrollWrap) {
         if (window._pinnedFlowchartCode === state.code) {
             window._pinnedFlowchartCode = null;
             clearFlowchartHighlight();
-            openCourseDetails(state.code);
+            openCourseDetailsWithTapShield(state.code);
         } else {
             window._pinnedFlowchartCode = state.code;
             highlightFlowchartPath(state.code);
