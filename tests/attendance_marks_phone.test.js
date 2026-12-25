@@ -86,5 +86,21 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
         assert.match(await ev(`document.querySelector('#attendance-hub-inline-body').textContent`), new RegExp('סימון מהיר לשבוע ' + other + '\\D')); assert.equal(await colour(row), plain);
     });
 
+    await step('classes waiting to be made up are listed by date, or by course, and the choice is kept', async () => {
+        const item = (id, courseId, courseName, date, startTime, slotKey) => ({ id, slotKey: slotKey || id, courseId, courseName, type: 'הרצאה', date, startTime, topic: 'פרק-' + id, status: 'pending' });
+        const items = [item('d', '034035', 'תרמודינמיקה', '2026-12-20', '08:30'), item('a', '034035', 'תרמודינמיקה', '2026-11-02', '08:30'), item('c', '034010', 'דינמיקה', '2026-12-01', '14:30'),
+            item('b', '034010', 'דינמיקה', '2026-12-01', '9:30'), item('e', '00340010', '034010 דינמיקה', '2026-12-25', undefined, 'manual_e')];
+        const list = '#attendance-hub-inline-body', button = sort => `document.querySelector('${list} [data-catchup-sort="${sort}"]')`;
+        const order = () => ev(`[...document.querySelector('${list}').textContent.matchAll(/פרק-([a-e])/g)].map(m => m[1]).join('')`);
+        await ev(`${hub}.catchupQueue = ${JSON.stringify(items)}; ${hub}._pendingCatchupCollapsed = false; ${hub}.switchTab('catchup')`); await wait(400);
+        await ev(`${button('date')}.scrollIntoView({ block: 'start', behavior: 'instant' })`); await picture('by_date');
+        assert.equal(await order(), 'abcde'); assert.equal(await ev(`${button('date')}.getAttribute('aria-pressed')`), 'true');
+        await tap(button('course')); await picture('by_course');
+        assert.equal(await order(), 'bcead'); assert.equal(await ev(`${button('course')}.getAttribute('aria-pressed')`), 'true');
+        await ev(`${hub}._catchupSort = null; ${hub}.renderModalBody()`); assert.equal(await order(), 'bcead', 'the choice was not kept');
+        await tap(button('date')); assert.equal(await order(), 'abcde');
+        assert.equal(await ev(`${hub}.catchupQueue.map(i => i.id).join('')`), 'dacbe', 'sorting must not change the saved list');
+    });
+
     console.log(problems.length ? `${problems.length} attendance checks failed` : 'Phone attendance tests passed'); await stop(problems.length ? 1 : 0);
 })().catch(e => { console.error('✗', e.message); stop(1); });

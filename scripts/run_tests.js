@@ -37,7 +37,9 @@ function run(name) {
         child.on('close', async code => {
             clearTimeout(timer); await cleanUp(folder); const ok = code === 0; const skipped = ok && /^SKIPPED/m.test(output);
             console.log(`${skipped ? 'SKIP' : ok ? 'ok  ' : 'FAIL'} ${name} (${Math.round((Date.now() - started) / 1000)} s)`);
-            if (!ok) console.log(output.split('\n').slice(-25).join('\n'));
+            if (!ok) { // a long test can fail far above its last lines
+                const lines = output.split('\n'); console.log([...lines.slice(0, -25).filter(l => /FAILED|✗|❌/.test(l)), ...lines.slice(-25)].join('\n'));
+            }
             done(ok && !(skipped && process.env.CI)); // the release machine must really run the browser tests
         });
     });

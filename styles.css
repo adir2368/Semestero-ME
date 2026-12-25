@@ -23445,14 +23445,20 @@ body.a11y-light-mode .files-note { color: #78350f; }
 .update-modal-footer .btn { flex: 1 1 0; min-height: 44px; justify-content: center; }
 .update-modal-footer .btn-primary { flex-grow: 1.5; }
 .update-modal-footer .btn[hidden] { display: none; }
+/* The first row of the page: it takes its own place, and nothing lies under it. */
 #mobile-apk-update-pill {
-    position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); inset-inline: 12px; z-index: 100055; /* above the page header */
-    max-width: 460px; margin-inline: auto; padding: 8px 14px 8px 6px; border-radius: 16px; display: flex; align-items: center; gap: 8px;
-    background: #047857; color: #fff; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: #047857; color: #fff;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 12px 4px;
 }
-:is(.modal-overlay, .modal-backdrop).active ~ #mobile-apk-update-pill { display: none; } /* it waits until the open window is closed */
+/* On a phone the row keeps clear of the clock and the camera, so what comes after it doesn't have to */
+@media (max-width: 768px), screen and (max-device-width: 768px) {
+    :is(html.is-android-native, html.is-capacitor) #mobile-apk-update-pill { padding-top: max(34px, env(safe-area-inset-top, 34px)); }
+    html.is-iphone #mobile-apk-update-pill { padding-top: max(44px, env(safe-area-inset-top, 44px)); }
+    #mobile-apk-update-pill ~ .hud-header, body:not([data-active-tab="curriculum"]) #mobile-apk-update-pill ~ main .hud-workspace { padding-top: 8px !important; }
+}
+:is(html, body).mobile-keyboard-open #mobile-apk-update-pill { display: none; } /* like the page header, it leaves the room for typing */
 #mobile-apk-update-pill button { min-height: 44px; border: 0; font-family: inherit; cursor: pointer; }
-.update-banner-words { flex: 1 1 auto; min-width: 0; padding: 0; background: none; color: #fff; text-align: start; line-height: 1.35; }
+.update-banner-words { flex: 0 1 auto; min-width: 0; padding: 0; background: none; color: #fff; text-align: start; line-height: 1.35; }
 .update-banner-title { display: block; font-size: 0.95rem; font-weight: 700; }
 .update-banner-more { display: block; font-size: 0.84rem; text-decoration: underline; text-underline-offset: 3px; }
 .update-banner-go { padding: 0 14px; border-radius: 12px; background: #fff; color: #047857; font-size: 0.88rem; font-weight: 700; white-space: nowrap; }
