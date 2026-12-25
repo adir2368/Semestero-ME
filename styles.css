@@ -23512,13 +23512,14 @@ body.a11y-stop-animations .settings-group-arrow { transition: none; }
     width: 100%;
     max-width: 1500px;
     margin: 0 auto;
-    padding: 20px;
+    padding: 8px 20px 20px;
     background: none !important;
     border: 0;
     box-shadow: none !important;
 }
 .shows-calendar > #tasks-calendar-view-pane,
-.finals-calendar-card { display: flex !important; flex-direction: column; gap: 16px; }
+.finals-calendar-card { display: flex !important; flex-direction: column; gap: 10px; }
+.shows-calendar .v331-subtabs-bar { margin-bottom: 0; }
 .shows-calendar .exam-gap-runway-card { margin-bottom: 0 !important; }
 #timetable-workspace,
 #notion-tasks-workspace:has(> .shows-calendar) { scrollbar-gutter: stable; } /* a short month has no scrollbar, and the page moved sideways */
