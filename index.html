@@ -2481,10 +2481,10 @@
 
                 <!-- Daily Auto-Sync Banner & Status -->
                 <div class="timetable-sync-bar" id="timetable-sync-bar">
-                    <div class="timetable-sync-top-row" style="display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; flex-wrap: wrap;">
+                    <div class="timetable-sync-top-row">
                         <div class="timetable-sync-status">
                             <span class="sync-dot-live"></span>
-                            <span id="timetable-sync-text">מערכת שעות מקומית | CheeseFork אינו מחובר</span>
+                            <span id="timetable-sync-text">CheeseFork אינו מחובר</span>
                         </div>
                         <button type="button" class="btn-sync-action btn-sync-primary-corner v331-dup-hidden" id="btn-sync-cheesefork-now" title="סנכרון מערכת השעות ועדכון מיקומי החדרים מ-CheeseFork">
                             <span>🔄</span> <span id="btn-sync-text">סנכרון</span>
@@ -2542,8 +2542,10 @@
                 </div>
 
                 <!-- On Friday and Saturday: which day "today" shows instead -->
-                <div class="timetable-weekend-note" id="timetable-weekend-note" role="status" hidden></div>
-                <button type="button" class="timetable-weekend-tasks" id="timetable-weekend-tasks" hidden></button>
+                <div class="timetable-weekend-row">
+                    <div class="timetable-weekend-note" id="timetable-weekend-note" role="status" hidden></div>
+                    <button type="button" class="timetable-weekend-tasks" id="timetable-weekend-tasks" hidden></button>
+                </div>
 
                 <!-- Timetable 5-Day Grid (Populated dynamically by renderTimetableGrid()) -->
                 <div class="timetable-grid" id="timetable-grid-container">

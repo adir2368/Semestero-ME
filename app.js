@@ -26042,18 +26042,20 @@ function renderTimetableWeekendHints(schedule) {
     const { nextLessonDate } = getTimetableTodayFocus(schedule);
     const isUpcomingWeek = !hub || typeof hub.getDefaultTimetableWeek !== 'function' || hub.getSelectedWeek() === hub.getDefaultTimetableWeek();
     note.hidden = !(nextLessonDate && currentMobileDayFilter === 'today' && isUpcomingWeek);
-    note.textContent = note.hidden ? '' : `היום ${new Date().getDay() === 5 ? 'יום שישי' : 'שבת'}, אין שיעורים. מוצג יום ראשון.${nextLessonDate.getDay() === 0 ? '' : ` השיעורים הבאים: ${getHebrewDayOfWeek(nextLessonDate)}, ${nextLessonDate.getDate()}/${nextLessonDate.getMonth() + 1}`}`;
+    note.textContent = note.hidden ? '' : `${new Date().getDay() === 5 ? 'יום שישי' : 'שבת'}, אין שיעורים. מוצג יום ראשון.${nextLessonDate.getDay() === 0 ? '' : ` השיעורים הבאים: ${getHebrewDayOfWeek(nextLessonDate)}, ${nextLessonDate.getDate()}/${nextLessonDate.getMonth() + 1}`}`;
 }
 
-// On Friday and Saturday: a small bar with the number of open tasks, which opens the task board. Hidden while another single day is chosen.
+// On Friday and Saturday: a small button with the number of open tasks, which opens the task board. It is in the card of today's
+// schedule. Phones don't show that card, so there it is next to the weekend note, and hidden while another single day is chosen.
 function renderTimetableWeekendTasks() {
-    const bar = document.getElementById('timetable-weekend-tasks');
-    if (!bar) return;
-    const isWeekend = new Date().getDay() >= 5 && ['today', 'all'].includes(currentMobileDayFilter);
-    const open = isWeekend ? getUpcomingPriorityTasks().totalOpen : 0;
-    bar.hidden = open === 0;
-    bar.innerHTML = open ? `<strong>${open === 1 ? 'משימה פתוחה אחת' : `${open} משימות פתוחות`}</strong><span>ללוח המשימות ‹</span>` : '';
-    bar.onclick = () => setActiveMainTab('tasks');
+    const open = new Date().getDay() >= 5 ? getUpcomingPriorityTasks().totalOpen : 0;
+    document.querySelectorAll('.timetable-weekend-tasks').forEach(button => {
+        const isBesideNote = button.id === 'timetable-weekend-tasks';
+        button.hidden = open === 0 || (isBesideNote && !['today', 'all'].includes(currentMobileDayFilter));
+        button.textContent = button.hidden ? '' : `${open === 1 ? 'משימה פתוחה אחת' : `${open} משימות פתוחות`} ‹`;
+        button.title = 'ללוח המשימות';
+        button.onclick = () => setActiveMainTab('tasks');
+    });
 }
 
 function renderTimetableGrid() {
@@ -26596,8 +26598,9 @@ function renderTodayTimetableBanner() {
     const isFree = isWeekend || (dayConfig && dayConfig.isFree) || (!dayConfig);
     const classes = (dayConfig && dayConfig.classes) ? dayConfig.classes : [];
 
-    let headerHtml = `
-        <div class="today-banner-header">
+    // A free day is one line
+    const headerHtml = `
+        <div class="today-banner-header${isFree ? ' is-only-line' : ''}">
             <div class="today-banner-title">
                 <span>📅</span>
                 <span>הלו״ז שלך להיום - יום ${dayName} (${dateFormatted})</span>
@@ -26605,32 +26608,12 @@ function renderTodayTimetableBanner() {
             <div class="today-banner-badge ${isFree ? 'free' : ''}">
                 ${isFree ? '🏖️ יום חופשי מלימודים' : `${classes.length} שיעורים היום`}
             </div>
+            <button type="button" class="timetable-weekend-tasks" hidden></button>
         </div>
     `;
 
     let bodyHtml = '';
-    if (isFree) {
-        let msg = `יום חופשי מלימודים פרונטליים! זמן מומלץ לחזרה, שיעורי בית, פרויקטים ומנוחה.`;
-        if (dayOfWeek === 0) {
-            msg = `יום ראשון חופשי מלימודים פרונטליים! הזדמנות מעולה לסגור מטלות שבועיות, עבודות בית ו-WebWork.`;
-        } else if (dayOfWeek === 5) {
-            msg = `יום שישי חופשי! סוף שבוע נעים, מנוחה והכנה לשבוע הבא.`;
-        } else if (dayOfWeek === 6) {
-            msg = `שבת שלום ומנוחה לקראת השבוע האקדמי החדש.`;
-        }
-
-        bodyHtml = `
-            <div class="today-free-day-msg">
-                <span class="emoji">🏖️</span>
-                <div>
-                    <div style="font-weight: 700; color: #f1f5f9; font-size: 0.92rem;">${msg}</div>
-                    <div style="font-size: 0.78rem; color: #94a3b8; margin-top: 3px;">
-                        מערכת השעות מתעדכנת אוטומטית בכל יום לפי הלו״ז האקדמי שלך.
-                    </div>
-                </div>
-            </div>
-        `;
-    } else {
+    if (!isFree) {
         bodyHtml = '<div class="today-classes-list">';
         classes.forEach(c => {
             const status = getLiveClassStatus(c.startTime, c.endTime);
@@ -26663,6 +26646,7 @@ function renderTodayTimetableBanner() {
     }
 
     banner.innerHTML = headerHtml + bodyHtml;
+    renderTimetableWeekendTasks();
     banner.querySelectorAll('.today-class-item[data-course-code]').forEach(el => {
         el.addEventListener('click', () => {
             const code = el.getAttribute('data-course-code');
@@ -26723,8 +26707,8 @@ function updateDailyTimetableFocus() {
             }
         }
         syncText.innerText = hasCheeseFork
-            ? `🟢 מחובר ל-CheeseFork | סונכרן לאחרונה: ${syncedLabel}`
-            : `מערכת שעות מקומית | CheeseFork אינו מחובר`;
+            ? `CheeseFork סונכרן ב-${syncedLabel}`
+            : 'CheeseFork אינו מחובר';
     }
 
     // 3.5. Update Timetable Header Card dynamically
