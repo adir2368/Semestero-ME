@@ -1,6 +1,6 @@
 // Runs every test that must pass before a release, a few at a time. Used by "npm test", the pre-push hook and the release workflow.
 const { spawn } = require('child_process'); const path = require('path'), fs = require('fs'), os = require('os');
-const TESTS = ['revision_start_point.test', 'cloud_outage.test', 'better_login_db.test', 'better_login_app.test', 'login_window_start.test', 'study_scroll_phone.test', 'hold_to_delete.test', 'startup_speed.test', 'toast_messages.test', 'task_cards_phone.test', 'server_login_db.test', 'server_login_app.test', 'ai_study_panel.test', 'restart_keeps_everything.test', 'refused_move.test', 'prerequisite_rules.test', 'one_plan_copy.test', 'moodle_polls.test', 'speed_hints.test', 'whats_new.test', 'study_progress_devices.test', 'timetable_phone.test', 'attendance_marks_phone.test', 'tap_feedback_phone.test', 'wifi_sync.test', 'icons.test', 'phone_app_windows.test', 'phone_start.test', 'phone_app_requests.test', 'update_on_phone.test', 'sport_group_choice.test', 'v342_pangea_mobile_and_fullscreen.test',
+const TESTS = ['revision_start_point.test', 'cloud_outage.test', 'better_login_db.test', 'better_login_app.test', 'login_window_start.test', 'study_scroll_phone.test', 'hold_to_delete.test', 'startup_speed.test', 'toast_messages.test', 'task_cards_phone.test', 'server_login_db.test', 'server_login_app.test', 'ai_study_panel.test', 'restart_keeps_everything.test', 'refused_move.test', 'prerequisite_rules.test', 'one_plan_copy.test', 'moodle_polls.test', 'speed_hints.test', 'whats_new.test', 'study_progress_devices.test', 'timetable_phone.test', 'attendance_marks_phone.test', 'tap_feedback_phone.test', 'wifi_sync.test', 'settings_groups.test', 'bottom_line_tablet.test', 'icons.test', 'phone_app_windows.test', 'phone_start.test', 'phone_app_requests.test', 'update_on_phone.test', 'sport_group_choice.test', 'v342_pangea_mobile_and_fullscreen.test',
     'test_sentry_crash_reporting', 'test_notifications_and_wear_tasks_complication', 'test_pangea_deep_concept_search', 'test_mobile_back_navigation', 'test_extended_and_rapid_tour', 'test_cross_device_task_sync', 'test_ui_motion_prompts_suite', 'test_vibe_security_hardening',
     // Older checks that still hold. tests/README.md says why the other files in tests/ are not here.
     'curriculum_isolation_and_recommended_tracks.test', 'auth_session_persistence.test', 'test_miluim_and_moodle_sync', 'test_pass1_curriculum_hardening',
@@ -14,6 +14,8 @@ const AT_ONCE = 4, LIMIT_MS = 8 * 60 * 1000, root = path.join(__dirname, '..');
 // Every test gets its own temporary folder. Afterwards the folder is deleted (a browser profile is 50-100 MB), together with
 // browsers that are still running in it: stopping a test browser can leave its other processes behind, which slows everything down.
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'semestero-tests-'));
+// Every test also gets its own ten ports, from TEST_PORT up. With the same port, two tests end up in one browser and disturb each other.
+const portOf = name => 20000 + [SLOWEST, ...TESTS].indexOf(name) * 10;
 const finished = child => new Promise(done => { child.on('close', done); child.on('error', done); });
 async function cleanUp(folder) {
     if (fs.readdirSync(folder).length) {
@@ -29,7 +31,7 @@ function run(name) {
     return new Promise(done => {
         const started = Date.now(); let output = '';
         const folder = path.join(temp, name); fs.mkdirSync(folder);
-        const child = spawn(process.execPath, [path.join('tests', name + '.js')], { cwd: root, env: { ...process.env, TEMP: folder, TMP: folder, TMPDIR: folder } });
+        const child = spawn(process.execPath, [path.join('tests', name + '.js')], { cwd: root, env: { ...process.env, TEMP: folder, TMP: folder, TMPDIR: folder, TEST_PORT: String(portOf(name)) } });
         const timer = setTimeout(() => { output += '\nStopped: took too long'; child.kill(); }, LIMIT_MS);
         child.stdout.on('data', d => { output += d; }); child.stderr.on('data', d => { output += d; });
         child.on('close', async code => {
@@ -45,6 +47,9 @@ function run(name) {
 const notes = fs.readFileSync(path.join(root, 'tests', 'README.md'), 'utf8');
 const forgotten = fs.readdirSync(path.join(root, 'tests')).filter(f => f.endsWith('.js') && ![SLOWEST, ...TESTS].includes(f.slice(0, -3)) && !notes.includes('`' + f + '`'));
 if (forgotten.length) { console.log('These tests never run. Add them to scripts/run_tests.js or explain them in tests/README.md: ' + forgotten.join(', ')); process.exit(1); }
+
+const ownPort = [SLOWEST, ...TESTS].filter(name => { const code = fs.readFileSync(path.join(root, 'tests', name + '.js'), 'utf8'); return code.includes('remote-debugging-port') && !/process\.env\.TEST_PORT|remote-debugging-port=0/.test(code); });
+if (ownPort.length) { console.log('These tests choose their own browser port. Use process.env.TEST_PORT, or two tests can end up in one browser: ' + ownPort.join(', ')); process.exit(1); }
 
 (async () => {
     const queue = [SLOWEST, ...TESTS]; const results = [];

@@ -1093,3 +1093,12 @@ html.a11y-light-mode body.a11y-light-mode #timetable-workspace .oh-course-box.ha
 /* Day buttons above the timetable */
 html.a11y-light-mode body.a11y-light-mode #timetable-day-selector .day-tab-pill { background: #ffffff !important; color: #334155 !important; border-color: #94a3b8 !important; }
 html.a11y-light-mode body.a11y-light-mode #timetable-day-selector .day-tab-pill.active { background: #0369a1 !important; color: #ffffff !important; border-color: #075985 !important; }
+
+/* Settings groups */
+body.a11y-light-mode .settings-group { background: #ffffff; border-color: #cbd5e1; }
+body.a11y-light-mode .settings-group-text strong { color: #0f172a; }
+body.a11y-light-mode .settings-group-text small,
+body.a11y-light-mode .settings-group > summary > .settings-group-arrow { color: #475569; }
+body.a11y-light-mode .settings-group > summary > .ico:first-child { color: #0369a1; }
+body.a11y-high-contrast .settings-group { background: #000; border: 2px solid #fff; }
+body.a11y-high-contrast .settings-group-text small { color: #fff; }

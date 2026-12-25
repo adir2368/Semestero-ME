@@ -3105,7 +3105,7 @@
                     } else if (ch === 'cloud') {
                         if (window.AuthSync && typeof window.AuthSync.openAuthModal === 'function') window.AuthSync.openAuthModal();
                     } else if (ch === 'backup') {
-                        if (typeof window.setActiveMainTab === 'function') window.setActiveMainTab('settings');
+                        if (typeof window.openSettingsGroup === 'function') window.openSettingsGroup('backup');
                     } else if (ch === 'sap') {
                         window.open('https://portalex.technion.ac.il/', '_blank', 'noopener,noreferrer');
                     }
@@ -3246,7 +3246,7 @@
                 if (t.closest('#v341-sync-item-backup')) {
                     closeAllV331Menus();
                     stampSyncChannel('backup');
-                    if (typeof window.setActiveMainTab === 'function') window.setActiveMainTab('settings');
+                    if (typeof window.openSettingsGroup === 'function') window.openSettingsGroup('backup');
                     return;
                 }
 
@@ -4073,6 +4073,7 @@ ${closeTag}`;
                 const isFs = Boolean(st.subTab === 'tracker' && st.viewMode === 'reader');
                 if (studyWs) {
                     studyWs.classList.toggle('v337-fs-mode', isFs);
+                    document.body.classList.toggle('is-large-reader', isFs); // hides the bottom line, see styles.css
                     if (isFs) {
                         requestAnimationFrame(syncStudyFsTopOffset);
                         setTimeout(syncStudyFsTopOffset, 40);

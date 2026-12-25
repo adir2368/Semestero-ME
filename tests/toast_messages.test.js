@@ -7,7 +7,7 @@ const browsers = []; let failed = 0; const stop = code => { browsers.forEach(b =
 const LONG = 'הענן של Semestero לא זמין כרגע. אפשר להמשיך כרגיל: השינויים נשמרים במכשיר הזה ויעלו כשהענן יחזור. עד אז, אל תתנתק ואל תמחק את נתוני הדפדפן.';
 
 async function onDevice(origin, number, width, height, touch) {
-    const name = touch ? 'phone' : 'desktop', port = 11300 + process.pid % 300 * 2 + number;
+    const name = touch ? 'phone' : 'desktop', port = (+process.env.TEST_PORT || 11300 + process.pid % 300 * 2) + number;
     const browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + fs.mkdtempSync(path.join(os.tmpdir(), 'sem-toast-')), '--no-first-run', 'about:blank'], { stdio: 'ignore' }); browsers.push(browser);
     let page; for (let i = 0; i < 60 && !page; i++) { await wait(300); try { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }
     const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pending = {};

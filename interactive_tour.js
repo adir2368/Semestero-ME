@@ -111,7 +111,7 @@
             tab: 'settings',
             windowName: 'הגדרות והורדות (Settings & Apps)',
             windowNumber: '6 מתוך 6',
-            target: ['#card-btn-interactive-tour', '#btn-settings-header-tour', '.settings-group', '#settings-workspace'],
+            target: ['.settings-group', '#settings-workspace'],
             icon: '⚙️',
             tag: 'חלון ראשי 6/6',
             title: 'התאמה אישית, סנכרון ענן והורדה למחשב ולטלפון',

@@ -3,7 +3,7 @@
 // The network part is wifi_server.js on the computer and WifiSync.java on the phone. What passes between them is encrypted here.
 (function () {
     const PAIR_KEY = 'semestero_wifi_pair', BASE_KEY = 'semestero_wifi_base_';
-    const CODE_ROUNDS = 300000; // also in wifi_server.js
+    const CODE_ROUNDS = 300000, CODE_LENGTH = 10; // also in wifi_server.js
     const AUTO_MS = 2 * 60000, SEARCH_AGAIN_MS = 10 * 60000;
     const computer = window.electronAPI && window.electronAPI.wifiStatus ? window.electronAPI : null;
     const bridge = () => window.SemesteroWidgetBridge;
@@ -62,9 +62,11 @@
 
     const search = async () => { lastSearchAt = Date.now(); return JSON.parse(await ask('', '')); };
 
+    const cleanCode = typed => String(typed || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
     async function pair(typed) {
-        const code = String(typed || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-        if (code.length !== 10) throw new Error('code');
+        const code = cleanCode(typed);
+        if (code.length !== CODE_LENGTH) throw new Error('code');
         const open = (await search()).filter(c => c.hello.pairing);
         if (!open.length) throw new Error('unreachable');
         const name = (navigator.userAgent.match(/Android [^;]*; ([^;)]+?)(?: Build|;|\))/) || [])[1] || 'Android';
@@ -129,7 +131,9 @@
     async function render() {
         const card = document.getElementById('settings-card-wifi'), box = document.getElementById('wifi-sync-content');
         if (!card || !box) return;
-        card.hidden = !computer && !bridge(); if (card.hidden) return;
+        card.hidden = !computer && !bridge();
+        const named = document.getElementById('settings-group-wifi-hint'); if (named) named.hidden = card.hidden; // the closed group mentions Wi-Fi only where it works
+        if (card.hidden) return;
         clearTimeout(clock);
         if (computer) return renderComputer(box, await computer.wifiStatus());
         renderPhone(box);
@@ -140,7 +144,7 @@
         if (s.problem) parts.push(hint('אי אפשר לקבל חיבורים כרגע (' + s.problem + '). סגור את Semestero ופתח אותו מחדש.'));
         if (s.code) {
             const left = Math.max(1, Math.ceil((s.until - Date.now()) / 60000));
-            parts.push(hint('בטלפון, פתח הגדרות והקלד את הקוד הזה בכרטיס של סנכרון ב-Wi-Fi:'),
+            parts.push(hint('בטלפון, פתח הגדרות, לחץ על ״סנכרון וחיבורים״ והקלד שם את הקוד הזה:'),
                 el('div', { id: 'wifi-code', dir: 'ltr', textContent: s.code.slice(0, 5) + ' ' + s.code.slice(5), style: 'font: 700 1.9rem monospace; letter-spacing: 4px; text-align: center; margin: 6px 0 10px;' }),
                 hint('הקוד בתוקף לעוד ' + (left === 1 ? 'דקה' : left + ' דקות') + '. אם Windows שואל, אשר גישה לרשת פרטית.'), button('ביטול', () => computer.wifiPairStop().then(render)));
             clock = setTimeout(render, 30000);
@@ -153,6 +157,23 @@
         box.replaceChildren(...parts);
     }
 
+    // A square for each character. One real input lies over them, like the code from the email (.auth-code), so pasting works as usual
+    function codeField(value, onEnter) {
+        const squares = Array.from({ length: CODE_LENGTH }, () => el('span', {}));
+        const boxes = el('div', { className: 'auth-code-boxes' }, ...squares); boxes.setAttribute('aria-hidden', 'true');
+        const show = () => {
+            const code = cleanCode(input.value).slice(0, CODE_LENGTH);
+            // Changing the text while a phone keyboard is still working on it can double letters, so small letters stay as typed
+            if (input.value.toUpperCase() !== code) input.value = code;
+            try { input.setSelectionRange(code.length, code.length); } catch (e) {}
+            squares.forEach((square, i) => { square.textContent = code[i] || ''; square.classList.toggle('is-next', i === Math.min(code.length, CODE_LENGTH - 1)); });
+        };
+        const input = el('input', { id: 'wifi-code-input', type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value, oninput: show, onfocus: show, onclick: show, onkeyup: show, onkeydown: e => { if (e.key === 'Enter') onEnter(); } });
+        input.setAttribute('aria-label', 'קוד מהמחשב, ' + CODE_LENGTH + ' תווים');
+        show();
+        return { input, field: el('div', { className: 'auth-code wifi-code', dir: 'ltr' }, boxes, input) };
+    }
+
     function renderPhone(box) {
         if (!phoneReady()) { box.replaceChildren(hint('כדי לסנכרן עם המחשב ב-Wi-Fi, צריך להתקין את הגרסה החדשה של האפליקציה.')); return; }
         const link = read(PAIR_KEY), parts = [];
@@ -162,13 +183,12 @@
             parts.push(now, button('נתק', () => { localStorage.removeItem(PAIR_KEY); note = ''; render(); }));
         } else {
             const old = document.getElementById('wifi-code-input'); // keep what was typed when the card is drawn again
-            const input = el('input', { id: 'wifi-code-input', type: 'text', className: 'form-input', dir: 'ltr', maxLength: 14, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value: old ? old.value : '', style: 'text-align: center; letter-spacing: 3px; margin-bottom: 10px; width: 100%;' });
-            input.setAttribute('aria-label', 'קוד מהמחשב');
+            const { field, input } = codeField(old ? old.value : '', () => go.click());
             const go = button('חבר', async () => {
                 go.disabled = true; go.textContent = 'מחפש את המחשב…'; note = '';
                 try { await pair(input.value); render(); await sync(false); } catch (e) { note = explain(e); render(); }
             }, true);
-            parts.push(hint('ב-Semestero במחשב, פתח הגדרות, לחץ "חבר טלפון" והקלד כאן את הקוד. שני המכשירים צריכים להיות באותו Wi-Fi.'), input, go);
+            parts.push(hint('ב-Semestero במחשב, פתח הגדרות, לחץ על ״סנכרון וחיבורים״ ואז על ״חבר טלפון״, והקלד כאן את הקוד. שני המכשירים צריכים להיות באותו Wi-Fi.'), field, go);
         }
         if (note) parts.push(el('p', { role: 'status', textContent: note, style: 'margin: 10px 0 0; color: #f59e0b; line-height: 1.6;' }));
         box.replaceChildren(...parts);

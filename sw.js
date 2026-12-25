@@ -1,5 +1,5 @@
-// Service Worker for Academic Skill Tree (Semestero ME) - v3.5.21
-const CACHE_NAME = 'semestero-me-v3.5.21';
+// Service Worker for Academic Skill Tree (Semestero ME) - v3.5.22
+const CACHE_NAME = 'semestero-me-v3.5.22';
 
 const STATIC_ASSETS = [
     './',
@@ -31,6 +31,7 @@ const STATIC_ASSETS = [
     './moodle_sync.js',
     './app.js',
     './whats_new.js',
+    './version_window.js',
     './wifi_sync.js',
     './icons.js',
     './whats_new_picture.webp',
@@ -114,6 +115,9 @@ self.addEventListener('fetch', (event) => {
 
     // The version check reads package.json. A saved copy would hide every later version.
     if (url.pathname.endsWith('/package.json')) return;
+
+    // The list of changes of a newer version (version_window.js). Saving it would put the newer page among the files of this version.
+    if (url.searchParams.has('version_notes')) return;
 
     const isAppCode = event.request.mode === 'navigate' || 
                       url.pathname.endsWith('.html') || 

@@ -73,7 +73,7 @@ assert.ok(!widgetsHtml.includes('alert('), 'P6-6: widgets.html must use non-bloc
 [
     'onboarding-wizard-modal', 'tutorial-hub-modal', 'academic-faq-modal', 'keyboard-shortcuts-modal',
     'modal-miluim-rights', 'bug-report-modal', 'direct-download-modal', 'smartscreen-guide-modal',
-    'privacy-policy-modal', 'version-update-modal', 'accessibility-modal', 'task-move-modal',
+    'privacy-policy-modal', 'accessibility-modal', 'task-move-modal',
     'modal-grade-sheet', 'command-palette-modal', 'notif-drawer-panel'
 ].forEach((id) => {
     assert.ok(helpJs.includes(`'${id}'`), `P6-7: modal_help.js must register '${id}'`);
