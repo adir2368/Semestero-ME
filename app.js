@@ -23026,11 +23026,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.25-v3.5.24",
-    version: "3.5.24",
+    code: "REV-2026.12.25-v3.5.25",
+    version: "3.5.25",
     build: "20261126_04",
     date: "2026-11-26 18:40",
-    description: "v3.5.24: תוקן: קישורי ההורדה של האפליקציה מובילים תמיד לקובץ מוכן, גם בזמן שהקבצים של גרסה חדשה עדיין נבנים."
+    description: "v3.5.25: לוח השנה, הנוכחות ושעות הקבלה נראים כמו מערכת השעות."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
