@@ -398,10 +398,11 @@ console.log('   ✓ PASS: Tablet Edition APK routing verified for both phone and
 // -------------------------------------------------------------
 async function testAlarmScreen() {
     console.log('\n[Test 8] Verifying that the tablet app never opens the "Alarms & reminders" screen...');
+    const source = appJsContent.replace(/\r/g, ''); // On Windows, Git checks files out with \r\n
     const part = (from, to) => {
-        const start = appJsContent.indexOf(from), end = appJsContent.indexOf(to, start);
+        const start = source.indexOf(from), end = source.indexOf(to, start);
         assert(start !== -1 && end > start, 'Could not extract ' + from);
-        return appJsContent.slice(start, end);
+        return source.slice(start, end);
     };
     const code = [
         part('function isSemesteroTabletApkEnvironment()', 'function getSemesteroApkFilename()'),
@@ -409,7 +410,7 @@ async function testAlarmScreen() {
         part('async function showNativeNotification(', "    if (!('Notification' in window)) return false;") + '}',
         part('function scheduleTodayClassTimeouts()', '\n}\n') + '\n}',
         part('function scheduleDaily730MorningBriefing()', '\n}\n') + '\n}'
-    ].join('\n').replace(/\r/g, '');
+    ].join('\n');
 
     // Like the real plugin: a notification asks for an exact alarm unless isExactNotification is false
     const run = async (tablet) => {
