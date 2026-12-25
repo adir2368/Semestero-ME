@@ -18934,11 +18934,6 @@ bdi[dir="ltr"] {
         gap: 6px !important;
     }
 
-    .cal-paging-bar {
-        width: 100%;
-        justify-content: space-between;
-    }
-
     .cal-timegrid-scroll-x {
         overflow-x: auto !important;
         touch-action: pan-x pan-y !important;
@@ -19011,18 +19006,6 @@ bdi[dir="ltr"] {
 @media (min-width: 769px) {
     .cal-paging-bar {
         flex-shrink: 0 !important;
-    }
-
-    .cal-paging-bar .cal-current-month {
-        display: inline-block !important;
-        width: 248px !important;
-        min-width: 248px !important;
-        max-width: 248px !important;
-        text-align: center !important;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-variant-numeric: tabular-nums;
     }
 
 }
@@ -23541,5 +23524,6 @@ body.a11y-stop-animations .settings-group-arrow { transition: none; }
 @media (max-width: 768px) {
     .notion-tasks-container.shows-calendar { padding: 4px 6px 12px !important; }
     .cal-toolbar .timetable-sync-actions .btn-sync-action { min-height: 40px; flex-grow: 1; justify-content: center; padding-inline: 8px !important; }
+    .cal-toolbar .cal-paging-bar { gap: 5px !important; } /* room for the longest date on a 360 px phone */
     .cal-toolbar .cal-paging-bar .btn-sync-action { min-width: 40px; min-height: 40px; justify-content: center; }
 }

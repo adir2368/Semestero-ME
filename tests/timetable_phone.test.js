@@ -135,6 +135,14 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
         await app.picture('tab-' + name);
     }
     assert.strictEqual(new Set(places).size, 1, 'The three tabs start at different places: ' + places.join(' | '));
+    // The arrows sit together at the right edge, and the length of the date beside them doesn't move them
+    const arrows = await app.ev(`(async () => { const seen = [], box = id => document.getElementById(id).getBoundingClientRect(), bar = box('cal-paging-bar');
+        for (const view of ['month', 'week', 'day']) { document.getElementById('btn-view-' + view).click(); for (let i = 0; i < 6; i++) { document.getElementById('cal-nav-next').click(); await new Promise(r => setTimeout(r, 60));
+            const prev = box('cal-nav-prev'), next = box('cal-nav-next'), text = box('cal-current-month-title'); seen.push({ at: [prev.right, next.right].map(Math.round).join(), gap: prev.left - next.right, edge: bar.right - prev.right, text: Math.round(text.width), fits: text.left >= 0 }); } }
+        document.getElementById('btn-view-month').click(); document.getElementById('cal-nav-today').click(); return seen; })()`);
+    assert(new Set(arrows.map(a => a.text)).size > 1, 'The dates have different lengths');
+    assert.strictEqual(new Set(arrows.map(a => a.at)).size, 1, 'The arrows moved: ' + JSON.stringify(arrows));
+    assert(arrows.every(a => a.gap >= 0 && a.gap < 12 && a.edge < 1 && a.fits), 'The arrows are together at the right edge: ' + JSON.stringify(arrows[0]));
     await app.ev(`setActiveMainTab('tasks')`); await wait(500);
     assert.strictEqual(await app.ev(`document.querySelectorAll('.shows-calendar').length`), 0, 'The task board keeps its own frame'); await app.close();
 
