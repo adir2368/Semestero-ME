@@ -3506,56 +3506,41 @@ label[for="new-task-xp-input"],
     transition: opacity 0.2s ease;
 }
 
-/* Selected Target Node */
-.fc-node-group.highlighted-target .fc-node-rect {
-    stroke: #fbbf24 !important;
+/* The tapped course is white; the courses and lines around it take the color of their step (set in highlightFlowchartPath) */
+.flowchart-svg.has-highlight .fc-node-group.highlighted-target .fc-node-rect {
+    stroke: #ffffff !important;
     stroke-width: 3.4px !important;
-    filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.85)) !important;
-}
-
-/* Multi-Generational Ancestor Nodes (Prerequisites Chain Backwards) */
-.fc-node-group.highlighted-ancestor .fc-node-rect {
-    stroke: #38bdf8 !important;
-    stroke-width: 2.8px !important;
-    filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.75)) !important;
-}
-
-/* Next Generation Child Nodes (Unlocked Dependents Gen +1) */
-.fc-node-group.highlighted-child .fc-node-rect {
-    stroke: #10b981 !important;
-    stroke-width: 2.8px !important;
-    filter: drop-shadow(0 0 14px rgba(16, 185, 129, 0.8)) !important;
-}
-
-/* Ancestor Beams (Prerequisites Flow Backwards) */
-.fc-beam.highlighted.highlighted-ancestor {
-    stroke: #38bdf8 !important;
-    stroke-width: 3.8px !important;
     stroke-dasharray: none !important;
-    filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.9)) !important;
+    filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.7)) !important;
+}
+
+.flowchart-svg.has-highlight .fc-node-group.highlighted-step .fc-node-rect {
+    stroke: var(--fc-step-color) !important;
+    stroke-width: 3px !important;
+    stroke-dasharray: none !important;
+    filter: drop-shadow(0 0 8px var(--fc-step-color)) !important;
+}
+
+.flowchart-svg.has-highlight .fc-beam.highlighted {
+    stroke: var(--fc-step-color) !important;
+    stroke-width: 3.2px !important;
+    stroke-dasharray: none !important;
+    filter: drop-shadow(0 0 4px var(--fc-step-color)) !important;
     opacity: 1 !important;
 }
 
-/* Child Beams (Next Generation Flow Forward) */
-.fc-beam.highlighted.highlighted-child {
-    stroke: #10b981 !important;
-    stroke-width: 3.8px !important;
-    stroke-dasharray: 6 3 !important;
-    filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.9)) !important;
-    opacity: 1 !important;
+.fc-step-badge {
+    pointer-events: none;
 }
 
-.fc-beam.highlighted:not(.highlighted-ancestor):not(.highlighted-child) {
-    stroke: #38bdf8 !important;
-    stroke-width: 3.6px !important;
-    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85)) !important;
-    opacity: 1 !important;
+.fc-step-badge circle {
+    fill: var(--fc-step-color);
 }
 
-.fc-node-group.highlighted-node:not(.highlighted-target):not(.highlighted-ancestor):not(.highlighted-child) .fc-node-rect {
-    stroke: #38bdf8 !important;
-    stroke-width: 2.6 !important;
-    filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.6)) !important;
+.fc-step-badge text {
+    fill: #0b1020;
+    font-size: 16px;
+    font-weight: 800;
 }
 
 /* Modal Prerequisites Interactive Tags & Flow */
@@ -3648,14 +3633,6 @@ label[for="new-task-xp-input"],
 
 .fc-beam.locked {
     stroke: #475569;
-}
-
-.fc-beam.highlighted {
-    stroke: #38bdf8 !important;
-    stroke-width: 3.8 !important;
-    stroke-dasharray: none !important;
-    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85));
-    opacity: 1 !important;
 }
 
 
@@ -21347,12 +21324,6 @@ body.mobile-keyboard-open .app-global-footer {
 .fc-beam.locked {
     opacity: 0.14;
     stroke-width: 1.15;
-}
-.fc-beam.highlighted,
-.fc-beam.highlighted.highlighted-ancestor,
-.fc-beam.highlighted.highlighted-child {
-    opacity: 1 !important;
-    stroke-width: 3.2 !important;
 }
 
 /* 7. Unified לו״ז ויומן (Timetable Above-the-Fold & Attendance Sub-Window) */
