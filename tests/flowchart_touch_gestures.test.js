@@ -249,7 +249,7 @@ async function withPage(site, port, opts, fn) {
 }
 
 async function runTouchProfile(site, port, label, opts, fullDragChecks) {
-    await withPage(site, port, { ...opts, touch: true, mobile: true }, async ({ send, ev, touchTap, touchLongDrag, scrollAndGetNodeCenter, findEmptyCanvasPoint, findTestCandidate, alignNodeAndBand }) => {
+    await withPage(site, port, { ...opts, touch: true, mobile: true }, async ({ send, ev, until, touchTap, touchLongDrag, scrollAndGetNodeCenter, findEmptyCanvasPoint, findTestCandidate, alignNodeAndBand }) => {
         const cand = await findTestCandidate();
         if (fullDragChecks) {
             // Ensure fit-width mode so adjacent semester rows are comfortably visible together for dragging
@@ -288,6 +288,26 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
             targetHighlighted: true
         }, `${label}: redraw lost pinned highlight (${JSON.stringify(afterRedraw)})`);
 
+        // 1c. The whole chain is lit in both directions, with one color and one number for each step
+        await ev(`highlightFlowchartPath('034054')`);
+        await wait(400); // the card colors fade in
+        const chain = await ev(`(() => {
+            const info = code => {
+                const ng = document.querySelector('.fc-node-group[data-code="' + code + '"]');
+                const badge = ng.querySelectorAll('.fc-step-badge text');
+                return [badge.length === 1 ? badge[0].textContent : badge.length, getComputedStyle(ng.querySelector('.fc-node-rect')).stroke];
+            };
+            const chain = {};
+            for (const code of ['104041', '034028', '034053', '034054', '034371', '034379', '034380', '114051']) chain[code] = info(code);
+            const line = document.querySelector('.fc-beam[data-from="034379"][data-to="034380"]');
+            chain.line = line && line.classList.contains('highlighted') && line.style.getPropertyValue('--fc-step-color');
+            return chain;
+        })()`);
+        const steps = codes => codes.map(code => chain[code][0]);
+        assert.deepEqual(steps(['104041', '034028', '034053', '034054', '034371', '034379', '034380', '114051']), ['3', '2', '1', 0, '1', '2', '3', 0], `${label}: wrong step numbers (${JSON.stringify(chain)})`);
+        assert.equal(new Set(['104041', '034028', '034053', '034054', '034371', '034379', '034380'].map(code => chain[code][1])).size, 7, `${label}: two steps share a color (${JSON.stringify(chain)})`);
+        assert.equal(chain.line, '#fb923c', `${label}: the line to the third step ahead has the wrong color`);
+
         await ev(`window._pinnedFlowchartCode = 'NO_SUCH_COURSE_999'; renderFlowchartTree();`);
         await wait(100);
         const afterMissingRedraw = await ev(`(() => ({
@@ -306,7 +326,7 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
         const emptyPt = await findEmptyCanvasPoint();
         await touchTap(emptyPt.x, emptyPt.y);
         const afterEmpty = await ev(`(() => ({
-            hasHighlight: document.getElementById('flowchart-svg').classList.contains('has-highlight'),
+            hasHighlight: document.getElementById('flowchart-svg').classList.contains('has-highlight') || Boolean(document.querySelector('.fc-step-badge')),
             pinned: window._pinnedFlowchartCode || null
         }))()`);
         assert.deepEqual(afterEmpty, { hasHighlight: false, pinned: null }, `${label}: tapping empty canvas did not clear highlight`);
@@ -317,9 +337,10 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
         const pinnedAgain = await ev(`window._pinnedFlowchartCode`);
         assert.equal(pinnedAgain, cand.code, `${label}: first tap of double-tap did not pin course`);
         await touchTap(p2.x, p2.y);
+        await until(`document.getElementById('course-modal').classList.contains('active')`, `${label}: second tap did not open course details modal`, 25);
         await wait(250);
         const afterTap2 = await ev(`document.getElementById('course-modal').classList.contains('active')`);
-        assert.equal(afterTap2, true, `${label}: second tap did not open course details modal (or synthetic click closed it)`);
+        assert.equal(afterTap2, true, `${label}: synthetic click closed course details modal`);
 
         // Capture a visible button position inside #course-modal for tap-through checks (1)-(3)
         const modalBtnRect = await ev(`(() => {
@@ -357,15 +378,16 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
                 await wait(40);
                 await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 await wait(120);
-                // Second tap opens modal (fire third touch after delayMs from touchEnd)
+                // Second tap opens modal (do not await touchEnd ack before sending the third touch)
                 await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 1 }] });
                 await wait(40);
-                await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                const pEnd = send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 if (delayMs > 0) await wait(delayMs);
                 // Third touch directly over #course-modal-close
                 await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: modalBtnRect.x, y: modalBtnRect.y, id: 2 }] });
                 await wait(40);
                 await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                await pEnd;
                 await wait(180);
                 const state = await ev(`(() => {
                     if (window.__t19OrigOpen) {
@@ -544,27 +566,21 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
         await runTouchProfile(site, BASE_PORT + 2, 'tablet landscape (1024x768)', { width: 1024, height: 768 }, false);
 
         // Desktop mouse regression: hover highlights, move off clears, single click opens details immediately
-        await withPage(site, BASE_PORT + 3, { width: 1280, height: 800, mobile: false, touch: false }, async ({ send, ev, scrollAndGetNodeCenter, findEmptyCanvasPoint, findTestCandidate }) => {
+        await withPage(site, BASE_PORT + 3, { width: 1280, height: 800, mobile: false, touch: false }, async ({ send, ev, until, scrollAndGetNodeCenter, findEmptyCanvasPoint, findTestCandidate }) => {
             const cand = await findTestCandidate();
             const pt = await scrollAndGetNodeCenter(cand.code);
             await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
-            await wait(200);
-            const hovered = await ev(`document.getElementById('flowchart-svg').classList.contains('has-highlight')`);
-            assert.equal(hovered, true, 'desktop mouse hover did not highlight prerequisites');
+            await until(`document.getElementById('flowchart-svg').classList.contains('has-highlight')`, 'desktop mouse hover did not highlight prerequisites', 25);
 
             const empty = await findEmptyCanvasPoint();
             await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: empty.x, y: empty.y });
-            await wait(200);
-            const cleared = await ev(`document.getElementById('flowchart-svg').classList.contains('has-highlight')`);
-            assert.equal(cleared, false, 'desktop mouse leave did not clear highlight');
+            await until(`!document.getElementById('flowchart-svg').classList.contains('has-highlight')`, 'desktop mouse leave did not clear highlight', 25);
 
             await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
             await wait(100);
             await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
             await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
-            await wait(250);
-            const modalOpen = await ev(`document.getElementById('course-modal').classList.contains('active')`);
-            assert.equal(modalOpen, true, 'desktop single click did not open course details modal');
+            await until(`document.getElementById('course-modal').classList.contains('active')`, 'desktop single click did not open course details modal', 25);
             await ev(`document.getElementById('course-modal-close').click();`);
             await wait(150);
 
@@ -577,9 +593,7 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
             assert.equal(stillPinnedAfterLeave, true, 'desktop mouse leave cleared pinned highlight');
             await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: empty.x, y: empty.y, button: 'left', clickCount: 1 });
             await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: empty.x, y: empty.y, button: 'left', clickCount: 1 });
-            await wait(150);
-            const clearedByMouse = await ev(`!document.getElementById('flowchart-svg').classList.contains('has-highlight') && !window._pinnedFlowchartCode`);
-            assert.equal(clearedByMouse, true, 'desktop mouse click on empty canvas did not clear pinned highlight');
+            await until(`!document.getElementById('flowchart-svg').classList.contains('has-highlight') && !window._pinnedFlowchartCode`, 'desktop mouse click on empty canvas did not clear pinned highlight', 25);
 
             console.log('✓ desktop mouse (1280x800): hover highlights, leave clears, single click opens details, respects pin');
         });

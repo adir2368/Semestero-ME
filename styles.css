@@ -1029,6 +1029,55 @@ body.sem-modal-open.sem-modal-open {
     color: #ef4444;
 }
 
+/* Course window: ✕, ? and ⋮ on one line, with 8px between them, as in the other windows */
+#course-modal .modal-close {
+    top: 10px;
+    left: 10px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+}
+#course-modal .course-settings-container {
+    position: absolute;
+    top: 10px;
+    left: 62px;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+}
+#course-modal .btn-modal-help {
+    width: 26px !important; /* the button brings its own smaller size */
+    height: 26px !important;
+}
+#modal-settings-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+#course-modal .modal-close svg,
+#modal-settings-trigger svg {
+    display: block;
+    margin: 0;
+    transform: none; /* icons are lowered a little to sit well beside text */
+}
+#modal-settings-dropdown {
+    top: 44px !important;
+}
+#course-modal .modal-badges-strip {
+    padding-left: 122px !important; /* room for the three buttons */
+}
+
 /* Course Settings Dropdown */
 .settings-trigger:hover {
     color: var(--text-light) !important;
@@ -3506,56 +3555,41 @@ label[for="new-task-xp-input"],
     transition: opacity 0.2s ease;
 }
 
-/* Selected Target Node */
-.fc-node-group.highlighted-target .fc-node-rect {
-    stroke: #fbbf24 !important;
+/* The tapped course is white; the courses and lines around it take the color of their step (set in highlightFlowchartPath) */
+.flowchart-svg.has-highlight .fc-node-group.highlighted-target .fc-node-rect {
+    stroke: #ffffff !important;
     stroke-width: 3.4px !important;
-    filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.85)) !important;
-}
-
-/* Multi-Generational Ancestor Nodes (Prerequisites Chain Backwards) */
-.fc-node-group.highlighted-ancestor .fc-node-rect {
-    stroke: #38bdf8 !important;
-    stroke-width: 2.8px !important;
-    filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.75)) !important;
-}
-
-/* Next Generation Child Nodes (Unlocked Dependents Gen +1) */
-.fc-node-group.highlighted-child .fc-node-rect {
-    stroke: #10b981 !important;
-    stroke-width: 2.8px !important;
-    filter: drop-shadow(0 0 14px rgba(16, 185, 129, 0.8)) !important;
-}
-
-/* Ancestor Beams (Prerequisites Flow Backwards) */
-.fc-beam.highlighted.highlighted-ancestor {
-    stroke: #38bdf8 !important;
-    stroke-width: 3.8px !important;
     stroke-dasharray: none !important;
-    filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.9)) !important;
+    filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.7)) !important;
+}
+
+.flowchart-svg.has-highlight .fc-node-group.highlighted-step .fc-node-rect {
+    stroke: var(--fc-step-color) !important;
+    stroke-width: 3px !important;
+    stroke-dasharray: none !important;
+    filter: drop-shadow(0 0 8px var(--fc-step-color)) !important;
+}
+
+.flowchart-svg.has-highlight .fc-beam.highlighted {
+    stroke: var(--fc-step-color) !important;
+    stroke-width: 3.2px !important;
+    stroke-dasharray: none !important;
+    filter: drop-shadow(0 0 4px var(--fc-step-color)) !important;
     opacity: 1 !important;
 }
 
-/* Child Beams (Next Generation Flow Forward) */
-.fc-beam.highlighted.highlighted-child {
-    stroke: #10b981 !important;
-    stroke-width: 3.8px !important;
-    stroke-dasharray: 6 3 !important;
-    filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.9)) !important;
-    opacity: 1 !important;
+.fc-step-badge {
+    pointer-events: none;
 }
 
-.fc-beam.highlighted:not(.highlighted-ancestor):not(.highlighted-child) {
-    stroke: #38bdf8 !important;
-    stroke-width: 3.6px !important;
-    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85)) !important;
-    opacity: 1 !important;
+.fc-step-badge circle {
+    fill: var(--fc-step-color);
 }
 
-.fc-node-group.highlighted-node:not(.highlighted-target):not(.highlighted-ancestor):not(.highlighted-child) .fc-node-rect {
-    stroke: #38bdf8 !important;
-    stroke-width: 2.6 !important;
-    filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.6)) !important;
+.fc-step-badge text {
+    fill: #0b1020;
+    font-size: 16px;
+    font-weight: 800;
 }
 
 /* Modal Prerequisites Interactive Tags & Flow */
@@ -3648,14 +3682,6 @@ label[for="new-task-xp-input"],
 
 .fc-beam.locked {
     stroke: #475569;
-}
-
-.fc-beam.highlighted {
-    stroke: #38bdf8 !important;
-    stroke-width: 3.8 !important;
-    stroke-dasharray: none !important;
-    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85));
-    opacity: 1 !important;
 }
 
 
@@ -10517,6 +10543,11 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     gap: 24px;
 }
 
+#analytics-section-summary > * + *,
+#analytics-section-deep > * + * {
+    margin-top: 16px;
+}
+
 /* 4 KPI Summary Cards Grid */
 .analytics-kpi-grid {
     display: grid;
@@ -10558,7 +10589,20 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     color: #f8fafc;
     font-family: 'Orbitron', 'Rubik', sans-serif;
     letter-spacing: -0.5px;
-    line-height: 1.1;
+    line-height: 1.8rem; /* one height for all four cards, so the lines below start together */
+}
+
+.analytics-kpi-value small {
+    font-size: 0.85rem;
+    line-height: 1;
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+#analytics-kpi-best-term {
+    font-size: 1.35rem;
+    font-family: 'Rubik', sans-serif;
+    white-space: nowrap;
 }
 
 .analytics-kpi-sub {
@@ -10678,8 +10722,8 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 /* Two-Column Middle Section: Donut + Category Breakdown */
 .analytics-mid-split {
     display: grid;
-    grid-template-columns: 1fr 1.2fr;
-    gap: 20px;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
 }
 
 /* Donut Chart Visual */
@@ -10688,7 +10732,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     align-items: center;
     justify-content: center;
     gap: 24px;
-    padding: 10px 0;
 }
 
 .analytics-donut-svg-box {
@@ -10727,16 +10770,36 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 .analytics-donut-legend {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
     flex-grow: 1;
 }
 
 .donut-legend-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
+    gap: 8px;
     font-size: 0.78rem;
     color: #cbd5e1;
+}
+
+.donut-legend-row > div {
+    display: flex;
+    align-items: baseline;
+}
+
+.donut-legend-row strong,
+.analytics-cat-header > :last-child {
+    white-space: nowrap;
+}
+
+/* The English name sits in a line of its own under the Hebrew one */
+.analytics-label small {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 400;
+    color: #94a3b8;
+    text-align: right;
 }
 
 .donut-legend-dot {
@@ -10752,6 +10815,8 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 .analytics-categories-list {
     display: flex;
     flex-direction: column;
+    flex-grow: 1;
+    justify-content: space-between;
     gap: 14px;
 }
 
@@ -10764,6 +10829,7 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 .analytics-cat-header {
     display: flex;
     justify-content: space-between;
+    gap: 8px;
     font-size: 0.8rem;
     font-weight: 600;
     color: #cbd5e1;
@@ -10834,8 +10900,25 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     unicode-bidi: isolate;
 }
 
+/* Four cards side by side on an upright tablet */
+@media (max-width: 960px) {
+    .analytics-kpi-value {
+        font-size: 1.4rem;
+    }
+    #analytics-kpi-best-term {
+        font-size: 1.1rem;
+    }
+    .analytics-kpi-value small,
+    #analytics-kpi-best-term span + span {
+        font-size: 0.8rem !important;
+    }
+}
+
 /* Responsive adjustment for Mobile & Tablet */
 @media (max-width: 768px) {
+    #analytics-kpi-best-term {
+        white-space: normal;
+    }
     .analytics-kpi-grid {
         grid-template-columns: repeat(2, 1fr) !important;
         gap: 10px !important;
@@ -10845,6 +10928,7 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     }
     .analytics-kpi-value {
         font-size: 1.35rem !important;
+        line-height: 1.2;
     }
     .analytics-panel {
         padding: 14px 12px !important;
@@ -10855,6 +10939,10 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     .analytics-donut-container {
         flex-direction: column;
         gap: 16px !important;
+    }
+    .analytics-donut-legend {
+        width: 100%;
+        max-width: 260px;
     }
     .analytics-histogram-bars {
         gap: 8px !important;
@@ -13821,8 +13909,6 @@ tr.is-task-pinned {
 }
 
 .grade-sheet-date-box {
-    text-align: left;
-    direction: ltr;
     font-size: 0.82rem;
     color: #94a3b8;
     line-height: 1.6;
@@ -17727,7 +17813,6 @@ td {
 }
 
 .analytics-kpi-value,
-.analytics-kpi-sub,
 .gs-kpi-sub,
 .sem-gpa-badge,
 .sem-header-stats,
@@ -19356,7 +19441,7 @@ a.btn:focus-visible {
 }
 
 .analytics-header-banner {
-    padding: 20px 24px 20px 64px;
+    padding: 20px 24px;
 }
 
 .grade-sheet-sem-block {
@@ -19375,13 +19460,25 @@ a.btn:focus-visible {
     .analytics-kpi-value {
         font-size: clamp(1.02rem, 4.2vw, 1.28rem) !important;
         direction: ltr;
+        text-align: right;
         unicode-bidi: isolate;
         max-width: 100%;
         overflow-wrap: anywhere;
     }
+    #analytics-kpi-best-term {
+        direction: rtl;
+    }
 }
 
 @media (max-width: 640px) {
+    .grade-sheet-toolbar {
+        align-items: flex-start; /* the tool buttons take four rows here; help and close stay at the top */
+    }
+    .grade-sheet-doc-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+    }
     .grade-sheet-scrollable-wrap {
         padding: 12px;
     }
@@ -19406,7 +19503,6 @@ a.btn:focus-visible {
 /* ==============================================================================
    Pass 1b Sub-Modal Alignment, Pangea Mobile Header & Interactive Histogram
    ============================================================================== */
-#add-course-modal .modal-header,
 #course-comparison-modal .modal-header {
     display: flex;
     justify-content: space-between;
@@ -19514,6 +19610,29 @@ a.btn:focus-visible {
     }
 }
 
+/* Degree planner on an upright tablet: the semesters use the whole width and end at two thirds of the screen, and the rules and
+   the course list are side by side under them. A long semester scrolls inside its column, the rest scrolls as one page.
+   The height of the device, unlike the height of the window, doesn't change when the keyboard opens; it leaves out phones held sideways. */
+@media (any-pointer: coarse) and (min-width: 769px) and (max-width: 1000px) and (min-device-height: 501px) {
+    .planner-main-container { flex-direction: column; overflow: hidden auto; container-type: size; }
+    /* 100cqh reaches to 98px above the bottom of the screen: 12px padding, and 86px for the bottom line and the menu */
+    .planner-board-area { flex: none; height: max(300px, calc(100cqh + 98px - 100vh / 3)); }
+    .planner-semesters-scroll { padding-bottom: 0; }
+    /* About three semesters, and the edge of the next one shows that there are more */
+    .planner-semester-col { flex-basis: max(236px, calc((100% - 36px) / 3.25)); min-width: 0; }
+    /* A long name, or the active semester with its badge, puts the buttons on a second line instead of over the badge */
+    .semester-col-header { flex-wrap: wrap; gap: 4px; padding-block: 6px; }
+    .semester-col-title { white-space: nowrap; }
+    /* Lower cards, so about five courses are visible at once */
+    .planner-semester-col .cheesefork-workload-widget { flex-direction: row; justify-content: center; gap: 10px; margin-block: 4px 0; padding-block: 3px; }
+    .planner-semester-col .cf-wl-header { margin: 0; }
+    .planner-semester-col .planner-course-list { padding-block: 6px !important; gap: 5px !important; }
+    .planner-semester-col .planner-course-card { flex-shrink: 0; gap: 1px; padding-block: 5px !important; }
+    .planner-semester-col .course-card-top { margin-bottom: 0 !important; }
+    .planner-semester-col .course-card-bottom { margin-top: 0; }
+    .planner-sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; width: 100%; max-width: none; padding: 0 0 12px !important; overflow: visible !important; }
+}
+
 @media (max-width: 768px) {
     html,
     body,
@@ -19585,23 +19704,8 @@ a.btn:focus-visible {
 }
 
 #modal-add-custom-task .modal-header {
-    position: relative;
-    padding: 18px 22px 12px 88px !important;
+    padding: 18px 22px 12px !important;
     flex-shrink: 0;
-}
-
-#modal-add-custom-task-close {
-    top: 14px !important;
-    left: 14px !important;
-    z-index: 3;
-}
-
-#modal-add-custom-task .modal-header > .btn-modal-help {
-    position: absolute;
-    top: 17px;
-    left: 52px;
-    margin: 0 !important;
-    z-index: 3;
 }
 
 #modal-add-custom-task .modal-body {
@@ -19719,16 +19823,8 @@ html:is(.is-mobile-device, .is-iphone) body.sem-bulk-open.sem-bulk-open #tasks-t
 }
 
 #moodle-sync-modal .modal-header {
-    position: relative;
-    padding: 4px 4px 10px 84px !important;
+    padding: 4px 4px 10px !important;
     margin-bottom: 10px !important;
-}
-
-#moodle-sync-modal .modal-header > .btn-modal-help {
-    position: absolute;
-    top: 4px;
-    left: 44px;
-    margin: 0 !important;
 }
 
 #moodle-sync-modal .modal-body {
@@ -19792,12 +19888,6 @@ html:is(.is-mobile-device, .is-iphone) body.sem-bulk-open.sem-bulk-open #tasks-t
 body[data-active-tab="tasks"] .btn-back-to-top {
     left: 22px !important;
     right: auto !important;
-}
-
-#moodle-sync-modal-close {
-    z-index: 4 !important;
-    top: 14px !important;
-    left: 14px !important;
 }
 
 /* === Pass 4 Calendar & Unified Sync Hardening (v3.1.16 wave) === */
@@ -20246,11 +20336,33 @@ body[data-active-tab="tasks"] .btn-back-to-top {
 
 .modal-header > .modal-close,
 .modal-header-actions .modal-close,
+.ttg-modal-header-actions .modal-close,
 .a11y-header .a11y-close-btn,
 .privacy-modal-header .a11y-close-btn {
     position: static !important;
     flex-shrink: 0 !important;
     margin: 0 !important;
+}
+
+/* The font draws the × a little above the middle of its line. This brings it level with the help button. */
+.modal-header-actions .modal-close,
+.ttg-modal-header-actions .modal-close {
+    translate: 0 0.045em;
+}
+
+#add-course-modal .modal-header { /* one line of title, level with the buttons */
+    align-items: center !important;
+}
+
+/* The login window draws its title bar again on every screen, so its help and close buttons have a row above it */
+#auth-modal .modal-content > .modal-header-actions {
+    justify-content: flex-end;
+    padding: 10px 14px 0;
+}
+
+#modal-miluim-rights .modal-header { /* the window has its own space around it */
+    padding-top: 0;
+    padding-inline-end: 0;
 }
 
 /* Global Modal Bounds: Desktop calc(100dvh - 32px) */
@@ -21347,12 +21459,6 @@ body.mobile-keyboard-open .app-global-footer {
 .fc-beam.locked {
     opacity: 0.14;
     stroke-width: 1.15;
-}
-.fc-beam.highlighted,
-.fc-beam.highlighted.highlighted-ancestor,
-.fc-beam.highlighted.highlighted-child {
-    opacity: 1 !important;
-    stroke-width: 3.2 !important;
 }
 
 /* 7. Unified לו״ז ויומן (Timetable Above-the-Fold & Attendance Sub-Window) */
