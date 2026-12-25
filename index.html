@@ -4539,7 +4539,9 @@
                         <p>ניתוח ממוצעים, התפלגות נק״ז ומסלול התקדמות בפקולטה להנדסת מכונות</p>
                     </div>
                 </div>
-                <button type="button" class="modal-close" id="btn-close-analytics-modal" title="סגור חלון">&times;</button>
+                <div class="modal-header-actions">
+                    <button type="button" class="modal-close" id="btn-close-analytics-modal" title="סגור חלון">&times;</button>
+                </div>
             </div>
 
             <!-- Progressive Disclosure Tabs -->
@@ -4577,7 +4579,7 @@
                         </div>
                         <div class="analytics-kpi-card">
                             <span class="analytics-kpi-label">⭐ סמסטר מוביל</span>
-                            <span class="analytics-kpi-value" id="analytics-kpi-best-term" style="color: #fbbf24; font-size: 1.35rem;">-</span>
+                            <span class="analytics-kpi-value" id="analytics-kpi-best-term" style="color: #fbbf24;">-</span>
                             <span class="analytics-kpi-sub" id="analytics-kpi-best-term-sub">הממוצע הגבוה ביותר</span>
                         </div>
                     </div>
@@ -4602,15 +4604,15 @@
                                 </div>
                                 <div class="analytics-donut-legend">
                                     <div class="donut-legend-row">
-                                        <div><span class="donut-legend-dot" style="background: #10b981;"></span><span>הושלם (Completed)</span></div>
+                                        <div><span class="donut-legend-dot" style="background: #10b981;"></span><span class="analytics-label">הושלם <small dir="ltr">Completed</small></span></div>
                                         <strong id="legend-credits-completed" style="color: #10b981;">0 נק״ז</strong>
                                     </div>
                                     <div class="donut-legend-row">
-                                        <div><span class="donut-legend-dot" style="background: #3b82f6;"></span><span>בתהליך (Active)</span></div>
+                                        <div><span class="donut-legend-dot" style="background: #3b82f6;"></span><span class="analytics-label">בתהליך <small dir="ltr">Active</small></span></div>
                                         <strong id="legend-credits-active" style="color: #60a5fa;">0 נק״ז</strong>
                                     </div>
                                     <div class="donut-legend-row">
-                                        <div><span class="donut-legend-dot" style="background: #334155;"></span><span>נותר לתואר (Remaining)</span></div>
+                                        <div><span class="donut-legend-dot" style="background: #334155;"></span><span class="analytics-label">נותר לתואר <small dir="ltr">Remaining</small></span></div>
                                         <strong id="legend-credits-remaining" style="color: #94a3b8;">157.5 נק״ז</strong>
                                     </div>
                                 </div>
@@ -4626,7 +4628,7 @@
                             <div class="analytics-categories-list">
                                 <div class="analytics-cat-row">
                                     <div class="analytics-cat-header">
-                                        <span>מקצועות חובה פקולטיים (Core)</span>
+                                        <span class="analytics-label">מקצועות חובה פקולטיים <small dir="ltr">Core</small></span>
                                         <span id="cat-core-text" style="color: #38bdf8; font-weight: 700;">0 / 121.5 נק״ז</span>
                                     </div>
                                     <div class="analytics-cat-track">
@@ -4636,7 +4638,7 @@
 
                                 <div class="analytics-cat-row">
                                     <div class="analytics-cat-header">
-                                        <span>בחירה פקולטית (Faculty Electives)</span>
+                                        <span class="analytics-label">בחירה פקולטית <small dir="ltr">Faculty Electives</small></span>
                                         <span id="cat-electives-text" style="color: #fbbf24; font-weight: 700;">0 / 26.0 נק״ז</span>
                                     </div>
                                     <div class="analytics-cat-track">
@@ -4646,7 +4648,7 @@
 
                                 <div class="analytics-cat-row">
                                     <div class="analytics-cat-header">
-                                        <span>בחירה חופשית, ספורט ומל״ג (Humanities/General)</span>
+                                        <span class="analytics-label">בחירה חופשית, ספורט ומל״ג <small dir="ltr">Humanities/General</small></span>
                                         <span id="cat-malag-text" style="color: #a855f7; font-weight: 700;">0 / 10.0 נק״ז</span>
                                     </div>
                                     <div class="analytics-cat-track">
@@ -4660,7 +4662,7 @@
 
                 <!-- Section 2: Deep Analytics & Histograms -->
                 <div id="analytics-section-deep" style="display: none;">
-                    <div style="display: flex; align-items: center; justify-content: flex-start; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; justify-content: flex-start;">
                         <button type="button" id="btn-analytics-deep-back" onclick="window.switchAnalyticsTab('summary', true)" class="grade-sheet-tool-btn analytics-back-btn" title="חזרה ללשונית תקציר ויעדים">
                             → חזרה לתקציר
                         </button>
@@ -5279,7 +5281,7 @@
                         <span>סימולטור What-If</span>
                     </button>
                 </div>
-                <div class="grade-sheet-toolbar-right">
+                <div class="grade-sheet-toolbar-right modal-header-actions">
                     <button type="button" class="modal-close" id="btn-close-grade-sheet" onclick="window.closeGradeSheetModal()" title="סגור חלון" aria-label="סגור חלון">&times;</button>
                 </div>
             </div>

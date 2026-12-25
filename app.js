@@ -24902,7 +24902,7 @@ window.renderAnalyticsCharts = function() {
     if (kpiGpa) kpiGpa.innerText = cumulativeGpa > 0 ? cumulativeGpa.toFixed(2) : "0.00";
 
     const kpiCredits = document.getElementById("analytics-kpi-credits");
-    if (kpiCredits) kpiCredits.innerHTML = `<bdi dir="ltr">${earnedCredits.toFixed(1)} / ${totalDegreeCredits}</bdi>`;
+    if (kpiCredits) kpiCredits.innerHTML = `<bdi dir="ltr">${earnedCredits.toFixed(1)} <small>/ ${totalDegreeCredits}</small></bdi>`;
 
     const kpiCreditsPct = document.getElementById("analytics-kpi-credits-pct");
     const completionPct = Math.min(100, (earnedCredits / totalDegreeCredits) * 100);
@@ -24942,7 +24942,7 @@ window.renderAnalyticsCharts = function() {
     const kpiBestTerm = document.getElementById("analytics-kpi-best-term");
     if (kpiBestTerm) {
         if (bestTerm) {
-            kpiBestTerm.innerHTML = `<span>${bestTerm.name}</span> <span style="font-size: 0.95rem; opacity: 0.9; display: inline-block; direction: ltr; font-weight: 700; color: #fde68a;">(<bdi dir="ltr">${bestTerm.gpa}</bdi>)</span>`;
+            kpiBestTerm.innerHTML = `<span>${bestTerm.name}</span> <span style="font-size: 0.85rem; opacity: 0.9; display: inline-block; direction: ltr; font-weight: 700; color: #fde68a;">(<bdi dir="ltr">${bestTerm.gpa}</bdi>)</span>`;
         } else {
             kpiBestTerm.innerText = semesterData.some(d => d.hasData) ? "-" : "בהמתנה לציונים";
         }
@@ -25011,7 +25011,7 @@ function renderGpaTrajectorySvg(semesterData, cumulativeGpa) {
         const y = getY(yVal);
         svgHtml += `
             <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" class="chart-grid-line" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 4"/>
-            <text x="${padLeft - (isMobile ? 6 : 10)}" y="${y + 4}" class="chart-axis-text" text-anchor="end" fill="#64748b" font-size="${isMobile ? 10 : 11}" font-family="'Rubik', sans-serif">${yVal}</text>
+            <text x="${padLeft - (isMobile ? 6 : 10)}" y="${y + 4}" class="chart-axis-text" text-anchor="end" direction="ltr" fill="#64748b" font-size="${isMobile ? 10 : 11}" font-family="'Rubik', sans-serif">${yVal}</text>
         `;
     });
 
@@ -25186,7 +25186,7 @@ function renderCreditsDonutSvg(earned, active, remaining, total) {
                 transform="rotate(-90 ${cx} ${cy})"
                 stroke-linecap="round"
                 style="transition: stroke-dasharray 0.8s cubic-bezier(0.16, 1, 0.3, 1);"/>
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#fbbf24" stroke-width="${strokeW}"
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#3b82f6" stroke-width="${strokeW}"
                 stroke-dasharray="${activeDash} ${circ - activeDash}"
                 stroke-dashoffset="${-completedDash}"
                 transform="rotate(-90 ${cx} ${cy})"
