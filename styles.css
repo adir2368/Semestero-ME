@@ -4359,6 +4359,10 @@ html.is-iphone .ast-toast {
         padding-top: max(36px, env(safe-area-inset-top, 36px)) !important;
     }
 
+    html.is-android-native body:not([data-active-tab="curriculum"]) .hud-workspace {
+        padding-top: max(6px, env(safe-area-inset-top, 0px)) !important;
+    }
+
     .hud-header {
         box-sizing: border-box !important;
         width: 100% !important;
@@ -19642,11 +19646,16 @@ a.btn:focus-visible {
     }
 
     #planner-workspace {
-        padding-bottom: 104px !important;
+        padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
     }
 
+    :is(html, body).mobile-keyboard-open #planner-workspace {
+        padding-bottom: 8px !important;
+    }
+
+    .planner-main-container,
     .planner-sidebar {
-        padding-bottom: 104px !important;
+        padding-bottom: 12px !important;
     }
 
     .planner-wrapper[data-mobile-view="both"] .planner-board-area {
