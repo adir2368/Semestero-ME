@@ -114,5 +114,17 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     await openMenu(); await app.ev(`document.querySelector('[data-delegate-click="btn-export-timetable-ics"]').click()`); await wait(300);
     assert(await app.ev(`!!document.getElementById('modal-unified-calendar-sync').offsetWidth`), 'The phone calendar window opens'); await app.close();
 
+    // 6. The calendar, the timetable and attendance start at the same place, so switching between them doesn't make the page jump
+    app = await open(student, '2026-12-24T09:00:00+02:00'); const places = [];
+    for (const name of ['calendar', 'timetable', 'attendance', 'calendar']) {
+        await app.ev(`[...document.querySelectorAll('[data-sched-sub="${name}"]')].find(e => e.offsetWidth).click()`); await wait(700);
+        places.push(await app.ev(`(() => { const bar = [...document.querySelectorAll('.v331-schedule-subtabs')].find(e => e.offsetWidth), next = [...bar.parentElement.children].find(e => e !== bar && e.offsetWidth && e.getBoundingClientRect().top > bar.getBoundingClientRect().top);
+            const r = bar.getBoundingClientRect(), n = next.getBoundingClientRect(); return [r.left, r.right, r.top, n.left, n.right].map(Math.round).join(); })()`));
+        await app.picture('tab-' + name);
+    }
+    assert.strictEqual(new Set(places).size, 1, 'The three tabs start at different places: ' + places.join(' | '));
+    await app.ev(`setActiveMainTab('tasks')`); await wait(500);
+    assert.strictEqual(await app.ev(`document.querySelectorAll('.shows-calendar').length`), 0, 'The task board keeps its own frame'); await app.close();
+
     console.log('Phone timetable test passed'); stop(0);
 })().catch(e => { console.error('✗', e.message); stop(1); });

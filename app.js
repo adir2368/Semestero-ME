@@ -12377,6 +12377,7 @@ function setupNotionDashboard() {
     const settingsWorkspace = document.getElementById("settings-workspace");
     const tablePane = document.getElementById("tasks-table-view-pane");
     const calPane = document.getElementById("tasks-calendar-view-pane");
+    const tasksFrame = calPane ? calPane.parentElement : null; // the calendar shares it with the task board, but shows without the frame, like the timetable
 
     // Global Tab Switcher helper
 window.switchTab = function(tabNameOrNumber) {
@@ -12521,6 +12522,7 @@ window.switchTab = function(tabNameOrNumber) {
             if (settingsWorkspace) settingsWorkspace.style.display = "none";
             if (tablePane) tablePane.style.display = "block";
             if (calPane) calPane.style.display = "none";
+            if (tasksFrame) tasksFrame.classList.remove("shows-calendar");
             populateNotionCourseFilter();
             renderNotionTasksTable();
             renderTasksReminderBanner();
@@ -12533,6 +12535,7 @@ window.switchTab = function(tabNameOrNumber) {
             if (settingsWorkspace) settingsWorkspace.style.display = "none";
             if (tablePane) tablePane.style.display = "none";
             if (calPane) calPane.style.display = "block";
+            if (tasksFrame) tasksFrame.classList.add("shows-calendar");
             const calGridEl = document.getElementById("finals-calendar-grid");
             const runwayTrackEl = document.getElementById("exam-gap-runway-track");
             const needsCalRender = viewsDirtyState.calendar || !calGridEl || calGridEl.children.length === 0;
@@ -21554,17 +21557,11 @@ function renderFinalsCalendar() {
     const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     const isMobile = window.innerWidth <= 768;
 
-    const subTitleEl = document.querySelector(".finals-calendar-header-bar .cal-subtitle");
-    const headerTitleEl = document.querySelector(".finals-calendar-header-bar .finals-calendar-title");
     const headerExportBtn = document.getElementById("btn-export-google-tasks");
 
     if (gameState.isFinalsMode) {
-        if (headerTitleEl) headerTitleEl.innerText = "✍ מרתון מבחני עבר ומועדי בחינות";
-        if (subTitleEl) subTitleEl.innerText = "תצוגה שבועית/חודשית של כל מועדי הבחינות, מרתון מבחני עבר ומבחנים לתרגול";
         if (headerExportBtn) headerExportBtn.innerText = "📤 ייצוא מרתון ל-Google";
     } else {
-        if (headerTitleEl) headerTitleEl.innerText = "📅 לוח שנה: משימות ושיעורי בית לפי קורסים";
-        if (subTitleEl) subTitleEl.innerText = "סנכרון מלא של כל משימות הקורסים, שיעורי בית, WebWork, מעבדות, מילואים ואירועים";
         if (headerExportBtn) headerExportBtn.innerText = "📅 סנכרן משימות ליומן / Tasks";
     }
 
@@ -22004,6 +22001,14 @@ function renderFinalsCalendar() {
             const dateStr = `${currentCalendarYear}-${String(currentCalendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             const isToday = (dateStr === todayStr);
             const cell = createCalendarDayCell(dateStr, day, isToday, itemsByDate, false);
+            grid.appendChild(cell);
+        }
+
+        // The last row is filled with the first days of the next month
+        for (let next = 1; (firstDayOfWeek + daysInMonth + next - 1) % 7 !== 0; next++) {
+            const cell = document.createElement("div");
+            cell.className = "cal-day-cell other-month";
+            cell.innerHTML = `<div class="cal-day-num">${next}</div>`;
             grid.appendChild(cell);
         }
     }
@@ -26453,10 +26458,10 @@ function renderTimetableOfficeHoursPanel() {
             : list.map(it => `
                 <div class="oh-entry-row">
                     <div style="display: flex; flex-direction: column; gap: 1px;">
-                        <span style="font-weight: 700; color: #f8fafc;">${escapeHtml(it.staffName)} <span style="color: #fbbf24; font-weight: 600;">(${escapeHtml(it.role || 'מרצה')})</span></span>
-                        <span style="color: #cbd5e1; font-size: 0.72rem;">יום ${escapeHtml(it.dayName)} • <span class="ui-time-ltr" dir="ltr">${escapeHtml(it.startTime)}${it.endTime ? ' - ' + escapeHtml(it.endTime) : ''}</span>${it.location ? ' • 📍 ' + escapeHtml(it.location) : ''}</span>
+                        <span class="sched-time">יום ${escapeHtml(it.dayName)} • <span class="ui-time-ltr" dir="ltr">${escapeHtml(it.startTime)}${it.endTime ? ' - ' + escapeHtml(it.endTime) : ''}</span></span>
+                        <span style="color: #cbd5e1; font-size: 0.76rem;">${escapeHtml(it.staffName)} (${escapeHtml(it.role || 'מרצה')})${it.location ? ' • 📍 ' + escapeHtml(it.location) : ''}</span>
                     </div>
-                    <button type="button" class="btn-del-tt-oh" data-course-code="${escapeHtml(c.code)}" data-oh-id="${escapeHtml(it.id)}" title="הסר שעת קבלה" style="background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; border-radius: 6px; padding: 3px 7px; font-size: 0.7rem; cursor: pointer;">✕</button>
+                    <button type="button" class="btn-del-tt-oh" data-course-code="${escapeHtml(c.code)}" data-oh-id="${escapeHtml(it.id)}" title="הסר שעת קבלה" aria-label="הסר שעת קבלה">✕</button>
                 </div>
             `).join('');
 
@@ -26465,7 +26470,7 @@ function renderTimetableOfficeHoursPanel() {
             <div class="oh-course-box has-course-accent" style="--course-accent: ${ohBoxAccent};">
                 <div class="oh-course-box-header">
                     <span class="oh-course-open-trigger" data-course-code="${escapeHtml(c.code)}" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0;"><span class="course-color-dot" style="background: ${escapeHtml(ohBoxAccent)}; flex-shrink: 0;"></span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)} <span style="color: #94a3b8; font-size: 0.74rem;">(${escapeHtml(c.code)})</span></span></span>
-                    <button type="button" class="btn-quick-course-oh" data-course-code="${escapeHtml(c.code)}" style="background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a; border-radius: 6px; padding: 2px 7px; font-size: 0.72rem; cursor: pointer; white-space: nowrap; flex-shrink: 0;">+ הוסף</button>
+                    <button type="button" class="btn-sync-action btn-quick-course-oh" data-course-code="${escapeHtml(c.code)}">+ הוסף</button>
                 </div>
                 ${rowsHtml}
             </div>
@@ -26481,7 +26486,7 @@ function renderTimetableOfficeHoursPanel() {
                     <span style="font-size: 0.74rem; color: #94a3b8;">הוסף או ערוך שעות קבלה לכל קורס (מוצגות גם בתוך מערכת השעות לפי ימים)</span>
                 </div>
             </div>
-            <button type="button" id="btn-toggle-tt-oh-form" class="btn btn-xs" style="background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; border-radius: 8px; padding: 6px 12px; font-weight: 700; cursor: pointer;">+ הוסף שעת קבלה</button>
+            <button type="button" id="btn-toggle-tt-oh-form" class="btn-sync-action is-main">+ הוסף שעת קבלה</button>
         </div>
         <div id="tt-oh-add-form" class="oh-form-grid" style="display: none; margin-bottom: 12px;">
             <select id="tt-oh-course" class="oh-form-select">
@@ -26500,7 +26505,7 @@ function renderTimetableOfficeHoursPanel() {
             <input type="text" id="tt-oh-start" class="oh-form-input" value="12:30" placeholder="שעת התחלה (12:30)">
             <input type="text" id="tt-oh-end" class="oh-form-input" value="13:30" placeholder="שעת סיום (13:30)">
             <input type="text" id="tt-oh-location" class="oh-form-input" placeholder="חדר / זום">
-            <button type="button" id="btn-save-tt-oh" style="background: #f59e0b; color: #0f172a; border: none; border-radius: 6px; font-weight: 800; padding: 6px 12px; cursor: pointer; font-size: 0.78rem;">✓ שמור שעת קבלה</button>
+            <button type="button" id="btn-save-tt-oh" class="btn-sync-action is-main" style="justify-content: center;">✓ שמור שעת קבלה</button>
         </div>
         <div class="oh-panel-grid">${cardsHtml || '<div style="color:#94a3b8;font-size:0.8rem;">אין קורסים פעילים עדיין.</div>'}</div>
     `;

@@ -2404,38 +2404,29 @@
                     </div>
 
                     <div class="finals-calendar-card" id="finals-calendar-card" style="display: block;">
-                        <div class="finals-calendar-header-bar">
-                            <div class="cal-title-group">
-                                <h2 class="finals-calendar-title" style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #38bdf8;">📅 לוח שנה משולב</h2>
-                                <span class="cal-subtitle">תצוגה חודשית של כל מועדי הבחינות, הגשות שיעורי בית, WebWork, מעבדות ומבחנים לתרגול</span>
+                        <!-- The same bar, buttons and pills as above the timetable -->
+                        <div class="timetable-sync-bar cal-toolbar">
+                            <div class="cal-paging-bar" id="cal-paging-bar">
+                                <button type="button" class="btn-sync-action" id="cal-nav-prev" title="חודש / שבוע / יום קודם (אחורה בזמן)" aria-label="תקופה קודמת">&#9654;</button>
+                                <span class="cal-current-month" id="cal-current-month-title"><bdi dir="ltr">August 2026</bdi></span>
+                                <button type="button" class="btn-sync-action" id="cal-nav-next" title="חודש / שבוע / יום הבא (קדימה בזמן)" aria-label="תקופה הבאה">&#9664;</button>
+                                <button type="button" class="btn-sync-action" id="cal-nav-today" title="חזור להיום">היום</button>
                             </div>
-                            <div class="cal-nav-group">
-                                <div class="cal-month-nav-row">
-                                    <div class="cal-paging-bar" id="cal-paging-bar">
-                                        <button type="button" class="btn btn-sm btn-outline" id="cal-nav-prev" title="חודש / שבוע / יום קודם (אחורה בזמן)" aria-label="תקופה קודמת">&#9654;</button>
-                                        <span class="cal-current-month" id="cal-current-month-title"><bdi dir="ltr">August 2026</bdi></span>
-                                        <button type="button" class="btn btn-sm btn-outline" id="cal-nav-next" title="חודש / שבוע / יום הבא (קדימה בזמן)" aria-label="תקופה הבאה">&#9664;</button>
-                                        <button type="button" class="btn btn-sm btn-outline" id="cal-nav-today" title="חזור להיום" style="font-weight: 600; padding: 2px 8px; font-size: 0.78rem;">היום</button>
-                                    </div>
-                                    <div class="cal-nav-controls-right">
-                                        <div class="cal-view-mode-toggle" id="cal-view-mode-toggle">
-                                            <button type="button" class="btn btn-sm btn-outline active" data-view="month" id="btn-view-month">📅 חודש</button>
-                                            <button type="button" class="btn btn-sm btn-outline" data-view="week" id="btn-view-week">📆 שבוע</button>
-                                            <button type="button" class="btn btn-sm btn-outline" data-view="workweek" id="btn-view-workweek" title="שבוע עבודה ולימודים (ראשון עד חמישי)">💼 שבוע עבודה</button>
-                                            <button type="button" class="btn btn-sm btn-outline" data-view="day" id="btn-view-day">🌞 יום</button>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="cal-actions-row">
-                                    <button type="button" class="btn btn-sm btn-outline" id="btn-add-cal-event" style="color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); font-weight: 600;">➕ אירוע חדש</button>
-                                    <button type="button" class="btn btn-sm btn-primary" id="btn-open-past-exams-mgr">✍ שיבוץ מבחנים</button>
-                                    <button type="button" class="btn btn-sm btn-outline" id="btn-export-google-tasks">📤 ייצוא ליומן</button>
-                                    <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-cal-legend" title="הצג / הסתר מקרא צבעים">
-                                        <span>🎨 מקרא</span>
-                                        <span id="cal-legend-arrow">▾</span>
-                                    </button>
-                                </div>
+                            <div class="timetable-sync-actions">
+                                <button type="button" class="btn-sync-action is-main" id="btn-add-cal-event">➕ אירוע חדש</button>
+                                <button type="button" class="btn-sync-action" id="btn-open-past-exams-mgr">✍ שיבוץ מבחנים</button>
+                                <button type="button" class="btn-sync-action" id="btn-export-google-tasks">📤 ייצוא ליומן</button>
+                                <button type="button" class="btn-sync-action" id="btn-toggle-cal-legend" title="הצג / הסתר מקרא צבעים">
+                                    <span>🎨 מקרא</span>
+                                    <span id="cal-legend-arrow">▾</span>
+                                </button>
                             </div>
+                        </div>
+                        <div class="timetable-day-selector" id="cal-view-mode-toggle">
+                            <button type="button" class="day-tab-pill active" data-view="month" id="btn-view-month">📅 חודש</button>
+                            <button type="button" class="day-tab-pill" data-view="week" id="btn-view-week">📆 שבוע</button>
+                            <button type="button" class="day-tab-pill" data-view="workweek" id="btn-view-workweek" title="שבוע עבודה ולימודים (ראשון עד חמישי)">💼 שבוע עבודה</button>
+                            <button type="button" class="day-tab-pill" data-view="day" id="btn-view-day">🌞 יום</button>
                         </div>
                         <div class="cal-legend-bar" id="cal-legend-bar">
                             <span class="cal-legend-item"><span class="dot dot-exam"></span> יום מבחן סמסטר רשמי</span>
