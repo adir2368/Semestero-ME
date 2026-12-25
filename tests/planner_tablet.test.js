@@ -1,4 +1,4 @@
-// The degree planner on a tablet: held upright, the semesters use the whole width and the rules and the course list are under them. Other screens keep their layout.
+// The degree planner on a tablet: held upright, the semesters use the whole width and end at two thirds of the screen, and the rules and the course list are under them. Other screens keep their layout.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -27,6 +27,7 @@ const student = fs.readFileSync(path.join(__dirname, 'fixtures/sample_student_st
     const size = (width, height, touch, screenHeight = height) => send('Emulation.setDeviceMetricsOverride', { width, height, screenWidth: width, screenHeight, deviceScaleFactor: 1, mobile: touch });
     const open = async (width, height, touch) => {
         await send('Emulation.setTouchEmulationEnabled', { enabled: touch }); await size(width, height, touch);
+        await send('Emulation.setUserAgentOverride', { userAgent: `Mozilla/5.0 (${touch ? 'Linux; Android 14; SM-X710' : 'Windows NT 10.0; Win64; x64'}) AppleWebKit/537.36 Chrome/120.0 Safari/537.36` }); // the menu is at the bottom on Android
         await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?w=${width}x${height}` });
         let ready = false; for (let i = 0; i < 300 && !ready; i++) { await wait(200); ready = await ev(`location.search === '?w=${width}x${height}' && document.readyState === 'complete' && typeof window.setActiveMainTab === 'function' && Object.keys(gameState?.courses || {}).length > 0`).catch(() => false); }
         assert(ready, 'The app did not start');
@@ -34,14 +35,19 @@ const student = fs.readFileSync(path.join(__dirname, 'fixtures/sample_student_st
     };
     const layout = () => ev(`(() => { const r = s => document.querySelector(s).getBoundingClientRect(), board = r('.planner-board-area'), side = r('.planner-sidebar'), main = document.querySelector('.planner-main-container');
         return { under: side.top >= board.bottom && side.right > board.left + 1, boardWidth: board.width / main.clientWidth, sideWidth: side.width / main.clientWidth,
-            whole: [...document.querySelectorAll('.planner-semester-col')].filter(c => (b => b.left >= board.left - 1 && b.right <= board.right + 1)(c.getBoundingClientRect())).length,
-            cut: [...document.querySelectorAll('.planner-course-list')].filter(l => l.scrollHeight > l.clientHeight + 1).length }; })()`);
+            whole: [...document.querySelectorAll('.planner-semester-col')].filter(c => (b => b.left >= board.left - 1 && b.right <= board.right + 1)(c.getBoundingClientRect())).length, bottom: board.bottom / innerHeight }; })()`);
 
     for (const [width, height, atLeast] of [[876, 1220, 3], [800, 1280, 2]]) {
         const at = `Tablet ${width}x${height}: `; await open(width, height, true); const now = await layout();
         assert(now.under, at + 'the rules are not under the semesters');
         assert(now.boardWidth > 0.9 && now.sideWidth > 0.9, at + 'the full width is not used ' + JSON.stringify(now));
-        assert(now.whole >= atLeast, at + `only ${now.whole} whole semesters are visible`); assert.strictEqual(now.cut, 0, at + 'a semester hides some of its courses');
+        assert(now.whole >= atLeast, at + `only ${now.whole} whole semesters are visible`);
+        assert(Math.abs(now.bottom - 2 / 3) < 0.01, at + `the semesters end at ${Math.round(now.bottom * 100)}% of the screen`);
+        // Every course of a long semester can be reached inside its column
+        const lost = await ev(`(async () => { const lost = []; for (const list of document.querySelectorAll('.planner-course-list')) { const card = list.querySelector('.planner-course-card:last-of-type'); if (!card) continue;
+            list.closest('.planner-semester-col').scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); list.scrollTo({ top: list.scrollHeight, behavior: 'instant' }); await new Promise(r => setTimeout(r, 50));
+            const r = card.getBoundingClientRect(); if (!card.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 4))) lost.push(card.dataset.code); } return lost; })()`);
+        assert.deepStrictEqual(lost, [], at + 'the last course of a semester cannot be reached');
         const covered = await ev(`[...document.querySelectorAll('.semester-col-header')].filter(h => { const parts = [...h.querySelectorAll('.semester-col-title, .planner-active-sem-badge, button, .semester-col-credits')].map(e => e.getBoundingClientRect());
             return parts.some((a, i) => parts.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)); }).length`);
         assert.strictEqual(covered, 0, at + 'parts of a semester title cover each other');
