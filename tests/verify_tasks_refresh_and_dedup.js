@@ -6,10 +6,18 @@ const os = require('os');
 const fs = require('fs');
 
 const CHROME_PATH = process.env.CHROME_PATH || (process.platform === "win32" ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" : "/usr/bin/google-chrome");
-const PORT = 9500 + Math.floor(Math.random() * 400);
+const PORT = +process.env.TEST_PORT || 9500 + Math.floor(Math.random() * 400);
 const PROFILE_DIR = path.join(os.tmpdir(), `chrome_qa_dedup_${Date.now()}`);
-const TARGET_URL = `http://localhost:8080/?qa=${Date.now()}`;
-const ARTIFACT_DIR = process.platform === "win32" ? "C:/Users/user/.gemini/antigravity/brain/aa7d2a33-2de8-4eeb-b8bd-18c8fdd69b14" : require("os").tmpdir();
+const SERVER_PORT = +process.env.TEST_PORT + 1 || 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
+const TARGET_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_dedup=${Date.now()}`; // with 'qa_' the page leaves out the service worker, which reloads a first visit in the middle of the test (since v3.5.21)
+const ARTIFACT_DIR = os.tmpdir();
+
+// Dates count from today: the app drops Moodle events that are more than 180 days old.
+const dueIn = days => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(23, 59, 0, 0); return d; };
+const icsDate = date => date.toISOString().replace(/[-:]|\.\d+/g, '');
+const dayText = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+const oldDue = dayText(dueIn(5)), newDue = dayText(dueIn(19)), copyDue = dayText(dueIn(31)), finalDue = dueIn(25);
+const oldExam = dayText(dueIn(97)), newExam = dayText(dueIn(103));
 
 function delay(ms) {
     return new Promise(res => setTimeout(res, ms));
@@ -95,14 +103,16 @@ async function runTest() {
     console.log('================================================================\n');
 
     let serverProcess = null;
-    const serverRunning = await isServerListening(8080);
+    const serverRunning = await isServerListening(SERVER_PORT);
     if (!serverRunning) {
-        console.log('[Server] Starting server.js on port 8080...');
-        serverProcess = spawn('node', ['server.js'], {
+        console.log(`[Server] Starting server.js on port ${SERVER_PORT}...`);
+        serverProcess = spawn(process.execPath, ['server.js'], {
             cwd: path.join(__dirname, '..'),
-            stdio: 'ignore'
+            stdio: 'ignore',
+            env: { ...process.env, PORT: String(SERVER_PORT) }
         });
-        await delay(1500);
+        process.on('exit', () => serverProcess.kill()); // also when a check fails
+        for (let i = 0; i < 40 && !(await isServerListening(SERVER_PORT)); i++) await delay(250);
     }
 
     // Launch Chrome with remote debugging
@@ -114,6 +124,8 @@ async function runTest() {
         '--no-default-browser-check',
         '--headless=new',
         '--disable-gpu',
+        '--proxy-server=127.0.0.1:9', // no internet: the live version number would make the page reload itself
+        '--proxy-bypass-list=127.0.0.1',
         '--window-size=1440,900',
         TARGET_URL
     ]);
@@ -142,7 +154,6 @@ async function runTest() {
     console.log('\n[Test 2] Navigating to Notion Tasks Tab...');
     await cdp.eval(`
         (() => {
-            sessionStorage.setItem('sw_last_controller_reload', String(Date.now()));
             localStorage.setItem('ast_onboarding_shown', 'true');
             const obModal = document.getElementById('onboarding-wizard-modal');
             if (obModal) obModal.classList.remove('active');
@@ -199,14 +210,14 @@ async function runTest() {
             course.tasks.push({
                 id: 'dup_matlab_old',
                 title: 'לומדת MATLAB',
-                dueDate: '2026-11-05',
+                dueDate: '${oldDue}',
                 completed: false,
                 status: 'not_started'
             });
             course.tasks.push({
                 id: 'dup_matlab_new',
                 title: 'לומדת MATLAB (בונוס 2 נקודות לציון)',
-                dueDate: '2026-11-19',
+                dueDate: '${newDue}',
                 moodleEventId: '43952',
                 completed: true,
                 status: 'done'
@@ -214,20 +225,20 @@ async function runTest() {
             course.tasks.push({
                 id: 'dup_moed_a_old',
                 title: "מועד א'",
-                dueDate: '2027-02-05',
+                dueDate: '${oldExam}',
                 type: 'exam'
             });
             course.tasks.push({
                 id: 'dup_moed_a_new',
                 title: "חישוב מדעי והנדסי - מועד א'",
-                dueDate: '2027-02-11',
+                dueDate: '${newExam}',
                 type: 'exam'
             });
             // Also add an explicit user copy that should NOT be deduplicated
             course.tasks.push({
                 id: 'user_copy_1',
                 title: 'מטלת תכנות אישית (העתק)',
-                dueDate: '2026-12-01',
+                dueDate: '${copyDue}',
                 completed: false
             });
 
@@ -265,11 +276,11 @@ async function runTest() {
     console.log('   Deduplication & Refresh Report:', dedupReport);
 
     assert.strictEqual(dedupReport.matlabCount, 1, 'MATLAB duplicates must be consolidated into exactly 1 task!');
-    assert.strictEqual(dedupReport.matlabTask.dueDate, '2026-11-19', 'MATLAB task must have the updated, postponed due date!');
+    assert.strictEqual(dedupReport.matlabTask.dueDate, newDue, 'MATLAB task must have the updated, postponed due date!');
     assert.strictEqual(dedupReport.matlabTask.completed, true, 'User completion must be preserved during merge!');
 
     assert.strictEqual(dedupReport.moedACount, 1, 'Moed A exam duplicates must be consolidated into exactly 1 task!');
-    assert.strictEqual(dedupReport.moedATask.dueDate, '2027-02-11', 'Moed A must have the updated authentic date!');
+    assert.strictEqual(dedupReport.moedATask.dueDate, newExam, 'Moed A must have the updated authentic date!');
 
     assert.strictEqual(dedupReport.userCopiesCount, 1, 'Explicit user copy with (העתק) must NOT be removed!');
     console.log('✓ PASS: In-course duplicates eliminated, postponed dates updated, completion preserved!');
@@ -289,8 +300,8 @@ BEGIN:VEVENT
 UID:43952@moodle26.technion.ac.il
 SUMMARY:לומדת MATLAB - הארכת מועד הגשה סופית
 CATEGORIES:00340056.201
-DTSTART:20261125T215900Z
-DTEND:20261125T215900Z
+DTSTART:${icsDate(finalDue)}
+DTEND:${icsDate(finalDue)}
 DESCRIPTION:הגשה במודל עד שעה 23:59
 URL:https://moodle26.technion.ac.il/mod/assign/view.php?id=43952
 END:VEVENT
@@ -310,7 +321,7 @@ END:VCALENDAR\`;
     console.log('   Moodle Sync Overwrite Result:', moodleSyncResult);
 
     assert(moodleSyncResult.updatedTitle.includes('הארכת מועד הגשה סופית'), 'Title should be updated from Moodle feed!');
-    assert(moodleSyncResult.updatedDueDate.startsWith('2026-11-25'), 'Due date should be updated to postponed date 2026-11-25!');
+    assert(moodleSyncResult.updatedDueDate.startsWith(dayText(finalDue)), 'Due date should be updated to the postponed date!');
     console.log('✓ PASS: Stale task information successfully overwritten by updated Moodle sync data!');
 
     // Take screenshot of the clean Notion Tasks Table

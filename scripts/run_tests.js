@@ -8,7 +8,9 @@ const TESTS = ['revision_start_point.test', 'cloud_outage.test', 'better_login_d
     'test_ui_cleanup_v2_13_10.test', 'timetable_generator_test', 'test_technion_catalog_planner_e2e', 'verify_class_radar_15m_and_authentic_tasks.test',
     'verify_classification_exams.test', 'verify_desktop_and_mobile_suite', 'verify_flowchart_course_tree_purity.test', 'verify_galaxy_watch_companion.test',
     'verify_grade_sheet_transcript.test', 'test_pass2_planner_hardening', 'verify_native_download_bridge.test', 'verify_performance_toolkit.test',
-    'verify_phone_watch_dual_sync.test', 'verify_physics_variant_persistence.test', 'verify_planner_mandatory_restore.test', 'verify_wear_sync_and_day_detection.test'];
+    'verify_phone_watch_dual_sync.test', 'verify_physics_variant_persistence.test', 'verify_planner_mandatory_restore.test', 'verify_wear_sync_and_day_detection.test',
+    'test_moodle_zoom_filter.test', 'verify_moodle_manual_sync_and_completion_lock', 'verify_shortcuts_moodle_and_admin', 'qa_verify_physics_variant', 'qa_verify_planner_mandatory', 'test_onboarding_auth_flow',
+    'verify_homework_policy_tracker', 'verify_all_connections_and_sync_guards', 'verify_homework_submission_states', 'verify_guest_isolation_full', 'verify_tasks_refresh_and_dedup'];
 const SLOWEST = 'verify_system_health'; // started first, because it takes longer than all the others
 const AT_ONCE = 4, LIMIT_MS = 8 * 60 * 1000, root = path.join(__dirname, '..');
 // Every test gets its own temporary folder. Afterwards the folder is deleted (a browser profile is 50-100 MB), together with
@@ -30,7 +32,7 @@ async function cleanUp(folder) {
 function run(name) {
     return new Promise(done => {
         const started = Date.now(); let output = '';
-        const folder = path.join(temp, name); fs.mkdirSync(folder);
+        const folder = path.join(temp, String(portOf(name))); fs.mkdirSync(folder); // a short name: Chrome on Linux doesn't start when the path to its socket file passes 107 characters
         const child = spawn(process.execPath, [path.join('tests', name + '.js')], { cwd: root, env: { ...process.env, TEMP: folder, TMP: folder, TMPDIR: folder, TEST_PORT: String(portOf(name)) } });
         const timer = setTimeout(() => { output += '\nStopped: took too long'; child.kill(); }, LIMIT_MS);
         child.stdout.on('data', d => { output += d; }); child.stderr.on('data', d => { output += d; });

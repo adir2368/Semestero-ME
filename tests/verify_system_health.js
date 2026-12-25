@@ -1666,8 +1666,12 @@ async function run() {
                     const dueYmd = dueIn3.getFullYear() + '-' + String(dueIn3.getMonth() + 1).padStart(2, '0') + '-' + String(dueIn3.getDate()).padStart(2, '0') + ' 23:59';
                     parityCourse.tasks = (parityCourse.tasks || []).concat([{ id: 'v301_parity_due', title: 'תרגיל בדיקת סנכרון 1:1', type: 'hw', status: 'in_progress', completed: false, dueDate: dueYmd, xp: 40 }]);
                     if (typeof window.recalculateCourseStates === 'function') window.recalculateCourseStates();
+                    // The number rolls for 0.4 s and shows both digits meanwhile, so it is drawn here without motion
+                    const suite = window.UiMotionPromptsSuite, realMotion = suite && suite.getReducedMotion;
+                    if (suite) suite.getReducedMotion = () => true;
                     if (typeof window.updateHud === 'function') window.updateHud();
                     if (typeof window.renderTasksReminderBanner === 'function') window.renderTasksReminderBanner();
+                    if (suite) suite.getReducedMotion = realMotion;
                     const hudAfterAdd = Number(document.getElementById('stat-open-tasks')?.innerText?.trim());
                     const remAfterAdd = parseInt(document.getElementById('reminders-total-count')?.innerText || '-1', 10);
                     parityWithOneDueTask = (hudAfterAdd === Number(openTasksText) + 1) && (hudAfterAdd === remAfterAdd);

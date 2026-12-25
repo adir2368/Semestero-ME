@@ -9,9 +9,9 @@ const path = require('path');
 const { spawn } = require('child_process');
 const assert = require('assert');
 
-const ARTIFACTS_DIR = process.platform === "win32" ? "C:/Users/user/.gemini/antigravity/brain/aa7d2a33-2de8-4eeb-b8bd-18c8fdd69b14" : require("os").tmpdir();
-const PORT = 9876;
-const SERVER_PORT = 8080;
+const ARTIFACTS_DIR = require('os').tmpdir();
+const PORT = +process.env.TEST_PORT || 9876;
+const SERVER_PORT = +process.env.TEST_PORT + 1 || 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
 const TARGET_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_test=1`;
 const SCREENSHOT_PATH = path.join(ARTIFACTS_DIR, 'qa_physics_variant_persistence.png');
 
@@ -108,11 +108,12 @@ async function run() {
     const listening = await isServerListening(SERVER_PORT);
     if (!listening) {
         console.log(`[Server] Spawning server.js on port ${SERVER_PORT}...`);
-        serverProcess = spawn('node', ['server.js'], {
+        serverProcess = spawn(process.execPath, ['server.js'], {
             cwd: path.join(__dirname, '..'),
-            stdio: 'ignore'
+            stdio: 'ignore',
+            env: { ...process.env, PORT: String(SERVER_PORT) }
         });
-        await delay(1200);
+        for (let i = 0; i < 40 && !(await isServerListening(SERVER_PORT)); i++) await delay(250);
     }
 
     const chromeExe = findChrome();
@@ -121,19 +122,23 @@ async function run() {
     console.log(`[Chrome] Launching Chrome on port ${PORT}...`);
     const chromeProc = spawn(chromeExe, [
         `--remote-debugging-port=${PORT}`,
+        `--user-data-dir=${fs.mkdtempSync(path.join(ARTIFACTS_DIR, 'chrome_qa_physics_'))}`,
         '--headless=new',
         '--disable-gpu',
+        '--proxy-server=127.0.0.1:9', // no internet: the live version number would make the page reload itself
+        '--proxy-bypass-list=127.0.0.1',
         '--no-first-run',
         '--no-default-browser-check',
         '--window-size=1440,900',
         TARGET_URL
     ]);
 
-    await delay(2000);
-
     try {
-        const targets = await getJson(`http://127.0.0.1:${PORT}/json`);
-        const page = targets.find(t => t.type === 'page');
+        let page = null;
+        for (let i = 0; i < 60 && !page; i++) {
+            await delay(500);
+            page = await getJson(`http://127.0.0.1:${PORT}/json`).then(list => list.find(t => t.type === 'page'), () => null);
+        }
         assert(page, 'No page target found in Chrome DevTools Protocol');
 
         const client = new CDPClient(page.webSocketDebuggerUrl);

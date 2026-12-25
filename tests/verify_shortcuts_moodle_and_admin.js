@@ -11,6 +11,10 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 
+// Dates count from today: the app drops Moodle events that are more than 180 days old.
+const dueIn = days => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(23, 59, 0, 0); return d; };
+const icsDate = date => date.toISOString().replace(/[-:]|\.\d+/g, '');
+
 console.log('================================================================');
 console.log('🧪 VERIFYING KEYBOARD SHORTCUTS, MOODLE MOBILE SYNC & ADMIN GAIN');
 console.log('================================================================\n');
@@ -42,7 +46,7 @@ console.log('  ✓ PASS: Admin Telemetry is properly integrated and gated.');
 assert(mainActivity.includes('public String fetchMoodleIcs(String targetUrl)'), 'ERROR: fetchMoodleIcs missing in MainActivity.java');
 assert(moodleSync.includes('SemesteroWidgetBridge.fetchMoodleIcs'), 'ERROR: SemesteroWidgetBridge integration missing in moodle_sync.js');
 assert(moodleSync.includes('CapacitorHttp'), 'ERROR: CapacitorHttp missing in moodle_sync.js');
-assert(capacitorConfig.includes('"CapacitorHttp": {\n      "enabled": true\n    }'), 'ERROR: CapacitorHttp not enabled in capacitor.config.json');
+assert(JSON.parse(capacitorConfig).plugins.CapacitorHttp.enabled === true, 'ERROR: CapacitorHttp not enabled in capacitor.config.json');
 assert(buildMobileDist.includes('ui_enhancements.js'), 'ERROR: ui_enhancements.js not in build_mobile_dist.js');
 console.log('  ✓ PASS: Moodle Mobile native Android bridge and CapacitorHttp configured.');
 
@@ -65,8 +69,8 @@ BEGIN:VEVENT
 UID:assign_12345@moodle26.technion.ac.il
 SUMMARY:יש להגיש את 'תרגיל בית 3 - בקרת מערכות'
 DESCRIPTION:תרגיל בית בנושא משוואות מצב ויציבות
-DTSTART:20261105T180000Z
-DTEND:20261105T215900Z
+DTSTART:${icsDate(dueIn(5))}
+DTEND:${icsDate(dueIn(5))}
 CATEGORIES:034032
 URL:https://moodle26.technion.ac.il/mod/assign/view.php?id=12345
 END:VEVENT
@@ -74,8 +78,8 @@ BEGIN:VEVENT
 UID:assign_67890@moodle26.technion.ac.il
 SUMMARY:דוח מעבדה 2 - זרימה
 DESCRIPTION:הגשת דוח מעבדה
-DTSTART:20261112T160000Z
-DTEND:20261112T215900Z
+DTSTART:${icsDate(dueIn(12))}
+DTEND:${icsDate(dueIn(12))}
 CATEGORIES:034015
 URL:https://moodle26.technion.ac.il/mod/assign/view.php?id=67890
 END:VEVENT
@@ -92,7 +96,8 @@ const dummyWindow = {
     document: {
         readyState: 'complete',
         getElementById: () => null,
-        querySelectorAll: () => []
+        querySelectorAll: () => [],
+        addEventListener: () => {}
     },
     addEventListener: () => {}
 };
