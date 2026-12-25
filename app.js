@@ -14124,6 +14124,19 @@ function initSwipeVibrationSetting() {
     box.addEventListener('change', () => { localStorage.setItem('semestero_swipe_vibration', box.checked ? 'on' : 'off'); if (box.checked) vibrateForSwipe(1); });
 }
 
+function shouldHideUnregisteredCourseInTaskList(course, opts) {
+    if (!course || !opts || !opts.hasExplicitActive || opts.isAllSemesters || opts.searchQuery || opts.showHidden) {
+        return false;
+    }
+    if (course.status === 'active') return false;
+    const isBinary = (course.isBinaryPass === true || course.grade === 'עובר' || course.grade === 'PASS');
+    const hasPassingGrade = isBinary || (course.grade !== undefined && course.grade !== null && String(course.grade).trim() !== '' && !isNaN(Number(course.grade)) && Number(course.grade) >= 55);
+    const isCompleted = course.status === 'mastered' || course.status === 'completed' || course.isExempt === true || hasPassingGrade;
+    if (isCompleted) return false;
+    const cSem = Number(course.semester || 1);
+    return cSem === Number(opts.curActiveSem);
+}
+
 function renderNotionTasksTable() {
     renderMoodlePolls();
     if (typeof renderNotionHomeworkPolicyStrip === 'function') renderNotionHomeworkPolicyStrip();
@@ -14168,9 +14181,14 @@ function renderNotionTasksTable() {
     let allTasks = [];
     
     // Gather tasks and pre-compute timestamp for high-performance sorting (deduplicated across alias keys)
-    const curActiveSem = (gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 3;
+    const curActiveSem = Number((gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 3);
     const semTotalOpts = document.querySelectorAll("#notion-semester-filter-popover .notion-sem-opt-cb").length || 8;
-    getDeduplicatedCoursesList(gameState.courses).forEach(course => {
+    const deduplicatedCourses = getDeduplicatedCoursesList(gameState.courses);
+    const hasExplicitActive = deduplicatedCourses.some(c => c && c.status === 'active');
+    const isAllSemesters = activeSemesterFilters
+        ? (activeSemesterFilters.size >= semTotalOpts)
+        : (semesterFilter === 'all');
+    deduplicatedCourses.forEach(course => {
         // Course Multi-select Filter (null = all courses checked; Set(0) = user deselected all courses)
         if (activeCourseFilters !== null) {
             if (!activeCourseFilters.has(course.code)) return;
@@ -14179,7 +14197,7 @@ function renderNotionTasksTable() {
         }
         
         // Semester Multi-select Filter (strictly current semester when active/default)
-        const cSem = course.semester || 1;
+        const cSem = Number(course.semester || 1);
         const isCourseActiveNow = (course.status === 'active');
 
         if (activeSemesterFilters) {
@@ -14297,7 +14315,41 @@ function renderNotionTasksTable() {
             return true;
         });
     }
-    
+
+    // Display-only: hide tasks from non-active, non-completed courses in the current semester
+    // when another course is active (unless searching, viewing all semesters, or student clicked "הצג").
+    let hiddenUnregisteredCount = 0;
+    const hideOpts = {
+        hasExplicitActive,
+        curActiveSem,
+        isAllSemesters,
+        searchQuery,
+        showHidden: Boolean(window._showUnregisteredNotionTasks)
+    };
+    allTasks = allTasks.filter(item => {
+        if (shouldHideUnregisteredCourseInTaskList(item.course, hideOpts)) {
+            hiddenUnregisteredCount++;
+            return false;
+        }
+        return true;
+    });
+
+    const hiddenLineEl = document.getElementById("notion-hidden-unregistered-line");
+    if (hiddenLineEl) {
+        if (hiddenUnregisteredCount > 0) {
+            hiddenLineEl.hidden = false;
+            hiddenLineEl.innerHTML = `<span>${hiddenUnregisteredCount} משימות מקורסים שאינך רשום אליהם מוסתרות</span> <span class="notion-hidden-dot" aria-hidden="true">·</span> <span class="notion-hidden-show-action">הצג</span>`;
+            hiddenLineEl.onclick = () => {
+                window._showUnregisteredNotionTasks = true;
+                renderNotionTasksTable();
+            };
+        } else {
+            hiddenLineEl.hidden = true;
+            hiddenLineEl.innerHTML = "";
+            hiddenLineEl.onclick = null;
+        }
+    }
+
     // Sort tasks: Pinned first, then incomplete first, then by pre-computed due date timestamp ascending
     allTasks.sort((a, b) => {
         const aPinned = a.task.pinned ? 1 : 0;
@@ -14326,6 +14378,22 @@ function renderNotionTasksTable() {
                 </td>
             </tr>
         `;
+        if (typeof updateTasksBulkToolbar === 'function') updateTasksBulkToolbar();
+        if (typeof gameState !== 'undefined' && gameState) {
+            gameState.openTasks = getUpcomingPriorityTasks().totalOpen;
+            const openTasksEl = document.getElementById("stat-open-tasks");
+            if (openTasksEl) {
+                if (window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.renderOdometerValue === 'function') {
+                    window.UiMotionPromptsSuite.renderOdometerValue(openTasksEl, gameState.openTasks);
+                } else {
+                    openTasksEl.innerText = gameState.openTasks;
+                }
+            }
+            if (!window._insideRenderRemindersBanner && typeof renderTasksReminderBanner === 'function') {
+                window._insideRenderRemindersBanner = true;
+                try { renderTasksReminderBanner(); } finally { window._insideRenderRemindersBanner = false; }
+            }
+        }
         return;
     }
     
