@@ -23416,11 +23416,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.25-v3.5.27",
-    version: "3.5.27",
+    code: "REV-2026.12.25-v3.5.28",
+    version: "3.5.28",
     build: "20261225_02",
     date: "2026-12-25 16:30",
-    description: "v3.5.27: הגנה מפני לחיצה כפולה על חלון הקורס במפת הקורסים."
+    description: "v3.5.28: v3.5.28: שיפורי מפת הקורסים, מתכנן התואר, חלונות וסטטיסטיקה."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
