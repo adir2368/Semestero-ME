@@ -376,7 +376,6 @@ body.a11y-light-mode .notif-drawer-title,
 body.a11y-light-mode .a11y-header h2,
 body.a11y-light-mode .privacy-modal-header h2,
 body.a11y-light-mode .sem-dialog-title,
-body.a11y-light-mode .finals-calendar-title,
 body.a11y-light-mode .modal-help-title,
 body.a11y-light-mode .modal-help-item-text strong,
 body.a11y-light-mode .modal-cheesefork-title {
@@ -1060,17 +1059,17 @@ html.a11y-light-mode body.a11y-light-mode #timetable-workspace :is(.cal-timegrid
 }
 html.a11y-light-mode body.a11y-light-mode #timetable-workspace .timetable-office-hour-card { background: #fffbeb !important; }
 
-html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.timetable-card-title, .oh-staff, .timetable-day-title, .day-num) { color: #0f172a !important; }
-html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.timetable-card-time, .timetable-card-room-bar, .timetable-lecturer, .oh-meta, .course-code-dim, .day-name, .cal-timegrid-corner, .cal-timegrid-allday-label, .cal-timegrid-event-meta),
+html.a11y-light-mode body.a11y-light-mode :is(#timetable-grid-container, #finals-calendar-grid) :is(.timetable-card-title, .oh-staff, .timetable-day-title, .day-num) { color: #0f172a !important; }
+html.a11y-light-mode body.a11y-light-mode :is(#timetable-grid-container, #finals-calendar-grid) :is(.timetable-card-time, .timetable-card-room-bar, .timetable-lecturer, .oh-meta, .course-code-dim, .day-name, .cal-timegrid-corner, .cal-timegrid-allday-label, .cal-timegrid-event-meta),
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.timetable-card-time, .timetable-card-room-bar, .timetable-lecturer, .oh-meta) *,
 html.a11y-light-mode body.a11y-light-mode .cal-timegrid-hour-label { color: #334155 !important; }
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.oh-badge, .oh-time) { color: #92400e !important; }
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container .oh-badge { background: #fde68a !important; }
 
 /* Day headers */
-html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.timetable-day-header, .cal-timegrid-header, .cal-timegrid-corner, .cal-timegrid-allday-row, .cal-timegrid-allday-label) { background: #e2e8f0 !important; }
-html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.is-today .timetable-day-header, .cal-timegrid-day-head.is-today) { background: #bae6fd !important; }
-html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.today-star-indicator, .cal-timegrid-day-head.is-today .day-num) { background: #0369a1 !important; color: #ffffff !important; }
+html.a11y-light-mode body.a11y-light-mode :is(#timetable-grid-container, #finals-calendar-grid) :is(.timetable-day-header, .cal-timegrid-header, .cal-timegrid-corner, .cal-timegrid-allday-row, .cal-timegrid-allday-label) { background: #e2e8f0 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(#timetable-grid-container, #finals-calendar-grid) :is(.is-today .timetable-day-header, .cal-timegrid-day-head.is-today) { background: #bae6fd !important; }
+html.a11y-light-mode body.a11y-light-mode :is(#timetable-grid-container, #finals-calendar-grid) :is(.today-star-indicator, .cal-timegrid-day-head.is-today .day-num) { background: #0369a1 !important; color: #ffffff !important; }
 
 /* Labels */
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.timetable-tag, .course-code-dim) { background: #e2e8f0 !important; color: #334155 !important; }
@@ -1086,13 +1085,32 @@ html.a11y-light-mode body.a11y-light-mode #timetable-grid-container .btn-attenda
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container .btn-attendance-action.is-attended { background: #d1fae5 !important; color: #065f46 !important; border-color: #059669 !important; }
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container .btn-attendance-action.is-missed { background: #fee2e2 !important; color: #991b1b !important; border-color: #dc2626 !important; }
 
-/* Office hours list below the timetable */
-html.a11y-light-mode body.a11y-light-mode #timetable-workspace .oh-course-box { background: #f8fafc !important; border-color: #cbd5e1 !important; }
-html.a11y-light-mode body.a11y-light-mode #timetable-workspace .oh-course-box.has-course-accent { border-top-color: var(--course-accent, #38bdf8) !important; }
+/* Calendar, attendance and office hours (they share the look of the timetable) */
+html.a11y-light-mode body.a11y-light-mode :is(.oh-course-box.has-course-accent, .sched-lesson) { background: color-mix(in srgb, var(--course-accent, #38bdf8) 9%, #ffffff) !important; border-block-color: #cbd5e1 !important; border-inline-end-color: #cbd5e1 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.sched-card, .oh-form-grid, .cal-legend-bar, .catchup-parallel-box, .catchup-parallel-item) { background: #f8fafc !important; border-color: #cbd5e1 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.sched-card-label, .sched-time, .catchup-parallel-title, .catchup-parallel-time) { color: #0369a1 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.catchup-parallel-group, .catchup-parallel-room, .cal-legend-bar) { color: #334155 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.catchup-parallel-badge, .catchup-parallel-chip-free) { background: #d1fae5 !important; color: #065f46 !important; border-color: #34d399 !important; }
+html.a11y-light-mode body.a11y-light-mode .btn-del-tt-oh { background: #ffffff; border-color: #94a3b8; color: #334155; }
+html.a11y-light-mode body.a11y-light-mode .cal-toolbar .btn-sync-action { color: #0f172a; }
+html.a11y-light-mode body.a11y-light-mode .notion-tasks-container.shows-calendar { background: #f4f6fa !important; }
+html.a11y-light-mode body.a11y-light-mode .finals-calendar-card { background: none !important; box-shadow: none !important; }
+html.a11y-light-mode body.a11y-light-mode .finals-calendar-grid { background: #cbd5e1; border-color: #cbd5e1; }
+html.a11y-light-mode body.a11y-light-mode .cal-day-header { background: #e2e8f0 !important; color: #334155 !important; }
+html.a11y-light-mode body.a11y-light-mode .cal-day-cell { background: #ffffff; }
+html.a11y-light-mode body.a11y-light-mode .cal-day-cell.other-month { background: #f1f5f9; }
+html.a11y-light-mode body.a11y-light-mode .cal-day-cell.has-holiday { background: #fffbeb; }
+html.a11y-light-mode body.a11y-light-mode .cal-day-cell.has-exam { background: #fef2f2; }
+html.a11y-light-mode body.a11y-light-mode .cal-day-cell.is-today { background: #e0f2fe !important; border-color: #0369a1 !important; box-shadow: none !important; }
+html.a11y-light-mode body.a11y-light-mode .cal-day-num { color: #334155; }
+html.a11y-light-mode body.a11y-light-mode .cal-day-number-label.is-today-num { background: #0369a1 !important; color: #ffffff !important; }
+html.a11y-light-mode body.a11y-light-mode .finals-calendar-grid :is(.cal-event-pill, .cal-timegrid-event) { color: #0f172a !important; }
+html.a11y-light-mode body.a11y-light-mode .finals-calendar-grid .cal-timegrid-event { background: color-mix(in srgb, var(--ev-accent, #38bdf8) 14%, #ffffff) !important; }
+html.a11y-light-mode body.a11y-light-mode .finals-calendar-grid .cal-timegrid-event-meta { color: #334155; }
 
 /* Day buttons above the timetable */
-html.a11y-light-mode body.a11y-light-mode #timetable-day-selector .day-tab-pill { background: #ffffff !important; color: #334155 !important; border-color: #94a3b8 !important; }
-html.a11y-light-mode body.a11y-light-mode #timetable-day-selector .day-tab-pill.active { background: #0369a1 !important; color: #ffffff !important; border-color: #075985 !important; }
+html.a11y-light-mode body.a11y-light-mode .timetable-day-selector .day-tab-pill { background: #ffffff !important; color: #334155 !important; border-color: #94a3b8 !important; }
+html.a11y-light-mode body.a11y-light-mode .timetable-day-selector .day-tab-pill.active { background: #0369a1 !important; color: #ffffff !important; border-color: #075985 !important; }
 
 /* Settings groups */
 body.a11y-light-mode .settings-group { background: #ffffff; border-color: #cbd5e1; }

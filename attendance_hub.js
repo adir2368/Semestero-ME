@@ -10,6 +10,7 @@
     'use strict';
 
     const encArg = (val) => encodeURIComponent(String(val || '')).replace(/'/g, '%27');
+    const courseColor = (code) => escHtml(typeof window.getCourseAccentColor === 'function' ? window.getCourseAccentColor(code) : '#38bdf8');
     const escHtml = (val) => (typeof window !== 'undefined' && window.__semesteroUtils && window.__semesteroUtils.escapeHtml)
         ? window.__semesteroUtils.escapeHtml(val)
         : String(val || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -1347,20 +1348,20 @@
                             <p style="margin: 2px 0 0; font-size: 0.78rem; color: #94a3b8;">מוצג ישירות כאן (ללא מעבר לחלונית נפרדת) • מעקב 13 שבועות + למידה עצמית ופנגייה</p>
                         </div>
                     </div>
-                    <div class="attendance-tabs-switcher v331-inline-att-tabs">
-                        <button type="button" data-att-tab="stats" class="attendance-tab-btn ${this.activeTab === 'stats' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('stats')" style="flex: 1; min-width: 140px; padding: 8px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer; background: ${this.activeTab === 'stats' ? '#0284c7' : 'transparent'}; color: ${this.activeTab === 'stats' ? '#fff' : '#94a3b8'};">
+                    <div class="timetable-day-selector v331-inline-att-tabs">
+                        <button type="button" data-att-tab="stats" class="day-tab-pill attendance-tab-btn ${this.activeTab === 'stats' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('stats')">
                             📊 סטטיסטיקות ומעקב שבועי
                         </button>
-                        <button type="button" data-att-tab="catchup" class="attendance-tab-btn ${this.activeTab === 'catchup' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('catchup')" style="flex: 1; min-width: 120px; padding: 8px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer; background: ${this.activeTab === 'catchup' ? '#10b981' : 'transparent'}; color: ${this.activeTab === 'catchup' ? '#fff' : '#94a3b8'};">
+                        <button type="button" data-att-tab="catchup" class="day-tab-pill attendance-tab-btn ${this.activeTab === 'catchup' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('catchup')">
                             📹 תור השלמות (${catchupCount})
                         </button>
-                        <button type="button" data-att-tab="selfstudy" class="attendance-tab-btn ${this.activeTab === 'selfstudy' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('selfstudy')" style="flex: 1; min-width: 120px; padding: 8px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer; background: ${this.activeTab === 'selfstudy' ? '#a855f7' : 'transparent'}; color: ${this.activeTab === 'selfstudy' ? '#fff' : '#94a3b8'};">
+                        <button type="button" data-att-tab="selfstudy" class="day-tab-pill attendance-tab-btn ${this.activeTab === 'selfstudy' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('selfstudy')">
                             🚀 למידה עצמית (${selfCount})
                         </button>
-                        <button type="button" data-att-tab="mandatory" class="attendance-tab-btn ${this.activeTab === 'mandatory' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('mandatory')" style="flex: 1; min-width: 100px; padding: 8px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer; background: ${this.activeTab === 'mandatory' ? '#10b981' : 'transparent'}; color: ${this.activeTab === 'mandatory' ? '#fff' : '#94a3b8'};">
+                        <button type="button" data-att-tab="mandatory" class="day-tab-pill attendance-tab-btn ${this.activeTab === 'mandatory' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('mandatory')">
                             🛡️ חובה
                         </button>
-                        <button type="button" data-att-tab="history" class="attendance-tab-btn ${this.activeTab === 'history' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('history')" style="flex: 1; min-width: 100px; padding: 8px; border: none; border-radius: 8px; font-weight: 700; font-size: 0.78rem; cursor: pointer; background: ${this.activeTab === 'history' ? '#10b981' : 'transparent'}; color: ${this.activeTab === 'history' ? '#fff' : '#94a3b8'};">
+                        <button type="button" data-att-tab="history" class="day-tab-pill attendance-tab-btn ${this.activeTab === 'history' ? 'active' : ''}" onclick="window.AttendanceHub.switchTab('history')">
                             🕰 יומן (${histCount})
                         </button>
                     </div>
@@ -1428,7 +1429,7 @@
                     const isPerp = row.isPerpetual && st === 'perpetual';
                     const baseArgs = `decodeURIComponent('${encArg(row.courseId)}'), decodeURIComponent('${encArg(row.courseName)}'), decodeURIComponent('${encArg(row.type)}'), ${row.dayIndex}, decodeURIComponent('${encArg(row.startTime)}'), decodeURIComponent('${encArg(row.endTime)}'), decodeURIComponent('${encArg(row.room)}')`;
                     return `
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: ${isAtt ? 'rgba(16, 185, 129, 0.09)' : (isMis ? 'rgba(244, 63, 94, 0.09)' : 'rgba(255,255,255,0.03)')}; border: 1px solid ${isAtt ? 'rgba(16, 185, 129, 0.45)' : (isMis ? 'rgba(244, 63, 94, 0.45)' : 'rgba(255,255,255,0.08)')};">
+                        <div class="sched-lesson" style="--course-accent: ${courseColor(row.courseId)}; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
                             <div style="min-width: 180px;">
                                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                                     <strong style="color: #f8fafc; font-size: 0.85rem;">${escHtml(row.courseName)}</strong>
@@ -1443,13 +1444,13 @@
                                 <button type="button"
                                         class="btn-att-quick-attended"
                                         onclick="window.AttendanceHub.toggleAttendance(${baseArgs}, 'attended', ${selectedWeek})"
-                                        style="padding: 5px 10px; border-radius: 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer; font-family: inherit; border: 1px solid ${isAtt ? '#10b981' : 'rgba(16, 185, 129, 0.35)'}; background: ${isAtt ? '#10b981' : 'rgba(16, 185, 129, 0.12)'}; color: ${isAtt ? '#ffffff' : '#6ee7b7'};">
+                                        style="padding: 5px 10px; border-radius: 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer; font-family: inherit; border: 1px solid ${isAtt ? '#10b981' : 'rgba(148, 163, 184, 0.25)'}; background: ${isAtt ? '#10b981' : 'rgba(15, 23, 42, 0.55)'}; color: ${isAtt ? '#ffffff' : '#cbd5e1'};">
                                     ✓ נכחתי
                                 </button>
                                 <button type="button"
                                         class="btn-att-quick-missed"
                                         onclick="window.AttendanceHub.toggleAttendance(${baseArgs}, 'missed', ${selectedWeek})"
-                                        style="padding: 5px 10px; border-radius: 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer; font-family: inherit; border: 1px solid ${isMis ? '#f43f5e' : 'rgba(244, 63, 94, 0.35)'}; background: ${isMis ? '#f43f5e' : 'rgba(244, 63, 94, 0.12)'}; color: ${isMis ? '#ffffff' : '#fda4af'};">
+                                        style="padding: 5px 10px; border-radius: 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer; font-family: inherit; border: 1px solid ${isMis ? '#f43f5e' : 'rgba(148, 163, 184, 0.25)'}; background: ${isMis ? '#f43f5e' : 'rgba(15, 23, 42, 0.55)'}; color: ${isMis ? '#ffffff' : '#cbd5e1'};">
                                     ✗ החסרתי
                                 </button>
                             </div>
@@ -1522,7 +1523,7 @@
                     none: '🏛️ פרונטלי רגיל'
                 };
                 return `
-                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.09); border-radius: 10px; padding: 12px;">
+                    <div class="sched-lesson" style="--course-accent: ${courseColor(c.courseId)};">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
                             <div>
                                 <strong style="color: #f8fafc; font-size: 0.88rem;">${escHtml(c.courseName)}</strong>
@@ -1547,23 +1548,23 @@
 
             bodyEl.innerHTML = `
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 16px;">
-                    <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 12px;">
-                        <div style="font-size: 0.72rem; color: #6ee7b7; font-weight: 700;">📊 נוכחות סמסטריאלית</div>
+                    <div class="sched-card">
+                        <div class="sched-card-label">📊 נוכחות סמסטריאלית</div>
                         <div style="font-size: 1.45rem; font-weight: 900; color: #f8fafc; margin: 2px 0;">${fmtPct(analytics.overallPct)}</div>
                         <div style="font-size: 0.72rem; color: #cbd5e1;">${analytics.totalAttended} נכחתי • ${analytics.totalMissed} החסרתי</div>
                     </div>
-                    <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 10px; padding: 12px;">
-                        <div style="font-size: 0.72rem; color: #38bdf8; font-weight: 700;">👨‍🏫 הרצאות</div>
+                    <div class="sched-card">
+                        <div class="sched-card-label">👨‍🏫 הרצאות</div>
                         <div style="font-size: 1.45rem; font-weight: 900; color: #f8fafc; margin: 2px 0;">${fmtPct(analytics.lecturePct)}</div>
                         <div style="font-size: 0.72rem; color: #cbd5e1;">${analytics.lectureAttended} מתוך ${analytics.lectureTotal} מסומנות</div>
                     </div>
-                    <div style="background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 10px; padding: 12px;">
-                        <div style="font-size: 0.72rem; color: #d8b4fe; font-weight: 700;">🧑‍🏫 תרגולים ומעבדות</div>
+                    <div class="sched-card">
+                        <div class="sched-card-label">🧑‍🏫 תרגולים ומעבדות</div>
                         <div style="font-size: 1.45rem; font-weight: 900; color: #f8fafc; margin: 2px 0;">${fmtPct(analytics.tutorialPct)}</div>
                         <div style="font-size: 0.72rem; color: #cbd5e1;">${analytics.tutorialAttended} מתוך ${analytics.tutorialTotal} מסומנים</div>
                     </div>
-                    <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 10px; padding: 12px;">
-                        <div style="font-size: 0.72rem; color: #fbbf24; font-weight: 700;">📅 שבוע אקדמי נוכחי</div>
+                    <div class="sched-card">
+                        <div class="sched-card-label">📅 שבוע אקדמי נוכחי</div>
                         <div style="font-size: 1.25rem; font-weight: 900; color: #f8fafc; margin: 3px 0;">שבוע ${analytics.currentWeek} / 13</div>
                         <div style="font-size: 0.72rem; color: #cbd5e1;">${analytics.weeks[analytics.currentWeek].dateRange}</div>
                     </div>
@@ -1614,10 +1615,10 @@
             const courses = (curState && curState.courses) ? Object.values(curState.courses).filter(c => c.status === 'active' || (c.semester && Number(c.semester) === 3)) : [];
 
             let html = `
-                <div style="margin-bottom: 14px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 10px; padding: 12px;">
+                <div class="sched-card" style="margin-bottom: 14px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.5;">
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                         <span style="font-size: 1.2rem;">🚀</span>
-                        <strong style="color: #e9d5ff; font-size: 0.92rem;">מצב למידה עצמית (הברזה נצחית - Perpetual Ditch Mode):</strong>
+                        <strong style="color: #f8fafc; font-size: 0.92rem;">מצב למידה עצמית (הברזה נצחית - Perpetual Ditch Mode):</strong>
                     </div>
                     ניתן להגדיר למידה עצמית לקורס המלא, <strong>להרצאות בלבד</strong> (הגעה פרונטלית לתרגולים), או <strong>לתרגולים בלבד</strong> (הגעה פרונטלית להרצאות).
                 </div>
@@ -1637,8 +1638,6 @@
                         : (((typeof window.isCoursePerpetualDitch === 'function') && window.isCoursePerpetualDitch(c.code)) ? 'all' : 'none');
                     const isSelfStudy = ditchMode !== 'none';
                     const resUrls = (typeof window.getCourseResourceUrls === 'function') ? window.getCourseResourceUrls(c.code) : { panoptoUrl: '#', pangeaUrl: '#' };
-                    const borderColor = isSelfStudy ? '#a855f7' : 'rgba(255,255,255,0.1)';
-                    const bgColor = isSelfStudy ? 'rgba(168, 85, 247, 0.08)' : 'rgba(255,255,255,0.03)';
                     const modeBadgeMap = {
                         all: '🚀 כל הקורס (הרצאות + תרגולים)',
                         lecture: '👨‍🏫 הרצאות בלבד בלמידה עצמית',
@@ -1647,7 +1646,7 @@
                     };
 
                     html += `
-                        <div style="background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 12px; padding: 14px; position: relative; transition: all 0.2s ease;">
+                        <div class="sched-lesson" style="--course-accent: ${courseColor(c.code)};">
                             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 6px;">
                                 <div>
                                     <strong style="font-size: 0.95rem; color: #f8fafc;">${escHtml(c.name)}</strong>
@@ -1758,9 +1757,9 @@
 
             let html = `
                 <!-- Catch-Up Summary Banner -->
-                <div style="background: rgba(244, 63, 94, 0.08); border: 1px solid rgba(244, 63, 94, 0.35); border-radius: 12px; padding: 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                <div class="sched-card" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
                     <div>
-                        <div style="font-size: 1rem; font-weight: 800; color: #fb7185; margin-bottom: 2px;">
+                        <div style="font-size: 1rem; font-weight: 800; color: #f8fafc; margin-bottom: 2px;">
                             ${pending.length === 0 ? '✅ אין שיעורים הממתינים להשלמה!' : `נותרו ${pending.length} שיעורים להשלמה`}
                         </div>
                         <div style="font-size: 0.78rem; color: #cbd5e1;">
@@ -1842,7 +1841,7 @@
                     const isWatching = item.status === 'watching';
                     const idArg = encArg(item.id);
                     html += `
-                        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid ${isWatching ? '#38bdf8' : 'rgba(244, 63, 94, 0.3)'}; border-radius: 12px; padding: 14px; transition: all 0.2s ease;">
+                        <div class="sched-lesson" style="--course-accent: ${courseColor(item.courseId)};">
                             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
                                 <div>
                                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 2px; flex-wrap: wrap;">
@@ -2029,7 +2028,7 @@
             const addableActiveCourses = activeCoursesList.filter(c => !shownCodesSet.has(String(c.code).replace(/^0+/, '')));
 
             let html = `
-                <div style="margin-bottom: 14px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; background: rgba(16, 185, 129, 0.06); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 10px; padding: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+                <div class="sched-card" style="margin-bottom: 14px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
                     <div>
                         <strong>🛡️ מדדי בטיחות נוכחות חובה (מותאם לקורסים הפעילים שלך):</strong>
                         מעקב חי אך ורק אחר קורסים פעילים במערכת שלך עם דרישות נוכחות חובה.
@@ -2039,7 +2038,7 @@
                             <select id="att-add-mandatory-select" style="background: rgba(15,23,42,0.9); border: 1px solid rgba(56,189,248,0.4); color: #f8fafc; border-radius: 6px; padding: 4px 8px; font-size: 0.78rem;">
                                 ${addableActiveCourses.map(c => `<option value="${escHtml(c.code)}">${escHtml(c.name)} (${escHtml(c.code)})</option>`).join('')}
                             </select>
-                            <button type="button" id="btn-att-add-mandatory" class="btn btn-xs btn-outline" style="border-color: rgba(16,185,129,0.5); color: #34d399; padding: 4px 10px; border-radius: 6px; cursor: pointer;">+ הוסף למעקב חובה</button>
+                            <button type="button" id="btn-att-add-mandatory" class="btn-sync-action">+ הוסף למעקב חובה</button>
                         </div>
                     ` : ''}
                 </div>
