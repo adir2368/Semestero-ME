@@ -158,7 +158,8 @@
         try { sessionStorage.setItem(bannerKey(version), 'true'); } catch (e) {}
         hideBanner();
     }
-    function hideBanner() { const b = el('mobile-apk-update-pill'); if (b) b.remove(); }
+    const pageMoved = () => window.dispatchEvent(new Event('resize')); // the large reader measures where it starts
+    function hideBanner() { const b = el('mobile-apk-update-pill'); if (b) { b.remove(); pageMoved(); } }
 
     // text: the first line. onDetails: adds "מה השתנה?". button: { id, label, onTap }
     function showBanner({ version, text, onDetails, button }) {
@@ -175,7 +176,8 @@
             make('button', { type: 'button', className: 'update-banner-close', textContent: '✕', onclick: () => dismissBanner(version) }));
         banner.dataset.version = version; banner.lastChild.setAttribute('aria-label', 'סגירת ההודעה');
         banner.setAttribute('role', 'region'); banner.setAttribute('aria-label', 'עדכון גרסה');
-        document.body.append(banner);
+        document.querySelector('.hud-container').prepend(banner); // part of the page, so it pushes the page down and covers nothing
+        pageMoved();
     }
 
     function offerNew(version, current) {
