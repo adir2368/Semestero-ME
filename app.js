@@ -5226,7 +5226,7 @@ function recalculateCourseStates() {
         }
     });
     
-    // Calculate total open tasks count (1:1 parity with renderTasksReminderBanner sequential eligibility)
+    // The number at the top counts every open task, like the button in the timetable. The reminders show only the urgent ones.
     const deletedIdsSet = new Set(Array.isArray(gameState.deletedTaskIds) ? gameState.deletedTaskIds.map(String) : []);
     // Retired non-existent seed tasks to purge from any legacy cached/cloud state
     const RETIRED_SEED_TASK_IDS = new Set(['114052_ww1', '104228_ww1', '034056_p1']);
@@ -5262,10 +5262,7 @@ function recalculateCourseStates() {
             });
         }
     });
-    const activeOpenTasks = (typeof getActiveOpenTasksList === 'function')
-        ? getActiveOpenTasksList(uniqueCourses, { winterStarted })
-        : [];
-    const openTasksCount = activeOpenTasks.length;
+    const openTasksCount = getUpcomingPriorityTasks().totalOpen;
 
     gameState.credits = totalCredits;
     gameState.completedCourses = completedCount;
@@ -9637,6 +9634,12 @@ function openCourseDetails(code) {
         deleteCourse(course.code);
     });
 
+    // Modal unregister listener: only in the menu, and only for a course the student is registered to
+    const unregisterBtn = document.getElementById("modal-btn-unregister-course");
+    unregisterBtn.style.display = course.status === 'active' ? 'block' : 'none';
+    wireHoldToDelete(unregisterBtn, `לבטל את הרישום לקורס ${course.name}? המשימות והציונים נשמרים.`, () => unregisterCourse(course.code),
+        { title: 'ביטול רישום לקורס', confirmText: 'בטל רישום', cancelText: 'חזרה', hint: 'כדי לבטל את הרישום, החזק את הכפתור לחוץ כשנייה.' });
+
     // Register / Activate trigger panel
     const actionBox = document.getElementById("register-action-box");
     actionBox.innerHTML = "";
@@ -9673,30 +9676,7 @@ function openCourseDetails(code) {
             }
         }
     } else if (course.status === 'active') {
-        actionBox.innerHTML = `
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <p style="color: var(--accent-blue); font-weight: bold; margin: 0;">📚 אתה רשום לקורס זה כעת. השלם את המשימות והמבחן כדי להשלים את הקורס בהצלחה.</p>
-                <button class="btn btn-outline" id="btn-unregister-course" style="border-color: #ef4444; color: #ef4444; padding: 4px 12px; font-size: 0.85rem;" title="בטל רישום והחזר קורס למצב ממתין/פתוח">↩️ בטל רישום לקורס</button>
-            </div>
-        `;
-        const btnUnregister = document.getElementById("btn-unregister-course");
-        if (btnUnregister) {
-            btnUnregister.addEventListener("click", () => {
-                if (confirm(`האם לבטל את הרישום לקורס ${course.name}? המשימות שלו יוסרו מרשימת המשימות הפעילות.`)) {
-                    course.status = 'available';
-                    if (course.tasks) {
-                        course.tasks.forEach(t => {
-                            if (t.status !== 'done') {
-                                t.completed = false;
-                                t.status = 'not_started';
-                            }
-                        });
-                    }
-                    notifyStateChanged();
-                    openCourseDetails(code);
-                }
-            });
-        }
+        actionBox.innerHTML = `<p style="color: var(--accent-blue); font-weight: bold; margin: 0;">📚 אתה רשום לקורס זה כעת. השלם את המשימות והמבחן כדי להשלים את הקורס בהצלחה.</p>`;
     } else if (course.status === 'mastered') {
         actionBox.innerHTML = `<p style="color: var(--color-mastered); font-weight: bold;">🏆 הקורס הושלם בהצלחה! נקודות הזכות (${course.credits} נק״ז) נוספו למדדים שלך.</p>`;
     }
@@ -11682,9 +11662,9 @@ async function importFromCheesefork(url) {
 // Puts back only what the deletion removed, so anything changed in the meantime stays as it is.
 const activeAccountId = () => { try { return window.AuthSync.isLoggedIn() ? window.AuthSync.getActiveUser().id : 'guest'; } catch (e) { return 'guest'; } };
 
-function offerUndo(message, restore, restoredMessage) {
+function offerUndo(message, restore, restoredMessage, buttonText = 'ביטול') {
     const account = activeAccountId();
-    showToastNotification(message, 'success', { action: { text: 'ביטול', run: () => {
+    showToastNotification(message, 'success', { action: { text: buttonText, run: () => {
         if (activeAccountId() !== account) return; // never restore into another account
         restore();
         recalculateCourseStates();
@@ -11746,6 +11726,24 @@ function captureCourseBeforeDelete() {
             }
         };
     };
+}
+
+// Only the registration changes: tasks, grades and attendance stay, so registering again continues from the same place
+function unregisterCourse(code) {
+    const course = resolveCourseForTask(code);
+    if (!course || course.status !== 'active') return;
+    course.status = 'available';
+    stampCourseEdit(course);
+    notifyStateChanged();
+    openCourseDetails(code);
+    offerUndo(`הרישום לקורס "${course.name}" בוטל`, () => {
+        const now = resolveCourseForTask(code); // a sync may have replaced the course in the meantime
+        if (!now || now.status === 'active' || now.status === 'mastered') return;
+        now.status = 'active';
+        stampCourseEdit(now);
+        const shown = document.getElementById('modal-course-code').innerText;
+        if (document.getElementById('course-modal').classList.contains('active') && shown === String(now.code).toUpperCase()) openCourseDetails(code);
+    }, `הרישום לקורס "${course.name}" הוחזר`, 'החזר רישום');
 }
 
 function deleteCourse(code) {
@@ -12234,7 +12232,7 @@ function renderTasksReminderBanner() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // 1. Unified Open Tasks & Reminders Eligibility (1:1 with HUD openTasks)
+    // 1. Urgent tasks only: late or due within 14 days, and the next one of each kind in a course
     const openItems = getActiveOpenTasksList(Object.values(gameState.courses || {}), { now: today });
 
     // 4. Sort openItems by urgency: overdue -> today -> tomorrow -> upcoming
@@ -13378,9 +13376,9 @@ function duplicateSelectedTasks() {
 const HOLD_TO_DELETE_MS = 900;
 
 // For the keyboard and screen readers, where holding a button is not possible
-function askBeforeDelete(question, onDelete) {
+function askBeforeDelete(question, onDelete, { title = 'אישור מחיקה', confirmText = 'מחק', cancelText = 'ביטול' } = {}) {
     if (window.SemesteroDialog && typeof window.SemesteroDialog.confirm === 'function') {
-        window.SemesteroDialog.confirm({ title: 'אישור מחיקה', message: question, confirmText: 'מחק', cancelText: 'ביטול', danger: true })
+        window.SemesteroDialog.confirm({ title, message: question, confirmText, cancelText, danger: true })
             .then(ok => { if (ok) onDelete(); });
     } else if (confirm(question)) {
         onDelete();
@@ -13397,11 +13395,12 @@ function browserIsResponding() {
 }
 
 // Pressing and holding the button deletes; a short press only explains how. Safe to call again on the same button.
-function wireHoldToDelete(btn, question, onDelete) {
+// words: { title, confirmText, cancelText, hint } for a button that does something other than deleting
+function wireHoldToDelete(btn, question, onDelete, words = {}) {
     if (!btn) return;
     btn.onclick = null;
     const firstTime = !btn._holdToDelete;
-    btn._holdToDelete = { question, onDelete };
+    btn._holdToDelete = { question, onDelete, words };
     if (!firstTime) return;
 
     btn.classList.add('hold-to-delete');
@@ -13457,8 +13456,8 @@ function wireHoldToDelete(btn, question, onDelete) {
     btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation(); // keeps an open menu open, so the button can be held
-        if (e.detail === 0) askBeforeDelete(btn._holdToDelete.question, () => btn._holdToDelete.onDelete()); // keyboard or screen reader
-        else showToastNotification('כדי למחוק, החזק את הכפתור לחוץ כשנייה.', 'info');
+        if (e.detail === 0) askBeforeDelete(btn._holdToDelete.question, () => btn._holdToDelete.onDelete(), btn._holdToDelete.words); // keyboard or screen reader
+        else showToastNotification(btn._holdToDelete.words.hint || 'כדי למחוק, החזק את הכפתור לחוץ כשנייה.', 'info');
     });
 }
 
@@ -14465,9 +14464,8 @@ function renderNotionTasksTable() {
     });
     tableBody.innerHTML = rowsHtml;
     if (typeof updateTasksBulkToolbar === 'function') updateTasksBulkToolbar();
-    if (typeof getActiveOpenTasksList === 'function' && typeof gameState !== 'undefined' && gameState) {
-        const syncedOpen = getActiveOpenTasksList(Object.values(gameState.courses || {}));
-        gameState.openTasks = syncedOpen.length;
+    if (typeof gameState !== 'undefined' && gameState) {
+        gameState.openTasks = getUpcomingPriorityTasks().totalOpen;
         const openTasksEl = document.getElementById("stat-open-tasks");
         if (openTasksEl) {
             if (window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.renderOdometerValue === 'function') {
@@ -18042,6 +18040,82 @@ function setupFlowchartTouchGestures(scrollWrap) {
         }
     }, { passive: false });
 
+    const openCourseDetailsWithTapShield = (code) => {
+        const prevShield = document.getElementById('fc-tap-shield');
+        if (prevShield && prevShield.parentNode) prevShield.parentNode.removeChild(prevShield);
+
+        const shield = document.createElement('div');
+        shield.id = 'fc-tap-shield';
+        shield.setAttribute('aria-hidden', 'true');
+        shield.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:transparent;touch-action:none;pointer-events:auto;';
+
+        let activeTouches = 0;
+        let timerDone = false;
+        let removed = false;
+        let removeTimer = null;
+
+        const removeShield = () => {
+            if (removed) return;
+            removed = true;
+            if (removeTimer) { clearTimeout(removeTimer); removeTimer = null; }
+            if (shield.parentNode) shield.parentNode.removeChild(shield);
+        };
+
+        const maybeRemove = () => {
+            if (timerDone && activeTouches <= 0) removeShield();
+        };
+
+        const swallow = (ev) => {
+            ev.stopPropagation();
+            if (ev.cancelable) ev.preventDefault();
+        };
+
+        shield.addEventListener('touchstart', (ev) => {
+            activeTouches = ev.touches ? ev.touches.length : (activeTouches + 1);
+            swallow(ev);
+        }, { passive: false, capture: true });
+        shield.addEventListener('touchmove', swallow, { passive: false, capture: true });
+        shield.addEventListener('touchend', (ev) => {
+            activeTouches = ev.touches ? ev.touches.length : Math.max(0, activeTouches - 1);
+            swallow(ev);
+            maybeRemove();
+        }, { passive: false, capture: true });
+        shield.addEventListener('touchcancel', (ev) => {
+            activeTouches = ev.touches ? ev.touches.length : 0;
+            swallow(ev);
+            maybeRemove();
+        }, { passive: false, capture: true });
+        ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'click'].forEach(evt => {
+            shield.addEventListener(evt, swallow, { capture: true });
+        });
+
+        document.body.appendChild(shield);
+
+        const scheduleRemoval = () => {
+            if (removed) return;
+            removeTimer = setTimeout(() => {
+                timerDone = true;
+                maybeRemove();
+            }, 400);
+        };
+
+        try {
+            openCourseDetails(code);
+        } catch (err) {
+            removeShield();
+            throw err;
+        }
+
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => requestAnimationFrame(scheduleRemoval));
+        } else {
+            scheduleRemoval();
+        }
+        setTimeout(() => {
+            if (!removed && activeTouches <= 0) removeShield();
+        }, 2000);
+    };
+
     window.addEventListener('pointerup', (e) => {
         if (bgTap && e.pointerId === bgTap.pointerId) {
             window._fcLastTouchAt = Date.now();
@@ -18080,7 +18154,7 @@ function setupFlowchartTouchGestures(scrollWrap) {
         if (window._pinnedFlowchartCode === state.code) {
             window._pinnedFlowchartCode = null;
             clearFlowchartHighlight();
-            openCourseDetails(state.code);
+            openCourseDetailsWithTapShield(state.code);
         } else {
             window._pinnedFlowchartCode = state.code;
             highlightFlowchartPath(state.code);
@@ -18654,130 +18728,98 @@ function findCourseObj(code) {
     return null;
 }
 
-// Multi-Generational Flowchart Path Tracing:
-// 1. Recursively traces the FULL prerequisite chain backwards (parents, grandparents, great-grandparents to roots)
-// 2. Traces EXACTLY 1 generation forward (direct downstream courses that require this course as a prerequisite)
+// Course chain on the map: a tapped course lights up everything it needs (back) and everything it leads to (ahead).
+// Each step away has its own color and a number on the card. Steps back walk this list from the start and steps ahead
+// from its end, so the two directions share a color only in a chain of more than 7 steps.
+const FLOWCHART_STEP_COLORS = ["#38bdf8", "#a78bfa", "#f472b6", "#f87171", "#fb923c", "#facc15", "#34d399"];
+
+function getFlowchartStepColor(step) {
+    const last = FLOWCHART_STEP_COLORS.length - 1;
+    const index = Math.min(Math.abs(step) - 1, last);
+    return FLOWCHART_STEP_COLORS[step < 0 ? index : last - index];
+}
+
+// How far every course is from the given one: -1 is a direct prerequisite, 1 is a course it opens directly
+function getFlowchartSteps(targetCode, resolveCode) {
+    const needs = new Map();
+    const opens = new Map();
+    Object.values(gameState.courses || {}).forEach(course => {
+        if (!course) return;
+        const prereqs = new Set((course.prerequisites || []).map(resolveCode));
+        prereqs.delete(course.code);
+        needs.set(course.code, prereqs);
+        prereqs.forEach(code => {
+            if (!opens.has(code)) opens.set(code, new Set());
+            opens.get(code).add(course.code);
+        });
+    });
+
+    const steps = new Map([[targetCode, 0]]);
+    [[needs, -1], [opens, 1]].forEach(([links, direction]) => {
+        let current = [targetCode];
+        for (let step = direction; current.length > 0; step += direction) {
+            const next = [];
+            current.forEach(code => (links.get(code) || []).forEach(other => {
+                if (steps.has(other)) return;
+                steps.set(other, step);
+                next.push(other);
+            }));
+            current = next;
+        }
+    });
+    return steps;
+}
+
 function highlightFlowchartPath(rawCode) {
     const svgEl = document.getElementById("flowchart-svg");
     if (!svgEl) return;
+    removeFlowchartHighlight(svgEl);
     svgEl.classList.add("has-highlight");
 
-    const targetCourse = findCourseObj(rawCode);
-    const targetCode = targetCourse ? targetCourse.code : normalizeCourseCodeForFlowchart(rawCode);
+    const resolveCode = code => findCourseObj(code)?.code || normalizeCourseCodeForFlowchart(code);
+    const steps = getFlowchartSteps(resolveCode(rawCode), resolveCode);
 
-    // 1. Ancestors: Traverse backwards recursively through all prerequisites
-    const ancestorNodes = new Set();
-    const ancestorBeams = new Set();
-    const queue = [targetCode];
-    const visited = new Set([targetCode]);
-
-    while (queue.length > 0) {
-        const currCode = queue.shift();
-        const currCourse = findCourseObj(currCode);
-        if (currCourse && currCourse.prerequisites && currCourse.prerequisites.length > 0) {
-            currCourse.prerequisites.forEach(preCode => {
-                const preCourse = findCourseObj(preCode);
-                const resolvedPreCode = preCourse ? preCourse.code : normalizeCourseCodeForFlowchart(preCode);
-                
-                ancestorNodes.add(resolvedPreCode);
-                ancestorBeams.add(`${resolvedPreCode}->${currCourse.code}`);
-                ancestorBeams.add(`${preCode}->${currCourse.code}`);
-                ancestorBeams.add(`${resolvedPreCode}->${currCode}`);
-
-                if (!visited.has(resolvedPreCode)) {
-                    visited.add(resolvedPreCode);
-                    queue.push(resolvedPreCode);
-                }
-            });
-        }
-    }
-
-    // 2. Children: Find courses for which targetCode is a direct prerequisite (Generation +1 ONLY)
-    const childNodes = new Set();
-    const childBeams = new Set();
-
-    Object.values(gameState.courses || {}).forEach(other => {
-        if (!other || !other.prerequisites) return;
-        if (other.code === targetCode) return;
-
-        const isDirectPrereq = other.prerequisites.some(p => {
-            const pCourse = findCourseObj(p);
-            const pResolved = pCourse ? pCourse.code : normalizeCourseCodeForFlowchart(p);
-            return pResolved === targetCode || p === targetCode || (targetCourse && p === targetCourse.altCode);
-        });
-
-        if (isDirectPrereq) {
-            childNodes.add(other.code);
-            childBeams.add(`${targetCode}->${other.code}`);
-            if (targetCourse && targetCourse.altCode) {
-                childBeams.add(`${targetCourse.altCode}->${other.code}`);
-            }
-        }
+    // A line takes the color of its end that is farther from the tapped course
+    svgEl.querySelectorAll(".fc-beam").forEach(b => {
+        const from = steps.get(resolveCode(b.dataset.from));
+        const to = steps.get(resolveCode(b.dataset.to));
+        if (from === undefined || to === undefined) return;
+        const isBack = from < 0 && to <= 0;
+        const isAhead = from >= 0 && to > 0;
+        if (!isBack && !isAhead) return;
+        b.classList.add("highlighted");
+        b.style.setProperty("--fc-step-color", getFlowchartStepColor(isBack ? from : to));
     });
 
-    // 3. Update Beams with distinct ancestor and child glowing classes
-    const beams = document.querySelectorAll(".fc-beam");
-    beams.forEach(b => {
-        const from = b.dataset.from;
-        const to = b.dataset.to;
-        const key = `${from}->${to}`;
+    svgEl.querySelectorAll(".fc-node-group").forEach(ng => {
+        const step = steps.get(resolveCode(ng.getAttribute("data-code")));
+        if (step === undefined) return;
+        ng.classList.add("highlighted-node", step === 0 ? "highlighted-target" : "highlighted-step");
+        if (step === 0) return;
+        ng.style.setProperty("--fc-step-color", getFlowchartStepColor(step));
 
-        b.classList.remove("highlighted", "highlighted-ancestor", "highlighted-child");
-
-        let isAncestor = ancestorBeams.has(key);
-        if (!isAncestor) {
-            const fromResolved = findCourseObj(from)?.code || normalizeCourseCodeForFlowchart(from);
-            const toResolved = findCourseObj(to)?.code || normalizeCourseCodeForFlowchart(to);
-            isAncestor = ancestorBeams.has(`${fromResolved}->${toResolved}`);
-        }
-
-        let isChild = childBeams.has(key);
-        if (!isChild) {
-            const fromResolved = findCourseObj(from)?.code || normalizeCourseCodeForFlowchart(from);
-            const toResolved = findCourseObj(to)?.code || normalizeCourseCodeForFlowchart(to);
-            isChild = childBeams.has(`${fromResolved}->${toResolved}`);
-        }
-
-        if (isAncestor) {
-            b.classList.add("highlighted", "highlighted-ancestor");
-        } else if (isChild) {
-            b.classList.add("highlighted", "highlighted-child");
-        }
+        const rect = ng.querySelector(".fc-node-rect");
+        const badge = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        badge.setAttribute("class", "fc-step-badge");
+        badge.setAttribute("transform", `translate(${Number(rect.getAttribute("x")) + 6}, ${Number(rect.getAttribute("y")) + 4})`);
+        badge.innerHTML = `<circle r="13"></circle><text text-anchor="middle" dy="5.5">${Math.abs(step)}</text>`;
+        ng.appendChild(badge);
     });
+}
 
-    // 4. Update Node Cards with targeted, ancestor, and child styles
-    const nodeGroups = document.querySelectorAll(".fc-node-group");
-    nodeGroups.forEach(ng => {
-        const cCode = ng.getAttribute("data-code");
-        const cCourse = findCourseObj(cCode);
-        const resolvedCode = cCourse ? cCourse.code : normalizeCourseCodeForFlowchart(cCode);
-
-        ng.classList.remove("highlighted-node", "highlighted-target", "highlighted-ancestor", "highlighted-child");
-
-        if (resolvedCode === targetCode || cCode === targetCode) {
-            ng.classList.add("highlighted-node", "highlighted-target");
-        } else if (ancestorNodes.has(resolvedCode) || ancestorNodes.has(cCode)) {
-            ng.classList.add("highlighted-node", "highlighted-ancestor");
-        } else if (childNodes.has(resolvedCode) || childNodes.has(cCode)) {
-            ng.classList.add("highlighted-node", "highlighted-child");
-        }
+function removeFlowchartHighlight(svgEl) {
+    svgEl.classList.remove("has-highlight");
+    svgEl.querySelectorAll(".fc-step-badge").forEach(badge => badge.remove());
+    svgEl.querySelectorAll(".fc-beam, .fc-node-group").forEach(el => {
+        el.classList.remove("highlighted", "highlighted-node", "highlighted-target", "highlighted-step");
+        el.style.removeProperty("--fc-step-color");
     });
 }
 
 function clearFlowchartHighlight() {
     if (window._pinnedFlowchartCode) return; // Keep pinned if active
     const svgEl = document.getElementById("flowchart-svg");
-    if (svgEl) svgEl.classList.remove("has-highlight");
-
-    const beams = document.querySelectorAll(".fc-beam");
-    beams.forEach(b => {
-        b.classList.remove("highlighted", "highlighted-ancestor", "highlighted-child");
-    });
-
-    const nodeGroups = document.querySelectorAll(".fc-node-group");
-    nodeGroups.forEach(ng => {
-        ng.classList.remove("highlighted-node", "highlighted-target", "highlighted-ancestor", "highlighted-child");
-    });
+    if (svgEl) removeFlowchartHighlight(svgEl);
 }
 
 
@@ -23374,11 +23416,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.25-v3.5.26",
-    version: "3.5.26",
-    build: "20261225_01",
-    date: "2026-12-25 16:03",
-    description: "v3.5.26: מחוות מגע במפת הקורסים לטלפון ולטאבלט."
+    code: "REV-2026.12.25-v3.5.28",
+    version: "3.5.28",
+    build: "20261225_02",
+    date: "2026-12-25 16:30",
+    description: "v3.5.28: שיפורי מפת הקורסים, מתכנן התואר, חלונות וסטטיסטיקה."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -23412,6 +23454,15 @@ function isSemesteroTabletApkEnvironment() {
     } catch (_) {}
     return false;
 }
+
+// The version of the installed Android app (the site inside it has its own version), or null when the app can't say
+function getInstalledApkVersion() {
+    try {
+        const version = String(window.SemesteroWidgetBridge.getNativeApkVersion()).trim();
+        return /^\d+\.\d+\.\d+/.test(version) && !version.startsWith('0.0.0') ? version : null;
+    } catch (_) { return null; }
+}
+window.getInstalledApkVersion = getInstalledApkVersion;
 
 function getSemesteroApkFilename() {
     return isSemesteroTabletApkEnvironment() ? 'Semestero-ME-Tablet-Clean.apk' : 'Semestero-ME.apk';
@@ -24830,7 +24881,7 @@ window.renderAnalyticsCharts = function() {
     if (kpiGpa) kpiGpa.innerText = cumulativeGpa > 0 ? cumulativeGpa.toFixed(2) : "0.00";
 
     const kpiCredits = document.getElementById("analytics-kpi-credits");
-    if (kpiCredits) kpiCredits.innerHTML = `<bdi dir="ltr">${earnedCredits.toFixed(1)} / ${totalDegreeCredits}</bdi>`;
+    if (kpiCredits) kpiCredits.innerHTML = `<bdi dir="ltr">${earnedCredits.toFixed(1)} <small>/ ${totalDegreeCredits}</small></bdi>`;
 
     const kpiCreditsPct = document.getElementById("analytics-kpi-credits-pct");
     const completionPct = Math.min(100, (earnedCredits / totalDegreeCredits) * 100);
@@ -24870,7 +24921,7 @@ window.renderAnalyticsCharts = function() {
     const kpiBestTerm = document.getElementById("analytics-kpi-best-term");
     if (kpiBestTerm) {
         if (bestTerm) {
-            kpiBestTerm.innerHTML = `<span>${bestTerm.name}</span> <span style="font-size: 0.95rem; opacity: 0.9; display: inline-block; direction: ltr; font-weight: 700; color: #fde68a;">(<bdi dir="ltr">${bestTerm.gpa}</bdi>)</span>`;
+            kpiBestTerm.innerHTML = `<span>${bestTerm.name}</span> <span style="font-size: 0.85rem; opacity: 0.9; display: inline-block; direction: ltr; font-weight: 700; color: #fde68a;">(<bdi dir="ltr">${bestTerm.gpa}</bdi>)</span>`;
         } else {
             kpiBestTerm.innerText = semesterData.some(d => d.hasData) ? "-" : "בהמתנה לציונים";
         }
@@ -24939,7 +24990,7 @@ function renderGpaTrajectorySvg(semesterData, cumulativeGpa) {
         const y = getY(yVal);
         svgHtml += `
             <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" class="chart-grid-line" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 4"/>
-            <text x="${padLeft - (isMobile ? 6 : 10)}" y="${y + 4}" class="chart-axis-text" text-anchor="end" fill="#64748b" font-size="${isMobile ? 10 : 11}" font-family="'Rubik', sans-serif">${yVal}</text>
+            <text x="${padLeft - (isMobile ? 6 : 10)}" y="${y + 4}" class="chart-axis-text" text-anchor="end" direction="ltr" fill="#64748b" font-size="${isMobile ? 10 : 11}" font-family="'Rubik', sans-serif">${yVal}</text>
         `;
     });
 
@@ -25114,7 +25165,7 @@ function renderCreditsDonutSvg(earned, active, remaining, total) {
                 transform="rotate(-90 ${cx} ${cy})"
                 stroke-linecap="round"
                 style="transition: stroke-dasharray 0.8s cubic-bezier(0.16, 1, 0.3, 1);"/>
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#fbbf24" stroke-width="${strokeW}"
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#3b82f6" stroke-width="${strokeW}"
                 stroke-dasharray="${activeDash} ${circ - activeDash}"
                 stroke-dashoffset="${-completedDash}"
                 transform="rotate(-90 ${cx} ${cy})"
@@ -25523,29 +25574,22 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     if (k.startsWith('semestero_auto_updated_to_')) localStorage.removeItem(k);
                 });
             } catch (e) {}
-            const hasNativeBridge = Boolean(window.SemesteroWidgetBridge);
-            let installedNativeVer = null;
-            if (hasNativeBridge) {
-                try {
-                    installedNativeVer = typeof window.SemesteroWidgetBridge.getNativeApkVersion === 'function'
-                        ? String(window.SemesteroWidgetBridge.getNativeApkVersion() || '0.0.0').trim()
-                        : '0.0.0';
-                } catch (e) {
-                    installedNativeVer = '0.0.0';
-                }
-            }
-            const needsNativeApkUpgrade = Boolean(
-                hasNativeBridge &&
-                installedNativeVer !== null &&
-                compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installedNativeVer) > 0 &&
-                compareSemver(remoteVer, MIN_REQUIRED_NATIVE_APK_VERSION) >= 0
-            );
+            // An app that can't say its version gets no notice: not knowing the version doesn't mean that it is old.
+            const installedApk = getInstalledApkVersion();
+            const openedKey = 'semestero_apk_notice_opened_' + installedApk;
+            let fileWasOpened = false;
+            try { fileWasOpened = Boolean(localStorage.getItem(openedKey)); } catch (e) {}
+            const needsNativeApkUpgrade = Boolean(installedApk) && compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installedApk) > 0 && !fileWasOpened;
             if (needsNativeApkUpgrade) {
                 const device = isSemesteroTabletApkEnvironment() ? 'לטאבלט ' : '';
                 window.VersionWindow.showBanner({
                     version: remoteVer,
                     text: `נדרש עדכון APK ${device}לתיקון תצוגת המקלדת`,
-                    button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl()) }
+                    button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => {
+                        try { localStorage.setItem(openedKey, 'true'); } catch (e) {} // asked once for each installed version
+                        window.VersionWindow.hideBanner();
+                        window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl());
+                    } }
                 });
             } else {
                 window.VersionWindow.hideBanner();
@@ -27387,6 +27431,7 @@ function getUpcomingPriorityTasks(limit = 15) {
     const coursesList = (typeof getDeduplicatedCoursesList === 'function')
         ? getDeduplicatedCoursesList(gameState.courses)
         : Object.values(gameState.courses);
+    const hasExplicitActive = coursesList.some(c => c && c.status === 'active');
 
     coursesList.forEach(course => {
         if (!course) return;
@@ -27395,13 +27440,13 @@ function getUpcomingPriorityTasks(limit = 15) {
         const cSem = Number(course.semester || 0);
         const isCompletedCourse = course.status === 'mastered' || course.status === 'completed' || hasPassingGrade;
         const isCurrentSemCourse = (course.status === 'active') ||
-            (!isCompletedCourse && (cSem === curActiveSem || (!cSem && course.status === 'available')));
+            (!hasExplicitActive && !isCompletedCourse && (cSem === curActiveSem || (!cSem && course.status === 'available')));
         if (!isCurrentSemCourse || hasPassingGrade) return;
         if (!isWinterSemesterStarted() && (cSem || 1) > Number(gameState.currentActiveSemester || 2)) return;
 
         // Keep 1:1 deduplication parity with renderNotionTasksTable so duplicate Moodle/seed tasks never leak to Widgets or Watch
         if (window.MoodleSync && typeof window.MoodleSync.deduplicateCourseTasks === 'function') {
-            window.MoodleSync.deduplicateCourseTasks(course);
+            window.MoodleSync.deduplicateCourseTasks(course, gameState);
         }
 
         const seenInCourse = new Set();
@@ -29553,6 +29598,7 @@ function exportSvgToPng(svgElement, fileName = 'Semestero_ME_Course_Flowchart.pn
         });
 
         // Connector Beams
+        svgClone.querySelectorAll('.fc-step-badge').forEach(badge => badge.remove()); // step numbers belong to the tapped course, not to the picture
         svgClone.querySelectorAll('.fc-beam').forEach(beam => {
             beam.setAttribute('fill', 'none');
             if (beam.classList.contains('mastered')) {

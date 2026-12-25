@@ -93,8 +93,8 @@ const SIDEWAYS = [
     assert(!problems.length, '\n' + problems.join('\n'));
 
     // Upright phones, also while the keyboard leaves little height, and tablets keep their own menu: the name below the icon, or a menu that is higher than the one for sideways phones
-    for (const [name, width, height] of [['upright phone', 390, 844], ['upright phone with a keyboard', 390, 340], ['tablet', 820, 1180], ['tablet held sideways', 1180, 820]]) {
-        const app = await open({ width, height, agent: ANDROID });
+    for (const [name, width, height, screen] of [['upright phone', 390, 844], ['upright phone with a keyboard', 390, 340], ['tablet', 820, 1180], ['tablet with a keyboard', 820, 460, [820, 1180]], ['tablet held sideways', 1180, 820]]) {
+        const app = await open({ width, height, screen, agent: ANDROID });
         assert.strictEqual(await app.ev(`getComputedStyle(document.documentElement).getPropertyValue('--menu')`), '', 'The layout for sideways phones is used on: ' + name); await app.close();
     }
     console.log('Sideways phone test passed'); stop(0);
