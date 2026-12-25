@@ -19654,20 +19654,18 @@ a.btn:focus-visible {
     .planner-mobile-view-tabs { padding: 4px 6px; }
     .btn-planner-view-tab { min-height: 44px; }
 
-    /* Small buttons on the cards look a little bigger and react to a finger around them (::after), so the cards hardly grow */
+    /* Small buttons react to a finger around them (::after). The course cards keep their look and size. */
     #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button { position: relative; }
     #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button::after { content: ""; position: absolute; inset: -8px 0; }
     .semester-col-header { padding-block: 6px; }
     .semester-col-header button { min-width: 56px; min-height: 28px; }
-    .planner-course-card { padding-bottom: 4px !important; }
-    .planner-course-card .course-card-top { margin-bottom: 0 !important; }
-    .course-card-bottom { min-height: 28px; white-space: nowrap; }
-    .course-card-bottom .course-card-whatif-wrap { padding-inline: 3px; }
-    .planner-course-card .course-card-bottom button { min-height: 28px; justify-content: center; }
-    #planner-workspace .planner-course-card .course-card-bottom button::after { inset: -4px -2px -12px; }
-    .btn-course-workload { min-width: 50px; padding-inline: 3px; font-size: 0.72rem; }
-    .planner-course-card :is(.btn-card-move, .btn-card-remove) { min-width: 40px; font-size: 0.86rem; opacity: 1; }
-    .planner-course-card .btn-select-sport-club { min-height: 42px; } /* cuts off its overflow, so ::after can't help it */
+    #planner-workspace .planner-course-card .btn-course-workload::after { inset: -13px 0 -15px; }
+    #planner-workspace .planner-course-card .btn-card-move::after { inset: -12px -18px -14px -2px; }
+    #planner-workspace .planner-course-card .btn-card-remove::after { inset: -14px -2px -16px -20px; }
+    #planner-workspace .planner-course-card .course-card-whatif-wrap ~ .course-card-actions .btn-card-move::after { right: -4px; } /* not over the grade field */
+    .planner-course-card .btn-select-sport-club { overflow: clip visible; } /* a hidden overflow would cut off ::after */
+    #planner-workspace .planner-course-card .btn-select-sport-club::after { inset: -12px 0 -2px; }
+    #planner-workspace .planner-course-card:has(.btn-select-sport-club) .course-card-bottom button::after { top: -2px; }
     #planner-workspace .planner-add-summer-col-wrap .btn-add-summer-col::after { inset: 0 -6px; }
 
     /* The course list under the semesters */

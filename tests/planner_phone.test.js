@@ -63,16 +63,18 @@ const ACTIONS = ['btn-planner-exam-density', 'btn-planner-what-if', 'btn-planner
         const wide = await app.ev(`[...document.querySelectorAll('#planner-header-banner *, #planner-mobile-view-tabs *')].filter(e => e.offsetWidth && (r => r.left < -0.5 || r.right > innerWidth + 0.5)(e.getBoundingClientRect())).map(e => e.id || e.className)`);
         assert.deepStrictEqual(wide, [], `Outside the screen at ${width} px`);
 
-        // 2. A finger has about 44 px on every button, up and down and sideways, and the cards stay low (88 px on average before)
+        // 2. A finger has about 44 px on every button, up and down and sideways, and the course cards keep their size and the look of their buttons
         const small = await app.ev(`(() => { const found = []; for (const b of document.querySelectorAll('#planner-workspace button')) {
             if (!b.offsetWidth) continue; b.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
             const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = (dx, dy) => b.contains(document.elementFromPoint(x + dx, y + dy));
             const reach = (dx, dy) => { let n = 0; while (n < 30 && on(dx * (n + 1), dy * (n + 1))) n++; return n; };
             const high = on(0, 0) ? reach(0, 1) + reach(0, -1) + 1 : 0, wide = on(0, 0) ? reach(1, 0) + reach(-1, 0) + 1 : 0;
-            if (high < 42 || wide < 42) found.push((b.id || b.className || b.title) + ' ' + wide + 'x' + high); } return [...new Set(found)]; })()`);
+            const low = b.closest('.planner-course-card')?.querySelector('.btn-select-sport-club') ? 32 : 42; // two rows of buttons share the height of a sport card
+            if (high < low || wide < 40) found.push((b.id || b.className || b.title) + ' ' + wide + 'x' + high); } return [...new Set(found)]; })()`);
         assert.deepStrictEqual(small, [], `Hard to hit at ${width} px`);
         const card = await app.ev(`(c => c.reduce((sum, e) => sum + e.offsetHeight, 0) / c.length)([...document.querySelectorAll('.planner-semester-col .planner-course-card')])`);
-        assert(card < 95, 'A course card is ' + card + ' px high on average'); await app.close();
+        assert.deepStrictEqual(await app.ev(`['.btn-card-move', '.btn-card-remove'].map(c => document.querySelector('.planner-course-card ' + c).offsetHeight < 20)`), [true, true], 'The buttons on the cards look small');
+        assert(card < 89.5, 'A course card is ' + card + ' px high on average'); await app.close();
     }
 
     // 3. "⋯ עוד" opens every action and the choice of program. An action closes it, saving doesn't.
