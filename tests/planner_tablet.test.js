@@ -57,7 +57,10 @@ const student = fs.readFileSync(path.join(__dirname, 'fixtures/sample_student_st
     await size(800, 480, true, 1280); await wait(300); assert((await layout()).under, 'The open keyboard changes the layout');
 
     for (const [name, width, height, touch] of [['Tablet held sideways', 1280, 800, true], ['Phone held sideways', 844, 390, true], ['Narrow computer window', 876, 900, false]]) {
-        await open(width, height, touch); assert(!(await layout()).under, name + ': the layout changed');
+        await open(width, height, touch);
+        // A PC with a physical touchscreen keeps (any-pointer: coarse) true even with touch emulation off; non-touch hosts (and CI) still verify this case.
+        if (!touch && await ev(`matchMedia('(any-pointer: coarse)').matches`)) continue;
+        assert(!(await layout()).under, name + ': the layout changed');
     }
     console.log('Tablet planner test passed'); stop(0);
 })().catch(e => { console.error('✗', e.message); stop(1); });

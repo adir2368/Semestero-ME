@@ -249,7 +249,7 @@ async function withPage(site, port, opts, fn) {
 }
 
 async function runTouchProfile(site, port, label, opts, fullDragChecks) {
-    await withPage(site, port, { ...opts, touch: true, mobile: true }, async ({ send, ev, touchTap, touchLongDrag, scrollAndGetNodeCenter, findEmptyCanvasPoint, findTestCandidate, alignNodeAndBand }) => {
+    await withPage(site, port, { ...opts, touch: true, mobile: true }, async ({ send, ev, until, touchTap, touchLongDrag, scrollAndGetNodeCenter, findEmptyCanvasPoint, findTestCandidate, alignNodeAndBand }) => {
         const cand = await findTestCandidate();
         if (fullDragChecks) {
             // Ensure fit-width mode so adjacent semester rows are comfortably visible together for dragging
@@ -337,9 +337,10 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
         const pinnedAgain = await ev(`window._pinnedFlowchartCode`);
         assert.equal(pinnedAgain, cand.code, `${label}: first tap of double-tap did not pin course`);
         await touchTap(p2.x, p2.y);
+        await until(`document.getElementById('course-modal').classList.contains('active')`, `${label}: second tap did not open course details modal`, 25);
         await wait(250);
         const afterTap2 = await ev(`document.getElementById('course-modal').classList.contains('active')`);
-        assert.equal(afterTap2, true, `${label}: second tap did not open course details modal (or synthetic click closed it)`);
+        assert.equal(afterTap2, true, `${label}: synthetic click closed course details modal`);
 
         // Capture a visible button position inside #course-modal for tap-through checks (1)-(3)
         const modalBtnRect = await ev(`(() => {
