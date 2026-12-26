@@ -23484,11 +23484,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.25-v3.5.28",
-    version: "3.5.28",
-    build: "20261225_02",
-    date: "2026-12-25 16:30",
-    description: "v3.5.28: שיפורי מפת הקורסים, מתכנן התואר, חלונות וסטטיסטיקה."
+    code: "REV-2026.12.25-v3.5.29",
+    version: "3.5.29",
+    build: "20261225_03",
+    date: "2026-12-25 21:45",
+    description: "v3.5.29: תוקן: באפליקציה בטלפון ובטאבלט, הסנכרון ממודל בפתיחה רץ ברקע פעם אחת וכבר לא מקפיא את המסך."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
