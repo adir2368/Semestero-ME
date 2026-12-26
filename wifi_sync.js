@@ -35,6 +35,13 @@
         return { state: joined, baseId: base.id };
     }
 
+    // ---- Computer: what a watch shows. A watch only reads ----
+    function forWatch(uid) {
+        if (uid !== account()) return { error: 'account' };
+        const data = window.collectWatchData ? window.collectWatchData() : null;
+        return data ? { data } : { error: 'busy' };
+    }
+
     // ---- Phone: network and encryption ----
     function ask(host, line) {
         return new Promise((done, fail) => {
@@ -193,7 +200,7 @@
         const title = el('h3', { className: 'sem-dialog-title', id: 'wifi-request-title', textContent: 'לחבר מכשיר חדש?' });
         const dialog = el('div', { id: 'wifi-request', className: 'wifi-request' },
             el('div', { className: 'modal-content small sem-dialog-card', dir: 'rtl' }, el('div', { className: 'modal-header sem-dialog-header' }, title),
-                el('div', { className: 'modal-body sem-dialog-body' }, el('p', { className: 'sem-dialog-msg' }, el('bdi', { textContent: request.name }), ' מבקש להסתנכרן עם המחשב הזה. אשר רק אם זה המכשיר שלך, והוא מציג את אותו מספר:'), bigNumber('wifi-request-number', spaced(request.number))),
+                el('div', { className: 'modal-body sem-dialog-body' }, el('p', { className: 'sem-dialog-msg' }, el('bdi', { textContent: request.name }), request.kind === 'watch' ? ' מבקש לקבל מהמחשב הזה את מערכת השעות והמשימות. אשר רק אם זה השעון שלך, והוא מציג את אותו מספר:' : ' מבקש להסתנכרן עם המחשב הזה. אשר רק אם זה המכשיר שלך, והוא מציג את אותו מספר:'), bigNumber('wifi-request-number', spaced(request.number))),
                 el('div', { className: 'modal-footer sem-dialog-footer' }, no, yes)));
         dialog.dataset.id = request.id; dialog.setAttribute('role', 'alertdialog'); dialog.setAttribute('aria-modal', 'true'); dialog.setAttribute('aria-labelledby', title.id);
         // Before the page's own Escape, which would only hide the window and leave the device waiting
@@ -220,12 +227,12 @@
         if (s.problem) parts.push(hint('אי אפשר לקבל חיבורים כרגע (' + s.problem + '). סגור את Semestero ופתח אותו מחדש.'));
         if (s.code) {
             const left = Math.max(1, Math.ceil((s.until - Date.now()) / 60000));
-            parts.push(hint('בטלפון או בטאבלט, פתח הגדרות, לחץ על ״סנכרון וחיבורים״ ואז על ״חבר למחשב״. כאן ייפתח חלון לאישור.'), hint('אם זה לא עובד, בחר שם ״חיבור עם קוד״ והקלד:'),
+            parts.push(hint('בטלפון או בטאבלט, פתח הגדרות, לחץ על ״סנכרון וחיבורים״ ואז על ״חבר למחשב״. בשעון, פתח את Semestero, החלק למסך האחרון ולחץ על ״חיבור למחשב״. כאן ייפתח חלון לאישור.'), hint('אם זה לא עובד, בחר שם ״חיבור עם קוד״ והקלד:'),
                 bigNumber('wifi-code', s.code.slice(0, 5) + ' ' + s.code.slice(5)),
                 hint('אפשר להתחבר עכשיו, למשך ' + (left === 1 ? 'דקה' : left + ' דקות') + '. אם Windows שואל, אשר גישה לרשת פרטית.'), button('ביטול', () => computer.wifiPairStop().then(render)));
             clock = setTimeout(render, 30000);
         } else {
-            parts.push(hint(s.devices.length ? 'המכשירים האלה מסתנכרנים עם המחשב כש-Semestero פתוח בשניהם, באותו Wi-Fi. כדי להוסיף מכשיר, לחץ בהגדרות שלו על ״חבר למחשב״ ואשר כאן.' : 'חבר את הטלפון או הטאבלט פעם אחת, והנתונים יעברו ביניהם ישירות ב-Wi-Fi של הבית, מוצפנים ובלי ענן.'));
+            parts.push(hint(s.devices.length ? 'המכשירים האלה מסתנכרנים עם המחשב כש-Semestero פתוח בשניהם, באותו Wi-Fi. כדי להוסיף מכשיר, לחץ בהגדרות שלו על ״חבר למחשב״, או בשעון על ״חיבור למחשב״, ואשר כאן.' : 'חבר את הטלפון או הטאבלט פעם אחת, והנתונים יעברו ביניהם ישירות ב-Wi-Fi של הבית, מוצפנים ובלי ענן.'));
             s.devices.forEach(d => parts.push(el('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;' },
                 el('span', {}, el('bdi', { textContent: d.name }), ' · ' + when(d.lastAt)), button('נתק', () => computer.wifiForget(d.id).then(render)))));
             parts.push(button(s.devices.length ? 'חבר מכשיר נוסף' : 'חבר מכשיר', () => computer.wifiPair().then(render), !s.devices.length));
@@ -278,7 +285,7 @@
         box.replaceChildren(...parts);
     }
 
-    window.WifiSync = { account, receive, nativeDone, sync, render };
+    window.WifiSync = { account, receive, forWatch, nativeDone, sync, render };
 
     function start() {
         render();

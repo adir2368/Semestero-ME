@@ -27,6 +27,8 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
     private static final int PAGE_COUNT = 4;
     private static final int LONG_NAME = 14; // longer names get a smaller size, so two lines fit
 
+    private static final String DISCONNECT_SURE = "לנתק? לחץ שוב";
+
     private static final int COLOR_LATE = 0xFFFCA5A5;
     private static final int COLOR_SOON = 0xFFFBBF24;
     private static final int COLOR_LATER = 0xFFE2E8F0;
@@ -34,6 +36,7 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
     public interface OnCarouselActionListener {
         void onRefreshRequested();
         void onTestNotificationRequested();
+        void onComputerButton();
     }
 
     public static class ClassItem {
@@ -103,6 +106,10 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
     public boolean phoneConnected = false;
     public boolean isSyncing = false;
     public String dataTimeText = "";
+    public boolean computerLinked = false;
+    public boolean computerJoining = false;
+    public String computerNumber = "";
+    public String computerText = "";
     public String gpaSummaryText = "";
     public String schedSummaryText = "";
 
@@ -134,7 +141,7 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
             case TYPE_TASKS:
                 return tasks + examTitle + "|" + examSub + "|" + hasSyncedWithPhone;
             default:
-                return phoneConnected + "|" + isSyncing + "|" + dataTimeText + "|" + gpaSummaryText + "|" + schedSummaryText;
+                return phoneConnected + "|" + isSyncing + "|" + dataTimeText + "|" + computerLinked + "|" + computerJoining + "|" + computerNumber + "|" + computerText + "|" + gpaSummaryText + "|" + schedSummaryText;
         }
     }
 
@@ -236,6 +243,15 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
         button.setText(isSyncing ? "מתעדכן..." : "עדכון עכשיו");
         button.setOnClickListener(v -> {
             if (!isSyncing) listener.onRefreshRequested();
+        });
+        setText(page.findViewById(R.id.tv_pc_text), computerText);
+        setText(page.findViewById(R.id.tv_pc_number), computerNumber.isEmpty() ? "" : computerNumber.substring(0, 3) + " " + computerNumber.substring(3));
+        TextView pcButton = page.findViewById(R.id.btn_pc);
+        pcButton.setText(computerJoining ? "ביטול" : (computerLinked ? "ניתוק מהמחשב" : "חיבור למחשב"));
+        pcButton.setOnClickListener(v -> {
+            // Disconnecting needs a second tap, because connecting again needs the computer
+            if (computerLinked && !DISCONNECT_SURE.contentEquals(pcButton.getText())) pcButton.setText(DISCONNECT_SURE);
+            else listener.onComputerButton();
         });
         page.findViewById(R.id.btn_test_notification).setOnClickListener(v -> listener.onTestNotificationRequested());
     }

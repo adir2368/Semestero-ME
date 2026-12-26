@@ -16,6 +16,7 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.ScrollView;
 import android.widget.Toast;
 
@@ -52,7 +53,8 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
 
     private float bezelAccumulatedScroll = 0f;
     private static final long SYNC_ANSWER_MS = 8000;
-    private final Runnable syncTimeout = () -> endSync("הטלפון לא ענה");
+    private static final long SYNC_ANSWER_WITH_PC_MS = 40000; // turning on the Wi-Fi and searching it takes longer
+    private final Runnable syncTimeout = () -> endSync("לא הגיעה תשובה");
 
     private final Handler liveTickHandler = new Handler(Looper.getMainLooper());
     private final Runnable liveTickRunnable = new Runnable() {
@@ -71,6 +73,10 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
                 if (wearViewPager != null && page >= 0 && page <= 3) {
                     wearViewPager.setCurrentItem(page, true);
                 }
+                return;
+            }
+            if (intent != null && WatchPcSync.ACTION_PC_STATE.equals(intent.getAction())) {
+                onComputerState();
                 return;
             }
             endSync("עודכן");
@@ -175,8 +181,25 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
         if (vibrator != null) vibrator.vibrate(35);
         adapter.isSyncing = true;
         adapter.refresh();
-        liveTickHandler.postDelayed(syncTimeout, SYNC_ANSWER_MS);
+        liveTickHandler.postDelayed(syncTimeout, WatchPcSync.isLinked(this) ? SYNC_ANSWER_WITH_PC_MS : SYNC_ANSWER_MS);
+        WatchPcSync.sync(this, true, null);
         requestSyncFromPhone();
+    }
+
+    @Override
+    public void onComputerButton() {
+        if (vibrator != null) vibrator.vibrate(35);
+        if (WatchPcSync.isJoining()) WatchPcSync.stopJoining(this);
+        else if (WatchPcSync.isLinked(this)) WatchPcSync.leave(this);
+        else WatchPcSync.join(this);
+    }
+
+    /** The connection to the computer changed: joining, a number to compare, or the end of a sync. */
+    private void onComputerState() {
+        if (WatchPcSync.isJoining()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (adapter.isSyncing && !adapter.phoneConnected && !WatchPcSync.isSyncing()) endSync(WatchPcSync.problem().isEmpty() ? "עודכן" : "לא עודכן");
+        else updateUIFromPrefsAndSchedule();
     }
 
     /** Ends a sync that was started with the button. New data that arrives by itself only updates the screens. */
@@ -202,12 +225,15 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
         IntentFilter filter = new IntentFilter();
         filter.addAction(WearDataSyncService.ACTION_DATA_SYNCED);
         filter.addAction(ACTION_SET_PAGE);
+        filter.addAction(WatchPcSync.ACTION_PC_STATE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(syncReceiver, filter, RECEIVER_EXPORTED);
         } else {
             registerReceiver(syncReceiver, filter);
         }
         requestSyncFromPhone();
+        WatchPcSync.scheduleWhileCharging(this);
+        WatchPcSync.sync(this, false, null);
         updateUIFromPrefsAndSchedule();
         liveTickHandler.removeCallbacks(liveTickRunnable);
         liveTickHandler.postDelayed(liveTickRunnable, 30000);
@@ -268,7 +294,7 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
                             "SYNC".getBytes(StandardCharsets.UTF_8)
                         );
                     }
-                } else if (adapter.isSyncing) {
+                } else if (adapter.isSyncing && !WatchPcSync.isSyncing()) {
                     endSync("הטלפון לא מחובר");
                 }
             });
@@ -333,7 +359,16 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
 
         adapter.dataTimeText = lastSyncMs > 0
             ? "הנתונים מ-" + new SimpleDateFormat("dd/MM HH:mm", Locale.US).format(new Date(lastSyncMs))
-            : "עוד לא הגיעו נתונים מהטלפון";
+            : "עוד לא הגיעו נתונים";
+
+        adapter.computerLinked = WatchPcSync.isLinked(this);
+        adapter.computerJoining = WatchPcSync.isJoining();
+        adapter.computerNumber = WatchPcSync.number();
+        long computerAt = WatchPcSync.lastAt(this);
+        adapter.computerText = !WatchPcSync.problem().isEmpty() ? WatchPcSync.problem()
+            : adapter.computerJoining ? (adapter.computerNumber.isEmpty() ? "מחפש את המחשב..." : "אשר במחשב, אם מופיע בו:")
+            : !adapter.computerLinked ? "אפשר לעדכן גם ישר מהמחשב, ב-Wi-Fi הביתי"
+            : computerAt == 0 ? "המחשב מחובר" : "עודכן מהמחשב ב-" + new SimpleDateFormat("dd/MM HH:mm", Locale.US).format(new Date(computerAt));
 
         // Screen 2: Tasks & Exams (recalculate live days against today's date so countdowns never go stale overnight)
         String examTitle = prefs.getString("exam_title", "");
