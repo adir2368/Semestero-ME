@@ -4187,20 +4187,31 @@ html.is-iphone .ast-toast {
     gap: 8px;
 }
 
-.sync-calendars-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 12px;
+/* The Google calendar card (phone_calendar.js) */
+.phone-calendar-line {
+    margin: 0 0 12px;
+    font-size: 0.86rem;
+    line-height: 1.6;
 }
 
-.sync-cal-box {
-    background: #131c30;
-    border: 1px solid #202d4a;
-    border-radius: 8px;
-    padding: 12px 14px;
+.phone-calendar-buttons {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.phone-calendar-choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 0.86rem;
+    color: #cbd5e1;
+}
+
+.phone-calendar-choice .modal-select {
+    flex: 1;
+    min-width: 0;
 }
 
 .academic-goals-grid {
@@ -10055,7 +10066,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 
 /* 1. Calendar Sync Settings Inputs (High Contrast & Clear Readability) */
 .setting-cal-input,
-#input-apps-script-webhook,
 .settings-card input[type="text"],
 .settings-card input[type="number"],
 .settings-card .modal-input {
@@ -10074,7 +10084,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 }
 
 .setting-cal-input:focus,
-#input-apps-script-webhook:focus,
 .settings-card input[type="text"]:focus,
 .settings-card input[type="number"]:focus,
 .settings-card .modal-input:focus {
@@ -10086,10 +10095,6 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 }
 
 .setting-cal-input::placeholder,
-#input-apps-script-webhook::placeholder {
-    color: #475569 !important;
-}
-
 /* 2. Degree Planner Course Cards & Column Header Fixes */
 .semester-col-header {
     background: rgba(22, 30, 46, 0.98) !important;

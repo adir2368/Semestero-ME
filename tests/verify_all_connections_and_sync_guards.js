@@ -311,7 +311,7 @@ async function run() {
                     if (origToast) origToast.apply(this, arguments);
                 };
 
-                const saveBtn = document.getElementById('btn-save-section-calendars');
+                const saveBtn = document.getElementById('btn-save-section-moodle');
                 if (saveBtn) saveBtn.click();
 
                 setTimeout(() => {

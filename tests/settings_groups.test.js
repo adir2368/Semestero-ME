@@ -54,20 +54,20 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
 
     // 2. Everything except the title and "save all" is inside a group, also the cards that scripts add
     assert.deepEqual(await ev(`[...document.querySelector('.settings-container').children].filter(e => !e.matches('.settings-group, .settings-header-banner')).map(e => e.id || e.className)`), []);
-    const homes = { 'settings-card-wifi': 'sync', 'btn-save-section-calendars': 'sync', 'setting-active-semester': 'studies', 'btn-open-miluim-advisor': 'studies', 'pref-notif-class-10m': 'alerts', 'ui-font-scale-label': 'display',
+    const homes = { 'settings-card-wifi': 'sync', 'settings-card-phone-calendar': 'sync', 'btn-save-section-moodle': 'sync', 'setting-active-semester': 'studies', 'btn-open-miluim-advisor': 'studies', 'pref-notif-class-10m': 'alerts', 'ui-font-scale-label': 'display',
         'setting-swipe-vibration': 'display', 'btn-settings-open-analytics': 'tools', 'btn-export': 'backup', 'btn-create-revision': 'backup', 'btn-hard-reset-app': 'backup', 'settings-card-whats-new': 'updates', 'btn-open-bug-report': 'help' };
     for (const [id, group] of Object.entries(homes)) assert.equal(await ev(`document.getElementById('${id}').closest('.settings-group').id`), 'settings-group-' + group, id);
     assert.equal(await ev(`document.querySelector('[data-ai-setup-widget="ai-settings"]').closest('.settings-group').id`), 'settings-group-ai');
 
     // 3. A tap opens a group and another tap closes it. No open group is wider than the phone.
     await tap('#settings-group-studies > summary'); assert.deepEqual(await openGroups(), ['settings-group-studies']); await picture('settings-studies');
-    await ev(`document.getElementById('setting-target-gpa').value = '91'; document.getElementById('setting-character-class').value = 'בדיקה'; document.getElementById('setting-cal-id-exams').value = 'exams@example.com'`);
+    await ev(`document.getElementById('setting-target-gpa').value = '91'; document.getElementById('setting-character-class').value = 'בדיקה'; document.getElementById('setting-moodle-calendar-url').value = 'https://moodle26.technion.ac.il/calendar/export_execute.php?userid=1'`);
     await tap('#settings-group-studies > summary'); assert.deepEqual(await openGroups(), []);
     const wide = await ev(`(() => { const groups = [...document.querySelectorAll('.settings-group')]; groups.forEach(g => { g.open = true; }); const found = groups.filter(g => g.scrollWidth > g.clientWidth + 1).map(g => g.id); groups.forEach(g => { g.open = false; }); return found; })()`);
     assert.deepEqual(wide, []);
 
     // 4. "Save all" also saves what is in a closed group
-    await tap('#btn-save-all-settings'); assert.deepEqual(await ev(`[gameState.targetGpa, gameState.characterClass, gameState.calendarIds.exams]`), [91, 'בדיקה', 'exams@example.com']);
+    await tap('#btn-save-all-settings'); assert.deepEqual(await ev(`[gameState.targetGpa, gameState.characterClass, gameState.moodleCalendarUrl]`), [91, 'בדיקה', 'https://moodle26.technion.ac.il/calendar/export_execute.php?userid=1']);
 
     // 5. A link from another screen opens the right group
     await ev(`setActiveMainTab('tasks')`); await wait(400); await ev(`openSettingsGroup('backup')`); await wait(700);

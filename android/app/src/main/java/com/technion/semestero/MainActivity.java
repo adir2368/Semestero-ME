@@ -12,6 +12,12 @@ public class MainActivity extends BridgeActivity {
     private static MainActivity instance;
     private long lastRootBackPressMs = 0L;
     private boolean webViewConfigured = false;
+    private Runnable afterCalendarQuestion;
+    private final androidx.activity.result.ActivityResultLauncher<String[]> calendarQuestion = registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(), answer -> {
+            Runnable next = afterCalendarQuestion; afterCalendarQuestion = null;
+            if (next != null) next.run();
+        });
 
     public static MainActivity getInstance() {
         return instance;
@@ -308,9 +314,22 @@ public class MainActivity extends BridgeActivity {
         // the result once with wifiTake. An empty line only asks for the greeting; an empty host searches the whole Wi-Fi.
         private final java.util.Map<String, String> wifiResults = new java.util.concurrent.ConcurrentHashMap<>();
 
+        private static boolean isRequestId(String id) { return id != null && id.matches("[a-z0-9]{1,40}"); }
+
+        // Tells a page script that the result of its request can be read
+        private static void tellPage(String script, String id) {
+            MainActivity activity = instance;
+            if (activity == null) return;
+            activity.runOnUiThread(() -> {
+                if (activity.getBridge() != null && activity.getBridge().getWebView() != null) {
+                    activity.getBridge().getWebView().evaluateJavascript("window." + script + " && window." + script + ".nativeDone('" + id + "')", null);
+                }
+            });
+        }
+
         @JavascriptInterface
         public void wifiAsk(String id, String host, String line) {
-            if (id == null || !id.matches("[a-z0-9]{1,40}")) return;
+            if (!isRequestId(id)) return;
             new Thread(() -> {
                 String result;
                 try {
@@ -319,13 +338,7 @@ public class MainActivity extends BridgeActivity {
                     result = "";
                 }
                 wifiResults.put(id, result);
-                MainActivity activity = instance;
-                if (activity == null) return;
-                activity.runOnUiThread(() -> {
-                    if (activity.getBridge() != null && activity.getBridge().getWebView() != null) {
-                        activity.getBridge().getWebView().evaluateJavascript("window.WifiSync && window.WifiSync.nativeDone('" + id + "')", null);
-                    }
-                });
+                tellPage("WifiSync", id);
             }, "wifi-sync").start();
         }
 
@@ -333,6 +346,36 @@ public class MainActivity extends BridgeActivity {
         public String wifiTake(String id) {
             String result = id == null ? null : wifiResults.remove(id);
             return result == null ? "" : result;
+        }
+
+        // The student's Google calendar (phone_calendar.js), read back the same way with calendarTake.
+        // Turning it on or off needs access to the calendar, so Android asks the student first.
+        private final java.util.Map<String, String> calendarResults = new java.util.concurrent.ConcurrentHashMap<>();
+
+        @JavascriptInterface
+        public void calendarAsk(String id, String action, String json) {
+            if (!isRequestId(id) || action == null) return;
+            Runnable work = () -> new Thread(() -> {
+                calendarResults.put(id, CalendarSync.run(context, action, json));
+                tellPage("PhoneCalendar", id);
+            }, "calendar-sync").start();
+            MainActivity activity = instance;
+            if (activity == null || CalendarSync.allowed(context) || !(action.equals("on") || action.equals("off"))) { work.run(); return; }
+            activity.runOnUiThread(() -> { activity.afterCalendarQuestion = work; activity.calendarQuestion.launch(CalendarSync.PERMISSIONS); });
+        }
+
+        @JavascriptInterface
+        public String calendarTake(String id) {
+            String result = id == null ? null : calendarResults.remove(id);
+            return result == null ? "" : result;
+        }
+
+        // After two refusals Android no longer asks, and only its own settings can allow it
+        @JavascriptInterface
+        public void openAppPermissions() {
+            android.content.Intent intent = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.getPackageName(), null));
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
         }
 
         @JavascriptInterface
