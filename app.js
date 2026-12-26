@@ -14124,6 +14124,29 @@ function initSwipeVibrationSetting() {
     box.addEventListener('change', () => { localStorage.setItem('semestero_swipe_vibration', box.checked ? 'on' : 'off'); if (box.checked) vibrateForSwipe(1); });
 }
 
+// A second sitting of a finished course that has not passed yet. Opening the app clears exam dates of courses that are not active, so one without a date also stays.
+function isPendingLaterSitting(task) {
+    if (!task) return false;
+    const isLaterSitting = task.isMoedB === true || task.type === 'moed_b' || /מועד\s*[בג]|moed\s*[bc]/i.test(task.title || '') || /_ex_[bc]$/i.test(task.id || '');
+    if (!isLaterSitting) return false;
+    const iso = parseDateToIso(String(task.dueDate || '').trim().slice(0, 10));
+    if (!iso) return true;
+    const now = new Date();
+    return iso >= `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+// Display only: why the task list leaves this task out ('completed' or 'unregistered'), or '' when it shows it.
+function getHiddenTaskListReason(course, task, opts) {
+    if (!course || !opts || opts.isAllSemesters || opts.searchQuery || opts.showHidden) return '';
+    if (course.status === 'active') return '';
+    if (Number(course.semester || 1) !== Number(opts.curActiveSem)) return '';
+    const isBinary = (course.isBinaryPass === true || course.grade === 'עובר' || course.grade === 'PASS');
+    const hasPassingGrade = isBinary || (course.grade !== undefined && course.grade !== null && String(course.grade).trim() !== '' && !isNaN(Number(course.grade)) && Number(course.grade) >= 55);
+    const isCompleted = course.status === 'mastered' || course.status === 'completed' || course.isExempt === true || hasPassingGrade;
+    if (isCompleted) return isPendingLaterSitting(task) ? '' : 'completed';
+    return opts.hasExplicitActive ? 'unregistered' : '';
+}
+
 function renderNotionTasksTable() {
     renderMoodlePolls();
     if (typeof renderNotionHomeworkPolicyStrip === 'function') renderNotionHomeworkPolicyStrip();
@@ -14168,9 +14191,14 @@ function renderNotionTasksTable() {
     let allTasks = [];
     
     // Gather tasks and pre-compute timestamp for high-performance sorting (deduplicated across alias keys)
-    const curActiveSem = (gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 3;
+    const curActiveSem = Number((gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 3);
     const semTotalOpts = document.querySelectorAll("#notion-semester-filter-popover .notion-sem-opt-cb").length || 8;
-    getDeduplicatedCoursesList(gameState.courses).forEach(course => {
+    const deduplicatedCourses = getDeduplicatedCoursesList(gameState.courses);
+    const hasExplicitActive = deduplicatedCourses.some(c => c && c.status === 'active');
+    const isAllSemesters = activeSemesterFilters
+        ? (activeSemesterFilters.size >= semTotalOpts)
+        : (semesterFilter === 'all');
+    deduplicatedCourses.forEach(course => {
         // Course Multi-select Filter (null = all courses checked; Set(0) = user deselected all courses)
         if (activeCourseFilters !== null) {
             if (!activeCourseFilters.has(course.code)) return;
@@ -14179,7 +14207,7 @@ function renderNotionTasksTable() {
         }
         
         // Semester Multi-select Filter (strictly current semester when active/default)
-        const cSem = course.semester || 1;
+        const cSem = Number(course.semester || 1);
         const isCourseActiveNow = (course.status === 'active');
 
         if (activeSemesterFilters) {
@@ -14297,7 +14325,41 @@ function renderNotionTasksTable() {
             return true;
         });
     }
-    
+
+    // Display-only: hide tasks of completed courses in the current semester, and of unregistered ones
+    // when another course is active (unless searching, viewing all semesters, or student clicked "הצג").
+    const hiddenCounts = { completed: 0, unregistered: 0 };
+    const hideOpts = {
+        hasExplicitActive,
+        curActiveSem,
+        isAllSemesters,
+        searchQuery,
+        showHidden: Boolean(window._showUnregisteredNotionTasks)
+    };
+    allTasks = allTasks.filter(item => {
+        const reason = getHiddenTaskListReason(item.course, item.task, hideOpts);
+        if (reason) hiddenCounts[reason]++;
+        return !reason;
+    });
+
+    const hiddenLineEl = document.getElementById("notion-hidden-unregistered-line");
+    if (hiddenLineEl) {
+        const hiddenCount = hiddenCounts.completed + hiddenCounts.unregistered;
+        if (hiddenCount > 0) {
+            const which = !hiddenCounts.completed ? 'שאינך רשום אליהם' : !hiddenCounts.unregistered ? 'שהושלמו' : 'שהושלמו או שאינך רשום אליהם';
+            hiddenLineEl.hidden = false;
+            hiddenLineEl.innerHTML = `<span>${hiddenCount} משימות מקורסים ${which} מוסתרות</span> <span class="notion-hidden-dot" aria-hidden="true">·</span> <span class="notion-hidden-show-action">הצג</span>`;
+            hiddenLineEl.onclick = () => {
+                window._showUnregisteredNotionTasks = true;
+                renderNotionTasksTable();
+            };
+        } else {
+            hiddenLineEl.hidden = true;
+            hiddenLineEl.innerHTML = "";
+            hiddenLineEl.onclick = null;
+        }
+    }
+
     // Sort tasks: Pinned first, then incomplete first, then by pre-computed due date timestamp ascending
     allTasks.sort((a, b) => {
         const aPinned = a.task.pinned ? 1 : 0;
@@ -14326,6 +14388,22 @@ function renderNotionTasksTable() {
                 </td>
             </tr>
         `;
+        if (typeof updateTasksBulkToolbar === 'function') updateTasksBulkToolbar();
+        if (typeof gameState !== 'undefined' && gameState) {
+            gameState.openTasks = getUpcomingPriorityTasks().totalOpen;
+            const openTasksEl = document.getElementById("stat-open-tasks");
+            if (openTasksEl) {
+                if (window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.renderOdometerValue === 'function') {
+                    window.UiMotionPromptsSuite.renderOdometerValue(openTasksEl, gameState.openTasks);
+                } else {
+                    openTasksEl.innerText = gameState.openTasks;
+                }
+            }
+            if (!window._insideRenderRemindersBanner && typeof renderTasksReminderBanner === 'function') {
+                window._insideRenderRemindersBanner = true;
+                try { renderTasksReminderBanner(); } finally { window._insideRenderRemindersBanner = false; }
+            }
+        }
         return;
     }
     
@@ -23416,11 +23494,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.25-v3.5.29",
-    version: "3.5.29",
-    build: "20261225_03",
-    date: "2026-12-25 21:45",
-    description: "v3.5.29: תוקן: באפליקציה בטלפון ובטאבלט, הסנכרון ממודל בפתיחה רץ ברקע פעם אחת וכבר לא מקפיא את המסך."
+    code: "REV-2026.12.26-v3.6.0",
+    version: "3.6.0",
+    build: "20261226_01",
+    date: "2026-12-26 12:15",
+    description: "v3.6.0: משימות של קורסים שהסתיימו או שאינך רשום אליהם מוסתרות ברשימת המשימות, ומתכנן התואר בטלפון בלי פסים ריקים."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
