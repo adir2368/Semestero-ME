@@ -2,6 +2,7 @@
 /**
  * Semestero ME — Automated Cross-Manifest Version Bumper
  * Usage: node scripts/bump_version.js <new_version> [optional_hebrew_description]
+ * Which number to raise: "Version Numbers" in AGENTS.md
  */
 
 const fs = require('fs');
