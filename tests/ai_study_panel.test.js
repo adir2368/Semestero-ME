@@ -293,6 +293,7 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await draw(circle(await placeOf(picture)));
             await answered(2);
             assert((await lastPrompt()).images === 1, 'the diagram was not sent');
+            assert(await ev(`${FRAME}.contentDocument.getSelection().isCollapsed && ${FRAME}.contentDocument.querySelector('[data-semestero-ui=ask]').style.display !== 'block'`), 'the pen also selected text');
             await shot('11_pen');
         });
 

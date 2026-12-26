@@ -8,6 +8,7 @@
 
     const MIN_MOVE = 12; // below this it is a tap
     const MIN_SIZE = 18;
+    const LONG_PRESS = 400; // ms, a pen that rests this long is selecting text
     const MAX_POINTS = 600;
 
     const boundsOf = (pts) => {
@@ -94,9 +95,10 @@
      * enabled(event): whether the pen may draw now. onStroke(points, closed): the pen was lifted. onLost(): the device took the pen away.
      */
     function watch(doc, { enabled = () => true, onStroke, onLost = () => {} }) {
-        let line = null; // { id, pts, svg, path }
+        let line = null; // { id, pts, svg, path, at }
 
         const show = () => {
+            doc.getSelection().removeAllRanges();
             const NS = 'http://www.w3.org/2000/svg';
             const svg = doc.createElementNS(NS, 'svg');
             svg.setAttribute('data-semestero-ui', 'pen');
@@ -122,18 +124,22 @@
             if (line) { if (line.svg) line.svg.remove(); line = null; }
             // The pen's own side button and its eraser belong to the tablet
             if (e.pointerType !== 'pen' || !e.isPrimary || e.button !== 0 || !enabled(e)) return;
-            line = { id: e.pointerId, pts: [[e.clientX, e.clientY]], svg: null };
+            line = { id: e.pointerId, pts: [[e.clientX, e.clientY]], svg: null, at: Date.now() };
         });
         doc.addEventListener('pointermove', (e) => {
             if (!line || e.pointerId !== line.id) return;
-            const selection = doc.getSelection();
-            if (!line.svg && selection && !selection.isCollapsed) { line = null; return; } // a long press is selecting text
             add(e);
             if (!line.svg) {
                 if (Math.hypot(e.clientX - line.pts[0][0], e.clientY - line.pts[0][1]) < MIN_MOVE) return;
                 show();
             }
             line.path.setAttribute('d', `M${line.pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}`);
+        });
+        // On some devices a moving pen also selects text. Only a long press may do that.
+        doc.addEventListener('selectstart', (e) => {
+            if (!line) return;
+            if (line.svg || Date.now() - line.at < LONG_PRESS) e.preventDefault();
+            else line = null;
         });
         // Without this the page scrolls under the pen and the line is lost. Only a moving pen is stopped, so taps still work.
         doc.addEventListener('touchmove', (e) => { if (line && e.cancelable) e.preventDefault(); }, { passive: false });
