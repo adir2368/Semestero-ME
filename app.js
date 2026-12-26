@@ -23494,11 +23494,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.26-v3.7.0",
-    version: "3.7.0",
+    code: "REV-2026.12.26-v3.8.0",
+    version: "3.8.0",
     build: "20261226_01",
     date: "2026-12-26 12:15",
-    description: "v3.7.0: בשעון, כל שיעור מקבל תזכורת 10 דקות לפני, והמסכים גדולים וברורים יותר."
+    description: "v3.8.0: הקפה בעט בפנגיה שואלת את ה-AI המחובר, והשעון מתעדכן ישר מהמחשב ב-Wi-Fi."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -27672,10 +27672,35 @@ function scheduleNativeAndroidWidgetsSync(delayMs = 350) {
 }
 window.scheduleNativeAndroidWidgetsSync = scheduleNativeAndroidWidgetsSync;
 
-function syncNativeAndroidWidgets(classData, tasksData) {
-    if (!window.SemesteroWidgetBridge) return;
+// What the phone app sends to the watch (WearSyncManager.java), for a watch that asks this computer over the home Wi-Fi
+function collectWatchData() {
+    const got = {};
+    const keep = name => (...values) => { got[name] = values; };
+    syncNativeAndroidWidgets(null, null, {
+        updateWatchSource: keep('source'), updateClassWidget: keep('nextClass'), updateTasksWidget: keep('tasks'),
+        updateScheduleWidget: keep('week'), updateFinalsGpaWidget: keep('grades')
+    });
+    if (!got.source || !got.nextClass || !got.tasks || !got.week || !got.grades) return null;
+    const [account, changedAt] = got.source, [classTitle, classTime, classDetails, classLecturer, classStatus, classCount, classes] = got.nextClass;
+    const [examDays, examTitle, examSub, task1, task1Id, task2, task2Id, tasksSummary, allTasks] = got.tasks;
+    const [hours, sun, mon, tue, wed, thu, timetable] = got.week, [gpa, , gpaBadge] = got.grades;
+    return {
+        account, changed_at: Number(changedAt), data_at: Date.now(),
+        class_title: classTitle, class_time: classTime, class_details: classDetails, class_lecturer: classLecturer, class_status: classStatus, all_classes_count: classCount, all_classes_json: classes,
+        exam_days: examDays, exam_title: examTitle, exam_sub: examSub, task_1: task1, task_1_id: task1Id, task_2: task2, task_2_id: task2Id, task_3: '', task_3_id: '', tasks_summary: tasksSummary, all_tasks_json: allTasks,
+        gpa_current: gpa, gpa_badge: gpaBadge,
+        sched_total_hours: hours, sched_sun: sun, sched_mon: mon, sched_tue: tue, sched_wed: wed, sched_thu: thu, full_timetable_json: timetable
+    };
+}
+window.collectWatchData = collectWatchData;
+
+function syncNativeAndroidWidgets(classData, tasksData, bridge = window.SemesteroWidgetBridge) {
+    if (!bridge) return;
 
     try {
+        // Whose data this is and when it last changed, so the watch can tell which of the phone and the computer has the newer data
+        if (bridge.updateWatchSource) bridge.updateWatchSource(String(window.AuthSync ? window.AuthSync.getActiveUser().id : ''), String(Number(window.gameState && window.gameState.lastModified) || 0));
+
         const now = new Date();
         const cData = classData || (typeof getRemainingClassesToday === 'function' ? getRemainingClassesToday() : null);
         let classTitle = "אין שיעורים קרובים היום";
@@ -27779,8 +27804,8 @@ function syncNativeAndroidWidgets(classData, tasksData) {
             }
         }
 
-        if (window.SemesteroWidgetBridge.updateClassWidget) {
-            window.SemesteroWidgetBridge.updateClassWidget(
+        if (bridge.updateClassWidget) {
+            bridge.updateClassWidget(
                 classTitle,
                 classTime,
                 classDetails,
@@ -27897,8 +27922,8 @@ function syncNativeAndroidWidgets(classData, tasksData) {
             localStorage.setItem('ast_synced_tasks_json', allTasksJson);
         } catch(e) {}
 
-        if (window.SemesteroWidgetBridge.updateTasksWidget) {
-            window.SemesteroWidgetBridge.updateTasksWidget(
+        if (bridge.updateTasksWidget) {
+            bridge.updateTasksWidget(
                 examDays,
                 examTitle,
                 examSub,
@@ -27912,7 +27937,7 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         }
 
         // 3. Update Miluim Rights Tracker Widget (Zero personal default; strictly user's own miluimDays)
-        if (window.SemesteroWidgetBridge.updateMiluimWidget) {
+        if (bridge.updateMiluimWidget) {
             const mDaysNum = (typeof gameState !== 'undefined' && gameState && typeof gameState.miluimDays === 'number') ? gameState.miluimDays : 0;
             const mDays = String(mDaysNum);
             let badge = mDaysNum > 0 ? "🎖️ פעיל תשפ״ז" : "💤 ללא שמ״פ";
@@ -27938,11 +27963,11 @@ function syncNativeAndroidWidgets(classData, tasksData) {
                 r2 = "• ניתן לעדכן ב- + / -";
                 r3 = "• זכויות יחושבו אוטומטית";
             }
-            window.SemesteroWidgetBridge.updateMiluimWidget(mDays, badge, r1, r2, r3);
+            bridge.updateMiluimWidget(mDays, badge, r1, r2, r3);
         }
 
         // 4. Update Weekly Schedule Heatmap Widget (100% Dynamic calculation from active user timetable; neutral nominal defaults)
-        if (window.SemesteroWidgetBridge.updateScheduleWidget) {
+        if (bridge.updateScheduleWidget) {
             const activeSched = (typeof getActiveTimetableSchedule === 'function') ? getActiveTimetableSchedule() : null;
             let totalSchedHours = 0;
             let freeDaysCount = 0;
@@ -28027,7 +28052,7 @@ function syncNativeAndroidWidgets(classData, tasksData) {
             }
 
             try {
-                window.SemesteroWidgetBridge.updateScheduleWidget(
+                bridge.updateScheduleWidget(
                     weeklySummary,
                     dayStrings[0] || "אין שיעורים מתוזמנים",
                     dayStrings[1] || "אין שיעורים מתוזמנים",
@@ -28037,7 +28062,7 @@ function syncNativeAndroidWidgets(classData, tasksData) {
                     JSON.stringify(fullTimetableDays)
                 );
             } catch (_schedBridgeErr) {
-                window.SemesteroWidgetBridge.updateScheduleWidget(
+                bridge.updateScheduleWidget(
                     weeklySummary,
                     dayStrings[0] || "אין שיעורים מתוזמנים",
                     dayStrings[1] || "אין שיעורים מתוזמנים",
@@ -28049,14 +28074,14 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         }
 
         // 5. Update Finals Runway & GPA Target Widget (clean neutral academic tracking badge)
-        if (window.SemesteroWidgetBridge.updateFinalsGpaWidget) {
+        if (bridge.updateFinalsGpaWidget) {
             const rawAvg = Number((typeof gameState !== 'undefined' && gameState && (gameState.calculatedAverage || gameState.gpa)) || 0);
             const currentGpa = rawAvg > 0 ? rawAvg.toFixed(1) : "0.0";
             const targetGpaText = (typeof gameState !== 'undefined' && gameState && gameState.targetGpa)
                 ? `יעד סמסטר: ${Number(gameState.targetGpa).toFixed(1)}`
                 : "יעד סמסטר: --";
             const gpaBadge = rawAvg > 0 ? "📈 במעקב אקדמי" : "✨ מצב התחלתי";
-            window.SemesteroWidgetBridge.updateFinalsGpaWidget(
+            bridge.updateFinalsGpaWidget(
                 currentGpa,
                 targetGpaText,
                 gpaBadge,
@@ -28067,19 +28092,19 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         }
 
         // 5b. Sync Launchpad CheeseFork URL strictly to active user's CheeseFork URL (or generic https://cheesefork.cf/)
-        if (window.SemesteroWidgetBridge.updateLaunchpadCheeseForkUrl) {
+        if (bridge.updateLaunchpadCheeseForkUrl) {
             const activeCfUrl = (typeof gameState !== 'undefined' && gameState && gameState.userProfile && gameState.userProfile.cheeseforkUrl)
                 || localStorage.getItem('ast_cheesefork_url')
                 || 'https://cheesefork.cf/';
-            window.SemesteroWidgetBridge.updateLaunchpadCheeseForkUrl(activeCfUrl);
+            bridge.updateLaunchpadCheeseForkUrl(activeCfUrl);
         }
 
         // 6. Update Pomodoro Focus Timer Widget (Dynamic focus task from active queue)
-        if (window.SemesteroWidgetBridge.updatePomodoroWidget) {
+        if (bridge.updatePomodoroWidget) {
             const focusTaskTitle = (tList.length > 0)
                 ? `🎯 פוקוס: [${tList[0].courseShortName || tList[0].courseName}] ${tList[0].title}`
                 : "🎯 פוקוס: מרתון למידה וחזרות";
-            window.SemesteroWidgetBridge.updatePomodoroWidget(
+            bridge.updatePomodoroWidget(
                 "25:00",
                 "25m",
                 focusTaskTitle,
@@ -28089,8 +28114,8 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         }
 
         // Two-way synchronization: Check if any tasks were marked done directly on the widget
-        if (window.SemesteroWidgetBridge.getPendingCompletedTaskIds) {
-            const completedIdsStr = window.SemesteroWidgetBridge.getPendingCompletedTaskIds();
+        if (bridge.getPendingCompletedTaskIds) {
+            const completedIdsStr = bridge.getPendingCompletedTaskIds();
             if (completedIdsStr) {
                 const completedIds = completedIdsStr.split(',').filter(Boolean);
                 let changed = false;
@@ -28115,8 +28140,8 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         }
 
         // Two-way synchronization: Check if Miluim days were adjusted directly on the widget
-        if (window.SemesteroWidgetBridge.getPendingMiluimDays) {
-            const pendingDays = window.SemesteroWidgetBridge.getPendingMiluimDays();
+        if (bridge.getPendingMiluimDays) {
+            const pendingDays = bridge.getPendingMiluimDays();
             if (pendingDays >= 0 && typeof gameState !== 'undefined') {
                 if (gameState.miluimDays !== pendingDays) {
                     gameState.miluimDays = pendingDays;

@@ -115,10 +115,10 @@ const moodleCfg = { url: LINK_1, autoSync: true, lastSyncTimestamp: null, lastSy
             window.capFinished = 0;
             window.bridgeCalls = [];
             window.capHandler = opts => new Promise(resolve => {
-                setTimeout(() => {
+                window.finishDownload = () => {
                     window.capFinished++;
                     resolve({ status: 200, data: ${JSON.stringify(ICS_1)} });
-                }, 3000);
+                };
             });
             window.bridgeAnswer = '';
             window.Capacitor = {
@@ -152,12 +152,13 @@ const moodleCfg = { url: LINK_1, autoSync: true, lastSyncTimestamp: null, lastSy
     await send('Page.navigate', { url: site + '/index.html' });
     await until(`location.pathname === '/index.html' && document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses && !!window.MoodleSync`, 'The app did not start', 200, 150);
 
-    await step('during 3 s CapacitorHttp download on open: fetchMoodleIcs is unused, tab tap works, only 1 download in first 10 s, and Moodle tasks appear', async () => {
+    // The download lasts until the test ends it: with a fixed time, a slow computer was still opening the page when it finished
+    await step('during a slow CapacitorHttp download on open: fetchMoodleIcs is unused, tab tap works, only 1 download in first 10 s, and Moodle tasks appear', async () => {
         await until(`window.capCalls.length === 1`, 'Startup CapacitorHttp download did not start', 80, 100);
         assert.equal(await ev('window.capFinished'), 0, 'Download finished too early to test responsiveness');
         assert.deepEqual(await ev('window.bridgeCalls'), [], 'fetchMoodleIcs must never be called when CapacitorHttp exists');
 
-        // Tap another tab while the 3 s background download is still in flight
+        // Tap another tab while the background download is still in flight
         const at = await ev(`(() => {
             const b = document.getElementById('tab-tasks');
             const r = b.getBoundingClientRect();
@@ -167,17 +168,18 @@ const moodleCfg = { url: LINK_1, autoSync: true, lastSyncTimestamp: null, lastSy
         assert(at.free, 'tasks tab is covered during startup download');
         await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
         await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await until(`currentActiveTab === 'tasks' && document.getElementById('notion-tasks-workspace').offsetHeight > 0`, 'Tasks tab did not open during 3 s download', 40, 50);
-        assert.equal(await ev('window.capFinished'), 0, 'Tab tap should finish before the 3 s download completes');
+        await until(`currentActiveTab === 'tasks' && document.getElementById('notion-tasks-workspace').offsetHeight > 0`, 'Tasks tab did not open during the download', 40, 50);
+        assert.equal(await ev('window.capFinished'), 0, 'Tab tap should finish before the download completes');
 
         // Trigger auth_ready as well so app_init, startup (2.5 s), and auth_ready all fire inside the opening window
-        await ev(`MoodleSync.triggerThrottledAutoSync('auth_ready')`);
+        await ev(`void MoodleSync.triggerThrottledAutoSync('auth_ready')`); // not awaited: it can wait for the running download
+        await ev('window.finishDownload()');
 
         // Wait until the full first 10 s after opening have elapsed
         const remaining = 10200 - (Date.now() - openedAt);
         if (remaining > 0) await wait(remaining);
 
-        assert.equal(await ev('window.capFinished'), 1, 'The 3 s download should have finished within 10 s');
+        assert.equal(await ev('window.capFinished'), 1, 'The download should have finished');
         assert.equal(await ev('window.capCalls.length'), 1, 'Expected exactly 1 download in the first 10 s');
         assert.deepEqual(await ev('window.bridgeCalls'), [], 'fetchMoodleIcs must never be called');
 
