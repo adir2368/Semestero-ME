@@ -12659,7 +12659,7 @@ window.switchTab = function(tabNameOrNumber) {
 
     try {
         const lastActiveTab = localStorage.getItem('semestero_last_active_tab');
-        if (lastActiveTab && ['curriculum', 'planner', 'tasks', 'calendar', 'timetable', 'settings'].includes(lastActiveTab)) {
+        if (lastActiveTab && ['curriculum', 'planner', 'tasks', 'calendar', 'timetable', 'study', 'settings'].includes(lastActiveTab)) {
             setActiveMainTab(lastActiveTab);
         }
     } catch (e) {}
@@ -23494,11 +23494,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.26-v3.8.1",
-    version: "3.8.1",
+    code: "REV-2026.12.26-v3.8.2",
+    version: "3.8.2",
     build: "20261226_01",
     date: "2026-12-26 12:15",
-    description: "v3.8.1: מתכנן התואר בטלפון: הסמסטרים מתחילים גבוה יותר"
+    description: "v3.8.2: מתכנן התואר בטלפון: הסמסטרים מתחילים גבוה יותר"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -25617,7 +25617,11 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
             if (isNativeAndroid) window.VersionWindow.offerNew(remoteVer, currentVer);
 
             // AUTO-UPDATE for background checks only (unattended web browsers / PWA only)
-            if (!isElectron && !isManualCheck && !isNativeAndroid) {
+            // A page that is being used never loads again by itself: the student would lose the screen, the scroll and typed words
+            const isInUse = () => typeof window.isPageInUse === 'function' && window.isPageInUse();
+            if (!isElectron && !isManualCheck && !isNativeAndroid && isInUse()) {
+                window.VersionWindow.offerNew(remoteVer, currentVer);
+            } else if (!isElectron && !isManualCheck && !isNativeAndroid) {
                 const autoUpdateKey = `semestero_auto_updated_to_${remoteVer}`;
                 const lastAutoReloadTs = Number(localStorage.getItem('semestero_last_auto_update_ts') || 0);
                 const timeSinceLastAutoReload = Date.now() - lastAutoReloadTs;
@@ -25638,7 +25642,9 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     showToastNotification(`🚀 מעדכן אוטומטית לגרסה v${remoteVer}...`, 'info');
                 }
                 setTimeout(() => {
-                    if (typeof window.forceAppUpdate === 'function') {
+                    if (isInUse()) {
+                        window.VersionWindow.offerNew(remoteVer, currentVer);
+                    } else if (typeof window.forceAppUpdate === 'function') {
                         window.forceAppUpdate();
                     } else {
                         window.location.reload(true);
