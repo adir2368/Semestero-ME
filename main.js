@@ -368,6 +368,7 @@ function startWifiServer() {
         unseal: (data) => encrypted ? safeStorage.decryptString(data) : data.toString('utf8'),
         account: () => askPage('window.WifiSync.account()'),
         onSync: (request) => askPage(`window.WifiSync.receive(${JSON.stringify(request)})`),
+        onWatch: ({ uid }) => askPage(`window.WifiSync.forWatch(${JSON.stringify(uid)})`),
         onChange: () => { askPage('window.WifiSync.render()'); },
         onJoin: () => { if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isFocused()) mainWindow.flashFrame(true); }
     });

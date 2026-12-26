@@ -138,9 +138,7 @@ assert.strictEqual(
 
 const wearHelperPath = path.join(__dirname, '..', 'android', 'wear', 'src', 'main', 'java', 'com', 'technion', 'semestero', 'wear', 'WearScheduleHelper.java');
 const wearHelperContent = fs.readFileSync(wearHelperPath, 'utf8');
-assert.strictEqual(wearHelperContent.includes('מר גיא ארבר') && wearHelperContent.includes('אולמן 501'), true, 'Tuesday Computing Tutorial 11 must have Guy Arber in Ullmann 501');
-assert.strictEqual(wearHelperContent.includes('גב\' נעם הנץ גמליאל') && wearHelperContent.includes('שרמן - חינוך למדע וטכנולוגיה 107'), true, 'Wednesday Physics 2 Tutorial 13 must have Noam Hentz Gamliel in Sherman 107');
-assert.strictEqual(wearHelperContent.includes('מר יובל בר-רצון') && wearHelperContent.includes('אולמן 205'), true, 'Thursday Solids 2 Tutorial 21 must have Yuval Bar-Ratson in Ullmann 205');
+assert.ok(!/אולמן 50[16]|גיא ארבר|sanitizeSlot/.test(wearHelperContent), 'The watch must not contain or rewrite the classes of one student');
 assert.strictEqual(wearHelperContent.includes('full_timetable_json'), true, 'WearScheduleHelper must dynamically parse synced 7-day full_timetable_json');
 console.log('   ✓ PASS: SemesteroComplicationService & WearScheduleHelper 1:1 authentic schedule verified.');
 
@@ -153,7 +151,7 @@ const syncServicePath = path.join(__dirname, '..', 'android', 'wear', 'src', 'ma
 const syncServiceContent = fs.readFileSync(syncServicePath, 'utf8');
 
 assert.strictEqual(
-    syncServiceContent.includes('SemesteroTasksComplicationService.class'),
+    syncServiceContent.includes('WearScheduleHelper.requestComplicationAndTileRefresh(context)') && wearHelperContent.includes('SemesteroTasksComplicationService.class'),
     true,
     'WearDataSyncService must request complication update for SemesteroTasksComplicationService on data sync'
 );
@@ -163,16 +161,11 @@ const mainActivityWearPath = path.join(__dirname, '..', 'android', 'wear', 'src'
 const mainActivityWearContent = fs.readFileSync(mainActivityWearPath, 'utf8');
 
 assert.strictEqual(
-    mainActivityWearContent.includes('SemesteroTasksComplicationService.class'),
-    true,
-    'MainActivity must trigger complication update when student toggles a task on wrist'
-);
-assert.strictEqual(
     mainActivityWearContent.includes('handleIntent(getIntent())'),
     true,
     'MainActivity must handle direct complication intent navigation'
 );
-console.log('   ✓ PASS: MainActivity wrist toggle complication update verified.');
+console.log('   ✓ PASS: MainActivity opens the screen that the complication asks for.');
 
 // -------------------------------------------------------------
 // Test 3: Simulation of countOpenTasks Logic

@@ -12,18 +12,16 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Vibrator;
-import android.util.Log;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
+import android.view.WindowManager;
+import android.widget.ScrollView;
 import android.widget.Toast;
 
 import androidx.viewpager2.widget.ViewPager2;
 
-import com.google.android.gms.wearable.MessageClient;
-import com.google.android.gms.wearable.MessageEvent;
 import com.google.android.gms.wearable.Node;
 import com.google.android.gms.wearable.Wearable;
 
@@ -39,31 +37,24 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Semestero ME • Samsung Galaxy Watch 8 Native ViewPager2 Carousel
- * 4-Screen Layout:
- * Screen 0: Class Radar (Live upcoming / active lecture countdown + room + lecturer)
- * Screen 1: Interactive Weekly Timeline (Day switcher ◀ / ▶ + full authentic schedule)
- * Screen 2: Tasks & Exams (Prioritized tasks with due dates + 1-tap complete)
- * Screen 3: Academic Status & Phone Sync Bridge (GPA, Honors, Weekly Load, Instant Sync)
+ * The watch app: next class, timetable, tasks and the connection to the phone. The crown scrolls or changes screens.
  */
-public class MainActivity extends Activity implements MessageClient.OnMessageReceivedListener, WearCarouselAdapter.OnCarouselActionListener {
+public class MainActivity extends Activity implements WearCarouselAdapter.OnCarouselActionListener {
 
     public static final String PREFS_NAME = "semestero_wear_prefs";
     public static final String PATH_REQUEST_SYNC = "/semestero/request_sync";
-    public static final String PATH_COMPLETE_TASK = "/semestero/complete_task";
-    public static final String PATH_TRIGGER_NOTIFICATION = "/semestero/trigger_notification";
     public static final String ACTION_SET_PAGE = "com.technion.semestero.wear.SET_PAGE";
-    private static final String TAG = "WearMainActivity";
     private static final int PERMISSION_REQ_NOTIF = 201;
 
     private ViewPager2 wearViewPager;
     private WearCarouselAdapter adapter;
-    private ImageView ivBezelGlow;
     private View[] dotViews;
     private Vibrator vibrator;
 
     private float bezelAccumulatedScroll = 0f;
-    private int inspectedDayOfWeek = -1; // -1 = Today (live), or Calendar.SUNDAY..Calendar.THURSDAY
+    private static final long SYNC_ANSWER_MS = 8000;
+    private static final long SYNC_ANSWER_WITH_PC_MS = 40000; // turning on the Wi-Fi and searching it takes longer
+    private final Runnable syncTimeout = () -> endSync("לא הגיעה תשובה");
 
     private final Handler liveTickHandler = new Handler(Looper.getMainLooper());
     private final Runnable liveTickRunnable = new Runnable() {
@@ -84,7 +75,11 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
                 }
                 return;
             }
-            updateUIFromPrefsAndSchedule();
+            if (intent != null && WatchPcSync.ACTION_PC_STATE.equals(intent.getAction())) {
+                onComputerState();
+                return;
+            }
+            endSync("עודכן");
         }
     };
 
@@ -94,7 +89,6 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
         setContentView(R.layout.activity_main);
 
         vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        ivBezelGlow = findViewById(R.id.iv_bezel_glow);
         wearViewPager = findViewById(R.id.wear_view_pager);
 
         dotViews = new View[] {
@@ -109,14 +103,6 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
         wearViewPager.setAdapter(adapter);
 
         wearViewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
-            @Override
-            public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
-                super.onPageScrolled(position, positionOffset, positionOffsetPixels);
-                if (ivBezelGlow != null) {
-                    ivBezelGlow.setRotation(position * 90f + positionOffset * 90f);
-                }
-            }
-
             @Override
             public void onPageSelected(int position) {
                 super.onPageSelected(position);
@@ -143,9 +129,6 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
             }
         }
 
-        requestSyncFromPhone();
-        updateUIFromPrefsAndSchedule();
-        WearScheduleHelper.requestComplicationAndTileRefresh(this);
         WearScheduleHelper.scheduleNextBoundaryUpdate(this);
 
         handleIntent(getIntent());
@@ -194,89 +177,64 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
     }
 
     @Override
-    public void onTimelineDayChanged(int delta) {
-        if (vibrator != null) vibrator.vibrate(15);
-        int todayDow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
-        if (delta == 0) {
-            inspectedDayOfWeek = -1;
-        } else if (inspectedDayOfWeek == -1 && todayDow > Calendar.THURSDAY) {
-            // On Friday/Saturday, +1 starts cleanly at Sunday and -1 starts at Thursday
-            inspectedDayOfWeek = (delta > 0) ? Calendar.SUNDAY : Calendar.THURSDAY;
-        } else {
-            int base = (inspectedDayOfWeek >= 1 && inspectedDayOfWeek <= 7) ? inspectedDayOfWeek : todayDow;
-            if (base > Calendar.THURSDAY) base = Calendar.SUNDAY;
-            // Cycle Sunday (1) .. Thursday (5)
-            int next = base + delta;
-            if (next < Calendar.SUNDAY) next = Calendar.THURSDAY;
-            if (next > Calendar.THURSDAY) next = Calendar.SUNDAY;
-            inspectedDayOfWeek = (next == todayDow) ? -1 : next;
-        }
-        updateUIFromPrefsAndSchedule();
-    }
-
-    @Override
-    public void onTaskToggled(int taskIndex) {
-        // Watch tasks are intentionally read-only to prevent accidental wrist completions;
-        // completions are managed on Phone / PC and synced automatically to the watch & complication.
-        try {
-            androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
-                .create(this, new android.content.ComponentName(this, SemesteroTasksComplicationService.class))
-                .requestUpdateAll();
-        } catch (Exception ignored) {}
-    }
-
-    @Override
     public void onRefreshRequested() {
         if (vibrator != null) vibrator.vibrate(35);
-        if (adapter != null) {
-            adapter.isSyncing = true;
-            adapter.notifyItemChanged(WearCarouselAdapter.TYPE_SYNC);
-        }
+        adapter.isSyncing = true;
+        adapter.refresh();
+        liveTickHandler.postDelayed(syncTimeout, WatchPcSync.isLinked(this) ? SYNC_ANSWER_WITH_PC_MS : SYNC_ANSWER_MS);
+        WatchPcSync.sync(this, true, null);
         requestSyncFromPhone();
-        WearScheduleHelper.requestComplicationAndTileRefresh(this);
+    }
+
+    @Override
+    public void onComputerButton() {
+        if (vibrator != null) vibrator.vibrate(35);
+        if (WatchPcSync.isJoining()) WatchPcSync.stopJoining(this);
+        else if (WatchPcSync.isLinked(this)) WatchPcSync.leave(this);
+        else WatchPcSync.join(this);
+    }
+
+    /** The connection to the computer changed: joining, a number to compare, or the end of a sync. */
+    private void onComputerState() {
+        if (WatchPcSync.isJoining()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (adapter.isSyncing && !adapter.phoneConnected && !WatchPcSync.isSyncing()) endSync(WatchPcSync.problem().isEmpty() ? "עודכן" : "לא עודכן");
+        else updateUIFromPrefsAndSchedule();
+    }
+
+    /** Ends a sync that was started with the button. New data that arrives by itself only updates the screens. */
+    private void endSync(String message) {
+        liveTickHandler.removeCallbacks(syncTimeout);
+        if (adapter.isSyncing) {
+            adapter.isSyncing = false;
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        }
         updateUIFromPrefsAndSchedule();
-        Toast.makeText(this, "מבקש סנכרון מהטלפון... 🔄", Toast.LENGTH_SHORT).show();
     }
 
     @Override
     public void onTestNotificationRequested() {
         if (vibrator != null) vibrator.vibrate(50);
         WearNotificationHelper.sendTestNotification(this);
-        Toast.makeText(this, "התראת שיעור נשלחה 🔔", Toast.LENGTH_SHORT).show();
-    }
-
-    private void notifyPhoneTaskStatus(String taskId, int taskIndex, boolean isDone) {
-        try {
-            Wearable.getNodeClient(this).getConnectedNodes().addOnSuccessListener(nodes -> {
-                if (nodes != null) {
-                    for (Node node : nodes) {
-                        String payload = (taskId != null ? taskId : "") + ":" + (isDone ? "1" : "0") + ":" + taskIndex;
-                        Wearable.getMessageClient(this).sendMessage(
-                            node.getId(),
-                            PATH_COMPLETE_TASK,
-                            payload.getBytes(StandardCharsets.UTF_8)
-                        );
-                    }
-                }
-            });
-        } catch (Exception ignored) {}
+        Toast.makeText(this, "התזכורת נשלחה", Toast.LENGTH_SHORT).show();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        Wearable.getMessageClient(this).addListener(this);
         IntentFilter filter = new IntentFilter();
         filter.addAction(WearDataSyncService.ACTION_DATA_SYNCED);
         filter.addAction(ACTION_SET_PAGE);
+        filter.addAction(WatchPcSync.ACTION_PC_STATE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(syncReceiver, filter, RECEIVER_EXPORTED);
         } else {
             registerReceiver(syncReceiver, filter);
         }
         requestSyncFromPhone();
+        WatchPcSync.scheduleWhileCharging(this);
+        WatchPcSync.sync(this, false, null);
         updateUIFromPrefsAndSchedule();
-        WearScheduleHelper.requestComplicationAndTileRefresh(this);
         liveTickHandler.removeCallbacks(liveTickRunnable);
         liveTickHandler.postDelayed(liveTickRunnable, 30000);
     }
@@ -286,55 +244,8 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
         super.onPause();
         liveTickHandler.removeCallbacks(liveTickRunnable);
         try {
-            Wearable.getMessageClient(this).removeListener(this);
             unregisterReceiver(syncReceiver);
         } catch (Exception ignored) {}
-    }
-
-    @Override
-    public void onMessageReceived(MessageEvent messageEvent) {
-        if (messageEvent == null) return;
-        String path = messageEvent.getPath();
-        Log.d(TAG, "MainActivity onMessageReceived: " + path);
-        if (WearDataSyncService.PATH_DIRECT_SYNC.equals(path)) {
-            try {
-                String jsonStr = new String(messageEvent.getData(), StandardCharsets.UTF_8);
-                JSONObject json = new JSONObject(jsonStr);
-                WearDataSyncService.applyJsonToPrefs(this, json);
-                WearScheduleHelper.requestComplicationAndTileRefresh(this);
-                WearScheduleHelper.scheduleNextBoundaryUpdate(this);
-                runOnUiThread(() -> {
-                    if (adapter != null) {
-                        adapter.isSyncing = false;
-                        SimpleDateFormat sdf = new SimpleDateFormat("HH:mm", Locale.getDefault());
-                        adapter.syncLastTime = "סונכרן: היום ב-" + sdf.format(new Date());
-                        adapter.syncStatusText = "טלפון מחובר ופעיל";
-                    }
-                    updateUIFromPrefsAndSchedule();
-                    Toast.makeText(this, "⚡ סונכרן בהצלחה מהטלפון!", Toast.LENGTH_SHORT).show();
-                    if (vibrator != null) vibrator.vibrate(35);
-                });
-            } catch (Exception e) {
-                Log.e(TAG, "Error handling direct sync message: ", e);
-            }
-        } else if (PATH_TRIGGER_NOTIFICATION.equals(path)) {
-            try {
-                String jsonStr = new String(messageEvent.getData(), StandardCharsets.UTF_8);
-                JSONObject json = new JSONObject(jsonStr);
-                String title = json.optString("title", "");
-                String message = json.optString("message", "");
-                runOnUiThread(() -> {
-                    if (!title.isEmpty() && !message.isEmpty()) {
-                        WearNotificationHelper.sendClassReminder(this, title, "", message);
-                    } else {
-                        WearNotificationHelper.sendTestNotification(this);
-                    }
-                    if (vibrator != null) vibrator.vibrate(new long[]{0, 300, 150, 300}, -1);
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> WearNotificationHelper.sendTestNotification(this));
-            }
-        }
     }
 
     /**
@@ -348,19 +259,9 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
             float delta = -event.getAxisValue(MotionEvent.AXIS_SCROLL);
             int currentItem = wearViewPager.getCurrentItem();
 
-            if (currentItem == WearCarouselAdapter.TYPE_TIMELINE && adapter.timelineScrollView != null) {
-                int scrollAmount = Math.round(delta * 40);
-                adapter.timelineScrollView.smoothScrollBy(0, scrollAmount);
-                if (vibrator != null) vibrator.vibrate(8);
-                return true;
-            } else if (currentItem == WearCarouselAdapter.TYPE_TASKS && adapter.tasksScrollView != null) {
-                int scrollAmount = Math.round(delta * 40);
-                adapter.tasksScrollView.smoothScrollBy(0, scrollAmount);
-                if (vibrator != null) vibrator.vibrate(8);
-                return true;
-            } else if (currentItem == WearCarouselAdapter.TYPE_SYNC && adapter.syncScrollView != null) {
-                int scrollAmount = Math.round(delta * 40);
-                adapter.syncScrollView.smoothScrollBy(0, scrollAmount);
+            ScrollView scrollView = adapter.scrollViewOf(currentItem);
+            if (scrollView != null) {
+                scrollView.smoothScrollBy(0, Math.round(delta * dpToPx(48)));
                 if (vibrator != null) vibrator.vibrate(8);
                 return true;
             } else {
@@ -383,7 +284,9 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
     public void requestSyncFromPhone() {
         try {
             Wearable.getNodeClient(this).getConnectedNodes().addOnSuccessListener(nodes -> {
-                if (nodes != null && !nodes.isEmpty()) {
+                adapter.phoneConnected = !nodes.isEmpty();
+                adapter.refresh();
+                if (adapter.phoneConnected) {
                     for (Node node : nodes) {
                         Wearable.getMessageClient(this).sendMessage(
                             node.getId(),
@@ -391,49 +294,20 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
                             "SYNC".getBytes(StandardCharsets.UTF_8)
                         );
                     }
-                } else {
-                    if (adapter != null) {
-                        adapter.isSyncing = false;
-                        adapter.notifyItemChanged(WearCarouselAdapter.TYPE_SYNC);
-                    }
+                } else if (adapter.isSyncing && !WatchPcSync.isSyncing()) {
+                    endSync("הטלפון לא מחובר");
                 }
             });
         } catch (Exception ignored) {}
     }
 
-    /**
-     * Evaluates schedule from live clock + synced 7-day phone schedule (or authentic Semester 3 default).
-     * Never overwrites live clock resolution with stale point-in-time snapshots from previous hours/days.
-     */
+    /** Fills all screens from the stored phone data and the clock. */
     public void updateUIFromPrefsAndSchedule() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-
         Calendar now = Calendar.getInstance();
-        int todayDow = now.get(Calendar.DAY_OF_WEEK);
-        int curTotalMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
 
-        WearScheduleHelper.ScheduleResolution res = WearScheduleHelper.resolve(this, now);
-
-        // Apply live clock-resolved radar data to adapter
-        adapter.radarDay = res.dayHeader;
-        adapter.radarStatus = res.statusText;
-        adapter.radarCourse = res.courseTitle;
-        adapter.radarTime = res.timeText;
-        adapter.radarRoom = WearScheduleHelper.formatRoom(res.roomText);
-        adapter.radarLecturer = res.lecturerText;
-        adapter.radarIsActive = res.isActive;
-        adapter.radarIsStartingSoon = res.isStartingSoon;
-
-        // Apply timeline data for either Today or the user-inspected day of week (◀ / ▶)
-        int timelineDow = (inspectedDayOfWeek >= 1 && inspectedDayOfWeek <= 7) ? inspectedDayOfWeek : todayDow;
-        if (timelineDow == todayDow) {
-            adapter.timelineHeader = "לו״ז " + res.dayHeader;
-            adapter.timelineClasses = new ArrayList<>(res.timelineItems);
-        } else {
-            String dayLabel = WearScheduleHelper.HEBREW_DAYS[timelineDow];
-            adapter.timelineHeader = "לו״ז " + dayLabel + " (הקש להיום)";
-            adapter.timelineClasses = WearScheduleHelper.buildTimelineForDay(this, timelineDow, todayDow, curTotalMin);
-        }
+        adapter.nextClass = WearScheduleHelper.resolve(this, now);
+        adapter.week = WearScheduleHelper.buildWeek(this, now);
 
         // Screen 3: Academic Status & Sync Timestamp
         String gpaCurrent = prefs.getString("gpa_current", "--");
@@ -446,18 +320,18 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
             try {
                 double gpaVal = Double.parseDouble(gpaCurrent.trim());
                 if (gpaVal > 0.0) {
-                    gpaBadge = (gpaVal >= 91.0) ? "👑 הצטיינות נשיא" : (gpaVal >= 85.0 ? "🎖️ הצטיינות דיקן" : "📈 במעקב אקדמי");
+                    gpaBadge = (gpaVal >= 91.0) ? "הצטיינות נשיא" : (gpaVal >= 85.0 ? "הצטיינות דיקן" : "במעקב אקדמי");
                 }
             } catch (Exception ignored) {}
         }
         adapter.gpaSummaryText = gpaCurrent.equals("--")
-            ? "🎓 ממוצע: -- • סמסטרו ME"
-            : ("🎓 ממוצע: " + gpaCurrent + " • " + gpaBadge);
+            ? ""
+            : ("ממוצע " + gpaCurrent + " • " + gpaBadge);
 
         String schedHours = prefs.getString("sched_total_hours", "");
         long lastSyncMs = prefs.getLong("last_sync_timestamp", 0L);
         if (schedHours != null && !schedHours.trim().isEmpty() && !schedHours.startsWith("0") && !isCorruptedText(schedHours)) {
-            adapter.schedSummaryText = "📅 " + schedHours;
+            adapter.schedSummaryText = schedHours;
         } else if (lastSyncMs > 0L) {
             int totalMinutes = 0;
             java.util.Set<String> uniqueCourses = new java.util.HashSet<>();
@@ -475,54 +349,36 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
                 String hoursFormatted = (totalMinutes % 60 == 0)
                     ? String.valueOf(totalMinutes / 60)
                     : String.format(Locale.US, "%.1f", totalMinutes / 60.0);
-                adapter.schedSummaryText = "📅 " + uniqueCourses.size() + " קורסים • " + hoursFormatted + " ש״ס השבוע";
+                adapter.schedSummaryText = uniqueCourses.size() + " קורסים • " + hoursFormatted + " ש״ס השבוע";
             } else {
-                adapter.schedSummaryText = "📅 ממתין לסנכרון מערכת";
+                adapter.schedSummaryText = "";
             }
         } else {
-            adapter.schedSummaryText = "📅 ממתין לסנכרון מערכת";
+            adapter.schedSummaryText = "";
         }
 
-        if (lastSyncMs > 0) {
-            SimpleDateFormat sdf = new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault());
-            adapter.syncLastTime = "סנכרון אחרון: " + sdf.format(new Date(lastSyncMs));
-        }
+        adapter.dataTimeText = lastSyncMs > 0
+            ? "הנתונים מ-" + new SimpleDateFormat("dd/MM HH:mm", Locale.US).format(new Date(lastSyncMs))
+            : "עוד לא הגיעו נתונים";
 
-        try {
-            Wearable.getNodeClient(this).getConnectedNodes().addOnSuccessListener(nodes -> {
-                if (nodes != null && !nodes.isEmpty()) {
-                    String nodeName = nodes.get(0).getDisplayName();
-                    adapter.syncStatusText = (nodeName != null && !nodeName.isEmpty()) ? ("מחובר: " + nodeName) : "טלפון מחובר ופעיל";
-                } else {
-                    adapter.syncStatusText = "פועל עצמאית (ממתין לטלפון)";
-                }
-                adapter.notifyItemChanged(WearCarouselAdapter.TYPE_SYNC);
-            });
-        } catch (Exception ignored) {}
+        adapter.computerLinked = WatchPcSync.isLinked(this);
+        adapter.computerJoining = WatchPcSync.isJoining();
+        adapter.computerNumber = WatchPcSync.number();
+        long computerAt = WatchPcSync.lastAt(this);
+        adapter.computerText = !WatchPcSync.problem().isEmpty() ? WatchPcSync.problem()
+            : adapter.computerJoining ? (adapter.computerNumber.isEmpty() ? "מחפש את המחשב..." : "אשר במחשב, אם מופיע בו:")
+            : !adapter.computerLinked ? "אפשר לעדכן גם ישר מהמחשב, ב-Wi-Fi הביתי"
+            : computerAt == 0 ? "המחשב מחובר" : "עודכן מהמחשב ב-" + new SimpleDateFormat("dd/MM HH:mm", Locale.US).format(new Date(computerAt));
 
         // Screen 2: Tasks & Exams (recalculate live days against today's date so countdowns never go stale overnight)
-        String examDays = prefs.getString("exam_days", "");
         String examTitle = prefs.getString("exam_title", "");
         String examSub = prefs.getString("exam_sub", "");
         Integer liveExamDays = computeLiveDaysDiff(examSub);
-        if (liveExamDays != null && liveExamDays >= 0) {
-            adapter.examBannerTitle = (liveExamDays == 0)
-                ? "📝 בחינה היום!"
-                : (liveExamDays == 1 ? "📝 בחינה מחר!" : ("📝 בחינה קרובה בעוד " + liveExamDays + " ימים"));
-        } else if (examDays != null && !examDays.trim().isEmpty() && !examDays.equals("--") && !isCorruptedText(examDays)) {
-            if (examDays.matches("^\\d+$")) {
-                adapter.examBannerTitle = "📝 בחינה קרובה בעוד " + examDays + " ימים";
-            } else {
-                adapter.examBannerTitle = examDays;
-            }
-        } else {
-            adapter.examBannerTitle = "📝 תקופת לימודים • סמסטר חורף";
-        }
-
-        if (examTitle != null && !examTitle.trim().isEmpty() && !isCorruptedText(examTitle)) {
-            adapter.examBannerSub = (!examSub.isEmpty() && !isCorruptedText(examSub)) ? (examTitle + " (" + examSub + ")") : examTitle;
-        } else {
-            adapter.examBannerSub = "104228 - מד״ח מ' • 034053 - מוצקים 2מ'";
+        adapter.examTitle = "";
+        adapter.examSub = "";
+        if (liveExamDays != null && liveExamDays >= 0 && !examTitle.trim().isEmpty() && !isCorruptedText(examTitle)) {
+            adapter.examTitle = shortenCourseForWatch(examTitle) + (liveExamDays == 0 ? " היום" : (liveExamDays == 1 ? " מחר" : " בעוד " + liveExamDays + " ימים"));
+            adapter.examSub = examSub;
         }
 
         List<WearCarouselAdapter.TaskItem> tasks = new ArrayList<>();
@@ -566,7 +422,7 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
                     liveDays = adjustRelativeDueDays(rawDue, daysSinceSync);
                 }
                 if (liveDays != null) {
-                    compactDue = formatDaysDiffLabel(liveDays);
+                    compactDue = formatDueForScreen(liveDays);
                     urgency = (liveDays <= 0) ? 2 : (liveDays <= 3 ? 1 : 0);
                 } else {
                     compactDue = formatCompactDueForWatch(rawDue);
@@ -575,7 +431,7 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
                 if (obj.optBoolean("completed", false)) {
                     continue;
                 }
-                tasks.add(new WearCarouselAdapter.TaskItem(title, shortCourse, compactDue, false, urgency));
+                tasks.add(new WearCarouselAdapter.TaskItem(title, shortCourse, compactDue, urgency));
             }
         } catch (Exception ignored) {}
 
@@ -593,15 +449,15 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
                             cleaned = cleaned.substring(closeIdx + 1).trim();
                         }
                     }
-                    tasks.add(new WearCarouselAdapter.TaskItem(cleaned, course, "מודל טכניון", done, 0));
+                    if (!done) tasks.add(new WearCarouselAdapter.TaskItem(cleaned, course, "", 0));
                 }
             }
         }
 
         adapter.hasSyncedWithPhone = (prefs.getLong("last_sync_timestamp", 0L) > 0L);
-        adapter.tasksList = tasks;
+        adapter.tasks = tasks;
 
-        adapter.notifyDataSetChanged();
+        adapter.refresh();
     }
 
     public static String buildTaskDedupKey(String shortCourse, String title) {
@@ -681,6 +537,14 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
             return -(Integer.parseInt(m.group(1)) + daysElapsed);
         }
         return null;
+    }
+
+    /** Short text for the side of a task row. */
+    private static String formatDueForScreen(int days) {
+        if (days < 0) return "באיחור";
+        if (days == 0) return "היום";
+        if (days == 1) return "מחר";
+        return days + " ימים";
     }
 
     public static String formatDaysDiffLabel(int daysDiff) {

@@ -346,6 +346,11 @@ public class MainActivity extends BridgeActivity {
 
 
         @JavascriptInterface
+        public void updateWatchSource(String account, String changedAt) {
+            WearSyncManager.setSource(context, account, changedAt.matches("\\d{1,18}") ? Long.parseLong(changedAt) : 0L);
+        }
+
+        @JavascriptInterface
         public void updateClassWidget(String title, String time, String details, String lecturer, String status, int totalClasses, String classesJson) {
             SharedPreferences prefs = context.getSharedPreferences(SemesteroNextClassWidget.PREFS_NAME, Context.MODE_PRIVATE);
             int safeTotal = Math.max(1, totalClasses);
@@ -409,6 +414,7 @@ public class MainActivity extends BridgeActivity {
             editor.apply();
 
             SemesteroTasksExamWidget.pushUpdate(context);
+            WearSyncManager.markDataFresh(context);
             WearSyncManager.syncTasksToWatch(context, examDays + " - " + examTitle, tasksSummary, allTasksJson);
         }
 
@@ -463,6 +469,7 @@ public class MainActivity extends BridgeActivity {
             if (fullTimetableJson != null && !fullTimetableJson.trim().isEmpty() && !fullTimetableJson.equals("[]")) {
                 editor.putString("full_timetable_json", fullTimetableJson);
             }
+            WearSyncManager.markDataFresh(context);
             editor.apply();
             SemesteroScheduleWidget.pushUpdate(context);
             WearSyncManager.syncAllToWatch(context);
@@ -500,6 +507,7 @@ public class MainActivity extends BridgeActivity {
         public void clearWidgetData() {
             SharedPreferences prefs = context.getSharedPreferences(SemesteroNextClassWidget.PREFS_NAME, Context.MODE_PRIVATE);
             prefs.edit().clear().apply();
+            WearSyncManager.setSource(context, "", 0L);
             refreshAllWidgets();
             WearSyncManager.syncAllToWatch(context);
         }

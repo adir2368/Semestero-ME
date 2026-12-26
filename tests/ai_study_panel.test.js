@@ -262,6 +262,85 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             assert(await ev(`document.getElementById('v331-study-iframe').hasAttribute('srcdoc')`));
         });
 
+        // ---- Circling with a pen ----
+        const FRAME = `document.getElementById('v331-study-iframe')`;
+        const pen = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' });
+        // Where an element of the page is on the screen, after scrolling to it
+        const placeOf = async (find) => {
+            await ev(`(() => { const d = ${FRAME}.contentDocument; (${find})(d).scrollIntoView({ block: 'center', behavior: 'instant' }); })()`);
+            await delay(150);
+            return ev(`(() => { const f = ${FRAME}.getBoundingClientRect(); const r = (${find})(${FRAME}.contentDocument).getBoundingClientRect(); return { x: f.left + r.left + r.width / 2, y: f.top + r.top + r.height / 2, w: r.width, h: r.height }; })()`);
+        };
+        const draw = async (points) => {
+            await pen('mousePressed', ...points[0]);
+            for (const p of points.slice(1)) await pen('mouseMoved', ...p);
+            await pen('mouseReleased', ...points[points.length - 1]);
+        };
+        const circle = (r, grow = 14) => Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * 2 * Math.PI; return [r.x + Math.cos(a) * (r.w / 2 + grow) * 1.2, r.y + Math.sin(a) * (r.h / 2 + grow) * 1.1]; });
+        const lastPrompt = () => ev(`(() => { const b = window.__ai[window.__ai.length - 1]; const p = b.contents[b.contents.length - 1].parts; return { text: p[p.length - 1].text, images: p.filter((x) => x.inlineData).length, count: window.__ai.length }; })()`);
+        const answered = (count) => until('answer to the circle', `window.__ai.length === ${count} && document.getElementById('sm-ai-thinking').hidden`);
+        const formula = `(d) => d.querySelector('article mjx-container[display=true] mjx-math')`;
+        const picture = `(d) => d.querySelector('article img')`;
+
+        if (!LIVE) await test('pen: a circled formula or diagram is asked about at once', async () => {
+            await ev(`window.__aiDelay = 50; window.__aiFail = ''; window.SemesteroStudyPanel.close(); window.__ai.length = 0;`);
+            // The sample page has neither the styles of the formulas nor the real picture, so give both a size
+            await ev(`(() => { const d = ${FRAME}.contentDocument; const s = d.createElement('style'); s.textContent = 'mjx-container{display:block;text-align:center;margin:30px 0} mjx-math{display:inline-block;width:160px;height:44px;overflow:hidden} article img{display:block;width:200px;height:100px;margin:30px auto} article p{margin:30px 0}'; d.head.appendChild(s); })()`);
+            await draw(circle(await placeOf(formula)));
+            await answered(1);
+            const one = await lastPrompt();
+            assert(one.text.includes('Formula: $$') && one.text.includes('הסבר לי את מה שסימנתי') && one.images === 0, one.text);
+            await draw(circle(await placeOf(picture)));
+            await answered(2);
+            assert((await lastPrompt()).images === 1, 'the diagram was not sent');
+            assert(await ev(`${FRAME}.contentDocument.getSelection().isCollapsed && ${FRAME}.contentDocument.querySelector('[data-semestero-ui=ask]').style.display !== 'block'`), 'the pen also selected text');
+            await shot('11_pen');
+        });
+
+        if (!LIVE) await test('pen: only the circled words are taken', async () => {
+            const words = await ev(`(() => { const d = ${FRAME}.contentDocument; const t = d.getElementById('t1').firstChild; const r = d.createRange(); const all = t.nodeValue.trim().split(' '); window.__word = (dd) => { const at = t.nodeValue.indexOf(all[1]); r.setStart(t, at); r.setEnd(t, at + all[1].length); return { scrollIntoView: (o) => dd.getElementById('t1').scrollIntoView(o), getBoundingClientRect: () => r.getBoundingClientRect() }; }; return all; })()`);
+            await draw(circle(await placeOf('window.__word'), 4));
+            await answered(3);
+            const got = await lastPrompt();
+            assert(got.text.includes(`"""${words[1]}"""`), got.text);
+        });
+
+        if (!LIVE) await test('pen: a tap, an open line, a finger and a pen without an AI send nothing', async () => {
+            const at = await placeOf(formula);
+            await draw([[at.x, at.y], [at.x + 2, at.y + 1]]);
+            await draw([[at.x, at.y - 60], [at.x + 4, at.y - 20], [at.x, at.y + 20], [at.x + 3, at.y + 70]]);
+            await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at.x - 60, y: at.y - 40, button: 'left', buttons: 1, clickCount: 1 });
+            for (const p of circle(at)) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p[0], y: p[1], button: 'left', buttons: 1 });
+            await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x - 60, y: at.y - 40, button: 'left', clickCount: 1 });
+            await ev(`${FRAME}.contentDocument.getSelection().removeAllRanges(); window.__cfg = window.SemesteroAI.loadConfig(); window.SemesteroAI.saveConfig({ provider: 'gemini', apiKey: '', model: '' });`);
+            await draw(circle(at));
+            await ev(`window.SemesteroAI.saveConfig(window.__cfg)`);
+            await delay(500);
+            assert(await ev(`window.__ai.length`) === 3, 'something was sent');
+        });
+
+        if (!LIVE) await test('pen: a question being written is not sent before its time', async () => {
+            await ev(`document.getElementById('sm-ai-q').value = 'למה יש כאן שבר?'`);
+            await draw(circle(await placeOf(formula)));
+            await until('circled part added', `document.querySelectorAll('.sm-ai-att').length === 1`);
+            await delay(300);
+            assert(await ev(`window.__ai.length === 3 && document.getElementById('sm-ai-q').value`) === 'למה יש כאן שבר?');
+            await ev(`document.getElementById('sm-ai-send').click()`);
+            await answered(4);
+            assert((await lastPrompt()).text.includes('למה יש כאן שבר?'));
+        });
+
+        if (!LIVE) await test('pen: the page stays still under a moving pen, and scrolls under a finger', async () => {
+            const at = await placeOf(formula);
+            const stopped = () => ev(`(() => { const d = ${FRAME}.contentDocument; const e = new d.defaultView.Event('touchmove', { bubbles: true, cancelable: true }); d.querySelector('article').dispatchEvent(e); return e.defaultPrevented; })()`);
+            assert(await stopped() === false, 'a finger cannot scroll');
+            await pen('mousePressed', at.x, at.y);
+            assert(await stopped() === true, 'the page moves under the pen');
+            await pen('mouseReleased', at.x, at.y);
+            assert(await stopped() === false, 'scrolling stayed off');
+            await ev(`window.SemesteroStudyPanel.close()`);
+        });
+
         await test('course form: completing a course saves status and grade and closes the window', async () => {
             const res = await ev(async () => {
                 const code = Object.keys(window.gameState.courses).find((c) => /^0?2?340?128$|^234128$|^02340128$/.test(c)) || (window.gameState.courses['234128'] = { id: '234128', code: '234128', name: 'פייתון', credits: 4, semester: 1, type: 'mandatory', prerequisites: [], tasks: [{ id: '234128_ex', title: 'מבחן', type: 'exam', completed: false }], status: 'active' }, '234128');

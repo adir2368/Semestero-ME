@@ -2,6 +2,7 @@
  * Semestero ME - AI side panel for the Pangea reader.
  * Opens on the left of the material, keeps the questions asked on every page (on this device only),
  * and lets the student attach text, formulas and diagrams from the page to a question.
+ * Circling something with a pen asks about it at once.
  */
 (function (global) {
     'use strict';
@@ -158,7 +159,25 @@
         if (formulas.length === 1 && text.replace(/\$/g, '').trim() === render().mathToTex(formulas[0])) addFormula(formulas[0]);
         else if (text.replace(/\[תרשים\]/g, '').trim()) addText(text);
         const doc = range.startContainer.ownerDocument;
-        Array.from(doc.querySelectorAll('article img')).filter((im) => r.intersectsNode(im)).slice(0, MAX_IMAGES).forEach(addImage);
+        return Promise.all(Array.from(doc.querySelectorAll('article img')).filter((im) => r.intersectsNode(im)).slice(0, MAX_IMAGES).map(addImage));
+    }
+
+    // ---------------- Circling with a pen ----------------
+    async function onPenStroke(doc, points, closed) {
+        const range = closed ? global.SemesteroPen.rangeInside(doc.querySelector('article'), points) : null;
+        if (!range) {
+            toast(closed ? 'לא מצאתי טקסט, נוסחה או תרשים בתוך העיגול. נסה להקיף קצת יותר רחב.' : 'כדי לשאול את ה-AI, הקף בעיגול סגור. לגלילה השתמש באצבע.', 'info');
+            return;
+        }
+        openPanel();
+        // Someone who is already writing a question gets the circled part added to it, and sends it when ready
+        const writing = Boolean(attachments.length || $('#sm-ai-q').value.trim());
+        const url = page.url;
+        await addRange(range);
+        if (page.url !== url || !attachments.length) return;
+        if (writing) { toast('מה שהקפת נוסף לשאלה', 'success'); return; }
+        if (pending) { toast('מה שהקפת מחכה כאן. אפשר לשלוח אחרי התשובה הנוכחית.', 'info'); return; }
+        ask();
     }
 
     // ---------------- Selecting inside the page ----------------
@@ -215,6 +234,13 @@
             hide();
             if (!isPhone()) focusInput();
         });
+        if (global.SemesteroPen) {
+            global.SemesteroPen.watch(doc, {
+                // Until an AI is connected the pen scrolls the page as before
+                enabled: (e) => ai().hasKey() && !picking && Boolean(e.target.closest && e.target.closest('article')),
+                onStroke: (points, closed) => { if (pageDoc() === doc) onPenStroke(doc, points, closed); }
+            });
+        }
         renderPageState();
     }
 
@@ -451,7 +477,7 @@
         const list = $('#sm-ai-list');
         if (!list) return;
         const entries = entriesFor(page.url);
-        list.innerHTML = entries.length ? '' : (pending || !ai().hasKey() ? '' : '<div class="sm-ai-empty">אפשר לשאול כל שאלה על העמוד, לסמן בו טקסט, או לבחור נוסחה ותרשים.<br>השאלות נשמרות כאן לכל עמוד, במכשיר הזה.</div>');
+        list.innerHTML = entries.length ? '' : (pending || !ai().hasKey() ? '' : '<div class="sm-ai-empty">אפשר לשאול כל שאלה על העמוד, לסמן בו טקסט, או לבחור נוסחה ותרשים.<br>יש לך עט? הקף משהו בעמוד ותקבל הסבר מיד.<br>השאלות נשמרות כאן לכל עמוד, במכשיר הזה.</div>');
         entries.forEach((e) => {
             const isOpen = e.id === expandedId;
             const card = document.createElement('section');

@@ -5,36 +5,23 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * Listens for local or external broadcast to trigger test notifications, pre-class reminders,
- * and automatic boundary complication/tile refreshes on Galaxy Watch 8.
+ * Wakes up for class reminders and for refreshing the tiles and the watch face. Android drops all alarms on a
+ * restart, an app update or a clock change, so they are set again then.
  */
 public class WearNotificationReceiver extends BroadcastReceiver {
     public static final String ACTION_TRIGGER_TEST = "com.technion.semestero.wear.TRIGGER_TEST_NOTIF";
     public static final String ACTION_BOUNDARY_REFRESH = "com.technion.semestero.wear.BOUNDARY_REFRESH";
+    public static final String ACTION_CLASS_REMINDER = "com.technion.semestero.wear.CLASS_REMINDER";
 
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null || context == null) return;
-        String action = intent.getAction();
-        if (ACTION_TRIGGER_TEST.equals(action)) {
+        if (ACTION_TRIGGER_TEST.equals(intent.getAction())) {
             WearNotificationHelper.sendTestNotification(context);
-        } else if (ACTION_BOUNDARY_REFRESH.equals(action)) {
-            boolean sendReminder = intent.getBooleanExtra("send_reminder", false);
-            if (sendReminder) {
-                String title = intent.getStringExtra("course_title");
-                String time = intent.getStringExtra("course_time");
-                String room = intent.getStringExtra("course_room");
-                if (title != null && !title.isEmpty()) {
-                    WearNotificationHelper.sendClassReminder(
-                        context,
-                        title,
-                        time != null ? time : "",
-                        room != null ? room : ""
-                    );
-                }
-            }
-            WearScheduleHelper.requestComplicationAndTileRefresh(context);
-            WearScheduleHelper.scheduleNextBoundaryUpdate(context);
+            return;
         }
+        WearAlarms.remindIfDue(context);
+        WearScheduleHelper.requestComplicationAndTileRefresh(context);
+        WearAlarms.schedule(context);
     }
 }
