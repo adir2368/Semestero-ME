@@ -23494,11 +23494,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.26-v3.6.0",
-    version: "3.6.0",
+    code: "REV-2026.12.26-v3.7.0",
+    version: "3.7.0",
     build: "20261226_01",
     date: "2026-12-26 12:15",
-    description: "v3.6.0: משימות של קורסים שהסתיימו או שאינך רשום אליהם מוסתרות ברשימת המשימות, ומתכנן התואר בטלפון בלי פסים ריקים."
+    description: "v3.7.0: בשעון, כל שיעור מקבל תזכורת 10 דקות לפני, והמסכים גדולים וברורים יותר."
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
