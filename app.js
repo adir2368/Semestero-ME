@@ -14124,17 +14124,27 @@ function initSwipeVibrationSetting() {
     box.addEventListener('change', () => { localStorage.setItem('semestero_swipe_vibration', box.checked ? 'on' : 'off'); if (box.checked) vibrateForSwipe(1); });
 }
 
-function shouldHideUnregisteredCourseInTaskList(course, opts) {
-    if (!course || !opts || !opts.hasExplicitActive || opts.isAllSemesters || opts.searchQuery || opts.showHidden) {
-        return false;
-    }
-    if (course.status === 'active') return false;
+// A second sitting of a finished course that has not passed yet. Opening the app clears exam dates of courses that are not active, so one without a date also stays.
+function isPendingLaterSitting(task) {
+    if (!task) return false;
+    const isLaterSitting = task.isMoedB === true || task.type === 'moed_b' || /מועד\s*[בג]|moed\s*[bc]/i.test(task.title || '') || /_ex_[bc]$/i.test(task.id || '');
+    if (!isLaterSitting) return false;
+    const iso = parseDateToIso(String(task.dueDate || '').trim().slice(0, 10));
+    if (!iso) return true;
+    const now = new Date();
+    return iso >= `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+// Display only: why the task list leaves this task out ('completed' or 'unregistered'), or '' when it shows it.
+function getHiddenTaskListReason(course, task, opts) {
+    if (!course || !opts || opts.isAllSemesters || opts.searchQuery || opts.showHidden) return '';
+    if (course.status === 'active') return '';
+    if (Number(course.semester || 1) !== Number(opts.curActiveSem)) return '';
     const isBinary = (course.isBinaryPass === true || course.grade === 'עובר' || course.grade === 'PASS');
     const hasPassingGrade = isBinary || (course.grade !== undefined && course.grade !== null && String(course.grade).trim() !== '' && !isNaN(Number(course.grade)) && Number(course.grade) >= 55);
     const isCompleted = course.status === 'mastered' || course.status === 'completed' || course.isExempt === true || hasPassingGrade;
-    if (isCompleted) return false;
-    const cSem = Number(course.semester || 1);
-    return cSem === Number(opts.curActiveSem);
+    if (isCompleted) return isPendingLaterSitting(task) ? '' : 'completed';
+    return opts.hasExplicitActive ? 'unregistered' : '';
 }
 
 function renderNotionTasksTable() {
@@ -14316,9 +14326,9 @@ function renderNotionTasksTable() {
         });
     }
 
-    // Display-only: hide tasks from non-active, non-completed courses in the current semester
+    // Display-only: hide tasks of completed courses in the current semester, and of unregistered ones
     // when another course is active (unless searching, viewing all semesters, or student clicked "הצג").
-    let hiddenUnregisteredCount = 0;
+    const hiddenCounts = { completed: 0, unregistered: 0 };
     const hideOpts = {
         hasExplicitActive,
         curActiveSem,
@@ -14327,18 +14337,18 @@ function renderNotionTasksTable() {
         showHidden: Boolean(window._showUnregisteredNotionTasks)
     };
     allTasks = allTasks.filter(item => {
-        if (shouldHideUnregisteredCourseInTaskList(item.course, hideOpts)) {
-            hiddenUnregisteredCount++;
-            return false;
-        }
-        return true;
+        const reason = getHiddenTaskListReason(item.course, item.task, hideOpts);
+        if (reason) hiddenCounts[reason]++;
+        return !reason;
     });
 
     const hiddenLineEl = document.getElementById("notion-hidden-unregistered-line");
     if (hiddenLineEl) {
-        if (hiddenUnregisteredCount > 0) {
+        const hiddenCount = hiddenCounts.completed + hiddenCounts.unregistered;
+        if (hiddenCount > 0) {
+            const which = !hiddenCounts.completed ? 'שאינך רשום אליהם' : !hiddenCounts.unregistered ? 'שהושלמו' : 'שהושלמו או שאינך רשום אליהם';
             hiddenLineEl.hidden = false;
-            hiddenLineEl.innerHTML = `<span>${hiddenUnregisteredCount} משימות מקורסים שאינך רשום אליהם מוסתרות</span> <span class="notion-hidden-dot" aria-hidden="true">·</span> <span class="notion-hidden-show-action">הצג</span>`;
+            hiddenLineEl.innerHTML = `<span>${hiddenCount} משימות מקורסים ${which} מוסתרות</span> <span class="notion-hidden-dot" aria-hidden="true">·</span> <span class="notion-hidden-show-action">הצג</span>`;
             hiddenLineEl.onclick = () => {
                 window._showUnregisteredNotionTasks = true;
                 renderNotionTasksTable();

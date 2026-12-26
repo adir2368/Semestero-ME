@@ -23723,7 +23723,7 @@ body.a11y-stop-animations .settings-group-arrow { transition: none; }
     .cal-toolbar .cal-paging-bar .btn-sync-action { min-width: 40px; min-height: 40px; justify-content: center; }
 }
 
-/* Display-only line under the task list when current-semester unregistered course tasks are hidden */
+/* Display-only line under the task list when tasks of completed or unregistered current-semester courses are hidden */
 .notion-hidden-unregistered-line[hidden] { display: none !important; }
 .notion-hidden-unregistered-line {
     display: flex;

@@ -1,7 +1,7 @@
-// Task list display-only filter for unregistered current-semester courses:
+// Task list display-only filter for completed and unregistered current-semester courses:
 // - Hides tasks from non-active, non-completed courses in the current semester when another course is active.
-// - Shows one line below the list ("X משימות מקורסים שאינך רשום אליהם מוסתרות · הצג"), including when the list is empty.
-// - Completed courses keep done tasks/grades/Moed B exams; search, "all semesters", "הצג", and no-active-course keep tasks visible.
+// - Shows one line below the list ("X משימות מקורסים ... מוסתרות · הצג") that says which courses, including when the list is empty.
+// - Completed courses are hidden too, also with no active course, except a Moed B/C exam that has not passed; search, "all semesters", "הצג", and no-active-course keep tasks visible.
 // - Never deletes or modifies tasks, grades, or dates.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const { spawn } = require('child_process');
@@ -266,28 +266,28 @@ async function runOnDevice(site, port, label, opts) {
         const initialData = await snapshotData();
         const initialOpen = await ev(`gameState.openTasks`);
 
-        // Verify baseline: ACT1 (2), ACT2 (3), COMP1 (2), COMP2 (1) visible; LOCK1 (1) hidden!
+        // Verify baseline: ACT1 (2), ACT2 (3), COMP1's Moed B visible; COMP1's homework, COMP2 (1) and LOCK1 (1) hidden
         assert.ok(initialRows.includes('LOCK1:lock1_t1') === false, `${label}: locked course task should be hidden when active courses exist`);
-        assert.ok(initialRows.includes('COMP1:comp1_done'), `${label}: completed course done task should stay visible`);
+        assert.ok(!initialRows.includes('COMP1:comp1_done'), `${label}: completed course done task should be hidden`);
         assert.ok(initialRows.includes('COMP1:comp1_mb'), `${label}: completed course Moed B exam should stay visible`);
-        assert.ok(initialRows.includes('COMP2:comp2_done'), `${label}: passing-grade course done task should stay visible`);
+        assert.ok(!initialRows.includes('COMP2:comp2_done'), `${label}: passing-grade course done task should be hidden`);
         assert.ok(initialRows.includes('ACT1:act1_t1') && initialRows.includes('ACT2:act2_t1'), `${label}: both active courses should be visible`);
 
         const lineBefore = await lineInfo();
-        assert.equal(lineBefore.visible, true, `${label}: hidden line should show for LOCK1`);
+        assert.equal(lineBefore.visible, true, `${label}: hidden line should show for LOCK1, COMP1 and COMP2`);
         assert.equal(lineBefore.below, true, `${label}: hidden line must sit below the task list`);
-        assert.equal(lineBefore.text, '1 משימות מקורסים שאינך רשום אליהם מוסתרות · הצג', `${label}: unexpected initial hidden line text: ${lineBefore.text}`);
+        assert.equal(lineBefore.text, '3 משימות מקורסים שהושלמו או שאינך רשום אליהם מוסתרות · הצג', `${label}: unexpected initial hidden line text: ${lineBefore.text}`);
 
-        // 1. Unregister ACT2 while ACT1 is still active: tasks leave list, line updates to 4 (3 ACT2 + 1 LOCK1), open count drops by 2
+        // 1. Unregister ACT2 while ACT1 is still active: tasks leave list, line updates to 6 (3 ACT2 + 1 LOCK1 + 2 completed), open count drops by 2
         await ev(`new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.classList?.contains('ast-toast')) n.dispatchEvent(new MouseEvent('mouseenter')); }))).observe(document.body, { childList: true, subtree: true });`);
         await ev(`unregisterCourse('ACT2'); document.getElementById('course-modal')?.classList.remove('active');`);
-        await until(`(document.getElementById('notion-hidden-unregistered-line')?.innerText || '').includes('4 ')`, 'hidden line did not update after unregister');
+        await until(`(document.getElementById('notion-hidden-unregistered-line')?.innerText || '').includes('6 ')`, 'hidden line did not update after unregister');
 
         const afterUnregRows = await rowCodes();
         assert.ok(!afterUnregRows.some(k => k.startsWith('ACT2:')), `${label}: ACT2 tasks must leave the list after unregister`);
         assert.ok(afterUnregRows.some(k => k.startsWith('ACT1:')), `${label}: ACT1 tasks must remain`);
-        assert.ok(afterUnregRows.includes('COMP1:comp1_done') && afterUnregRows.includes('COMP1:comp1_mb'), `${label}: completed course tasks must remain after unregister`);
-        assert.ok(afterUnregRows.includes('COMP2:comp2_done'), `${label}: passing-grade course task must remain after unregister`);
+        assert.ok(!afterUnregRows.includes('COMP1:comp1_done') && afterUnregRows.includes('COMP1:comp1_mb'), `${label}: only the Moed B of a completed course must remain after unregister`);
+        assert.ok(!afterUnregRows.includes('COMP2:comp2_done'), `${label}: passing-grade course task must stay hidden after unregister`);
 
         const afterUnregOpen = await ev(`gameState.openTasks`);
         const afterUnregStat = await ev(`Number((document.getElementById('stat-open-tasks')?.innerText || '').trim())`);
@@ -297,7 +297,7 @@ async function runOnDevice(site, port, label, opts) {
         const lineAfterUnreg = await lineInfo();
         assert.equal(lineAfterUnreg.visible, true, `${label}: hidden line must be visible`);
         assert.equal(lineAfterUnreg.below, true, `${label}: hidden line must be below list`);
-        assert.equal(lineAfterUnreg.text, '4 משימות מקורסים שאינך רשום אליהם מוסתרות · הצג', `${label}: wrong text after unregister: ${lineAfterUnreg.text}`);
+        assert.equal(lineAfterUnreg.text, '6 משימות מקורסים שהושלמו או שאינך רשום אליהם מוסתרות · הצג', `${label}: wrong text after unregister: ${lineAfterUnreg.text}`);
 
         // Capture screenshot of the new line (scrolled cleanly into view above bottom nav)
         await ev(`(() => {
@@ -312,7 +312,7 @@ async function runOnDevice(site, port, label, opts) {
         // Verify saved data is completely untouched
         assert.equal(await snapshotData(), initialData, `${label}: unregister mutated tasks, grades, or dates`);
 
-        // Verify hidden count respects other filters (unchecking 'done' drops ACT2's done task from hidden count: 4 -> 3)
+        // Verify hidden count respects other filters (unchecking 'done' drops the 3 done tasks from the hidden count: 6 -> 3, all unregistered)
         await ev(`(() => {
             const doneCb = document.querySelector('#notion-status-filter-popover input[value="done"], #notion-status-filter-popover .notion-status-opt-cb[data-status="done"]');
             if (doneCb) { doneCb.checked = false; doneCb.dispatchEvent(new Event('change')); }
@@ -344,7 +344,7 @@ async function runOnDevice(site, port, label, opts) {
             renderNotionTasksTable();
         })()`);
         const allSemRows = await rowCodes();
-        assert.ok(allSemRows.includes('ACT2:act2_t1') && allSemRows.includes('LOCK1:lock1_t1'), `${label}: all semesters must show hidden tasks`);
+        assert.ok(['ACT2:act2_t1', 'LOCK1:lock1_t1', 'COMP1:comp1_done', 'COMP2:comp2_done'].every(k => allSemRows.includes(k)), `${label}: all semesters must show hidden tasks`);
         assert.equal((await lineInfo()).visible, false, `${label}: hidden line must hide on all semesters`);
         await ev(`(() => {
             document.querySelectorAll('#notion-semester-filter-popover .notion-sem-opt-cb').forEach(cb => { cb.checked = Number(cb.getAttribute('data-sem')) === 3; });
@@ -353,16 +353,17 @@ async function runOnDevice(site, port, label, opts) {
         })()`);
         assert.equal((await lineInfo()).visible, true, `${label}: hidden line must return when leaving all semesters`);
 
-        // Verify undo ("החזר רישום") restores ACT2 tasks, open count, and drops line back to 1 (LOCK1 only)
+        // Verify undo ("החזר רישום") restores ACT2 tasks, open count, and drops line back to 3 (LOCK1 and the completed courses)
         await tapEl('.ast-toast-action');
         await until(`document.querySelectorAll('#notion-tasks-table-body tr[data-course-code="ACT2"]').length === 3`, 'undo did not restore ACT2 tasks');
         assert.equal(await ev(`gameState.openTasks`), initialOpen, `${label}: undo did not restore openTasks`);
-        assert.equal((await lineInfo()).text, '1 משימות מקורסים שאינך רשום אליהם מוסתרות · הצג', `${label}: line should drop back to LOCK1 after undo`);
+        assert.equal((await lineInfo()).text, '3 משימות מקורסים שהושלמו או שאינך רשום אליהם מוסתרות · הצג', `${label}: line should drop back to 3 after undo`);
 
         // Verify tapping "הצג" reveals hidden tasks immediately, and reload resets it
         await ev(`document.querySelectorAll('.ast-toast').forEach(t => t.remove());`);
         await tapEl('#notion-hidden-unregistered-line');
         await until(`document.querySelectorAll('#notion-tasks-table-body tr[data-course-code="LOCK1"]').length === 1`, 'tapping הצג did not show LOCK1');
+        assert.ok((await rowCodes()).includes('COMP1:comp1_done'), `${label}: הצג must show the tasks of completed courses too`);
         assert.equal((await lineInfo()).visible, false, `${label}: hidden line must hide after clicking הצג`);
 
         // Reload resets "הצג"
@@ -381,15 +382,29 @@ async function runOnDevice(site, port, label, opts) {
         assert.equal(emptyLine.visible, true, `${label}: hidden line must appear even when list is empty`);
         assert.equal(emptyLine.text, '1 משימות מקורסים שאינך רשום אליהם מוסתרות · הצג', `${label}: wrong empty-list hidden count`);
 
+        // A finished course's Moed B or C stays until its day has passed; one without a date stays too. Its Moed A and homework are hidden.
+        await ev(`(() => {
+            const exam = (id, title, dueDate) => ({ id, title, type: 'exam', source: 'manual', status: 'done', completed: true, dueDate });
+            const now = new Date(), day = n => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+            gameState.courses.LOCK1.tasks = [];
+            gameState.courses.COMP1.tasks = [exam('mb_today', "מועד ב' היום", day(0)), exam('ma_next', "מועד א", day(30))];
+            gameState.courses.COMP2.tasks = [exam('mb_past', "מועד ב' שעבר", day(-1)), exam('mc_nodate', "מועד ג' מילואים", '')];
+            renderNotionTasksTable();
+        })()`);
+        assert.deepEqual((await rowCodes()).sort(), ['COMP1:mb_today', 'COMP2:mc_nodate'].concat((await rowCodes()).filter(k => k.startsWith('ACT'))).sort(), `${label}: wrong exams of completed courses in the list`);
+        assert.equal((await lineInfo()).text, '2 משימות מקורסים שהושלמו מוסתרות · הצג', `${label}: wrong line for completed courses only`);
+
         // No active course: keep tasks visible and line hidden (including after unregistering the ONLY active course)
         await ev(`(() => {
             gameState.courses.ACT2.status = 'available';
+            gameState.courses.LOCK1.tasks = [{ id: 'lock1_t1', title: 'תרגיל קורס נעול', type: 'hw', source: 'manual', status: 'not_started', completed: false, dueDate: '2027-01-22' }];
             unregisterCourse('ACT1');
             renderNotionTasksTable();
         })()`);
         const noActiveRows = await rowCodes();
-        assert.ok(noActiveRows.includes('LOCK1:lock1_t1'), `${label}: with no active courses, list must stay as today`);
-        assert.equal((await lineInfo()).visible, false, `${label}: with no active courses, hidden line must be hidden`);
+        assert.ok(noActiveRows.includes('LOCK1:lock1_t1'), `${label}: with no active courses, unregistered tasks must stay in the list`);
+        assert.ok(!noActiveRows.includes('COMP2:mb_past'), `${label}: completed courses must stay hidden with no active course`);
+        assert.equal((await lineInfo()).text, '2 משימות מקורסים שהושלמו מוסתרות · הצג', `${label}: with no active courses, the line must count completed courses only`);
 
         console.log(`✓ ${label}: unregistered tasks filter, show line, counts, completed/locked, search, all semesters, undo, empty list, and no-active-course all passed`);
         ws.close();
