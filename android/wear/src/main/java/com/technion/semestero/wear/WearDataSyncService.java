@@ -32,8 +32,8 @@ public class WearDataSyncService extends WearableListenerService {
                 DataItem item = event.getDataItem();
                 if (item.getUri().getPath().compareTo(SYNC_PATH) == 0) {
                     DataMap dataMap = DataMapItem.fromDataItem(item).getDataMap();
-                    applyDataMapToPrefs(this, dataMap);
-                    notifyDataUpdated();
+                    if (isNewer(this, false, dataMap.getString("account", ""), dataMap.getLong("changed_at", 0L))) applyDataMapToPrefs(this, dataMap);
+                    notifyDataUpdated(this);
                     Log.d(TAG, "Wear OS SharedPreferences updated from DataClient.");
                 }
             }
@@ -50,8 +50,8 @@ public class WearDataSyncService extends WearableListenerService {
             try {
                 String jsonStr = new String(messageEvent.getData(), StandardCharsets.UTF_8);
                 JSONObject json = new JSONObject(jsonStr);
-                applyJsonToPrefs(this, json);
-                notifyDataUpdated();
+                if (isNewer(this, false, json.optString("account"), json.optLong("changed_at"))) applyJsonToPrefs(this, json);
+                notifyDataUpdated(this);
                 Log.d(TAG, "Wear OS SharedPreferences updated instantly from direct MessageClient!");
             } catch (Exception e) {
                 Log.e(TAG, "Error handling direct sync message: ", e);
@@ -73,13 +73,35 @@ public class WearDataSyncService extends WearableListenerService {
         }
     }
 
-    private void notifyDataUpdated() {
+    /** Returns false when the computer has another account than the phone. */
+    static boolean applyFromComputer(Context context, JSONObject json) {
+        String account = json.optString("account");
+        String known = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE).getString("data_account", "");
+        if (!known.isEmpty() && !known.equals(account)) return false;
+        if (isNewer(context, true, account, json.optLong("changed_at"))) applyJsonToPrefs(context, json);
+        notifyDataUpdated(context);
+        return true;
+    }
+
+    /**
+     * The phone and the computer can each have the later change until they sync with each other. The later one stays on the watch.
+     * An older phone app doesn't say when its data changed, and another account on the phone replaces everything.
+     */
+    static boolean isNewer(Context context, boolean fromComputer, String account, long changedAt) {
+        SharedPreferences prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE);
+        boolean take = changedAt >= prefs.getLong("data_changed_at", 0L)
+            || (!fromComputer && (changedAt == 0L || !account.equals(prefs.getString("data_account", ""))));
+        if (take) prefs.edit().putString("data_account", account).putLong("data_changed_at", changedAt).apply();
+        return take;
+    }
+
+    private static void notifyDataUpdated(Context context) {
         Intent updateIntent = new Intent(ACTION_DATA_SYNCED);
-        updateIntent.setPackage(getPackageName());
-        sendBroadcast(updateIntent);
+        updateIntent.setPackage(context.getPackageName());
+        context.sendBroadcast(updateIntent);
 
         // The phone also sends when nothing changed. The tiles and the watch face are redrawn only for new content.
-        SharedPreferences prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE);
+        SharedPreferences prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE);
         StringBuilder shown = new StringBuilder();
         for (String key : new String[] {"full_timetable_json", "all_tasks_json", "task_1", "exam_days", "exam_title", "exam_sub"}) {
             shown.append(prefs.getString(key, "")).append('\n');
@@ -87,8 +109,8 @@ public class WearDataSyncService extends WearableListenerService {
         String fingerprint = Integer.toHexString(shown.toString().hashCode());
         if (fingerprint.equals(prefs.getString("shown_fingerprint", ""))) return;
         prefs.edit().putString("shown_fingerprint", fingerprint).apply();
-        WearScheduleHelper.requestComplicationAndTileRefresh(this);
-        WearScheduleHelper.scheduleNextBoundaryUpdate(this);
+        WearScheduleHelper.requestComplicationAndTileRefresh(context);
+        WearScheduleHelper.scheduleNextBoundaryUpdate(context);
     }
 
     public static void applyDataMapToPrefs(Context context, DataMap dataMap) {

@@ -93,6 +93,10 @@ public class WearSyncManager {
             json.put("sched_thu", schedPrefs.getString("sched_thu", ""));
             json.put("full_timetable_json", schedPrefs.getString("full_timetable_json", "[]"));
 
+            // The account, and when its data last changed. The watch compares it with what it got from the computer
+            SharedPreferences sourcePrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            json.put("account", sourcePrefs.getString("account", ""));
+            json.put("changed_at", sourcePrefs.getLong("changed_at", 0L));
             json.put("data_at", context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong("data_at", 0L));
         } catch (Exception e) {
             Log.e(TAG, "Error building JSON payload: ", e);
@@ -103,6 +107,10 @@ public class WearSyncManager {
     private static final String PREFS_NAME = "semestero_wear_sync";
     private static final long JOIN_CALLS_MS = 1500;
     private static final Handler syncHandler = new Handler(Looper.getMainLooper());
+
+    public static void setSource(Context context, String account, long changedAt) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString("account", account).putLong("changed_at", changedAt).apply();
+    }
 
     /** The app has just handed over fresh data. The watch shows this time, and not the time of the transfer. */
     public static void markDataFresh(Context context) {

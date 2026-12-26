@@ -26,9 +26,9 @@ function unlock(key, box, aad) {
 }
 
 // file: where the paired phones are kept. seal/unseal: protects that file. onSync(request): merges a phone's copy and returns
-// { state, baseId } or { error }. account(): the signed-in account. onChange(): something shown on the page changed.
+// { state, baseId } or { error }. onWatch({ uid }): returns { data } for a watch, or { error }. account(): the signed-in account. onChange(): something shown on the page changed.
 // onJoin(): a new device waits for approval.
-function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.toString('utf8'), onSync, account, onChange = () => {}, onJoin = () => {}, port = PORT }) {
+function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.toString('utf8'), onSync, onWatch = () => ({ error: 'busy' }), account, onChange = () => {}, onJoin = () => {}, port = PORT }) {
     let server = null, pairing = null, joining = null, refusals = 0, problem = '', saved = { pcId: crypto.randomUUID(), devices: {} };
     const nonces = new Map();
     try { const read = JSON.parse(unseal(fs.readFileSync(file))); if (read && read.pcId && read.devices) saved = read; } catch (_) {}
@@ -41,9 +41,10 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
     }
     function useNonce(nonce) { const at = nonces.get(nonce); nonces.delete(nonce); return Boolean(at) && Date.now() - at <= NONCE_MS; }
 
-    function addDevice(name) {
+    // A watch only reads. It doesn't know the account, so it gets the one that was signed in when it was approved
+    function addDevice(name, watchOf) {
         const id = crypto.randomUUID(), key = crypto.randomBytes(32).toString('base64');
-        saved.devices[id] = { key, name: String(name || '').slice(0, 40), addedAt: Date.now(), lastAt: 0 };
+        saved.devices[id] = { key, name: String(name || '').slice(0, 40), addedAt: Date.now(), lastAt: 0, ...(watchOf ? { kind: 'watch', uid: watchOf } : {}) };
         store(); return { deviceId: id, key };
     }
 
@@ -78,15 +79,16 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
             let request; try { request = unlock(now.key, ask, aad('ask')); } catch (_) { endJoin(); return { error: 'closed' }; }
             const theirRandom = Buffer.from(String(request.random), 'base64'); if (theirRandom.length !== 32) { endJoin(); return { error: 'format' }; }
             now.number = String(hash('number|', now.theirs, now.pub, theirRandom, now.random).readUInt32BE(0) % 1000000).padStart(6, '0');
-            now.name = String(request.name || '').slice(0, 40); now.uid = String(request.uid); now.state = 'asked';
+            now.name = String(request.name || '').slice(0, 40); now.uid = String(request.uid); now.kind = request.kind === 'watch' ? 'watch' : ''; now.state = 'asked';
             onChange(); onJoin();
             return { random: now.random.toString('base64') };
         }
         if (ask.step !== 'wait') return { error: 'format' };
         if (now.state === 'refused') { endJoin(); return { error: 'refused' }; }
         if (now.state !== 'approved') return { wait: true };
-        if (now.uid !== String(await account())) { endJoin(); return { error: 'account' }; }
-        if (!now.device) { now.device = addDevice(now.name); if (pairing) stopPairing(); else update(); } // asked again after a lost answer: the same device
+        const uid = await account(); if (typeof uid !== 'string') return { wait: true }; // the page is busy
+        if (now.kind !== 'watch' && now.uid !== uid) { endJoin(); return { error: 'account' }; }
+        if (!now.device) { now.device = addDevice(now.name, now.kind === 'watch' && uid); if (pairing) stopPairing(); else update(); } // asked again after a lost answer: the same device
         return lock(now.key, now.device, aad('answer'));
     }
     function answerRequest(id, yes) {
@@ -117,6 +119,12 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
         if (!device) return { error: 'unknown' };
         const key = Buffer.from(device.key, 'base64'); let request;
         try { request = unlock(key, ask, aad('ask')); } catch (_) { return { error: 'unknown' }; }
+        if (device.kind === 'watch') {
+            const result = await onWatch({ uid: device.uid });
+            if (!result || result.error || !result.data) return { error: (result && result.error) || 'busy' };
+            if (saved.devices[ask.from]) { device.lastAt = Date.now(); store(); onChange(); }
+            return lock(key, result.data, aad('answer'));
+        }
         const result = await onSync({ deviceId: ask.from, uid: request.uid, state: request.state, baseId: request.baseId });
         if (!result || result.error || !result.state) return { error: (result && result.error) || 'busy' };
         if (saved.devices[ask.from]) { device.lastAt = Date.now(); store(); onChange(); }
@@ -127,7 +135,7 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
         if (!isHomeAddress(socket.remoteAddress)) { socket.destroy(); return; }
         const parts = []; let size = 0, busy = false;
         socket.setTimeout(30000, () => socket.destroy()); socket.on('error', () => socket.destroy());
-        socket.write(JSON.stringify({ semestero: 1, id: saved.pcId, nonce: newNonce(), pairing: Boolean(pairing), join: canJoin() }) + '\n');
+        socket.write(JSON.stringify({ semestero: 1, id: saved.pcId, nonce: newNonce(), pairing: Boolean(pairing), join: canJoin(), watch: true }) + '\n');
         socket.on('data', async chunk => {
             if (busy) return;
             size += chunk.length; if (size > MAX_LINE) { socket.destroy(); return; }
@@ -162,8 +170,8 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
     function forget(id) { delete saved.devices[id]; store(); update(); return status(); }
     function status() {
         return { problem, code: pairing ? pairing.code : '', until: pairing ? pairing.until : 0,
-            request: joining && joining.state === 'asked' ? { id: joining.id, number: joining.number, name: joining.name } : null,
-            devices: Object.entries(saved.devices).map(([id, d]) => ({ id, name: d.name, addedAt: d.addedAt, lastAt: d.lastAt })) };
+            request: joining && joining.state === 'asked' ? { id: joining.id, number: joining.number, name: joining.name, kind: joining.kind } : null,
+            devices: Object.entries(saved.devices).map(([id, d]) => ({ id, name: d.name, kind: d.kind || '', addedAt: d.addedAt, lastAt: d.lastAt })) };
     }
     function close() { if (pairing) clearTimeout(pairing.timer); pairing = null; if (joining) clearInterval(joining.timer); joining = null; if (server) server.close(); server = null; }
     return { start: update, startPairing, stopPairing, answerRequest, forget, status, close };

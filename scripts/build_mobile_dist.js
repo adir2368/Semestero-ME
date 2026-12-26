@@ -50,6 +50,7 @@ const FILES_TO_COPY = [
     'sap_sync_engine.js',
     'ai_render.js',
     'ai_assistant.js',
+    'pen_circle.js',
     'ai_study_panel.js',
     'curriculum_template.js',
     'sw.js',
