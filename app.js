@@ -12659,7 +12659,7 @@ window.switchTab = function(tabNameOrNumber) {
 
     try {
         const lastActiveTab = localStorage.getItem('semestero_last_active_tab');
-        if (lastActiveTab && ['curriculum', 'planner', 'tasks', 'calendar', 'timetable', 'settings'].includes(lastActiveTab)) {
+        if (lastActiveTab && ['curriculum', 'planner', 'tasks', 'calendar', 'timetable', 'study', 'settings'].includes(lastActiveTab)) {
             setActiveMainTab(lastActiveTab);
         }
     } catch (e) {}
@@ -23494,11 +23494,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.26-v3.8.1",
-    version: "3.8.1",
+    code: "REV-2026.12.26-v3.9.0",
+    version: "3.9.0",
     build: "20261226_01",
     date: "2026-12-26 12:15",
-    description: "v3.8.1: מתכנן התואר בטלפון: הסמסטרים מתחילים גבוה יותר"
+    description: "v3.9.0: מתכנן התואר בטלפון: הסמסטרים מתחילים גבוה יותר"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -23721,52 +23721,12 @@ function renderSettingsPage() {
         };
     }
 
-    // 2. Populate Section 3: Google Calendar IDs & Sync
-    const calExamsInput = document.getElementById("setting-cal-id-exams");
-    const calHwInput = document.getElementById("setting-cal-id-hw");
-    const calPracticeInput = document.getElementById("setting-cal-id-practice");
-    const webhookInput = document.getElementById("input-apps-script-webhook");
-    const syncFreqSelect = document.getElementById("setting-sync-frequency");
-    const isAdirSettings = (window.AuthSync && typeof window.AuthSync.isAdirActive === 'function' && window.AuthSync.isAdirActive());
-    const defaultCals = {
-        exams: (gameState.calendarIds && gameState.calendarIds.exams) || (isAdirSettings ? (localStorage.getItem('ast_cal_exams') || '') : ''),
-        hw: (gameState.calendarIds && gameState.calendarIds.hw) || (isAdirSettings ? (localStorage.getItem('ast_cal_hw') || '') : ''),
-        practice: (gameState.calendarIds && gameState.calendarIds.practice) || (isAdirSettings ? (localStorage.getItem('ast_cal_practice') || '') : '')
-    };
-
-    if (calExamsInput) calExamsInput.value = (gameState.calendarIds && gameState.calendarIds.exams !== undefined) ? gameState.calendarIds.exams : defaultCals.exams;
-    if (calHwInput) calHwInput.value = (gameState.calendarIds && gameState.calendarIds.hw !== undefined) ? gameState.calendarIds.hw : defaultCals.hw;
-    if (calPracticeInput) calPracticeInput.value = (gameState.calendarIds && gameState.calendarIds.practice !== undefined) ? gameState.calendarIds.practice : defaultCals.practice;
-    
+    // 2. Moodle link and the Google calendar card
     const moodleCalInput = document.getElementById("setting-moodle-calendar-url");
     if (moodleCalInput) {
         moodleCalInput.value = gameState.moodleCalendarUrl || (window.MoodleSync && window.MoodleSync.config.url) || "";
     }
-
-    if (webhookInput) webhookInput.value = gameState.googleAppsScriptWebhookUrl || "";
-    if (syncFreqSelect) syncFreqSelect.value = gameState.syncFrequencyHours || 1;
-
-    // Update settings Google Calendar status badge truthfully
-    const gcalStatusBadge = document.getElementById("settings-gcal-status-badge");
-    const examsVal = calExamsInput ? calExamsInput.value.trim() : "";
-    const hwVal = calHwInput ? calHwInput.value.trim() : "";
-    const practiceVal = calPracticeInput ? calPracticeInput.value.trim() : "";
-    const webhookVal = webhookInput ? webhookInput.value.trim() : "";
-    const isGcalConnected = !!(examsVal || hwVal || practiceVal || webhookVal);
-
-    if (gcalStatusBadge) {
-        if (isGcalConnected) {
-            gcalStatusBadge.innerText = "🟢 מחובר ליומני Google (מזהים או Webhook מוגדרים)";
-            gcalStatusBadge.style.background = "rgba(16, 185, 129, 0.15)";
-            gcalStatusBadge.style.color = "#34d399";
-            gcalStatusBadge.style.borderColor = "rgba(16, 185, 129, 0.4)";
-        } else {
-            gcalStatusBadge.innerText = "⚪ אינו מחובר ליומני Google — הזן מזהי יומן או Webhook לסנכרון";
-            gcalStatusBadge.style.background = "rgba(148, 163, 184, 0.15)";
-            gcalStatusBadge.style.color = "#94a3b8";
-            gcalStatusBadge.style.borderColor = "rgba(148, 163, 184, 0.4)";
-        }
-    }
+    if (window.PhoneCalendar) window.PhoneCalendar.render();
 
     // 3. Populate Section 4: Academic Goals & Reminders
     const degreeCreditsInput = document.getElementById("setting-degree-credits");
@@ -23948,21 +23908,7 @@ function saveRevisionSection() {
     showToastNotification("✅ הגדרות סמסטר נשמרו בהצלחה!", "success");
 }
 
-// Save Section 3: Google Calendars
-function saveCalendarsSection() {
-    const calExamsInput = document.getElementById("setting-cal-id-exams");
-    const calHwInput = document.getElementById("setting-cal-id-hw");
-    const calPracticeInput = document.getElementById("setting-cal-id-practice");
-    const webhookInput = document.getElementById("input-apps-script-webhook");
-    const syncFreqSelect = document.getElementById("setting-sync-frequency");
-
-    if (!gameState.calendarIds) gameState.calendarIds = {};
-    if (calExamsInput) gameState.calendarIds.exams = calExamsInput.value.trim();
-    if (calHwInput) gameState.calendarIds.hw = calHwInput.value.trim();
-    if (calPracticeInput) gameState.calendarIds.practice = calPracticeInput.value.trim();
-    if (webhookInput) gameState.googleAppsScriptWebhookUrl = webhookInput.value.trim();
-    if (syncFreqSelect) gameState.syncFrequencyHours = parseInt(syncFreqSelect.value) || 1;
-
+function saveMoodleLinkSection() {
     const moodleCalInput = document.getElementById("setting-moodle-calendar-url");
     if (moodleCalInput) {
         const val = moodleCalInput.value.trim();
@@ -23974,38 +23920,7 @@ function saveCalendarsSection() {
     }
 
     notifyStateChanged({ tab: 'settings' });
-
-    const isGcalConnected = !!(
-        (gameState.calendarIds && (gameState.calendarIds.exams || gameState.calendarIds.hw || gameState.calendarIds.practice)) ||
-        gameState.googleAppsScriptWebhookUrl
-    );
-
-    const gcalStatusBadge = document.getElementById("settings-gcal-status-badge");
-    if (gcalStatusBadge) {
-        if (isGcalConnected) {
-            gcalStatusBadge.innerText = "🟢 מחובר ליומני Google (מזהים או Webhook מוגדרים)";
-            gcalStatusBadge.style.background = "rgba(16, 185, 129, 0.15)";
-            gcalStatusBadge.style.color = "#34d399";
-            gcalStatusBadge.style.borderColor = "rgba(16, 185, 129, 0.4)";
-        } else {
-            gcalStatusBadge.innerText = "⚪ אינו מחובר ליומני Google — הזן מזהי יומן או Webhook לסנכרון";
-            gcalStatusBadge.style.background = "rgba(148, 163, 184, 0.15)";
-            gcalStatusBadge.style.color = "#94a3b8";
-            gcalStatusBadge.style.borderColor = "rgba(148, 163, 184, 0.4)";
-        }
-    }
-
-    const statusDiv = document.getElementById("webhook-save-status");
-    if (statusDiv) {
-        statusDiv.innerText = isGcalConnected ? "✓ הגדרות יומנים נשמרו!" : "⚠️ נשמר (אינו מחובר ליומני Google)";
-        setTimeout(() => { statusDiv.innerText = ""; }, 3000);
-    }
-
-    if (!isGcalConnected) {
-        showToastNotification("⚠️ הגדרות נשמרו (שימו לב: אינך מחובר ליומני Google — טרם הוגדרו מזהים)", "info");
-    } else {
-        showToastNotification("✅ מחובר! הגדרות יומני Google נשמרו בהצלחה.", "success");
-    }
+    showToastNotification("✅ הקישור למודל נשמר.", "success");
 }
 
 // Save Section 4: Academic Goals
@@ -24265,7 +24180,7 @@ function saveAllSettings() {
     isStateNotifying = true;
     try {
         saveRevisionSection();
-        saveCalendarsSection();
+        saveMoodleLinkSection();
         saveGoalsSection();
     } finally {
         isStateNotifying = false;
@@ -24548,8 +24463,8 @@ function setupSettingsPageButtons() {
     const btnSaveRev = document.getElementById("btn-save-section-revision");
     if (btnSaveRev) btnSaveRev.onclick = saveRevisionSection;
 
-    const btnSaveCals = document.getElementById("btn-save-section-calendars");
-    if (btnSaveCals) btnSaveCals.onclick = saveCalendarsSection;
+    const btnSaveMoodle = document.getElementById("btn-save-section-moodle");
+    if (btnSaveMoodle) btnSaveMoodle.onclick = saveMoodleLinkSection;
 
     const btnSaveGoals = document.getElementById("btn-save-section-goals");
     if (btnSaveGoals) btnSaveGoals.onclick = saveGoalsSection;
@@ -24626,63 +24541,6 @@ function setupSettingsPageButtons() {
                 }
             };
             reader.readAsText(file, "UTF-8");
-        };
-    }
-
-async function triggerManualCalendarPull() {
-    const webhookInput = document.getElementById("input-apps-script-webhook");
-    const webhookUrl = (webhookInput && webhookInput.value.trim()) || (window.gameState && window.gameState.appsScriptWebhook) || "";
-    const examsInput = document.getElementById("setting-cal-id-exams");
-    const hwInput = document.getElementById("setting-cal-id-hw");
-    const practiceInput = document.getElementById("setting-cal-id-practice");
-    const examsCal = (examsInput && examsInput.value.trim()) || (window.gameState && window.gameState.googleCalendarIds && window.gameState.googleCalendarIds.exams) || "";
-    const hwCal = (hwInput && hwInput.value.trim()) || (window.gameState && window.gameState.googleCalendarIds && window.gameState.googleCalendarIds.hw) || "";
-    const practiceCal = (practiceInput && practiceInput.value.trim()) || (window.gameState && window.gameState.googleCalendarIds && window.gameState.googleCalendarIds.practice) || "";
-    const isGoogleConnected = !!(webhookUrl || examsCal || hwCal || practiceCal);
-
-    if (!isGoogleConnected) {
-        const msg = '⚠️ אינך מחובר ליומני Google! לא הוגדרו מזהי יומן או כתובת Webhook לסנכרון.';
-        if (typeof showToastNotification === 'function') {
-            showToastNotification(msg, 'warning');
-        } else {
-            console.warn('[CalendarPull]', msg);
-        }
-        const statusDiv = document.getElementById("webhook-save-status");
-        if (statusDiv) {
-            statusDiv.style.color = "#f59e0b";
-            statusDiv.innerText = "⚠️ אינו מחובר ליומני Google";
-        }
-        if (webhookInput) webhookInput.focus();
-        return;
-    }
-
-    try {
-        if (typeof showToastNotification === 'function') {
-            showToastNotification('🔄 מרענן יומן ומערכת שעות מ-Google...', 'info');
-        }
-        if (typeof renderFinalsCalendar === 'function') {
-            renderFinalsCalendar();
-        }
-        if (typeof renderTimetableGrid === 'function') {
-            renderTimetableGrid();
-        }
-        if (typeof showToastNotification === 'function') {
-            showToastNotification('✓ לוח השנה ומערכת השעות רועננו בהצלחה מיומני Google', 'success');
-        }
-    } catch (e) {
-        console.warn("[CalendarPull] Error during calendar refresh:", e);
-    }
-}
-
-    const pullBtn = document.getElementById("btn-trigger-manual-calendar-pull");
-    if (pullBtn) {
-        pullBtn.onclick = () => {
-            pullBtn.disabled = true;
-            pullBtn.innerText = "🔄 מושך נתונים...";
-            triggerManualCalendarPull().finally(() => {
-                pullBtn.disabled = false;
-                pullBtn.innerText = "🔄 משוך מיומנים עכשיו";
-            });
         };
     }
 
@@ -25617,7 +25475,11 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
             if (isNativeAndroid) window.VersionWindow.offerNew(remoteVer, currentVer);
 
             // AUTO-UPDATE for background checks only (unattended web browsers / PWA only)
-            if (!isElectron && !isManualCheck && !isNativeAndroid) {
+            // A page that is being used never loads again by itself: the student would lose the screen, the scroll and typed words
+            const isInUse = () => typeof window.isPageInUse === 'function' && window.isPageInUse();
+            if (!isElectron && !isManualCheck && !isNativeAndroid && isInUse()) {
+                window.VersionWindow.offerNew(remoteVer, currentVer);
+            } else if (!isElectron && !isManualCheck && !isNativeAndroid) {
                 const autoUpdateKey = `semestero_auto_updated_to_${remoteVer}`;
                 const lastAutoReloadTs = Number(localStorage.getItem('semestero_last_auto_update_ts') || 0);
                 const timeSinceLastAutoReload = Date.now() - lastAutoReloadTs;
@@ -25638,7 +25500,9 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     showToastNotification(`🚀 מעדכן אוטומטית לגרסה v${remoteVer}...`, 'info');
                 }
                 setTimeout(() => {
-                    if (typeof window.forceAppUpdate === 'function') {
+                    if (isInUse()) {
+                        window.VersionWindow.offerNew(remoteVer, currentVer);
+                    } else if (typeof window.forceAppUpdate === 'function') {
                         window.forceAppUpdate();
                     } else {
                         window.location.reload(true);
@@ -27696,6 +27560,7 @@ window.collectWatchData = collectWatchData;
 
 function syncNativeAndroidWidgets(classData, tasksData, bridge = window.SemesteroWidgetBridge) {
     if (!bridge) return;
+    if (bridge === window.SemesteroWidgetBridge && window.PhoneCalendar) window.PhoneCalendar.changed();
 
     try {
         // Whose data this is and when it last changed, so the watch can tell which of the phone and the computer has the newer data

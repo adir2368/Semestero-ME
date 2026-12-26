@@ -498,9 +498,8 @@ body.a11y-light-mode #btn-settings-open-site-analytics {
     border-color: #0284c7 !important;
 }
 
-/* v3.2.2 Polish: Calendar Runway/Month Header, Planner Banner, Timetable Generator & Webhook Inputs */
+/* v3.2.2 Polish: Calendar Runway/Month Header, Planner Banner, Timetable Generator */
 body.a11y-light-mode .planner-header-banner,
-body.a11y-light-mode .sync-cal-box,
 body.a11y-light-mode .planner-stat-pill {
     background: #ffffff !important;
     background-image: none !important;
