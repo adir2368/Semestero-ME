@@ -6,6 +6,12 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
+// Dates count from today: the app drops Moodle events that are more than 180 days old.
+const dueIn = days => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(23, 59, 0, 0); return d; };
+const icsDate = date => date.toISOString().replace(/[-:]|\.\d+/g, '');
+const dayText = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+const firstDue = dueIn(20), postponedDue = dueIn(22);
+
 console.log('================================================================');
 console.log('🧪 TEST SUITE: MOODLE & MANUAL TASKS AUTO-SYNC & COMPLETION LOCK');
 console.log('================================================================\n');
@@ -101,8 +107,8 @@ course56.tasks = [
         id: 'moodle_task_43952',
         title: "יש להגיש את 'תרגיל בית 1'",
         type: 'hw',
-        dueDate: '2026-11-20',
-        dueTimestamp: 1795219200000,
+        dueDate: dayText(firstDue),
+        dueTimestamp: firstDue.getTime(),
         moodleEventId: '43952',
         moodleUid: '43952@moodle26.technion.ac.il',
         moodleUrl: 'https://moodle26.technion.ac.il/mod/assign/view.php?id=43952',
@@ -116,7 +122,7 @@ const manualTaskInput = {
     id: `task_manual_${Date.now()}`,
     title: 'תרגיל 1',
     type: 'hw',
-    dueDate: '2026-11-20',
+    dueDate: dayText(firstDue),
     xp: 60,
     completed: true,
     status: 'done',
@@ -141,8 +147,8 @@ BEGIN:VEVENT
 UID:43952@moodle26.technion.ac.il
 SUMMARY:יש להגיש את 'תרגיל בית 1'
 CATEGORIES:00340056.201
-DTSTART:20261122T215900Z
-DTEND:20261122T215900Z
+DTSTART:${icsDate(postponedDue)}
+DTEND:${icsDate(postponedDue)}
 DESCRIPTION:https://moodle26.technion.ac.il/mod/assign/view.php?id=43952
 END:VEVENT
 END:VCALENDAR`;
@@ -152,7 +158,7 @@ MoodleSync.parseAndApplyIcs(sampleIcsFeed);
 assert.strictEqual(course56.tasks.length, 1, 'Course must still have 1 task');
 assert.strictEqual(course56.tasks[0].completed, true, 'Completed status MUST NOT be overwritten to false by incoming Moodle event');
 assert.strictEqual(course56.tasks[0].status, 'done', 'Status MUST remain done');
-assert.ok(course56.tasks[0].dueDate === '2026-11-22 23:59' || course56.tasks[0].dueDate === '2026-11-22 21:59', 'Due date update from lecturer postponement should be applied');
+assert.strictEqual(course56.tasks[0].dueDate, dayText(postponedDue) + ' 23:59', 'Due date update from lecturer postponement should be applied');
 console.log('  ✅ PASS: Completed task remained strictly completed after Moodle sync.\n');
 
 // TEST 5: Completion Registry Restores Done Status even if Course Task was missing

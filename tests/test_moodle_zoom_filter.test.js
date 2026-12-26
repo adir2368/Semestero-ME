@@ -6,6 +6,11 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
+// Dates count from today: the app drops Moodle events that are more than 180 days old.
+const dueIn = days => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(23, 59, 0, 0); return d; };
+const icsDate = date => date.toISOString().replace(/[-:]|\.\d+/g, '');
+const dayText = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+
 console.log('Testing Moodle Zoom Links Filtering & Opening Notices Rejection...');
 
 // Mock environment
@@ -32,7 +37,7 @@ global.window = {
                 status: 'active',
                 tasks: [
                     { id: 't1', title: 'קישור זום להרצאות של גידי', moodleUrl: 'https://moodle26.technion.ac.il/calendar/view.php?view=event&id=17944' },
-                    { id: 't2', title: 'תרגיל בית 1', dueDate: '2026-11-10 23:59', moodleUrl: 'https://moodle26.technion.ac.il/calendar/view.php?view=event&id=1234' }
+                    { id: 't2', title: 'תרגיל בית 1', dueDate: dayText(dueIn(10)) + ' 23:59', moodleUrl: 'https://moodle26.technion.ac.il/calendar/view.php?view=event&id=1234' }
                 ]
             },
             '034056': {
@@ -67,40 +72,40 @@ BEGIN:VEVENT
 UID:17944@moodle26.technion.ac.il
 SUMMARY:קישור זום להרצאות של גידי
 CATEGORIES:01140052.200
-DTSTART:20261110T080000Z
-DTEND:20261110T100000Z
+DTSTART:${icsDate(dueIn(10))}
+DTEND:${icsDate(dueIn(10))}
 DESCRIPTION:https://technion.zoom.us/j/123456789
 END:VEVENT
 BEGIN:VEVENT
 UID:15246@moodle26.technion.ac.il
 SUMMARY:שאלון מילואים (תאריך תחילת שאלון)
 CATEGORIES:00340056.200
-DTSTART:20261105T100000Z
-DTEND:20261105T100000Z
+DTSTART:${icsDate(dueIn(5))}
+DTEND:${icsDate(dueIn(5))}
 DESCRIPTION:שאלון מילואים נפתח
 END:VEVENT
 BEGIN:VEVENT
 UID:9376@moodle26.technion.ac.il
 SUMMARY:נפתח ב תרגיל בית 0 - איך עובדים עם מודל?
 CATEGORIES:01140052.200
-DTSTART:20261105T100000Z
-DTEND:20261105T100000Z
+DTSTART:${icsDate(dueIn(5))}
+DTEND:${icsDate(dueIn(5))}
 DESCRIPTION:הודעת פתיחה
 END:VEVENT
 BEGIN:VEVENT
 UID:9032@moodle26.technion.ac.il
 SUMMARY:יש להגיש את 'לומדת MATLAB'
 CATEGORIES:00340056.200
-DTSTART:20261119T215900Z
-DTEND:20261119T215900Z
+DTSTART:${icsDate(dueIn(19))}
+DTEND:${icsDate(dueIn(19))}
 DESCRIPTION:
 END:VEVENT
 BEGIN:VEVENT
 UID:9593@moodle26.technion.ac.il
 SUMMARY:תאריך הגשה תרגיל בית 0 - איך עובדים עם מודל? (לא נחשב לציון)
 CATEGORIES:01140052.200
-DTSTART:20261125T215900Z
-DTEND:20261125T215900Z
+DTSTART:${icsDate(dueIn(25))}
+DTEND:${icsDate(dueIn(25))}
 DESCRIPTION:
 END:VEVENT
 END:VCALENDAR`;

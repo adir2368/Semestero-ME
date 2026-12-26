@@ -9,9 +9,9 @@ const path = require('path');
 const { spawn } = require('child_process');
 const assert = require('assert');
 
-const ARTIFACTS_DIR = process.platform === "win32" ? "C:/Users/user/.gemini/antigravity/brain/aa7d2a33-2de8-4eeb-b8bd-18c8fdd69b14" : require("os").tmpdir();
-const PORT = 9892;
-const SERVER_PORT = 8080;
+const ARTIFACTS_DIR = require('os').tmpdir();
+const PORT = +process.env.TEST_PORT || 9892;
+const SERVER_PORT = +process.env.TEST_PORT + 1 || 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
 const TARGET_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_test=1`;
 
 function delay(ms) {
@@ -118,10 +118,11 @@ async function runBrowserQA() {
     let serverProcess = null;
     const isRunning = await isServerListening(SERVER_PORT);
     if (!isRunning) {
-        console.log('[Server] Spawning server.js on port 8080...');
-        serverProcess = spawn('node', ['server.js'], {
+        console.log('[Server] Spawning server.js on its own port...');
+        serverProcess = spawn(process.execPath, ['server.js'], {
             cwd: path.join(__dirname, '..'),
-            stdio: 'ignore'
+            stdio: 'ignore',
+            env: { ...process.env, PORT: String(SERVER_PORT) }
         });
         for (let i = 0; i < 20; i++) {
             await delay(500);
@@ -132,13 +133,15 @@ async function runBrowserQA() {
     const chromePath = findChrome();
     assert(chromePath, 'Chrome executable not found on host');
 
-    const userDataDir = path.join(process.env.TEMP, 'chrome_qa_mandatory_' + Date.now());
+    const userDataDir = path.join(ARTIFACTS_DIR, 'chrome_qa_mandatory_' + Date.now());
     const chrome = spawn(chromePath, [
         `--remote-debugging-port=${PORT}`,
         `--user-data-dir=${userDataDir}`,
         '--headless=new',
         '--no-sandbox',
         '--disable-gpu',
+        '--proxy-server=127.0.0.1:9', // no internet: the live version number would make the page reload itself
+        '--proxy-bypass-list=127.0.0.1',
         '--window-size=1440,900',
         TARGET_URL
     ]);

@@ -6,16 +6,17 @@ const os = require('os');
 const fs = require('fs');
 
 const CHROME_PATH = process.env.CHROME_PATH || (process.platform === "win32" ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" : "/usr/bin/google-chrome");
-const PORT = 9600 + Math.floor(Math.random() * 300);
+const PORT = +process.env.TEST_PORT || 9600 + Math.floor(Math.random() * 300);
 const PROFILE_DIR = path.join(os.tmpdir(), `chrome_qa_all_connections_${Date.now()}`);
-const TARGET_URL = `http://localhost:8080/?qa_all_conn=${Date.now()}`;
-const ARTIFACT_DIR = process.platform === "win32" ? "C:/Users/user/.gemini/antigravity/brain/aa7d2a33-2de8-4eeb-b8bd-18c8fdd69b14" : require("os").tmpdir();
+const SERVER_PORT = +process.env.TEST_PORT + 1 || 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
+const TARGET_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_all_conn=${Date.now()}`;
+const ARTIFACT_DIR = os.tmpdir();
 
 function delay(ms) {
     return new Promise(res => setTimeout(res, ms));
 }
 
-function isServerListening(port = 8080) {
+function isServerListening(port = SERVER_PORT) {
     return new Promise((resolve) => {
         const req = http.get(`http://127.0.0.1:${port}/package.json`, (res) => {
             res.resume();
@@ -26,16 +27,16 @@ function isServerListening(port = 8080) {
     });
 }
 
-async function ensureLocalServer8080() {
-    if (await isServerListening(8080)) return null;
+async function ensureLocalServer() {
+    if (await isServerListening()) return null;
     const rootDir = path.resolve(__dirname, '..');
-    const proc = spawn('node', ['server.js'], { cwd: rootDir, stdio: 'ignore' });
+    const proc = spawn(process.execPath, ['server.js'], { cwd: rootDir, stdio: 'ignore', env: { ...process.env, PORT: String(SERVER_PORT) } });
     for (let i = 0; i < 20; i++) {
         await delay(250);
-        if (await isServerListening(8080)) return proc;
+        if (await isServerListening()) return proc;
     }
     proc.kill();
-    throw new Error('Failed to start local server.js on port 8080');
+    throw new Error(`Failed to start local server.js on port ${SERVER_PORT}`);
 }
 
 function getJson(url) {
@@ -114,7 +115,7 @@ async function run() {
     console.log('🛡️ QA SUITE: COMPREHENSIVE CONNECTION AUDIT & UNCONNECTED SYNC GUARDS');
     console.log('========================================================================\n');
 
-    const serverProc = await ensureLocalServer8080();
+    const serverProc = await ensureLocalServer();
     console.log(`[Launch] Starting headless Chrome on port ${PORT}...`);
     const chrome = spawn(CHROME_PATH, [
         `--remote-debugging-port=${PORT}`,
@@ -123,6 +124,8 @@ async function run() {
         '--no-default-browser-check',
         '--headless=new',
         '--disable-gpu',
+        '--proxy-server=127.0.0.1:9', // no internet: the live version number would make the page reload itself
+        '--proxy-bypass-list=127.0.0.1',
         '--window-size=1440,900',
         TARGET_URL
     ]);
