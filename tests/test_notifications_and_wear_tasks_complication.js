@@ -151,7 +151,7 @@ const syncServicePath = path.join(__dirname, '..', 'android', 'wear', 'src', 'ma
 const syncServiceContent = fs.readFileSync(syncServicePath, 'utf8');
 
 assert.strictEqual(
-    syncServiceContent.includes('WearScheduleHelper.requestComplicationAndTileRefresh(this)') && wearHelperContent.includes('SemesteroTasksComplicationService.class'),
+    syncServiceContent.includes('WearScheduleHelper.requestComplicationAndTileRefresh(context)') && wearHelperContent.includes('SemesteroTasksComplicationService.class'),
     true,
     'WearDataSyncService must request complication update for SemesteroTasksComplicationService on data sync'
 );
