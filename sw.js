@@ -37,6 +37,7 @@ const STATIC_ASSETS = [
     './whats_new_picture.webp',
     './ai_render.js',
     './ai_assistant.js',
+    './pen_circle.js',
     './ai_study_panel.js',
     './manifest.json',
     './llms.txt',
