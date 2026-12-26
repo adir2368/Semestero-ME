@@ -1,117 +1,151 @@
 package com.technion.semestero.wear;
 
 import android.content.Context;
-import android.graphics.Paint;
-import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Semestero ME • Samsung Galaxy Watch 8 4-Screen Carousel:
- * Screen 0: Class Radar (Live upcoming / active lecture countdown + room + lecturer)
- * Screen 1: Interactive Weekly Timeline (Day switcher ◀ / ▶ + full authentic daily schedule)
- * Screen 2: Tasks & Exams (Prioritized tasks with due dates + 1-tap complete)
- * Screen 3: Academic Status & Phone Sync Bridge (GPA, Honors, Weekly Load, Instant Sync)
+ * The four screens of the watch app: next class, timetable of the week, tasks and exam, connection to the phone.
+ * MainActivity fills the fields below and calls refresh(), which redraws only screens whose content changed.
  */
-public class WearCarouselAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapter.PageHolder> {
 
     public static final int TYPE_RADAR = 0;
     public static final int TYPE_TIMELINE = 1;
     public static final int TYPE_TASKS = 2;
     public static final int TYPE_SYNC = 3;
+    private static final int PAGE_COUNT = 4;
+    private static final int LONG_NAME = 14; // longer names get a smaller size, so two lines fit
+
+    private static final int COLOR_LATE = 0xFFFCA5A5;
+    private static final int COLOR_SOON = 0xFFFBBF24;
+    private static final int COLOR_LATER = 0xFFE2E8F0;
 
     public interface OnCarouselActionListener {
-        void onTaskToggled(int taskIndex);
         void onRefreshRequested();
         void onTestNotificationRequested();
-        void onTimelineDayChanged(int delta);
     }
 
     public static class ClassItem {
-        public String title;
-        public String time;
-        public String room;
-        public boolean isActive;
+        final String title;
+        final String start;
+        final String room;
+        final String more;
+        final boolean isActive;
 
-        public ClassItem(String title, String time, String room, boolean isActive) {
+        public ClassItem(String title, String start, String room, String more, boolean isActive) {
             this.title = title;
-            this.time = time;
+            this.start = start;
             this.room = room;
+            this.more = more;
             this.isActive = isActive;
+        }
+
+        @NonNull
+        @Override
+        public String toString() {
+            return title + "|" + start + "|" + room + "|" + more + "|" + isActive;
+        }
+    }
+
+    public static class DayItem {
+        final String header;
+        final List<ClassItem> classes = new ArrayList<>();
+        String emptyText = "";
+
+        public DayItem(String header) {
+            this.header = header;
+        }
+
+        @NonNull
+        @Override
+        public String toString() {
+            return header + "|" + emptyText + classes;
         }
     }
 
     public static class TaskItem {
-        public String title;
-        public String course;
-        public String due;
-        public boolean isDone;
-        public int urgency; // 0 = upcoming (cyan), 1 = soon <=3d (amber), 2 = overdue/today (red)
+        final String title;
+        final String course;
+        final String due;
+        final int urgency; // 0 = later, 1 = in 3 days or less, 2 = today or late
 
-        public TaskItem(String title, String due, boolean isDone) {
-            this(title, "", due, isDone, 0);
-        }
-
-        public TaskItem(String title, String course, String due, boolean isDone, int urgency) {
+        public TaskItem(String title, String course, String due, int urgency) {
             this.title = title;
             this.course = course != null ? course : "";
-            this.due = due;
-            this.isDone = isDone;
+            this.due = due != null ? due : "";
             this.urgency = urgency;
+        }
+
+        @NonNull
+        @Override
+        public String toString() {
+            return title + "|" + course + "|" + due + "|" + urgency;
         }
     }
 
-    // State data
-    public String radarDay = "";
-    public String radarStatus = "";
-    public String radarCourse = "";
-    public String radarTime = "";
-    public String radarRoom = "";
-    public String radarLecturer = "";
-    public boolean radarIsActive = false;
-    public boolean radarIsStartingSoon = false;
-
-    public String timelineHeader = "";
-    public List<ClassItem> timelineClasses;
-
-    public String examBannerTitle = "";
-    public String examBannerSub = "";
-    public List<TaskItem> tasksList;
+    public WearScheduleHelper.ScheduleResolution nextClass = new WearScheduleHelper.ScheduleResolution();
+    public List<DayItem> week = new ArrayList<>();
+    public List<TaskItem> tasks = new ArrayList<>();
+    public String examTitle = "";
+    public String examSub = "";
     public boolean hasSyncedWithPhone = false;
-
-    private final Context context;
-    private final LayoutInflater inflater;
-    private final OnCarouselActionListener actionListener;
-
-    public String syncStatusText = "טלפון מחובר";
-    public String syncLastTime = "סונכרן: מעודכן";
-    public String gpaSummaryText = "🎓 ממוצע: -- • סמסטרו ME";
-    public String schedSummaryText = "📅 ממתין לסנכרון מערכת";
+    public boolean phoneConnected = false;
     public boolean isSyncing = false;
-    public ScrollView syncScrollView;
+    public String dataTimeText = "";
+    public String gpaSummaryText = "";
+    public String schedSummaryText = "";
 
-    public ScrollView timelineScrollView;
-    public ScrollView tasksScrollView;
+    private final LayoutInflater inflater;
+    private final OnCarouselActionListener listener;
+    private final String[] shownContent = new String[PAGE_COUNT];
+    private final ScrollView[] scrollViews = new ScrollView[PAGE_COUNT];
 
     public WearCarouselAdapter(Context context, OnCarouselActionListener listener) {
-        this.context = context;
         this.inflater = LayoutInflater.from(context);
-        this.actionListener = listener;
+        this.listener = listener;
+    }
+
+    /** Redraws only the screens whose content is different from what they show now. */
+    public void refresh() {
+        for (int page = 0; page < PAGE_COUNT; page++) {
+            // The payload keeps the same views, so the screen neither flashes nor scrolls back up
+            if (!contentOf(page).equals(shownContent[page])) notifyItemChanged(page, "content");
+        }
+    }
+
+    private String contentOf(int page) {
+        switch (page) {
+            case TYPE_RADAR:
+                return nextClass.headline + "|" + nextClass.screenTitle + "|" + nextClass.screenRoom + "|" + nextClass.timeText
+                    + "|" + nextClass.screenDetail + "|" + nextClass.isActive + "|" + nextClass.isFreeDay + "|" + nextClass.minutesLeft;
+            case TYPE_TIMELINE:
+                return week.toString();
+            case TYPE_TASKS:
+                return tasks + examTitle + "|" + examSub + "|" + hasSyncedWithPhone;
+            default:
+                return phoneConnected + "|" + isSyncing + "|" + dataTimeText + "|" + gpaSummaryText + "|" + schedSummaryText;
+        }
+    }
+
+    /** The part of a screen that the crown scrolls, or null when the crown should change the screen. */
+    public ScrollView scrollViewOf(int page) {
+        return scrollViews[page];
     }
 
     @Override
     public int getItemCount() {
-        return 4;
+        return PAGE_COUNT;
     }
 
     @Override
@@ -121,357 +155,133 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
 
     @NonNull
     @Override
-    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        switch (viewType) {
-            case TYPE_RADAR: {
-                View v = inflater.inflate(R.layout.page_radar, parent, false);
-                return new RadarViewHolder(v);
-            }
-            case TYPE_TIMELINE: {
-                View v = inflater.inflate(R.layout.page_timeline, parent, false);
-                return new TimelineViewHolder(v);
-            }
-            case TYPE_TASKS: {
-                View v = inflater.inflate(R.layout.page_tasks, parent, false);
-                return new TasksViewHolder(v);
-            }
-            case TYPE_SYNC:
-            default: {
-                View v = inflater.inflate(R.layout.page_sync, parent, false);
-                return new SyncViewHolder(v);
-            }
-        }
+    public PageHolder onCreateViewHolder(@NonNull ViewGroup parent, int page) {
+        int[] layouts = {R.layout.page_radar, R.layout.page_timeline, R.layout.page_tasks, R.layout.page_sync};
+        int[] scrolls = {0, R.id.timeline_scroll_view, R.id.tasks_scroll_view, R.id.scroll_sync};
+        View view = inflater.inflate(layouts[page], parent, false);
+        if (scrolls[page] != 0) scrollViews[page] = view.findViewById(scrolls[page]);
+        return new PageHolder(view);
     }
 
     @Override
-    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-        if (holder instanceof RadarViewHolder) {
-            bindRadar((RadarViewHolder) holder);
-        } else if (holder instanceof TimelineViewHolder) {
-            bindTimeline((TimelineViewHolder) holder);
-        } else if (holder instanceof TasksViewHolder) {
-            bindTasks((TasksViewHolder) holder);
-        } else if (holder instanceof SyncViewHolder) {
-            bindSync((SyncViewHolder) holder);
+    public void onBindViewHolder(@NonNull PageHolder holder, int page) {
+        shownContent[page] = contentOf(page);
+        switch (page) {
+            case TYPE_RADAR: bindRadar(holder.itemView); break;
+            case TYPE_TIMELINE: bindTimeline(holder.itemView.findViewById(R.id.timeline_container)); break;
+            case TYPE_TASKS: bindTasks(holder.itemView.findViewById(R.id.tasks_items_container)); break;
+            default: bindSync(holder.itemView); break;
         }
     }
 
-    private void bindSync(SyncViewHolder h) {
-        this.syncScrollView = h.scrollView;
-        h.tvPhoneStatusText.setText(syncStatusText);
-        h.tvLastSynced.setText(syncLastTime);
-        if (h.tvGpaBadge != null) {
-            h.tvGpaBadge.setText(gpaSummaryText);
-        }
-        if (h.tvSchedSummary != null) {
-            h.tvSchedSummary.setText(schedSummaryText);
-        }
-        if (isSyncing) {
-            h.tvSyncBtnLabel.setText("🔄 מסנכרן כעת...");
-            h.btnTriggerSync.setEnabled(false);
-            h.btnTriggerSync.setAlpha(0.6f);
-        } else {
-            h.tvSyncBtnLabel.setText("🔄 סנכרן נתונים עכשיו");
-            h.btnTriggerSync.setEnabled(true);
-            h.btnTriggerSync.setAlpha(1.0f);
-        }
+    private void bindRadar(View page) {
+        ((CountdownRingView) page.findViewById(R.id.countdown_ring)).setMinutesLeft(nextClass.minutesLeft);
+        TextView headline = page.findViewById(R.id.radar_status_badge);
+        setText(headline, nextClass.headline);
+        headline.setTextColor(nextClass.isActive ? 0xFF34D399 : (nextClass.isStartingSoon ? COLOR_SOON : 0xFF7DD3FC));
+        TextView title = page.findViewById(R.id.radar_course_title);
+        setText(title, nextClass.screenTitle);
+        title.setTextSize(nextClass.screenTitle.length() > LONG_NAME ? 17 : 22);
+        TextView room = page.findViewById(R.id.radar_room_tag);
+        setText(room, nextClass.screenRoom);
+        room.setTextSize(nextClass.screenRoom.length() > LONG_NAME ? 15 : 19);
+        setText(page.findViewById(R.id.radar_time_pill), nextClass.isFreeDay ? "" : nextClass.timeText);
+        TextView detail = page.findViewById(R.id.radar_lecturer);
+        setText(detail, nextClass.screenDetail);
+        detail.setMaxLines(nextClass.isFreeDay ? 3 : (nextClass.screenTitle.length() > LONG_NAME ? 1 : 2));
+    }
 
-        h.btnTriggerSync.setOnClickListener(v -> {
-            if (actionListener != null) {
-                isSyncing = true;
-                notifyItemChanged(TYPE_SYNC);
-                actionListener.onRefreshRequested();
+    private void bindTimeline(LinearLayout list) {
+        list.removeAllViews();
+        for (DayItem day : week) {
+            addHeader(list, day.header);
+            if (day.classes.isEmpty()) addNote(list, day.emptyText);
+            for (ClassItem c : day.classes) {
+                addRow(list, c.title, c.room, c.more, c.start, c.isActive ? 0xFF7DD3FC : COLOR_LATER, c.isActive);
             }
+        }
+        if (week.isEmpty()) {
+            addHeader(list, "אין מערכת שעות");
+            addNote(list, "פתח את סמסטרו בטלפון כדי לשלוח אותה לשעון");
+        }
+    }
+
+    private void bindTasks(LinearLayout list) {
+        list.removeAllViews();
+        if (!tasks.isEmpty()) {
+            addHeader(list, tasks.size() == 1 ? "משימה פתוחה אחת" : tasks.size() + " משימות פתוחות");
+        } else {
+            addHeader(list, hasSyncedWithPhone ? "אין משימות פתוחות" : "עוד אין נתונים");
+            if (!hasSyncedWithPhone) addNote(list, "פתח את סמסטרו בטלפון כדי לשלוח אותם לשעון");
+        }
+        for (TaskItem t : tasks) {
+            int color = t.urgency >= 2 ? COLOR_LATE : (t.urgency == 1 ? COLOR_SOON : COLOR_LATER);
+            addRow(list, t.title, t.course, "", t.due, color, false);
+        }
+        if (!examTitle.isEmpty()) {
+            addHeader(list, "המבחן הקרוב");
+            addRow(list, examTitle, examSub, "", "", COLOR_SOON, false);
+        }
+    }
+
+    private void bindSync(View page) {
+        TextView status = page.findViewById(R.id.tv_phone_status_text);
+        status.setText(phoneConnected ? "הטלפון מחובר" : "הטלפון לא מחובר");
+        status.setTextColor(phoneConnected ? 0xFF34D399 : COLOR_LATE);
+        setText(page.findViewById(R.id.tv_last_synced_time), dataTimeText);
+        setText(page.findViewById(R.id.tv_sync_gpa_badge), gpaSummaryText);
+        setText(page.findViewById(R.id.tv_sync_sched_summary), schedSummaryText);
+
+        TextView button = page.findViewById(R.id.btn_trigger_sync);
+        button.setText(isSyncing ? "מתעדכן..." : "עדכון עכשיו");
+        button.setOnClickListener(v -> {
+            if (!isSyncing) listener.onRefreshRequested();
         });
-
-        if (h.btnTestNotification != null) {
-            h.btnTestNotification.setOnClickListener(v -> {
-                if (actionListener != null) {
-                    actionListener.onTestNotificationRequested();
-                }
-            });
-        }
+        page.findViewById(R.id.btn_test_notification).setOnClickListener(v -> listener.onTestNotificationRequested());
     }
 
-    private void bindRadar(RadarViewHolder h) {
-        h.tvDayChip.setText(radarDay.isEmpty() ? "יום חמישי • 12 בנובמבר" : radarDay);
-        h.tvStatusBadge.setText(radarStatus.isEmpty() ? "⏰ מתחיל בקרוב" : radarStatus);
-
-        if (radarIsActive) {
-            h.tvStatusBadge.setBackgroundResource(R.drawable.pill_status_emerald);
-            h.tvStatusBadge.setTextColor(context.getColor(R.color.emerald_green));
-        } else if (radarIsStartingSoon) {
-            h.tvStatusBadge.setBackgroundResource(R.drawable.pill_status_amber);
-            h.tvStatusBadge.setTextColor(context.getColor(R.color.amber_warning));
-        } else {
-            h.tvStatusBadge.setBackgroundResource(R.drawable.pill_faculty_badge);
-            h.tvStatusBadge.setTextColor(context.getColor(R.color.cyan_accent));
-        }
-
-        h.tvCourseTitle.setText(radarCourse.isEmpty() ? "משוואות דיפרנציאליות חלקיות מ׳" : radarCourse);
-        h.tvTimePill.setText(radarTime.isEmpty() ? "10:30 - 12:30" : radarTime);
-        String cleanRoom = radarRoom.isEmpty() ? "הנדסה כימית 1" : radarRoom;
-        h.tvRoomTag.setText(cleanRoom.startsWith("📍") ? cleanRoom : ("📍 " + cleanRoom));
-        h.tvLecturer.setText(radarLecturer.isEmpty() ? "👨‍🏫 ד״ר רועי בר און • הרצאה 20" : radarLecturer);
+    private void addHeader(LinearLayout list, String text) {
+        TextView header = (TextView) inflater.inflate(R.layout.item_header, list, false);
+        header.setText(text);
+        if (list.getChildCount() > 0) header.setPadding(0, header.getPaddingBottom() * 2, 0, header.getPaddingBottom());
+        list.addView(header);
     }
 
-    private void bindTimeline(TimelineViewHolder h) {
-        this.timelineScrollView = h.scrollView;
-        h.tvHeader.setText(timelineHeader.isEmpty() ? "לו״ז היום" : timelineHeader);
+    private void addNote(LinearLayout list, String text) {
+        TextView note = (TextView) inflater.inflate(R.layout.item_header, list, false);
+        note.setText(text);
+        note.setTextColor(COLOR_LATER);
+        list.addView(note);
+    }
 
-        if (h.btnPrevDay != null) {
-            h.btnPrevDay.setOnClickListener(v -> {
-                if (actionListener != null) actionListener.onTimelineDayChanged(-1);
-            });
-        }
-        if (h.btnNextDay != null) {
-            h.btnNextDay.setOnClickListener(v -> {
-                if (actionListener != null) actionListener.onTimelineDayChanged(1);
-            });
-        }
-        h.tvHeader.setOnClickListener(v -> {
-            if (actionListener != null) actionListener.onTimelineDayChanged(0);
+    /** A tap opens the row: the whole title, and the details if there are any. */
+    private void addRow(LinearLayout list, String title, String sub, String more, String side, int sideColor, boolean highlight) {
+        View row = inflater.inflate(R.layout.item_row, list, false);
+        TextView titleView = row.findViewById(R.id.row_title);
+        TextView moreView = row.findViewById(R.id.row_more);
+        TextView sideView = row.findViewById(R.id.row_side);
+        titleView.setText(title);
+        setText(row.findViewById(R.id.row_sub), sub);
+        moreView.setText(more);
+        setText(sideView, side);
+        sideView.setTextColor(sideColor);
+        if (highlight) row.setBackgroundResource(R.drawable.card_row_active);
+        row.setOnClickListener(v -> {
+            boolean open = titleView.getMaxLines() == 2;
+            titleView.setMaxLines(open ? 10 : 2);
+            moreView.setVisibility(open && !more.isEmpty() ? View.VISIBLE : View.GONE);
         });
-
-        h.container.removeAllViews();
-
-        if (timelineClasses != null && !timelineClasses.isEmpty()) {
-            for (ClassItem ci : timelineClasses) {
-                View item = inflater.inflate(R.layout.item_timeline, h.container, false);
-                TextView tvTitle = item.findViewById(R.id.tv_item_title);
-                TextView tvRoom = item.findViewById(R.id.tv_item_room);
-                TextView tvTime = item.findViewById(R.id.tv_item_time);
-
-                tvTitle.setText(ci.title);
-                tvRoom.setText(ci.room);
-                tvTime.setText(ci.time);
-
-                if (ci.isActive) {
-                    item.setBackgroundResource(R.drawable.card_timeline_active);
-                    tvTime.setTextColor(context.getColor(R.color.emerald_green));
-                } else {
-                    item.setBackgroundResource(R.drawable.card_timeline_item);
-                    tvTime.setTextColor(context.getColor(R.color.cyan_accent));
-                }
-
-                item.setOnClickListener(v -> {
-                    Toast.makeText(context, ci.title + "\n" + ci.time + " | " + ci.room.replace("\n", " • "), Toast.LENGTH_SHORT).show();
-                });
-
-                h.container.addView(item);
-            }
-        } else {
-            View emptyItem = inflater.inflate(R.layout.item_timeline, h.container, false);
-            TextView tvTitle = emptyItem.findViewById(R.id.tv_item_title);
-            TextView tvRoom = emptyItem.findViewById(R.id.tv_item_room);
-            TextView tvTime = emptyItem.findViewById(R.id.tv_item_time);
-            tvTitle.setText("יום חופשי ללא שיעורים 🏖️");
-            tvRoom.setText("זמן מצוין לתרגילי בית, חזרות או מנוחה");
-            tvTime.setText("חופשי");
-            h.container.addView(emptyItem);
-        }
+        list.addView(row);
     }
 
-    private void bindTasks(TasksViewHolder h) {
-        this.tasksScrollView = h.scrollView;
-        h.tvExamTitle.setText(examBannerTitle.isEmpty() ? "📝 מועד א׳ בעוד 14 ימים" : examBannerTitle);
-        h.tvExamSub.setText(examBannerSub.isEmpty() ? "104228 - מד״ח מ'" : examBannerSub);
-        h.container.removeAllViews();
-
-        if (tasksList != null && !tasksList.isEmpty()) {
-            float density = context.getResources().getDisplayMetrics().density;
-            for (int i = 0; i < tasksList.size(); i++) {
-                TaskItem t = tasksList.get(i);
-
-                View item = inflater.inflate(R.layout.item_task, h.container, false);
-                TextView tvTitle = item.findViewById(R.id.tv_task_title);
-                TextView tvDue = item.findViewById(R.id.tv_task_due);
-                TextView tvCourse = item.findViewById(R.id.tv_task_course);
-                View urgencyBar = item.findViewById(R.id.view_task_urgency_bar);
-
-                tvTitle.setText(t.title);
-                tvTitle.setPaintFlags(tvTitle.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
-                tvTitle.setTextColor(context.getColor(R.color.text_primary));
-                item.setAlpha(1.0f);
-
-                if (tvCourse != null) {
-                    if (t.course != null && !t.course.isEmpty()) {
-                        tvCourse.setText(t.course);
-                        tvCourse.setVisibility(View.VISIBLE);
-                    } else {
-                        tvCourse.setVisibility(View.GONE);
-                    }
-                }
-
-                int barColor;
-                int dueBgColor;
-                int dueFgColor;
-                if (t.urgency >= 2) {
-                    barColor = 0xFFEF4444;
-                    dueBgColor = 0x33EF4444;
-                    dueFgColor = 0xFFFCA5A5;
-                } else if (t.urgency == 1) {
-                    barColor = 0xFFF59E0B;
-                    dueBgColor = 0x30F59E0B;
-                    dueFgColor = 0xFFFCD34D;
-                } else {
-                    barColor = 0xFF38BDF8;
-                    dueBgColor = 0x2838BDF8;
-                    dueFgColor = 0xFF7DD3FC;
-                }
-
-                if (tvDue != null) {
-                    String dueDisplay = (t.due != null && !t.due.isEmpty()) ? t.due : "בקרוב";
-                    tvDue.setText(dueDisplay);
-                    tvDue.setTextColor(dueFgColor);
-                    GradientDrawable duePill = new GradientDrawable();
-                    duePill.setColor(dueBgColor);
-                    duePill.setCornerRadius(6f * density);
-                    tvDue.setBackground(duePill);
-                }
-
-                if (urgencyBar != null) {
-                    GradientDrawable barBg = new GradientDrawable();
-                    barBg.setColor(barColor);
-                    barBg.setCornerRadius(2f * density);
-                    urgencyBar.setBackground(barBg);
-                }
-
-                // Read-only on wrist (prevents accidental completions): tapping shows full details cleanly
-                item.setOnClickListener(v -> {
-                    String toastMsg = (t.course != null && !t.course.isEmpty())
-                        ? ("[" + t.course + "] " + t.title + "\n" + t.due)
-                        : (t.title + "\n" + t.due);
-                    Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show();
-                });
-
-                h.container.addView(item);
-            }
-        } else {
-            float density = context.getResources().getDisplayMetrics().density;
-            View emptyItem = inflater.inflate(R.layout.item_task, h.container, false);
-            TextView tvTitle = emptyItem.findViewById(R.id.tv_task_title);
-            TextView tvDue = emptyItem.findViewById(R.id.tv_task_due);
-            TextView tvCourse = emptyItem.findViewById(R.id.tv_task_course);
-            View urgencyBar = emptyItem.findViewById(R.id.view_task_urgency_bar);
-
-            if (tvCourse != null) tvCourse.setVisibility(View.GONE);
-            if (hasSyncedWithPhone) {
-                tvTitle.setText("אין משימות פתוחות כרגע 🎉");
-                if (tvDue != null) {
-                    tvDue.setText("הקש לסנכרון מחדש");
-                    tvDue.setTextColor(0xFF6EE7B7);
-                    GradientDrawable pill = new GradientDrawable();
-                    pill.setColor(0x2610B981);
-                    pill.setCornerRadius(6f * density);
-                    tvDue.setBackground(pill);
-                }
-                if (urgencyBar != null) {
-                    GradientDrawable barBg = new GradientDrawable();
-                    barBg.setColor(0xFF10B981);
-                    barBg.setCornerRadius(2f * density);
-                    urgencyBar.setBackground(barBg);
-                }
-            } else {
-                tvTitle.setText("ממתין לסנכרון משימות 🔄");
-                if (tvDue != null) {
-                    tvDue.setText("פתח סמסטרו בטלפון • הקש לסנכרון");
-                    tvDue.setTextColor(0xFF7DD3FC);
-                    GradientDrawable pill = new GradientDrawable();
-                    pill.setColor(0x2838BDF8);
-                    pill.setCornerRadius(6f * density);
-                    tvDue.setBackground(pill);
-                }
-                if (urgencyBar != null) {
-                    GradientDrawable barBg = new GradientDrawable();
-                    barBg.setColor(0xFF38BDF8);
-                    barBg.setCornerRadius(2f * density);
-                    urgencyBar.setBackground(barBg);
-                }
-            }
-            emptyItem.setOnClickListener(v -> {
-                if (actionListener != null) {
-                    actionListener.onRefreshRequested();
-                }
-            });
-            h.container.addView(emptyItem);
-        }
+    private static void setText(TextView view, String text) {
+        view.setText(text);
+        view.setVisibility(text == null || text.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
-    // View Holders
-    public static class RadarViewHolder extends RecyclerView.ViewHolder {
-        public TextView tvDayChip;
-        public TextView tvStatusBadge;
-        public TextView tvCourseTitle;
-        public TextView tvTimePill;
-        public TextView tvRoomTag;
-        public TextView tvLecturer;
-
-        public RadarViewHolder(@NonNull View itemView) {
+    public static class PageHolder extends RecyclerView.ViewHolder {
+        public PageHolder(@NonNull View itemView) {
             super(itemView);
-            tvDayChip = itemView.findViewById(R.id.radar_day_chip);
-            tvStatusBadge = itemView.findViewById(R.id.radar_status_badge);
-            tvCourseTitle = itemView.findViewById(R.id.radar_course_title);
-            tvTimePill = itemView.findViewById(R.id.radar_time_pill);
-            tvRoomTag = itemView.findViewById(R.id.radar_room_tag);
-            tvLecturer = itemView.findViewById(R.id.radar_lecturer);
-        }
-    }
-
-    public static class TimelineViewHolder extends RecyclerView.ViewHolder {
-        public TextView tvHeader;
-        public TextView btnPrevDay;
-        public TextView btnNextDay;
-        public LinearLayout container;
-        public ScrollView scrollView;
-
-        public TimelineViewHolder(@NonNull View itemView) {
-            super(itemView);
-            tvHeader = itemView.findViewById(R.id.timeline_header);
-            btnPrevDay = itemView.findViewById(R.id.btn_prev_day);
-            btnNextDay = itemView.findViewById(R.id.btn_next_day);
-            container = itemView.findViewById(R.id.timeline_container);
-            scrollView = itemView.findViewById(R.id.timeline_scroll_view);
-        }
-    }
-
-    public static class TasksViewHolder extends RecyclerView.ViewHolder {
-        public TextView tvExamTitle;
-        public TextView tvExamSub;
-        public LinearLayout container;
-        public ScrollView scrollView;
-
-        public TasksViewHolder(@NonNull View itemView) {
-            super(itemView);
-            tvExamTitle = itemView.findViewById(R.id.tv_exam_banner_title);
-            tvExamSub = itemView.findViewById(R.id.tv_exam_banner_sub);
-            container = itemView.findViewById(R.id.tasks_items_container);
-            scrollView = itemView.findViewById(R.id.tasks_scroll_view);
-        }
-    }
-
-    public static class SyncViewHolder extends RecyclerView.ViewHolder {
-        public ScrollView scrollView;
-        public View btnTriggerSync;
-        public View btnTestNotification;
-        public TextView tvSyncBtnLabel;
-        public TextView tvPhoneStatusDot;
-        public TextView tvPhoneStatusText;
-        public TextView tvLastSynced;
-        public TextView tvGpaBadge;
-        public TextView tvSchedSummary;
-
-        public SyncViewHolder(@NonNull View itemView) {
-            super(itemView);
-            scrollView = itemView.findViewById(R.id.scroll_sync);
-            btnTriggerSync = itemView.findViewById(R.id.btn_trigger_sync);
-            btnTestNotification = itemView.findViewById(R.id.btn_test_notification);
-            tvSyncBtnLabel = itemView.findViewById(R.id.tv_sync_btn_label);
-            tvPhoneStatusDot = itemView.findViewById(R.id.tv_phone_status_dot);
-            tvPhoneStatusText = itemView.findViewById(R.id.tv_phone_status_text);
-            tvLastSynced = itemView.findViewById(R.id.tv_last_synced_time);
-            tvGpaBadge = itemView.findViewById(R.id.tv_sync_gpa_badge);
-            tvSchedSummary = itemView.findViewById(R.id.tv_sync_sched_summary);
         }
     }
 }

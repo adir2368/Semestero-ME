@@ -44,7 +44,28 @@ public class WearNotificationHelper {
         }
     }
 
+    /** The reminder before a class: a full screen when the watch is not in use, otherwise a notification. */
+    static void sendUpcomingClass(Context context, WearScheduleHelper.CourseSlot slot, int minutesLeft) {
+        String name = WearScheduleHelper.screenCourseName(slot.title);
+        String room = WearScheduleHelper.screenRoomName(slot.room);
+        String start = slot.time.split(" - ")[0].trim();
+        String when = minutesLeft == 1 ? "בעוד דקה" : "בעוד " + minutesLeft + " דקות";
+
+        Intent screen = new Intent(context, ReminderActivity.class)
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra("when", when).putExtra("name", name).putExtra("room", room).putExtra("start", start);
+        PendingIntent fullScreen = PendingIntent.getActivity(context, 1, screen,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        post(context, when + ": " + name, (room.isEmpty() ? "" : room + " • ") + start, fullScreen);
+    }
+
+    /** A message that the phone asked the watch to show. */
     public static void sendClassReminder(Context context, String title, String time, String room) {
+        post(context, title, room + (time != null && !time.isEmpty() ? " • " + time : ""), null);
+    }
+
+    private static void post(Context context, String title, String bodyText, PendingIntent fullScreen) {
         if (!hasNotificationPermission(context)) return;
         ensureNotificationChannel(context);
 
@@ -66,12 +87,9 @@ public class WearNotificationHelper {
         NotificationCompat.WearableExtender wearableExtender = new NotificationCompat.WearableExtender()
             .setHintShowBackgroundOnly(false);
 
-        String cleanRoom = room != null && room.startsWith("📍") ? room : ("📍 " + (room != null ? room : ""));
-        String bodyText = cleanRoom + (time != null && !time.isEmpty() ? (" • 🕒 " + time) : "");
-
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notification)
-            .setContentTitle("⏰ בעוד 10 דקות: " + title)
+            .setContentTitle(title)
             .setContentText(bodyText)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(bodyText))
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -82,6 +100,7 @@ public class WearNotificationHelper {
             .extend(wearableExtender)
             .setContentIntent(pendingIntent);
 
+        if (fullScreen != null) builder.setFullScreenIntent(fullScreen, true);
         nm.notify(NOTIF_ID_CLASS, builder.build());
     }
 
@@ -97,8 +116,8 @@ public class WearNotificationHelper {
 
         WearScheduleHelper.ScheduleResolution res = WearScheduleHelper.resolve(context, Calendar.getInstance());
         String notifTitle = "🎓 סמסטרו ME • " + (res.courseTitle != null && !res.courseTitle.isEmpty() ? res.courseTitle : "בדיקת התראה");
-        String notifBody = "📍 " + (res.roomText != null ? res.roomText : "אולמן 506")
-            + " • 🕒 " + (res.timeText != null ? res.timeText : "11:30")
+        String notifBody = "📍 " + res.roomText
+            + " • 🕒 " + res.timeText
             + (res.lecturerText != null && !res.lecturerText.isEmpty() ? ("\n" + res.lecturerText) : "");
 
         Intent intent = new Intent(context, MainActivity.class);

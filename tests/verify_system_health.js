@@ -1253,7 +1253,7 @@ async function run() {
 
         await test('Test 26: Thermo 1 3-Hour Lecture, LTR Hours, Clean Default Timetable & Unified Course Colors (v2.13.17)', async () => {
             const wearHelper = fs.readFileSync(path.join(__dirname, '..', 'android', 'wear', 'src', 'main', 'java', 'com', 'technion', 'semestero', 'wear', 'WearScheduleHelper.java'), 'utf8');
-            assert(wearHelper.includes('"08:30 - 11:30"') && wearHelper.includes('510, 690'), 'WearScheduleHelper must define Thermo 1 Tuesday lecture as 08:30 - 11:30 (510..690)');
+            assert(!wearHelper.includes('"08:30 - 11:30"') && !wearHelper.includes('510, 690'), 'The watch must show only the classes that the phone sent, with no timetable of its own');
 
             const appJsSrc = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
             const thermoBlockMatch = appJsSrc.match(/courseId:\s*"034035"[\s\S]{0,600}?cardClass:\s*"timetable-card-thermo"/);
