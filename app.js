@@ -23494,11 +23494,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.26-v3.9.0",
-    version: "3.9.0",
+    code: "REV-2026.12.26-v3.9.1",
+    version: "3.9.1",
     build: "20261226_01",
     date: "2026-12-26 12:15",
-    description: "v3.9.0: מתכנן התואר בטלפון: הסמסטרים מתחילים גבוה יותר"
+    description: "v3.9.1: מתכנן התואר בטלפון: הסמסטרים מתחילים גבוה יותר"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

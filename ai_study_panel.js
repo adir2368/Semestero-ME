@@ -373,17 +373,24 @@
         renderAll();
         scrollToEnd();
         try {
-            const missing = items.filter((a) => a.type === 'image' && !a.dataUrl);
-            await Promise.all(missing.map(loadImage));
-            if (missing.some((a) => !a.dataUrl)) throw new Error('לא הצלחתי לטעון את התרשים. נסה שוב.');
-            const answer = String(await ai().callAI({
-                systemPrompt,
-                userPrompt,
-                images: job.attachments.filter((a) => a.type === 'image' && a.dataUrl).map((a) => ({ mime: 'image/png', data: a.dataUrl.split(',')[1] })),
-                history,
-                signal: job.abort.signal
-            }) || '').trim();
-            if (job.abort.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            const signal = job.abort.signal;
+            const getAnswer = async () => {
+                const missing = items.filter((a) => a.type === 'image' && !a.dataUrl);
+                await Promise.all(missing.map(loadImage));
+                if (missing.some((a) => !a.dataUrl)) throw new Error('לא הצלחתי לטעון את התרשים. נסה שוב.');
+                if (signal.aborted) return '';
+                return ai().callAI({
+                    systemPrompt,
+                    userPrompt,
+                    images: job.attachments.filter((a) => a.type === 'image' && a.dataUrl).map((a) => ({ mime: 'image/png', data: a.dataUrl.split(',')[1] })),
+                    history,
+                    signal
+                });
+            };
+            // Not every request stops when it is told to (the phone app's network layer, a diagram that is loading, a wait
+            // before another try), so cancelling does not wait for it: a late answer is dropped.
+            const cancelled = new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
+            const answer = String(await Promise.race([getAnswer(), cancelled]) || '').trim();
             if (!answer) throw new Error('התקבלה תשובה ריקה. נסה שוב.');
             const h = loadHistory();
             const entry = {
