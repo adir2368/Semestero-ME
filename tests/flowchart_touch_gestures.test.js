@@ -354,23 +354,27 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
         await wait(200);
 
         if (fullDragChecks && label.startsWith('phone portrait')) {
-            const checkTapThrough = async (delayMs, busyMs) => {
+            const tapThroughOnce = async (delayMs, busyMs) => {
                 await ev(`(() => {
                     window.__t19BtnClicks = 0;
                     const btn = document.getElementById('course-modal-close');
                     if (window.__t19ClickSpy) btn.removeEventListener('click', window.__t19ClickSpy, true);
                     window.__t19ClickSpy = () => { window.__t19BtnClicks++; };
                     btn.addEventListener('click', window.__t19ClickSpy, true);
-                    if (${busyMs} > 0) {
-                        const orig = window.openCourseDetails;
-                        window.__t19OrigOpen = orig;
-                        window.openCourseDetails = function(...args) {
-                            const res = orig.apply(this, args);
-                            const end = Date.now() + ${busyMs};
-                            while (Date.now() < end) {}
-                            return res;
-                        };
-                    }
+                    window.__t19Opened = false;
+                    window.__t19OpenedAt = window.__t19ThirdAt = null;
+                    window.__t19TouchSpy = (e) => { if (window.__t19OpenedAt !== null && window.__t19ThirdAt === null) window.__t19ThirdAt = e.timeStamp; };
+                    window.addEventListener('touchstart', window.__t19TouchSpy, { capture: true, passive: true });
+                    const orig = window.openCourseDetails;
+                    window.__t19OrigOpen = orig;
+                    window.openCourseDetails = function(...args) {
+                        window.__t19OpenedAt = performance.now();
+                        const res = orig.apply(this, args);
+                        window.__t19Opened = true;
+                        const end = Date.now() + ${busyMs};
+                        while (Date.now() < end) {}
+                        return res;
+                    };
                 })()`);
                 const pt = await scrollAndGetNodeCenter(cand.code);
                 // First tap pins
@@ -379,8 +383,8 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
                 await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 await wait(120);
                 // Second tap opens modal (do not await touchEnd ack before sending the third touch)
-                await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 1 }] });
-                await wait(40);
+                // Down and up go out together: waiting in between turned the tap into a long press (420 ms) on a busy computer
+                send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 1 }] });
                 const pEnd = send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 if (delayMs > 0) await wait(delayMs);
                 // Third touch directly over #course-modal-close
@@ -399,9 +403,26 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
                     const clicks = window.__t19BtnClicks || 0;
                     const shieldLeft = Boolean(document.getElementById('fc-tap-shield'));
                     if (btn && window.__t19ClickSpy) btn.removeEventListener('click', window.__t19ClickSpy, true);
-                    return { open, clicks, shieldLeft };
+                    window.removeEventListener('touchstart', window.__t19TouchSpy, true);
+                    const gap = window.__t19ThirdAt === null ? null : Math.round(window.__t19ThirdAt - window.__t19OpenedAt);
+                    return { open, clicks, shieldLeft, opened: window.__t19Opened, gap };
                 })()`);
+                assert.ok(state.opened, `${label}: T19 the second tap did not open the course window`);
                 return state;
+            };
+
+            // The shield covers the first moments after the window opens. A busy computer can send the third touch later than asked,
+            // when the shield is rightly gone, so such a try is repeated. A touch that came in time is always judged.
+            const checkTapThrough = async (delayMs, busyMs) => {
+                for (let attempt = 1; attempt <= 8; attempt++) {
+                    const state = await tapThroughOnce(delayMs, busyMs);
+                    if (state.gap !== null && state.gap <= delayMs + 100) return state;
+                    console.log(`${label}: T19 the third touch came ${state.gap} ms after opening instead of ${delayMs}, trying again`);
+                    await wait(900);
+                    await ev(`if (document.getElementById('course-modal').classList.contains('active')) document.getElementById('course-modal-close').click();`);
+                    await wait(150);
+                }
+                assert.fail(`${label}: T19 the third touch never came within ${delayMs + 100} ms`);
             };
 
             // (1) Third touch 30, 100, and 250 ms after second tap
