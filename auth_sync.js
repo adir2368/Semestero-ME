@@ -525,7 +525,9 @@
             if (Date.now() - Number(localStorage.getItem(OUTAGE_NOTICE_KEY) || 0) < 24 * 60 * 60 * 1000) return;
             localStorage.setItem(OUTAGE_NOTICE_KEY, String(Date.now()));
         } catch (e) { return; }
-        window.AuthSync._notifyFeedback('הענן של Semestero לא זמין כרגע. אפשר להמשיך כרגיל: השינויים נשמרים במכשיר הזה ויעלו כשהענן יחזור. עד אז, אל תתנתק ואל תמחק את נתוני הדפדפן.', 'warning');
+        // The cloud is expected back on 14 January 2027; from the 15th the notice no longer names a date
+        const backOn = Date.now() < new Date(2027, 0, 15).getTime() ? ', והסנכרון צפוי לחזור ב-14.1' : '';
+        window.AuthSync._notifyFeedback(`הענן של Semestero לא זמין כרגע${backOn}. אפשר להמשיך כרגיל: השינויים נשמרים במכשיר הזה ויעלו כשהענן יחזור. עד אז, אל תתנתק ואל תמחק את נתוני הדפדפן.`, 'warning');
     }
 
     function problemFrom(status) {
