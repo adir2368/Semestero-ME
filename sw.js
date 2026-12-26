@@ -173,6 +173,9 @@ self.addEventListener('message', (event) => {
     if (event.data && event.data.action === 'skipWaiting') {
         self.skipWaiting();
     }
+    if (event.data && event.data.action === 'version' && event.ports[0]) {
+        event.ports[0].postMessage(CACHE_NAME.replace('semestero-me-v', ''));
+    }
 });
 
 // Notification Click Handler: Deep-link to Timetable or Tasks view

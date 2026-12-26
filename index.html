@@ -1575,7 +1575,7 @@
                                 <span class="app-version-badge" style="font-size: 0.65rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">גרסה אחרונה v3.9.0</span>
                             </div>
                             <ul class="whats-new-list" data-keep-emoji style="list-style-type: disc; padding-right: 22px; margin: 0; color: #e2e8f0; font-size: 0.88rem; line-height: 1.85;">
-                                <li><strong>v3.9.0 (26/12/2026):</strong> יומן Google: באפליקציית האנדרואיד אפשר לחבר את היומן בלחיצה אחת, בהגדרות, תחת ״סנכרון וחיבורים״. השיעורים, שיעורי הבית והמבחנים מופיעים ביומן ומתעדכנים לבד. אפשר לכבות בכל רגע, וכל האירועים של Semestero יוצאים מהיומן. צריך להתקין את הגרסה החדשה של האפליקציה. תוקן: שדות החיבור הישנים ליומני Google, שלא עשו כלום, הוסרו מההגדרות.</li>
+                                <li><strong>v3.9.0 (26/12/2026):</strong> יומן Google: באפליקציית האנדרואיד אפשר לחבר את היומן בלחיצה אחת, בהגדרות, תחת ״סנכרון וחיבורים״. השיעורים, שיעורי הבית והמבחנים מופיעים ביומן ומתעדכנים לבד. אפשר לכבות בכל רגע, וכל האירועים של Semestero יוצאים מהיומן. צריך להתקין את הגרסה החדשה של האפליקציה. עדכונים: אם יוצאת גרסה חדשה בזמן השימוש, מופיעה הודעה ואתם בוחרים מתי לעדכן. אחרי עדכון חוזרים לאותו מסך, גם במעקב למידה. תוקן: האפליקציה כבר לא מתחילה מחדש ולא קופצת למסך הראשון זמן קצר אחרי הפתיחה. תוקן: שדות החיבור הישנים ליומני Google, שלא עשו כלום, הוסרו מההגדרות.</li>
                                 <li><strong>v3.8.1 (26/12/2026):</strong> תכנון תואר בטלפון: הסמסטרים מתחילים גבוה יותר במסך. שאר הפעולות, גם השמירה ובחירת התוכנית, נפתחות בלחיצה על ״⋯ עוד״. קל יותר ללחוץ על הכפתורים.</li>
                                 <li><strong>v3.8.0 (26/12/2026):</strong> הקפה בעט: מקיפים משפט, נוסחה או תרשים בפנגיה וה-AI שחיברתם מסביר מיד. כשמחובר AI, גוללים בחומר עם האצבע ולא עם העט. שעון ומחשב: השעון מקבל את מערכת השעות והמשימות ישר מהמחשב ב-Wi-Fi הביתי, גם כשהטלפון לא לידו. בשעון, במסך האחרון, לוחצים על ״חיבור למחשב״ ומאשרים פעם אחת במחשב. בשביל זה צריך לעדכן את האפליקציה במחשב, בטלפון ובשעון.</li>
                                 <li><strong>v3.7.0 (26/12/2026):</strong> השעון: כל שיעור מקבל תזכורת 10 דקות לפני, גם כשהוא מתחיל מיד אחרי שיעור אחר. התזכורת ממלאת את מסך השעון ומציגה קורס, חדר ושעה. המסכים בשעון גדולים וברורים יותר, ומערכת השעות נגללת לכל השבוע. טבעת סופרת את השעה האחרונה לפני השיעור. בחגים ובימי מבחנים השעון לא מציג שיעורים. כדי לקבל את זה צריך לעדכן גם את האפליקציה בטלפון וגם בשעון. תוקן: השעון מציג רק את השיעורים שלך, ולא מערכת שעות מובנית. תוקן: השעון אומר כשהטלפון לא מחובר.</li>
@@ -5141,26 +5141,28 @@
     <script defer src="grade_sheet.js?v=3.9.0"></script>
     <!-- PWA Service Worker Registration & Live Auto-Update (Engine 2.0) -->
     <script>
+        // True from the first touch, click, key or scroll. After that, the page never loads again by itself.
+        window.isPageInUse = () => Boolean(window.pageWasTouched || (navigator.userActivation && navigator.userActivation.hasBeenActive));
+        ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(type => window.addEventListener(type, () => { window.pageWasTouched = true; }, { capture: true, passive: true }));
+
         if ('serviceWorker' in navigator && window.location.protocol.startsWith('http') && !window.location.search.includes('qa_')) {
-            let refreshing = false;
-            navigator.serviceWorker.addEventListener('controllerchange', () => {
-                if (!refreshing) {
-                    const lastSwReload = Number(sessionStorage.getItem('sw_last_controller_reload') || 0);
-                    const now = Date.now();
-                    // Reload at most once in 5 seconds, but never skip it: the page would stay on the old version
-                    if (now - lastSwReload < 5000) {
-                        refreshing = true;
-                        setTimeout(() => {
-                            sessionStorage.setItem('sw_last_controller_reload', String(Date.now()));
-                            window.location.reload();
-                        }, 5000 - (now - lastSwReload));
-                        return;
-                    }
-                    sessionStorage.setItem('sw_last_controller_reload', String(now));
-                    refreshing = true;
-                    console.log('[PWA] New Service Worker activated - reloading for fresh v3.9.0');
-                    window.location.reload();
-                }
+            // A new worker takes over a moment after the app opens. The page itself is then usually already new, so it stays as it is.
+            // Only a page that is older than the worker loads again, and only if nobody has touched it. Otherwise the update is offered.
+            const pageIsReady = new Promise(done => document.readyState === 'complete' ? done() : window.addEventListener('load', done));
+            const versionOf = worker => new Promise(done => {
+                const channel = new MessageChannel();
+                channel.port1.onmessage = event => done(event.data);
+                setTimeout(done, 3000);
+                worker.postMessage({ action: 'version' }, [channel.port2]);
+            });
+            navigator.serviceWorker.addEventListener('controllerchange', async () => {
+                const worker = navigator.serviceWorker.controller;
+                if (!worker) return;
+                await pageIsReady;
+                const version = await versionOf(worker);
+                if (!version || compareSemver(version, window.APP_VERSION) <= 0) return;
+                if (window.isPageInUse()) window.VersionWindow.offerNew(version, window.APP_VERSION);
+                else window.location.reload();
             });
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js?v=3.9.0', { updateViaCache: 'none' })
