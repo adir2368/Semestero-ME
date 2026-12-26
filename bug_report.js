@@ -1,0 +1,356 @@
+// Semestero ME - Bug reports sent from inside the app.
+// A student writes what went wrong and the report goes to a private table. If it can't be sent, it waits on the device and is sent later.
+// The student sees the status of their reports here, and the owner handles all reports in the same window.
+
+(function (window) {
+    'use strict';
+
+    const SUPABASE_URL = 'https://asxpbepuvhbafsjlogag.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_BdrsUJFsNOGssCY7Gv7eNQ_UXkm2zFy';
+    const STORE_KEY = 'semestero_bug_reports'; // [{ id, uid, area, text, details, withName, createdAt, status, fixedIn }]
+    const MAX_KEPT = 20;
+    const MIN_TEXT = 5;
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    const AREAS = {
+        curriculum: 'מפת קורסים וציונים', planner: 'תכנון תואר', tasks: 'משימות והגשות', calendar: 'מערכת שעות ולוח שנה',
+        study: 'מעקב למידה (פנגייה)', moodle: 'סנכרון מודל / CheeseFork', account: 'התחברות וסנכרון בין מכשירים', other: 'משהו אחר'
+    };
+    const TAB_TO_AREA = {
+        curriculum: 'curriculum', planner: 'planner', tasks: 'tasks', notion: 'tasks', calendar: 'calendar', timetable: 'calendar',
+        exams: 'calendar', events: 'calendar', study: 'study', pangea: 'study', attendance: 'study'
+    };
+    const STATUS = { waiting: '⏳ ממתין לשליחה', refused: '⚠️ לא התקבל', new: '📤 נשלח', working: '🔧 בטיפול', fixed: '✅ תוקן', closed: '📁 נסגר' };
+
+    let lastWorkTab = '';
+    let flushing = null;
+    let inbox = null; // null until loaded
+    let showHandled = false;
+
+    const $ = (id) => document.getElementById(id);
+    const toast = (msg, type, options) => { if (typeof showToastNotification === 'function') showToastNotification(msg, type, options); };
+    const isOwner = () => !!(window.AuthSync && window.AuthSync.isAdirActive && window.AuthSync.isAdirActive());
+    const activeUid = () => (window.AuthSync && window.AuthSync.isLoggedIn && window.AuthSync.isLoggedIn() ? window.AuthSync.getActiveUser().id : 'guest');
+    const token = () => (window.AuthSync && window.AuthSync.getCloudToken && window.AuthSync.getCloudToken()) || null;
+    const appVersion = () => (typeof APP_CURRENT_REVISION !== 'undefined' ? APP_CURRENT_REVISION.version : '');
+
+    async function callCloud(fn, args) {
+        try {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+                method: 'POST',
+                headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify(args)
+            });
+            return (res.ok && await res.json()) || { error: 'network' };
+        } catch (e) {
+            return { error: 'network' };
+        }
+    }
+
+    function readStore() {
+        try {
+            const list = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+            return Array.isArray(list) ? list : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function writeStore(list) {
+        // Reports that were not sent yet are never dropped to make room.
+        const sent = list.filter(r => r.status !== 'waiting').slice(-MAX_KEPT);
+        try {
+            localStorage.setItem(STORE_KEY, JSON.stringify(list.filter(r => r.status === 'waiting' || sent.includes(r))));
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function updateStored(id, change) {
+        writeStore(readStore().map(r => (r.id === id ? { ...r, ...change } : r)));
+    }
+
+    function newId() {
+        if (window.crypto.randomUUID) return window.crypto.randomUUID();
+        const b = window.crypto.getRandomValues(new Uint8Array(16));
+        b[6] = (b[6] & 0x0f) | 0x40;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        const hex = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+        return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+    }
+
+    // Error messages can contain private calendar links, addresses and keys.
+    function scrub(value) {
+        return String(value || '')
+            .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>)]+/gi, '[link]')
+            .replace(/[^\s@"'<>]+@[^\s@"'<>]+/g, '[email]')
+            .replace(/[A-Za-z0-9_-]{24,}/g, '[hidden]')
+            .slice(0, 200);
+    }
+
+    function recentErrors() {
+        const all = (window.SemesteroSentry && window.SemesteroSentry.getCrashReports()) || [];
+        const now = Date.now();
+        return all.filter(e => e && now - Date.parse(e.timestamp) < DAY_MS).slice(-3).map(e => ({
+            minutesAgo: Math.round((now - Date.parse(e.timestamp)) / 60000),
+            message: scrub(e.message),
+            where: e.filename ? `${scrub(String(e.filename).split(/[?#]/)[0].split(/[\\/]/).pop())}:${Number(e.lineno) || 0}` : ''
+        }));
+    }
+
+    function collectDetails() {
+        const isApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        const isDesktop = /Electron/i.test(navigator.userAgent);
+        const sync = window.AuthSync && window.AuthSync.getSyncStatus ? window.AuthSync.getSyncStatus().state : 'unknown';
+        return {
+            version: appVersion(),
+            platform: isApp ? 'Android app' : isDesktop ? 'Desktop app' : 'Browser',
+            browser: navigator.userAgent.slice(0, 250),
+            screen: `${window.innerWidth}x${window.innerHeight}`,
+            tab: lastWorkTab || 'unknown',
+            account: activeUid() === 'guest' ? 'guest' : 'signed in',
+            sync,
+            online: navigator.onLine,
+            errors: recentErrors()
+        };
+    }
+
+    // ---------- sending ----------
+    async function sendOne(report) {
+        const mayName = report.withName && report.uid === activeUid();
+        const res = await callCloud('sem_report_bug', {
+            p_token: mayName ? token() : null, p_id: report.id, p_area: report.area, p_text: report.text, p_details: report.details
+        });
+        if (res.ok) updateStored(report.id, { status: 'new', details: null });
+        else if (res.error === 'invalid') updateStored(report.id, { status: 'refused' });
+        return !!res.ok;
+    }
+
+    function flushWaiting() {
+        if (!flushing) {
+            flushing = (async () => {
+                for (const report of readStore().filter(r => r.status === 'waiting')) await sendOne(report);
+            })().finally(() => { flushing = null; });
+        }
+        return flushing;
+    }
+
+    // Tells the student when a report they sent was fixed.
+    async function refreshStatuses() {
+        // Only the active user's reports, so that on a shared device nobody else uses up the notice.
+        const uid = activeUid();
+        const open = readStore().filter(r => r.uid === uid && (r.status === 'new' || r.status === 'working'));
+        if (!open.length) return;
+        const res = await callCloud('sem_report_status', { p_ids: open.map(r => r.id) });
+        if (!Array.isArray(res.reports) || activeUid() !== uid) return;
+        res.reports.forEach(now => {
+            const before = readStore().find(r => r.id === now.id);
+            if (!before || !STATUS[now.status] || before.status === now.status) return;
+            updateStored(now.id, { status: now.status, fixedIn: now.fixed_in || '' });
+            if (now.status === 'fixed') {
+                toast(`✅ תקלה שדיווחת עליה תוקנה${now.fixed_in ? ` בגרסה ${now.fixed_in}` : ''}. תודה!`, 'success');
+            }
+        });
+    }
+
+    // ---------- the student's form ----------
+    function setMessage(text, isProblem) {
+        $('bug-report-message').textContent = text;
+        $('bug-report-message').classList.toggle('is-problem', !!isProblem);
+        $('bug-report-fallback').hidden = !isProblem;
+        if (text) $('bug-report-message').scrollIntoView({ block: 'center' }); // on a phone it can be below the visible part
+    }
+
+    function renderDetails() {
+        const attach = $('bug-report-attach').checked;
+        $('diagnostics-preview-box').textContent = attach ? JSON.stringify(collectDetails(), null, 2) : 'לא יצורף מידע טכני.';
+    }
+
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    // icons.js leaves a student's own words alone.
+    function asWritten(tag, className, text) {
+        const node = el(tag, className, text);
+        node.dataset.keepEmoji = '';
+        return node;
+    }
+
+    function renderMine() {
+        const mine = readStore().filter(r => r.uid === activeUid()).reverse();
+        $('bug-report-mine').hidden = !mine.length;
+        $('bug-report-mine-list').replaceChildren(...mine.map(r => {
+            const row = el('li', 'bug-report-row');
+            const fixed = r.status === 'fixed' && r.fixedIn ? ` (גרסה ${r.fixedIn})` : '';
+            row.append(asWritten('span', 'bug-report-row-text', r.text), el('span', 'bug-report-row-status', (STATUS[r.status] || '') + fixed));
+            return row;
+        }));
+    }
+
+    async function submitReport() {
+        const text = $('bug-report-text').value.trim();
+        const area = $('bug-report-area').value;
+        if (text.length < MIN_TEXT || !area) {
+            setMessage(area ? 'כתוב בכמה מילים מה קרה.' : 'בחר איפה זה קרה.', true);
+            $('bug-report-fallback').hidden = true;
+            $(area ? 'bug-report-text' : 'bug-report-area').focus();
+            return;
+        }
+        const report = {
+            id: newId(), uid: activeUid(), area, text, withName: $('bug-report-with-name').checked,
+            details: $('bug-report-attach').checked ? collectDetails() : {}, createdAt: new Date().toISOString(), status: 'waiting', fixedIn: ''
+        };
+        const button = $('btn-send-bug-report');
+        button.disabled = true;
+        const saved = writeStore([...readStore(), report]);
+        const sent = await sendOne(report);
+        button.disabled = false;
+        if (sent || saved) $('bug-report-text').value = '';
+        if (sent) setMessage('✓ הדיווח נשלח. תודה! הסטטוס שלו מופיע כאן למטה.');
+        else if (saved) setMessage('הדיווח לא נשלח עדיין. הוא שמור במכשיר הזה ויישלח לבד בפעם הבאה שהאפליקציה תיפתח עם חיבור.', true);
+        else setMessage('הדיווח לא נשלח ולא נשמר. הטקסט נשאר כאן, ואפשר לשלוח אותו במייל.', true);
+        renderMine();
+    }
+
+    // ---------- the owner's inbox ----------
+    async function loadInbox() {
+        const res = await callCloud('sem_admin_reports', { p_token: token() });
+        inbox = Array.isArray(res.reports) ? res.reports : null;
+        const count = (inbox || []).filter(r => r.status === 'new').length;
+        const badge = $('bug-report-new-count');
+        badge.hidden = !count;
+        badge.textContent = `${count} חדשים`;
+        return count;
+    }
+
+    // Leaves out who sent it, so the text can be pasted into the public GitHub repository.
+    function reportAsText(r) {
+        return `Bug report (${AREAS[r.area] || r.area}), ${r.created_at.slice(0, 10)}\n\n${r.body}\n\n${JSON.stringify(r.details, null, 2)}`;
+    }
+
+    async function setStatus(report, status) {
+        let fixedIn = '';
+        if (status === 'fixed') {
+            const answer = await window.SemesteroDialog.prompt({
+                title: 'סימון כתוקן', message: 'באיזו גרסה זה תוקן? הסטודנט יקבל הודעה באפליקציה.',
+                fields: [{ key: 'version', label: 'גרסה', defaultValue: appVersion() }], confirmText: 'סמן כתוקן'
+            });
+            if (!answer) return;
+            fixedIn = String(answer.version || '').trim().replace(/^v/i, '');
+        }
+        if (status === 'deleted' && !await window.SemesteroDialog.confirm({ title: 'מחיקת דיווח', message: 'הדיווח יימחק לצמיתות.', confirmText: 'מחק', danger: true })) return;
+        const res = await callCloud('sem_admin_update_report', { p_token: token(), p_id: report.id, p_status: status, p_fixed_in: fixedIn });
+        if (res.error) toast(res.error === 'invalid' ? 'מספר הגרסה לא תקין. לא בוצע שינוי.' : 'השינוי לא נשמר. נסה שוב.', 'error');
+        await loadInbox();
+        renderInbox();
+    }
+
+    function inboxCard(r) {
+        const card = el('li', 'bug-report-card');
+        const who = r.user_name ? `${r.user_name}${r.user_email ? ` (${r.user_email})` : ''}` : 'ללא שם';
+        const details = document.createElement('details');
+        details.append(el('summary', '', 'מידע טכני'), el('pre', 'diagnostics-code-box', JSON.stringify(r.details, null, 2)));
+        const actions = el('div', 'bug-report-actions');
+        const action = (label, run) => {
+            const button = el('button', 'btn btn-xs btn-outline', label);
+            button.type = 'button';
+            button.onclick = run;
+            actions.append(button);
+        };
+        if (r.status === 'new') action('🔧 בטיפול', () => setStatus(r, 'working'));
+        if (r.status === 'new' || r.status === 'working') {
+            action('✅ תוקן', () => setStatus(r, 'fixed'));
+            action('📁 סגור', () => setStatus(r, 'closed'));
+        } else {
+            action('↩️ פתח מחדש', () => setStatus(r, 'new'));
+        }
+        action('📋 העתק בלי שם', async () => {
+            try {
+                await navigator.clipboard.writeText(reportAsText(r));
+                toast('הועתק, בלי פרטי השולח', 'success');
+            } catch (e) {
+                toast('ההעתקה נכשלה', 'error');
+            }
+        });
+        action('🗑️ מחק', () => setStatus(r, 'deleted'));
+        const when = new Date(r.created_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' });
+        card.append(
+            el('div', 'bug-report-card-head', `${STATUS[r.status].replace('נשלח', 'חדש')} · ${AREAS[r.area] || r.area}`),
+            el('div', 'bug-report-card-meta', `${who} · ${when}`), asWritten('p', 'bug-report-card-body', r.body), details, actions
+        );
+        return card;
+    }
+
+    function renderInbox() {
+        const list = $('bug-report-inbox-list');
+        if (!inbox) {
+            list.replaceChildren(el('li', '', 'הדיווחים לא נטענו. ודא שאתה מחובר לענן ופתח שוב את החלון.'));
+            return;
+        }
+        const open = inbox.filter(r => r.status === 'new' || r.status === 'working');
+        const shown = showHandled ? inbox : open;
+        list.replaceChildren(...(shown.length ? shown.map(inboxCard) : [el('li', '', 'אין דיווחים פתוחים.')]));
+        $('btn-bug-report-handled').textContent = showHandled ? 'הצג רק פתוחים' : `הצג גם דיווחים שטופלו (${inbox.length - open.length})`;
+    }
+
+    // ---------- the window ----------
+    window.openBugReportModal = async function () {
+        const modal = $('bug-report-modal');
+        if (!modal) return;
+        setMessage('');
+        $('bug-report-area').value = TAB_TO_AREA[lastWorkTab] || '';
+        $('bug-report-name-row').hidden = activeUid() === 'guest';
+        renderDetails();
+        renderMine();
+        const owner = isOwner();
+        $('bug-report-inbox').hidden = !owner;
+        modal.style.display = 'flex';
+        modal.classList.add('active');
+        modal.querySelector('.modal-body').scrollTop = 0;
+        if (owner) {
+            $('bug-report-inbox-list').replaceChildren(el('li', '', 'טוען דיווחים...'));
+            await loadInbox();
+            renderInbox();
+        }
+        await flushWaiting();
+        await refreshStatuses();
+        renderMine();
+    };
+
+    window.closeBugReportModal = function () {
+        const modal = $('bug-report-modal');
+        if (!modal) return;
+        modal.style.display = 'none';
+        modal.classList.remove('active');
+    };
+
+    function rememberTab() {
+        const tab = document.body.getAttribute('data-active-tab');
+        if (tab && tab !== 'settings') lastWorkTab = tab;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!$('bug-report-modal')) return;
+        const area = $('bug-report-area');
+        area.append(new Option('בחר...', ''), ...Object.entries(AREAS).map(([key, label]) => new Option(label, key)));
+        $('btn-send-bug-report').onclick = submitReport;
+        $('bug-report-attach').onchange = renderDetails;
+        $('btn-bug-report-handled').onclick = () => { showHandled = !showHandled; renderInbox(); };
+        rememberTab();
+        new MutationObserver(rememberTab).observe(document.body, { attributes: true, attributeFilter: ['data-active-tab'] });
+        window.addEventListener('online', flushWaiting);
+        // After the start, so that opening the app stays fast.
+        setTimeout(async () => {
+            await flushWaiting();
+            await refreshStatuses();
+            if (!isOwner() || !token()) return;
+            const count = await loadInbox();
+            if (count) toast(`🐛 דיווחי תקלות חדשים: ${count}`, 'info', { action: { text: 'פתח', run: () => window.openBugReportModal() } });
+        }, 8000);
+    });
+})(window);

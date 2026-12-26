@@ -29,6 +29,7 @@ const STATIC_ASSETS = [
     './modal_help.js',
     './interactive_tour.js',
     './moodle_sync.js',
+    './bug_report.js',
     './app.js',
     './whats_new.js',
     './version_window.js',

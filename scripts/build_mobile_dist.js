@@ -23,6 +23,7 @@ const FILES_TO_COPY = [
     'tap_feedback.js',
     'icons.js',
     'app.js',
+    'bug_report.js',
     'whats_new.js',
     'version_window.js',
     'wifi_sync.js',

@@ -10343,6 +10343,32 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     text-align: left;
 }
 
+/* Bug report window: the student's form and the owner's inbox */
+#bug-report-modal [hidden] { display: none !important; }
+#bug-report-modal h3 { margin: 18px 0 8px; font-size: 0.95rem; }
+.bug-report-label { display: block; margin: 12px 0 6px; font-weight: 700; }
+.bug-report-field { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #475569; border-radius: 8px; background: #0b1220; color: #f8fafc; font: inherit; font-size: 16px; }
+textarea.bug-report-field { resize: vertical; min-height: 110px; }
+.bug-report-check { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; cursor: pointer; }
+.bug-report-check input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
+#bug-report-modal summary { cursor: pointer; padding: 6px 0; }
+.bug-report-send { width: 100%; min-height: 44px; margin-top: 12px; justify-content: center; }
+.bug-report-message { min-height: 1.6em; margin: 10px 0 0; font-weight: 700; color: #34d399; }
+.bug-report-message.is-problem { color: #fbbf24; }
+.bug-report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bug-report-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 8px; }
+.bug-report-row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bug-report-row-status { flex: none; }
+.bug-report-inbox { padding-bottom: 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.3); }
+.bug-report-card { padding: 12px; border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 10px; }
+.bug-report-card-head { font-weight: 700; }
+.bug-report-card-meta { font-size: 0.78rem; opacity: 0.8; overflow-wrap: anywhere; }
+.bug-report-card-body { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bug-report-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bug-report-actions .btn { min-height: 36px; }
+body.a11y-light-mode .bug-report-message { color: #047857; }
+body.a11y-light-mode .bug-report-message.is-problem { color: #92400e; }
+
 /* ==============================================================================
    Semestero ME v2.0.0 - Aceternity UI Micro-Animations & Polished Interactions
    ============================================================================== */

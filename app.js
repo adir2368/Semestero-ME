@@ -24669,9 +24669,6 @@ async function triggerManualCalendarPull() {
     const btnCloseBugBottom = document.getElementById("btn-close-bug-modal-bottom");
     if (btnCloseBugBottom) btnCloseBugBottom.onclick = window.closeBugReportModal;
 
-    const btnCopyDiag = document.getElementById("btn-copy-diagnostics");
-    if (btnCopyDiag) btnCopyDiag.onclick = window.copySystemDiagnostics;
-
     const btnHardReset = document.getElementById("btn-hard-reset-app");
     if (btnHardReset) btnHardReset.onclick = window.performFactoryReset;
 
@@ -25709,48 +25706,6 @@ window.closeSmartScreenGuideModal = function() {
     }
 };
 
-window.getSystemDiagnosticsText = function() {
-    const isElectron = (window.process && window.process.type === 'renderer') || (navigator.userAgent && navigator.userAgent.includes('Electron'));
-    const courseList = (typeof gameState !== 'undefined' && gameState.courses)
-        ? (Array.isArray(gameState.courses) ? gameState.courses : Object.values(gameState.courses))
-        : [];
-    const coursesCompleted = courseList.filter(c => c && (c.state === 'COMPLETED' || c.completed)).length;
-    const activeTab = window.currentActiveTab || (document.body && document.body.getAttribute('data-active-tab')) || 'curriculum';
-    const uid = (window.AuthSync && typeof window.AuthSync.getActiveUser === 'function' && window.AuthSync.getActiveUser()) ? window.AuthSync.getActiveUser().id : 'guest';
-
-    return `--- Semestero ME Diagnostics ---
-Version: v${APP_CURRENT_REVISION.version || '2.0.0'} (${APP_CURRENT_REVISION.code || 'REV-2026.10.04-v2.0.0'})
-Platform: ${isElectron ? 'Electron Desktop (.exe)' : 'Web Browser / Mobile PWA'}
-User-Agent: ${navigator.userAgent}
-Screen: ${window.innerWidth}x${window.innerHeight} (DPR: ${window.devicePixelRatio || 1})
-Active Tab: ${activeTab}
-User ID: ${uid}
-Completed Courses: ${coursesCompleted}
-Total Credits: ${(typeof gameState !== 'undefined' && gameState.totalCredits) ? gameState.totalCredits : 'N/A'}
-Timestamp: ${new Date().toISOString()}
----------------------------------`;
-};
-
-window.openBugReportModal = function() {
-    const previewBox = document.getElementById("diagnostics-preview-box");
-    if (previewBox) {
-        previewBox.innerText = window.getSystemDiagnosticsText();
-    }
-    const modal = document.getElementById("bug-report-modal");
-    if (modal) {
-        modal.style.display = "flex";
-        modal.classList.add("active");
-    }
-};
-
-window.closeBugReportModal = function() {
-    const modal = document.getElementById("bug-report-modal");
-    if (modal) {
-        modal.style.display = "none";
-        modal.classList.remove("active");
-    }
-};
-
 window.openPrivacyPolicyModal = function() {
     const modal = document.getElementById("privacy-policy-modal");
     if (modal) {
@@ -25784,34 +25739,6 @@ if (typeof document !== 'undefined') {
         }
     });
 }
-
-window.copySystemDiagnostics = async function() {
-    const text = window.getSystemDiagnosticsText();
-    const diagBtn = document.getElementById("btn-copy-diagnostics");
-    if (diagBtn && typeof window.triggerConfirmPulse === 'function') {
-        window.triggerConfirmPulse(diagBtn, "הועתק!");
-    }
-    try {
-        await navigator.clipboard.writeText(text);
-        if (typeof showToastNotification === 'function') {
-            showToastNotification("📋 נתוני הדיאגנוסטיקה הועתקו ללוח בהצלחה!", "success");
-        } else {
-            console.log("נתוני הדיאגנוסטיקה הועתקו ללוח בהצלחה!");
-        }
-    } catch (err) {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-        if (typeof showToastNotification === 'function') {
-            showToastNotification("📋 נתוני הדיאגנוסטיקה הועתקו ללוח!", "success");
-        } else {
-            console.log("נתוני הדיאגנוסטיקה הועתקו ללוח!");
-        }
-    }
-};
 
 window.confirmAndWipeLocalData = async function() {
     const confirmed = (window.SemesteroDialog && typeof window.SemesteroDialog.confirm === 'function')

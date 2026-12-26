@@ -23,6 +23,7 @@ async function createCloudDb({ students = [], owner = true } = {}) {
         seedOwner: () => db.query(`insert into private.accounts (user_id, scheme, pw) values ('adir_moshe','owner', extensions.crypt($1, extensions.gen_salt('bf', 10))) on conflict (user_id) do nothing`, [sha('semestero_me_auth_salt_v3:' + OWNER_PASSWORD)]),
         close: async () => { try { await db.exec(sql('002_close_public_access.sql')); } catch (e) { await db.exec('rollback'); throw e; } },
         upgrade: () => db.exec(sql('003_better_login.sql')),
+        addReports: () => db.exec(sql('004_bug_reports.sql')),
         // Runs a query the way a visitor with the public key would.
         asPublic: (q, params) => db.transaction(async tx => { await tx.exec('set local role anon'); return tx.query(q, params); }),
         // Calls a function with an Auth session, the way the reset screen does after the code is accepted.

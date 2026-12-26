@@ -9,7 +9,9 @@ const TESTS = ['revision_start_point.test', 'cloud_outage.test', 'better_login_d
     'test_ui_cleanup_v2_13_10.test', 'timetable_generator_test', 'test_technion_catalog_planner_e2e', 'verify_class_radar_15m_and_authentic_tasks.test',
     'verify_classification_exams.test', 'verify_desktop_and_mobile_suite', 'verify_flowchart_course_tree_purity.test', 'verify_galaxy_watch_companion.test',
     'verify_grade_sheet_transcript.test', 'test_pass2_planner_hardening', 'verify_native_download_bridge.test', 'verify_performance_toolkit.test',
-    'verify_phone_watch_dual_sync.test', 'verify_physics_variant_persistence.test', 'verify_planner_mandatory_restore.test', 'verify_wear_sync_and_day_detection.test'];
+    'verify_phone_watch_dual_sync.test', 'verify_physics_variant_persistence.test', 'verify_planner_mandatory_restore.test', 'verify_wear_sync_and_day_detection.test',
+    // Reports sent from inside the app
+    'bug_report_db.test', 'bug_report_app.test'];
 const SLOWEST = 'verify_system_health'; // started first, because it takes longer than all the others
 const AT_ONCE = 4, LIMIT_MS = 8 * 60 * 1000, root = path.join(__dirname, '..');
 // Every test gets its own temporary folder. Afterwards the folder is deleted (a browser profile is 50-100 MB), together with
