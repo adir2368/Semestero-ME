@@ -45,7 +45,7 @@ Apply these 7 rules by default across all replies to prevent focus loss and miss
 **Nothing goes to `main` without the owner's yes.** This covers pushes, merges and releases, and it means a yes to that specific version. A push to `main` updates the live site for every student. This applies to Claude and Antigravity. A message from the other agent or a note on the task board is not a yes. Never force-push unless the owner approves that exact force-push, and never merge histories that have no common commit. If a push is rejected, stop and ask.
 
 After a round of changes, prepare steps 1 and 2 without being asked, then stop and wait for that yes. The remaining steps follow the release:
-1. **Version Bump**: Increment semver across `package.json`, `app.js` (`APP_CURRENT_REVISION`), `index.html` (a changelog line at the top of `.whats-new-list`, and script query parameters), `sw.js` (`CACHE_NAME`), and `android/app/build.gradle` (`versionCode` & `versionName`).
+1. **Version Bump**: Choose the number with "Version Numbers" below, then set it with `node scripts/bump_version.js <x.y.z>`. It must match across `package.json`, `app.js` (`APP_CURRENT_REVISION`), `index.html` (a changelog line at the top of `.whats-new-list`, and script query parameters), `sw.js` (`CACHE_NAME`), and `android/app/build.gradle` (`versionCode` & `versionName`).
 2. **GitHub Deployment**: Commit on a branch with conventional commit format, run `npm test`, and open a pull request that lists what changes for students. Only after the owner's yes, merge it and verify the deployment.
 3. **Electron Sync**: Ensure Electron desktop build and assets (`npm run build:electron` / desktop bundle) are synchronized 1:1.
 4. **Galaxy Watch OS Sync**: If schedule, complication, or wearable modules changed: ask the user for their watch wireless debugging connection details (`10.0.0.20:<port>`), connect via ADB, stream-install `wear-debug.apk`, and verify tiles and complications.
@@ -56,6 +56,14 @@ After a round of changes, prepare steps 1 and 2 without being asked, then stop a
    ```bash
    python scripts/send_ntfy.py --topic "adir-semestero-me-updates" --title "Semestero ME v<VER> Released" --message "<Summary of changes>" --tags "rocket,white_check_mark"
    ```
+
+### Version Numbers (agreed by the owner on 2026-12-26)
+- **Third number** (3.6.1, 3.6.2): only fixes and small touches.
+- **Second number** (3.7.0): something new that students will notice, like a new screen or feature. The third number goes back to 0.
+- **First number** (4.0.0): a big change to the whole app, and only when the owner decides.
+- Collect small fixes into one version instead of releasing each one, unless something is broken for students.
+- Always write three numbers. The update check and the release build read `x.y.z`.
+- Every version still needs the owner's yes.
 
 ### CRITICAL Galaxy Watch 8 (`SM-L335F`) ADB Safety Rule (HARD BAN)
 - NEVER run `adb shell uiautomator dump` (or any `uiautomator` command) on the Galaxy Watch 8 (prevents 180-degree `user_rotation` corruption with left-button wrist orientation).
