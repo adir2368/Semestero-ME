@@ -78,11 +78,15 @@ public class WearDataSyncService extends WearableListenerService {
         updateIntent.setPackage(getPackageName());
         sendBroadcast(updateIntent);
 
-        try {
-            androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
-                .create(this, new android.content.ComponentName(this, SemesteroTasksComplicationService.class))
-                .requestUpdateAll();
-        } catch (Exception ignored) {}
+        // The phone also sends when nothing changed. The tiles and the watch face are redrawn only for new content.
+        SharedPreferences prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE);
+        StringBuilder shown = new StringBuilder();
+        for (String key : new String[] {"full_timetable_json", "all_tasks_json", "task_1", "exam_days", "exam_title", "exam_sub"}) {
+            shown.append(prefs.getString(key, "")).append('\n');
+        }
+        String fingerprint = Integer.toHexString(shown.toString().hashCode());
+        if (fingerprint.equals(prefs.getString("shown_fingerprint", ""))) return;
+        prefs.edit().putString("shown_fingerprint", fingerprint).apply();
         WearScheduleHelper.requestComplicationAndTileRefresh(this);
         WearScheduleHelper.scheduleNextBoundaryUpdate(this);
     }
@@ -141,7 +145,8 @@ public class WearDataSyncService extends WearableListenerService {
         if (dataMap.containsKey("sched_wed")) editor.putString("sched_wed", dataMap.getString("sched_wed"));
         if (dataMap.containsKey("sched_thu")) editor.putString("sched_thu", dataMap.getString("sched_thu"));
 
-        editor.putLong("last_sync_timestamp", System.currentTimeMillis());
+        // When the phone's data itself is from. An older phone app does not send it.
+        editor.putLong("last_sync_timestamp", dataMap.containsKey("data_at") ? dataMap.getLong("data_at") : System.currentTimeMillis());
         editor.apply();
     }
 
@@ -199,7 +204,7 @@ public class WearDataSyncService extends WearableListenerService {
         if (json.has("sched_wed")) editor.putString("sched_wed", json.optString("sched_wed"));
         if (json.has("sched_thu")) editor.putString("sched_thu", json.optString("sched_thu"));
 
-        editor.putLong("last_sync_timestamp", System.currentTimeMillis());
+        editor.putLong("last_sync_timestamp", json.optLong("data_at", System.currentTimeMillis()));
         editor.apply();
     }
 

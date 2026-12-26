@@ -142,10 +142,10 @@ public class SemesteroComplicationService extends ComplicationDataSourceService 
             return "חישוב הנדסי";
         }
         if (t.contains("תרמו") || t.contains("תרמודינמיקה") || t.contains("034035") || t.contains("34035")) {
-            return "תרמו 1";
+            return "תרמו" + courseNumber(title);
         }
         if (t.contains("פיסיקה") || t.contains("פיזיקה") || t.contains("114052")) {
-            return "פיסיקה 2";
+            return "פיסיקה" + courseNumber(title);
         }
         if (t.contains("יוגה") || t.contains("אתלטיקה") || t.contains("גופני") || t.contains("03940805") || t.contains("3940805")) {
             return "יוגה";
@@ -160,13 +160,19 @@ public class SemesteroComplicationService extends ComplicationDataSourceService 
             return "חומרים";
         }
         if (t.contains("זורמים") || t.contains("זרימה") || t.contains("034055") || t.contains("34055")) {
-            return "זרימה 1";
+            return "זרימה" + courseNumber(title);
         }
 
         if (title.length() > 8) {
             return title.substring(0, 8);
         }
         return title;
+    }
+
+    /** " 2" for "פיסיקה 2", or nothing when the name has no number of its own. */
+    private static String courseNumber(String title) {
+        Matcher m = Pattern.compile("(?<!\\d)[1-9](?!\\d)").matcher(title);
+        return m.find() ? " " + m.group() : "";
     }
 
     /**

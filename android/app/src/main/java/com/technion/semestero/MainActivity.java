@@ -409,6 +409,7 @@ public class MainActivity extends BridgeActivity {
             editor.apply();
 
             SemesteroTasksExamWidget.pushUpdate(context);
+            WearSyncManager.markDataFresh(context);
             WearSyncManager.syncTasksToWatch(context, examDays + " - " + examTitle, tasksSummary, allTasksJson);
         }
 
@@ -463,6 +464,7 @@ public class MainActivity extends BridgeActivity {
             if (fullTimetableJson != null && !fullTimetableJson.trim().isEmpty() && !fullTimetableJson.equals("[]")) {
                 editor.putString("full_timetable_json", fullTimetableJson);
             }
+            WearSyncManager.markDataFresh(context);
             editor.apply();
             SemesteroScheduleWidget.pushUpdate(context);
             WearSyncManager.syncAllToWatch(context);
