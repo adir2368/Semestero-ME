@@ -116,9 +116,9 @@ async function withPage(site, port, opts, fn) {
         await ev(`document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));`);
         await wait(500);
 
+        // Down and up go out together: waiting in between turned the tap into a long press (420 ms) on a busy computer
         const touchTap = async (x, y) => {
-            await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
-            await wait(45);
+            send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
             await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
             await wait(200);
         };

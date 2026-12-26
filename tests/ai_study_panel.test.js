@@ -72,7 +72,7 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
                     if (!init.body) return new Response('{"models":[]}', { status: 200 });
                     if (window.__offline) throw new Error('Unable to resolve host "generativelanguage.googleapis.com": No address associated with hostname');
                     window.__ai.push(JSON.parse(init.body));
-                    await new Promise((res, rej) => { const t = setTimeout(res, window.__aiDelay); if (init.signal) init.signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Aborted', 'AbortError')); }); });
+                    await new Promise((res, rej) => { const t = setTimeout(res, window.__aiDelay); if (init.signal && !window.__deaf) init.signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Aborted', 'AbortError')); }); });
                     if (window.__aiFail) return new Response(window.__aiFail, { status: window.__aiStatus || 500 });
                     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: ${JSON.stringify(ANSWER)} }] } }] }), { status: 200 });
                 }
@@ -186,6 +186,18 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await ev(`document.querySelector('[data-act=cancel]').click()`);
             await until('cancelled', `document.getElementById('sm-ai-thinking').hidden && document.getElementById('sm-ai-q').value === 'שאלה לביטול' && !document.getElementById('sm-ai-send').disabled`);
             assert(await ev(`document.querySelectorAll('.sm-ai-entry').length`) === 2, 'cancelled question was saved');
+        });
+
+        await test('cancel frees the panel at once, also when the request goes on', async () => {
+            const n = await ev(`document.querySelectorAll('.sm-ai-entry').length`);
+            await ev(`window.__deaf = true; window.__aiDelay = 1500; document.getElementById('sm-ai-q').value = 'שאלה שבוטלה'; document.getElementById('sm-ai-send').click();`);
+            await until('thinking', `!document.getElementById('sm-ai-thinking').hidden`);
+            await delay(200);
+            await ev(`document.querySelector('[data-act=cancel]').click()`);
+            await until('free again', `document.getElementById('sm-ai-thinking').hidden && !document.getElementById('sm-ai-send').disabled`, 400);
+            await delay(1700);
+            assert(await ev(`document.querySelectorAll('.sm-ai-entry').length`) === n, 'the late answer was saved');
+            await ev(`window.__deaf = false; window.__aiDelay = 50; document.getElementById('sm-ai-q').value = '';`);
         });
 
         await test("Pangea's own link updates title, progress, bookmark and AI history", async () => {
