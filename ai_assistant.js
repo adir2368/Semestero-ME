@@ -90,10 +90,11 @@
             apiKey: String(cfg.apiKey || '').trim(),
             model: String(cfg.model || '').trim()
         };
+        let stored = true;
         try {
             if (!clean.apiKey) localStorage.removeItem(AI_CONFIG_KEY);
             else localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean));
-        } catch (_) {}
+        } catch (_) { stored = false; }
         syncConnectedClass();
         refreshAllSetupWidgets();
         try {
@@ -107,7 +108,7 @@
                 countBadge.innerText = `${cnt}/5 מחוברים`;
             }
         } catch (_) {}
-        return clean;
+        return stored;
     }
 
     function hasKey() {
@@ -178,6 +179,8 @@
         }
     }
 
+    const refusedKey = (text) => Object.assign(new Error(text), { refused: true });
+
     async function verifyProviderKeyAndModels(provider, apiKey) {
         const prov = ['gemini', 'openai', 'anthropic'].includes(provider) ? provider : 'gemini';
         const key = String(apiKey || '').trim();
@@ -185,7 +188,7 @@
         if (prov === 'gemini') {
             const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
             if (res.status === 400 || res.status === 401 || res.status === 403) {
-                throw new Error('מפתח ה-API של Google Gemini אינו תקין — ודא שהעתקת את המפתח המלא מ-Google AI Studio.');
+                throw refusedKey('מפתח ה-API של Google Gemini אינו תקין — ודא שהעתקת את המפתח המלא מ-Google AI Studio.');
             }
             if (!res.ok) return { keyValid: false, status: res.status, models: [] };
             const data = await res.json();
@@ -222,7 +225,7 @@
         if (prov === 'openai') {
             const res = await fetch('https://api.openai.com/v1/models', { headers: { 'Authorization': `Bearer ${key}` } });
             if (res.status === 401 || res.status === 403) {
-                throw new Error('מפתח ה-API של OpenAI אינו תקין.');
+                throw refusedKey('מפתח ה-API של OpenAI אינו תקין.');
             }
             const models = res.ok ? await discoverProviderModels('openai', key) : [];
             return { keyValid: res.ok, status: res.status, models };
@@ -235,7 +238,7 @@
             }
         });
         if (res.status === 401 || res.status === 403) {
-            throw new Error('מפתח ה-API של Anthropic אינו תקין.');
+            throw refusedKey('מפתח ה-API של Anthropic אינו תקין.');
         }
         const models = res.ok ? await discoverProviderModels('anthropic', key) : [];
         return { keyValid: res.ok, status: res.status, models };
@@ -551,7 +554,7 @@
                     <span class="v340-ai-status-pill" style="font-size:0.74rem; font-weight:700; padding:2px 9px; border-radius:999px; ${connected ? 'background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.4);' : 'background:rgba(148,163,184,0.14); color:#94a3b8; border:1px solid rgba(148,163,184,0.3);'}">${connected ? 'מחובר ✓' : 'לא מוגדר'}</span>
                 </div>
                 <div style="font-size:0.8rem; color:#cbd5e1; line-height:1.45;">
-                    המפתח נשמר <strong>אך ורק במכשיר הזה</strong> — הוא לעולם לא נשלח לשרתי סמסטרו, ולכן צריך להזין אותו פעם אחת בכל מכשיר (מחשב, טאבלט, טלפון). כשלא מוגדר מפתח, כפתורי ה-AI המשניים נשארים מוסתרים כדי לשמור על ממשק נקי.
+                    המפתח נשמר <strong>אך ורק במכשיר הזה</strong> — הוא לעולם לא נשלח לשרתי סמסטרו, ולכן צריך להזין אותו פעם אחת בכל מכשיר (מחשב, טאבלט, טלפון). מפתח שהוזן במסך אחד עובד בכל האפליקציה. כשלא מוגדר מפתח, כפתורי ה-AI המשניים נשארים מוסתרים כדי לשמור על ממשק נקי.
                 </div>
                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:8px;">
                     <label style="display:flex; flex-direction:column; gap:4px; font-size:0.76rem; color:#cbd5e1;">
@@ -1864,6 +1867,67 @@ Return JSON strictly in this schema:
         }
     }
 
+    // ---------------- Saving a key ----------------
+    // One key for the whole app, from whichever screen it was typed in. It is refused only when the provider says the key is wrong:
+    // a busy provider, a missing model or no internet must not make the student type it again on the next screen.
+    let connecting = '';
+    async function connectTypedKey(prefix) {
+        const val = (part) => (document.getElementById(`${prefix}-${part}`)?.value || '').trim();
+        const say = (text, color) => {
+            const el = document.getElementById(`${prefix}-msg`);
+            if (el) { el.textContent = text; el.style.color = color || ''; }
+        };
+        const picked = val('model-select');
+        const cfg = { provider: val('provider') || 'gemini', apiKey: val('key'), model: picked && picked !== '__custom__' ? picked : val('model') };
+        if (!cfg.apiKey) { say('⚠️ הדבק מפתח API לפני הבדיקה.'); return; }
+        const attempt = JSON.stringify(cfg);
+        if (connecting === attempt) return; // pasting already started this check, and the button was pressed as well
+        connecting = attempt;
+        const save = (model, text) => {
+            if (connecting !== attempt) return; // a newer key was typed meanwhile
+            if (saveConfig({ ...cfg, model })) {
+                say(text, '#34d399');
+                notify('✓ מפתח ה-AI נשמר ועובד בכל האפליקציה', 'success');
+            } else {
+                say('❌ המפתח לא נשמר: האחסון במכשיר מלא.', '#f87171');
+                notify('מפתח ה-AI לא נשמר: האחסון במכשיר מלא', 'error');
+            }
+        };
+        try {
+            say('⏳ מאמת מפתח מול הספק...');
+            let authCheck = { keyValid: false, models: [] };
+            try {
+                authCheck = await verifyProviderKeyAndModels(cfg.provider, cfg.apiKey);
+            } catch (err) {
+                if (!err.refused) { // no answer from the provider
+                    save(cfg.model, '✓ המפתח נשמר, אבל עוד לא נבדק: אין חיבור לספק כרגע.');
+                } else if (connecting === attempt) {
+                    say(`❌ ${err.message}`, '#f87171');
+                    notify('מפתח ה-AI לא נשמר: הספק דחה אותו', 'error');
+                }
+                return;
+            }
+            const chosenModel = cfg.model || (authCheck.models[0] && authCheck.models[0].id) || DEFAULT_MODELS[cfg.provider];
+            say('⏳ בודק זמינות מודל...');
+            try {
+                await callAI({ userPrompt: 'Reply OK', configOverride: { ...cfg, model: chosenModel }, maxOutputTokens: 16, fastProbe: true });
+                const workingModel = callAI.lastUsedModel || chosenModel;
+                save(workingModel, workingModel !== chosenModel
+                    ? `✓ המפתח אומת ונשמר! (${chosenModel} לא זמין כרגע — הוגדר אוטומטית ${workingModel}).`
+                    : `✓ החיבור אומת ונשמר בהצלחה (${workingModel})!`);
+            } catch (err) {
+                if (/\bHTTP 40[013]\b/.test(String(err && err.message)) && !authCheck.keyValid) {
+                    if (connecting === attempt) say(`❌ ${err.message}`, '#f87171');
+                    return;
+                }
+                const bestModel = (authCheck.models.find(m => /flash|helium/i.test(m.id)) || authCheck.models[0] || { id: chosenModel }).id;
+                save(bestModel, `✓ המפתח נשמר, אבל בדיקת המודל נכשלה: ${err.message}`);
+            }
+        } finally {
+            if (connecting === attempt) connecting = '';
+        }
+    }
+
     // ---------------- Global Click & Input Delegation ----------------
     document.addEventListener('click', async (e) => {
         const t = e.target;
@@ -1885,68 +1949,7 @@ Return JSON strictly in this schema:
         }
 
         const saveBtn = t.closest('[data-ai-test-save]');
-        if (saveBtn) {
-            const p = saveBtn.dataset.aiTestSave;
-            const msg = document.getElementById(`${p}-msg`);
-            const selVal = document.getElementById(`${p}-model-select`)?.value || '';
-            const customVal = (document.getElementById(`${p}-model`)?.value || '').trim();
-            const cfg = {
-                provider: document.getElementById(`${p}-provider`)?.value || 'gemini',
-                apiKey: (document.getElementById(`${p}-key`)?.value || '').trim(),
-                model: (selVal && selVal !== '__custom__') ? selVal : customVal
-            };
-            if (!cfg.apiKey) {
-                if (msg) msg.textContent = '⚠️ הדבק מפתח API לפני הבדיקה.';
-                return;
-            }
-            if (msg) msg.textContent = '⏳ מאמת מפתח מול הספק...';
-            let authCheck = { keyValid: false, models: [] };
-            try {
-                authCheck = await verifyProviderKeyAndModels(cfg.provider, cfg.apiKey);
-            } catch (authErr) {
-                if (msg) msg.textContent = `❌ ${authErr.message}`;
-                return;
-            }
-            const chosenModel = cfg.model || (authCheck.models[0] && authCheck.models[0].id) || DEFAULT_MODELS[cfg.provider];
-            if (msg) msg.textContent = '⏳ בודק זמינות מודל...';
-            try {
-                await callAI({
-                    userPrompt: 'Reply OK',
-                    configOverride: { ...cfg, model: chosenModel },
-                    maxOutputTokens: 16,
-                    fastProbe: true
-                });
-                const workingModel = callAI.lastUsedModel || chosenModel;
-                saveConfig({ ...cfg, model: workingModel });
-                const freshMsg = document.getElementById(`${p}-msg`);
-                if (freshMsg) {
-                    freshMsg.style.color = '#34d399';
-                    freshMsg.textContent = (workingModel !== chosenModel)
-                        ? `✓ המפתח אומת ונשמר! (${chosenModel} בעומס זמני 503 — הוגדר אוטומטית ${workingModel} הפנוי).`
-                        : `✓ החיבור אומת ונשמר בהצלחה (${workingModel})!`;
-                }
-                notify('✓ מפתח ה-AI אומת ונשמר בדפדפן המקומי שלך!', 'success');
-            } catch (err) {
-                const isOverload = /\b(429|500|502|503|504)\b/.test(String(err && err.message || ''));
-                if (authCheck.keyValid && isOverload) {
-                    const bestModel = (authCheck.models.find(m => /flash|helium/i.test(m.id)) || authCheck.models[0] || { id: chosenModel }).id;
-                    saveConfig({ ...cfg, model: bestModel });
-                    const freshMsg = document.getElementById(`${p}-msg`);
-                    if (freshMsg) {
-                        freshMsg.style.color = '#34d399';
-                        freshMsg.textContent = '✓ המפתח תקין ונשמר! שרתי הספק בעומס רגעי (503) — נסה להריץ תכנון בעוד כדקה.';
-                    }
-                    notify('✓ המפתח תקין ונשמר! שרתי הספק בעומס רגעי (503).', 'info');
-                } else {
-                    const curMsg = document.getElementById(`${p}-msg`);
-                    if (curMsg) {
-                        curMsg.style.color = '#f87171';
-                        curMsg.textContent = `❌ ${err.message}`;
-                    }
-                }
-            }
-            return;
-        }
+        if (saveBtn) { connectTypedKey(saveBtn.dataset.aiTestSave); return; }
 
         const refBtn = t.closest('[data-ai-refresh-models]');
         if (refBtn) {
@@ -1970,6 +1973,7 @@ Return JSON strictly in this schema:
 
         const clrBtn = t.closest('[data-ai-clear]');
         if (clrBtn) {
+            connecting = ''; // a check that is still running must not bring the key back
             saveConfig({ provider: 'gemini', apiKey: '', model: '' });
             notify('מפתח ה-AI הוסר מהדפדפן', 'info');
             return;
@@ -2134,7 +2138,10 @@ Return JSON strictly in this schema:
             const prefix = t.dataset.aiProviderSelect;
             const customEl = document.getElementById(`${prefix}-model`);
             if (customEl) customEl.value = DEFAULT_MODELS[t.value] || '';
-            refreshModelDropdownForPrefix(prefix, Boolean(document.getElementById(`${prefix}-key`)?.value.trim()));
+            const typed = document.getElementById(`${prefix}-key`)?.value.trim() || '';
+            const isNew = typed.length >= 16 && typed !== loadConfig().apiKey;
+            refreshModelDropdownForPrefix(prefix, Boolean(typed) && !isNew);
+            if (isNew) connectTypedKey(prefix);
             return;
         }
 
@@ -2150,10 +2157,9 @@ Return JSON strictly in this schema:
         }
 
         if (t.dataset && t.dataset.aiKeyInput) {
-            const prefix = t.dataset.aiKeyInput;
-            if (t.value.trim().length >= 16) {
-                refreshModelDropdownForPrefix(prefix, true);
-            }
+            // Leaving the field saves too: "save all changes" in Settings and leaving the screen used to drop the key silently
+            const typed = t.value.trim();
+            if (typed.length >= 16 && typed !== loadConfig().apiKey) connectTypedKey(t.dataset.aiKeyInput);
             return;
         }
 
