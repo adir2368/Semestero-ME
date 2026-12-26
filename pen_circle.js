@@ -95,7 +95,7 @@
      * enabled(event): whether the pen may draw now. onStroke(points, closed): the pen was lifted. onLost(): the device took the pen away.
      */
     function watch(doc, { enabled = () => true, onStroke, onLost = () => {} }) {
-        let line = null; // { id, pts, svg, path, at }
+        let line = null; // { id, pts, svg, path, at, frame }
 
         const show = () => {
             doc.getSelection().removeAllRanges();
@@ -115,22 +115,33 @@
             setTimeout(() => { svg.style.opacity = '0'; }, wait);
             setTimeout(() => svg.remove(), wait + 500);
         };
+        // Leaving a text box brings the app's top bar back and pushes the page down in the middle of a circle.
+        // The line goes on from where it was, as the hand does.
+        const frameAt = () => {
+            const frame = doc.defaultView.frameElement;
+            const r = frame ? frame.getBoundingClientRect() : { left: 0, top: 0 };
+            return [r.left, r.top];
+        };
         const add = (e) => {
+            const [left, top] = frameAt();
+            const x = e.clientX + left - line.frame[0];
+            const y = e.clientY + top - line.frame[1];
             const last = line.pts[line.pts.length - 1];
-            if (Math.hypot(e.clientX - last[0], e.clientY - last[1]) >= 2 && line.pts.length < MAX_POINTS) line.pts.push([e.clientX, e.clientY]);
+            if (Math.hypot(x - last[0], y - last[1]) >= 2 && line.pts.length < MAX_POINTS) line.pts.push([x, y]);
         };
 
         doc.addEventListener('pointerdown', (e) => {
             if (line) { if (line.svg) line.svg.remove(); line = null; }
             // The pen's own side button and its eraser belong to the tablet
             if (e.pointerType !== 'pen' || !e.isPrimary || e.button !== 0 || !enabled(e)) return;
-            line = { id: e.pointerId, pts: [[e.clientX, e.clientY]], svg: null, at: Date.now() };
+            line = { id: e.pointerId, pts: [[e.clientX, e.clientY]], svg: null, at: Date.now(), frame: frameAt() };
         });
         doc.addEventListener('pointermove', (e) => {
             if (!line || e.pointerId !== line.id) return;
             add(e);
             if (!line.svg) {
-                if (Math.hypot(e.clientX - line.pts[0][0], e.clientY - line.pts[0][1]) < MIN_MOVE) return;
+                const now = line.pts[line.pts.length - 1];
+                if (Math.hypot(now[0] - line.pts[0][0], now[1] - line.pts[0][1]) < MIN_MOVE) return;
                 show();
             }
             line.path.setAttribute('d', `M${line.pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L')}`);

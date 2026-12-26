@@ -64,20 +64,22 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             const real = window.fetch.bind(window);
             const live = ${LIVE};
             const page = ${FIXTURE.toString()}; const FORMULA = ${JSON.stringify(FORMULA)};
-            window.__ai = []; window.__aiDelay = 0; window.__aiFail = '';
+            window.__ai = []; window.__aiDelay = 0; window.__aiFail = ''; window.__offline = false; window.__noPictures = false;
             window.__proxyUrl = false;
             window.fetch = async (input, init = {}) => {
                 const url = typeof input === 'string' ? input : input.url;
                 if (/generativelanguage\\.googleapis\\.com/.test(url)) {
                     if (!init.body) return new Response('{"models":[]}', { status: 200 });
+                    if (window.__offline) throw new Error('Unable to resolve host "generativelanguage.googleapis.com": No address associated with hostname');
                     window.__ai.push(JSON.parse(init.body));
                     await new Promise((res, rej) => { const t = setTimeout(res, window.__aiDelay); if (init.signal) init.signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Aborted', 'AbortError')); }); });
-                    if (window.__aiFail) return new Response(window.__aiFail, { status: 500 });
+                    if (window.__aiFail) return new Response(window.__aiFail, { status: window.__aiStatus || 500 });
                     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: ${JSON.stringify(ANSWER)} }] } }] }), { status: 200 });
                 }
                 if (/supabase\\.co/.test(url)) throw new TypeError('offline test');
                 if (/idofangbentov\\.uk/.test(url) && !live) {
                     let r;
+                    if (/\\.svg$/.test(url) && window.__noPictures) throw new TypeError('Failed to fetch');
                     if (/\\.svg$/.test(url)) r = new Response(${JSON.stringify(SVG)}, { status: 200, headers: { 'Content-Type': 'image/svg+xml' } });
                     else r = new Response(page(decodeURI(url).split('/').pop()).replace('./NEXT', window.__next || '#'), { status: 200 });
                     Object.defineProperty(r, 'url', { value: window.__proxyUrl ? location.origin + '/_capacitor_http_interceptor_?u=' + encodeURIComponent(url) : url });
@@ -236,13 +238,28 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await shot('08_phone_reader');
         });
 
-        await test('portrait tablet: overlay on the left', async () => {
-            await size(800, 1280, true);
+        await test('portrait tablet: a sheet under the page, which stays uncovered', async () => {
+            await size(800, 1280);
             await delay(300);
             await ev(`document.getElementById('v340-ai-pangea-btn').click()`);
             await delay(400);
-            const r = await ev(`(() => { const b = document.getElementById('sm-ai-panel').getBoundingClientRect(); return { l: b.left, w: b.width, h: b.height }; })()`);
-            assert(r.l < 30 && r.w > 300 && r.w < 520 && r.h > 800, JSON.stringify(r));
+            // The app's top bar moves when the pointer first moves, and takes the page along
+            await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 400, y: 300 });
+            await delay(500);
+            const sheet = () => ev(`(() => { const b = document.getElementById('sm-ai-panel').getBoundingClientRect(), f = document.getElementById('v331-study-iframe').getBoundingClientRect(), g = document.getElementById('sm-ai-grip').getBoundingClientRect(); return { top: b.top, h: b.height, w: b.width, pageBottom: f.bottom, pageH: f.height, pageW: f.width, gx: g.left + g.width / 2, gy: g.top + g.height / 2 }; })()`);
+            await ev(`document.querySelectorAll('.modal.active, .modal-overlay.active').forEach((m) => m.classList.remove('active'))`);
+            await delay(300);
+            const r = await sheet();
+            assert(r.top >= r.pageBottom && r.pageW > 700 && r.w > 700 && r.pageH > r.h, JSON.stringify(r));
+            const drag = async (from, to) => { for (const [type, y] of [['mousePressed', from], ['mouseMoved', (from + to) / 2], ['mouseMoved', to], ['mouseReleased', to]]) await send('Input.dispatchMouseEvent', { type, x: r.gx, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }); };
+            await drag(r.gy, r.gy - 200);
+            const tall = await sheet();
+            assert(tall.h > r.h + 150 && tall.top >= tall.pageBottom, JSON.stringify(tall));
+            await drag(tall.gy, tall.gy + 1000);
+            const low = await sheet();
+            assert(low.h >= 200 && low.h < r.h && low.top >= low.pageBottom, JSON.stringify(low));
+            assert(await ev(`localStorage.getItem('semestero_ai_sheet_height')`) === '20', 'the height is not remembered');
+            await drag(low.gy, r.gy);
             await ev(`document.querySelectorAll('.modal.active, .modal-overlay.active').forEach((m) => m.classList.remove('active'))`);
             await delay(400);
             await shot('09_tablet_portrait');
@@ -319,15 +336,94 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             assert(await ev(`window.__ai.length`) === 3, 'something was sent');
         });
 
+        if (!LIVE) await test('pen: on an upright tablet the circled part stays in view above the answer', async () => {
+            await ev(`window.SemesteroStudyPanel.close()`);
+            await size(800, 1280);
+            await delay(400);
+            await ev(`(() => { const d = ${FRAME}.contentDocument; const s = d.createElement('div'); s.id = 'pad'; s.style.height = '2000px'; d.querySelector('article').append(s); d.querySelector('article').prepend(s.cloneNode()); })()`);
+            // Low on the page, where the sheet is about to open
+            await ev(`(() => { const d = ${FRAME}.contentDocument; const r = (${formula})(d).getBoundingClientRect(); d.defaultView.scrollBy({ top: r.bottom - d.defaultView.innerHeight + 60, behavior: 'instant' }); })()`);
+            await delay(150);
+            const at = await ev(`(() => { const f = ${FRAME}.getBoundingClientRect(); const r = (${formula})(${FRAME}.contentDocument).getBoundingClientRect(); return { x: f.left + r.left + r.width / 2, y: f.top + r.top + r.height / 2, w: r.width, h: r.height }; })()`);
+            await draw(circle(at));
+            await answered(4);
+            const v = await ev(`(() => { const d = ${FRAME}.contentDocument; const r = (${formula})(d).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: d.defaultView.innerHeight }; })()`);
+            assert(v.top >= 0 && v.bottom <= v.h && v.h < at.y, JSON.stringify(v));
+            await shot('12_pen_upright');
+            // Leaving the text box moves the page in the middle of the next circle
+            await ev(`document.getElementById('sm-ai-q').focus()`);
+            await delay(500);
+            const before = await ev(`${FRAME}.getBoundingClientRect().top`);
+            await draw(circle(await placeOf(formula)));
+            await answered(5);
+            assert(await ev(`${FRAME}.getBoundingClientRect().top`) !== before, 'the page did not move, so this checked nothing');
+            assert((await lastPrompt()).text.includes('Formula: $$'));
+            await ev(`${FRAME}.contentDocument.querySelectorAll('#pad').forEach((x) => x.remove())`);
+            await size(1366, 850);
+            await delay(300);
+        });
+
         if (!LIVE) await test('pen: a question being written is not sent before its time', async () => {
             await ev(`document.getElementById('sm-ai-q').value = 'למה יש כאן שבר?'`);
             await draw(circle(await placeOf(formula)));
             await until('circled part added', `document.querySelectorAll('.sm-ai-att').length === 1`);
             await delay(300);
-            assert(await ev(`window.__ai.length === 3 && document.getElementById('sm-ai-q').value`) === 'למה יש כאן שבר?');
+            assert(await ev(`window.__ai.length === 5 && document.getElementById('sm-ai-q').value`) === 'למה יש כאן שבר?');
             await ev(`document.getElementById('sm-ai-send').click()`);
-            await answered(4);
+            await answered(6);
             assert((await lastPrompt()).text.includes('למה יש כאן שבר?'));
+        });
+
+        const retry = () => ev(`document.querySelector('#sm-ai-notice [data-act=retry]').click()`);
+        const failedOnce = () => until('message', `!document.getElementById('sm-ai-notice').hidden && document.getElementById('sm-ai-thinking').hidden`);
+        if (!LIVE) await test('after a failed question the next circle and the next typed question are sent', async () => {
+            await ev(`window.__offline = true`);
+            await draw(circle(await placeOf(formula)));
+            await failedOnce();
+            await shot('13_offline');
+            await ev(`window.__offline = false`);
+            await draw(circle(await placeOf(picture)));
+            await answered(7);
+            const next = await lastPrompt();
+            assert(next.images === 1 && !next.text.includes('Formula: $$'), `the failed circle joined the next one: ${next.text}`);
+            // The same after a typed question that failed
+            await ev(`window.__offline = true; document.getElementById('sm-ai-q').value = 'שאלה שנכשלה'; document.getElementById('sm-ai-send').click();`);
+            await failedOnce();
+            await ev(`window.__offline = false`);
+            await draw(circle(await placeOf(formula)));
+            await answered(8);
+            const third = await lastPrompt();
+            assert(third.text.includes('Formula: $$') && !third.text.includes('שאלה שנכשלה'), third.text);
+            assert(await ev(`document.getElementById('sm-ai-q').value`) === 'שאלה שנכשלה', 'the typed question was lost');
+            // And a typed question after a circle that failed
+            await ev(`window.__offline = true; document.getElementById('sm-ai-q').value = '';`);
+            await draw(circle(await placeOf(formula)));
+            await failedOnce();
+            await ev(`window.__offline = false; document.getElementById('sm-ai-q').value = 'שאלה חדשה'; document.getElementById('sm-ai-send').click();`);
+            await answered(9);
+            const typed = await lastPrompt();
+            assert(typed.text === 'Question: שאלה חדשה', typed.text);
+        });
+
+        if (!LIVE) await test('one tap sends a failed circle again', async () => {
+            await ev(`window.__offline = true; document.getElementById('sm-ai-q').value = '';`);
+            await draw(circle(await placeOf(formula)));
+            await failedOnce();
+            await ev(`document.getElementById('sm-ai-q').value = 'שאלה אחרת'; window.__offline = false;`);
+            await retry();
+            await answered(10);
+            const got = await lastPrompt();
+            assert(got.text.includes('Formula: $$') && got.text.includes('הסבר לי את מה שסימנתי') && !got.text.includes('שאלה אחרת'), got.text);
+            assert(await ev(`document.getElementById('sm-ai-notice').hidden && document.getElementById('sm-ai-q').value`) === 'שאלה אחרת', 'the new question was lost');
+            // A diagram that did not load is loaded again
+            await ev(`document.getElementById('sm-ai-q').value = ''; window.__noPictures = true;`);
+            await draw(circle(await placeOf(picture)));
+            await failedOnce();
+            assert(await ev(`window.__ai.length`) === 10, 'sent without the diagram');
+            await ev(`window.__noPictures = false`);
+            await retry();
+            await answered(11);
+            assert((await lastPrompt()).images === 1, 'the diagram was not sent');
         });
 
         if (!LIVE) await test('pen: the page stays still under a moving pen, and scrolls under a finger', async () => {
@@ -338,6 +434,20 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             assert(await stopped() === true, 'the page moves under the pen');
             await pen('mouseReleased', at.x, at.y);
             assert(await stopped() === false, 'scrolling stayed off');
+            await ev(`window.SemesteroStudyPanel.close()`);
+        });
+
+        if (!LIVE) await test('a question that failed on another page waits there', async () => {
+            await ev(`document.getElementById('v340-ai-pangea-btn').click()`);
+            await ev(`window.__aiDelay = 700; window.__aiFail = 'x'; window.__aiStatus = 400; document.getElementById('sm-ai-q').value = 'שאלה שנשארת'; document.getElementById('sm-ai-send').click();`);
+            await openChapter(seven);
+            await delay(1200);
+            assert(await ev(`document.getElementById('sm-ai-q').value`) === '', 'the question moved to another page');
+            await openChapter(eight);
+            await until('question back', `document.getElementById('sm-ai-q').value === 'שאלה שנשארת' && Boolean(document.querySelector('#sm-ai-notice [data-act=retry]'))`);
+            await ev(`window.__aiFail = ''; window.__aiStatus = 0; window.__aiDelay = 50;`);
+            await retry();
+            await until('answered', `document.getElementById('sm-ai-notice').hidden && document.getElementById('sm-ai-thinking').hidden && document.getElementById('sm-ai-q').value === ''`);
             await ev(`window.SemesteroStudyPanel.close()`);
         });
 
