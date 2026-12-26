@@ -1,12 +1,8 @@
 package com.technion.semestero.wear;
 
-import android.app.AlarmManager;
-import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
-import android.os.Build;
 import androidx.wear.tiles.TileService;
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester;
 import java.text.SimpleDateFormat;
@@ -18,17 +14,13 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Single source of truth for the academic schedule, live class radar resolution,
- * dynamic phone-synced timetable parsing, and upcoming class calculation on Wear OS (Samsung Galaxy Watch 8).
+ * The timetable on the watch. Every class comes from the phone ("full_timetable_json"); nothing is built in,
+ * so a student never sees classes that are not theirs.
  *
- * Guarantees:
- * 1. 100% authentic Technion Mechanical Engineering Semester 3 (Winter 2026/27) timetable matching app.js 1:1.
- * 2. Dynamic 7-day phone schedule sync support via SharedPreferences ("full_timetable_json") with auto-healing.
- * 3. Smart 15-minute Class Radar switch rule:
- *    - During the first 15 minutes of a class (startMin <= now < startMin + 15), it is ACTIVE.
- *    - After 15 minutes (now >= startMin + 15), if another class exists later today, switches to that next class!
- *    - If it is the last class of the day, stays ACTIVE until endMin so it never prematurely shows tomorrow.
- * 4. Switches to tomorrow/next study day only after all classes of today are complete.
+ * Which class is shown (ADR-062):
+ * - During the first 15 minutes of a class it is shown as active.
+ * - After 15 minutes the next class of the day is shown, if there is one.
+ * - The last class of the day stays until it ends, and only then the next study day is shown.
  */
 public class WearScheduleHelper {
 
@@ -73,70 +65,94 @@ public class WearScheduleHelper {
         public String timeText = "";
         public String roomText = "";
         public String lecturerText = "";
+        /** The same class for the large screen: no emoji, short names. */
+        public String headline = "";
+        public String screenTitle = "";
+        public String screenRoom = "";
+        public String screenDetail = "";
+        /** Minutes until the class starts, only when it is an hour or less away; otherwise -1. */
+        public int minutesLeft = -1;
         public boolean isActive = false;
         public boolean isStartingSoon = false;
-        public boolean isTomorrow = false;
         public boolean isFreeDay = false;
-        public List<WearCarouselAdapter.ClassItem> timelineItems = new ArrayList<>();
+    }
+
+    private static String parsedJson = null;
+    private static JSONArray parsedDays = null;
+
+    /** All days of the timetable that the phone sent, or null when it has not sent any class. */
+    private static synchronized JSONArray syncedDays(Context context) {
+        if (context == null) return null;
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE);
+            String fullJson = prefs.getString("full_timetable_json", "");
+            if (fullJson == null || fullJson.trim().isEmpty() || MainActivity.isCorruptedText(fullJson)) return null;
+            if (fullJson.equals(parsedJson)) return parsedDays;
+            JSONArray days = new JSONArray(fullJson);
+            boolean hasAnySyncedClassAcrossWeek = false;
+            for (int i = 0; i < days.length(); i++) {
+                JSONArray classes = days.getJSONObject(i).optJSONArray("classes");
+                if (classes != null && classes.length() > 0) hasAnySyncedClassAcrossWeek = true;
+            }
+            parsedJson = fullJson;
+            parsedDays = hasAnySyncedClassAcrossWeek ? days : null;
+            return parsedDays;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static boolean hasTimetable(Context context) {
+        return syncedDays(context) != null;
+    }
+
+    private static JSONObject syncedDay(Context context, int dayOfWeek) {
+        JSONArray days = syncedDays(context);
+        for (int i = 0; days != null && i < days.length(); i++) {
+            JSONObject day = days.optJSONObject(i);
+            if (day != null && day.optInt("dayIndex", -1) == dayOfWeek - 1) return day;
+        }
+        return null;
+    }
+
+    /** The weekly classes of a Calendar day of week (1=Sunday .. 7=Saturday), sorted by start time. */
+    public static List<CourseSlot> getScheduleForDay(Context context, int dayOfWeek) {
+        List<CourseSlot> slots = new ArrayList<>();
+        JSONObject day = syncedDay(context, dayOfWeek);
+        JSONArray classes = day != null ? day.optJSONArray("classes") : null;
+        for (int j = 0; classes != null && j < classes.length(); j++) {
+            JSONObject c = classes.optJSONObject(j);
+            if (c == null) continue;
+            String title = c.optString("title", c.optString("courseName", ""));
+            if (title.isEmpty() || MainActivity.isCorruptedText(title)) continue;
+            String start = c.optString("startTime", "");
+            String end = c.optString("endTime", "");
+            String time = c.optString("time", (!start.isEmpty() && !end.isEmpty()) ? (start + " - " + end) : "");
+            int startMin = c.optInt("startMin", parseMinutes(start, 510));
+            int endMin = c.optInt("endMin", parseMinutes(end, startMin + 120));
+            slots.add(new CourseSlot(title, time, startMin, endMin, c.optString("room", ""),
+                c.optString("lecturer", ""), c.optString("type", ""), c.optBoolean("isDitched", false)));
+        }
+        slots.sort((a, b) -> Integer.compare(a.startMin, b.startMin));
+        return slots;
+    }
+
+    /** The classes on a date: none on holidays, between semesters and during exams. */
+    public static List<CourseSlot> getScheduleForDate(Context context, Calendar date) {
+        if (!dayOffReason(context, date).isEmpty()) return new ArrayList<>();
+        return getScheduleForDay(context, date.get(Calendar.DAY_OF_WEEK));
     }
 
     /**
-     * Returns the schedule for a given Calendar dayOfWeek (1=Sunday .. 7=Saturday),
-     * prioritizing a valid synced 7-day timetable from the phone if available, and auto-healing
-     * any legacy room/lecturer mismatches.
+     * Why there are no classes on a date: "holiday", "exams", "break", or "" on a normal day.
+     * The phone sends the dates from its academic calendar. An older phone app does not, and then only
+     * the exam periods below are known.
      */
-    public static List<CourseSlot> getScheduleForDay(Context context, int dayOfWeek) {
-        if (context != null) {
-            try {
-                SharedPreferences prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE);
-                String fullJson = prefs.getString("full_timetable_json", "");
-                if (fullJson != null && !fullJson.trim().isEmpty() && !fullJson.equals("[]") && !MainActivity.isCorruptedText(fullJson)) {
-                    int targetDayIndex = dayOfWeek - 1; // 0=Sunday .. 6=Saturday
-                    JSONArray daysArr = new JSONArray(fullJson);
-                    boolean hasAnySyncedClassAcrossWeek = false;
-                    for (int i = 0; i < daysArr.length(); i++) {
-                        JSONObject dObj = daysArr.getJSONObject(i);
-                        JSONArray cArr = dObj.optJSONArray("classes");
-                        if (cArr != null && cArr.length() > 0) {
-                            hasAnySyncedClassAcrossWeek = true;
-                            break;
-                        }
-                    }
-                    for (int i = 0; i < daysArr.length(); i++) {
-                        JSONObject dayObj = daysArr.getJSONObject(i);
-                        if (dayObj.optInt("dayIndex", -1) == targetDayIndex) {
-                            JSONArray classesArr = dayObj.optJSONArray("classes");
-                            List<CourseSlot> syncedSlots = new ArrayList<>();
-                            if (classesArr != null) {
-                                for (int j = 0; j < classesArr.length(); j++) {
-                                    JSONObject c = classesArr.getJSONObject(j);
-                                    String title = c.optString("title", c.optString("courseName", ""));
-                                    String start = c.optString("startTime", "");
-                                    String end = c.optString("endTime", "");
-                                    String time = c.optString("time", (!start.isEmpty() && !end.isEmpty()) ? (start + " - " + end) : "");
-                                    int startMin = c.optInt("startMin", parseMinutes(start, 510));
-                                    int endMin = c.optInt("endMin", parseMinutes(end, startMin + 120));
-                                    String room = c.optString("room", "");
-                                    String lecturer = c.optString("lecturer", "");
-                                    String type = c.optString("type", "");
-                                    boolean isDitched = c.optBoolean("isDitched", false);
-
-                                    if (!title.isEmpty() && !MainActivity.isCorruptedText(title)) {
-                                        syncedSlots.add(sanitizeSlot(targetDayIndex, new CourseSlot(
-                                            title, time, startMin, endMin, room, lecturer, type, isDitched
-                                        )));
-                                    }
-                                }
-                            }
-                            if (!syncedSlots.isEmpty() || targetDayIndex >= 5 || hasAnySyncedClassAcrossWeek) {
-                                return syncedSlots;
-                            }
-                        }
-                    }
-                }
-            } catch (Exception ignored) {}
-        }
-        return getScheduleForDay(dayOfWeek);
+    public static String dayOffReason(Context context, Calendar date) {
+        JSONObject day = syncedDay(context, date.get(Calendar.DAY_OF_WEEK));
+        JSONObject offDates = day != null ? day.optJSONObject("offDates") : null;
+        if (offDates != null) return offDates.optString(WearAlarms.ymd(date), "");
+        return isExamPeriod(date) ? "exams" : "";
     }
 
     private static int parseMinutes(String hhmm, int fallback) {
@@ -149,219 +165,79 @@ public class WearScheduleHelper {
         }
     }
 
-    /**
-     * Auto-heals any stale pre-ADR-107 room/lecturer/course entries in cached phone payloads
-     * so the watch never displays outdated rooms or lecturers.
-     */
-    private static CourseSlot sanitizeSlot(int dayIndex, CourseSlot slot) {
-        String title = slot.title;
-        String time = slot.time;
-        int startMin = slot.startMin;
-        int endMin = slot.endMin;
-        String room = slot.room;
-        String lecturer = slot.lecturer;
-        String type = slot.type;
+    /** Today and the following six days, for the timetable screen. Empty days are left out, except today. */
+    public static List<WearCarouselAdapter.DayItem> buildWeek(Context context, Calendar now) {
+        List<WearCarouselAdapter.DayItem> days = new ArrayList<>();
+        if (!hasTimetable(context)) return days;
+        int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        for (int offset = 0; offset < 7; offset++) {
+            Calendar date = (Calendar) now.clone();
+            date.add(Calendar.DAY_OF_YEAR, offset);
+            int dayOfWeek = date.get(Calendar.DAY_OF_WEEK);
+            String off = dayOffReason(context, date);
+            boolean isWeekend = dayOfWeek >= Calendar.FRIDAY;
+            List<CourseSlot> slots = getScheduleForDate(context, date);
+            if (slots.isEmpty() && offset > 0 && (off.isEmpty() || isWeekend)) continue;
 
-        // Monday (dayIndex 1): Solids 2 Lecture 10 is 10:30-14:30 in Dan Kahn 6
-        if (dayIndex == 1 && title.contains("מוצקים") && startMin == 630) {
-            endMin = 870;
-            time = "10:30 - 14:30";
-            if (room.isEmpty() || room.contains("כימית")) room = "דן קאהן - מכונות 6";
-            if (lecturer.isEmpty()) lecturer = "פרופ' יוסף גבלי";
+            String prefix = offset == 0 ? "היום, " : (offset == 1 ? "מחר, " : "");
+            WearCarouselAdapter.DayItem day = new WearCarouselAdapter.DayItem(prefix + HEBREW_DAYS[dayOfWeek]);
+            for (CourseSlot cs : slots) {
+                boolean active = offset == 0 && nowMin >= cs.startMin && nowMin < cs.endMin;
+                String more = "\u2066" + cs.time + "\u2069" + (cs.type.isEmpty() ? "" : " • " + cs.type)
+                    + (cs.lecturer.isEmpty() ? "" : "\n" + cs.lecturer)
+                    + (cs.isDitched ? "\nלמידה עצמית" : "");
+                day.classes.add(new WearCarouselAdapter.ClassItem(
+                    screenCourseName(cs.title), startOf(cs), screenRoomName(cs.room), more, active));
+            }
+            if (slots.isEmpty()) day.emptyText = offText(off);
+            days.add(day);
         }
-        // Tuesday (dayIndex 2): Thermo 1 Lecture 10 is 08:30-11:30 (3 hours)
-        if (dayIndex == 2 && title.contains("תרמו") && startMin == 510 && endMin == 630) {
-            endMin = 690;
-            time = "08:30 - 11:30";
-        }
-        // Tuesday (dayIndex 2) 14:30: If stale Solids 2 Tutorial 11 in Ullmann 103/602 leaked, heal to Computing Tutorial 11
-        if (dayIndex == 2 && startMin == 870 && (room.contains("103") || room.contains("602") || lecturer.contains("טננבאום") || lecturer.contains("דואר"))) {
-            title = "מבוא לחישוב מדעי והנדסי";
-            room = "אולמן 501";
-            lecturer = "מר גיא ארבר";
-            type = "תרגול 11";
-        }
-        // Wednesday (dayIndex 3) 09:30: Physics 2 Tutorial 13 in Sherman 107 with Noam Hentz Gamliel
-        if (dayIndex == 3 && title.contains("פיסיקה") && startMin == 570 && (type.contains("13") || room.contains("606") || lecturer.contains("קלמן") || lecturer.contains("חגי"))) {
-            room = "שרמן - חינוך למדע וטכנולוגיה 107";
-            lecturer = "גב' נעם הנץ גמליאל";
-            type = "תרגול 13";
-        }
-        // Thursday (dayIndex 4) 07:30: Yoga is 07:30-09:00 (90 min)
-        if (dayIndex == 4 && startMin == 450 && endMin == 510) {
-            endMin = 540;
-            time = "07:30 - 09:00";
-        }
-        // Thursday (dayIndex 4) 10:30: PDE Lecture 20 in ChemEng 1 with Dr. Roi Bar-On
-        if (dayIndex == 4 && title.contains("דיפרנציאליות") && startMin == 630 && (lecturer.contains("גובר") || room.contains("שרמן"))) {
-            room = "הנדסה כימית 1";
-            lecturer = "ד\"ר רועי בר און";
-            type = "הרצאה 20";
-        }
-        // Thursday (dayIndex 4) 12:30: Solids 2 Tutorial 21 in Ullmann 205 with Yuval Bar-Ratson
-        if (dayIndex == 4 && startMin == 750 && (room.contains("705") || lecturer.contains("פרי") || (title.contains("חישוב") && type.contains("15")))) {
-            title = "מכניקת מוצקים 2מ'";
-            room = "אולמן 205";
-            lecturer = "מר יובל בר-רצון";
-            type = "תרגול 21";
-        }
-
-        return new CourseSlot(title, time, startMin, endMin, room, lecturer, type, slot.isDitched);
+        return days;
     }
 
-    /**
-     * Authentic Technion Mechanical Engineering Semester 3 Timetable (1:1 with app.js CHEESEFORK_SEMESTER_SCHEDULE)
-     */
-    public static List<CourseSlot> getScheduleForDay(int dayOfWeek) {
-        List<CourseSlot> list = new ArrayList<>();
-        switch (dayOfWeek) {
-            case Calendar.SUNDAY: // יום ראשון
-                list.add(new CourseSlot(
-                    "משוואות דיפרנציאליות חלקיות מ'",
-                    "11:30 - 13:30",
-                    690, 810,
-                    "אולמן 506",
-                    "אמתי אלפרין",
-                    "תרגול 22"
-                ));
-                break;
-
-            case Calendar.MONDAY: // יום שני
-                list.add(new CourseSlot(
-                    "פיסיקה 2",
-                    "08:30 - 10:30",
-                    510, 630,
-                    "טאוב - מדמ\"ח 1",
-                    "ד\"ר גדעון אלון",
-                    "הרצאה 10"
-                ));
-                list.add(new CourseSlot(
-                    "מכניקת מוצקים 2מ'",
-                    "10:30 - 14:30",
-                    630, 870,
-                    "דן קאהן - מכונות 6",
-                    "פרופ' יוסף גבלי",
-                    "הרצאה 10"
-                ));
-                break;
-
-            case Calendar.TUESDAY: // יום שלישי
-                list.add(new CourseSlot(
-                    "תרמודינמיקה 1",
-                    "08:30 - 11:30",
-                    510, 690,
-                    "הנדסה כימית 1",
-                    "פרופ' לאוניד טרטקובסקי",
-                    "הרצאה 10"
-                ));
-                list.add(new CourseSlot(
-                    "תרמודינמיקה 1",
-                    "12:30 - 14:30",
-                    750, 870,
-                    "אולמן 101",
-                    "גב' עומר גזית אורלוב",
-                    "תרגול 11"
-                ));
-                list.add(new CourseSlot(
-                    "מבוא לחישוב מדעי והנדסי",
-                    "14:30 - 16:30",
-                    870, 990,
-                    "אולמן 501",
-                    "מר גיא ארבר",
-                    "תרגול 11"
-                ));
-                break;
-
-            case Calendar.WEDNESDAY: // יום רביעי
-                list.add(new CourseSlot(
-                    "פיסיקה 2",
-                    "08:30 - 09:30",
-                    510, 570,
-                    "פיזיקה 1",
-                    "ד\"ר גדעון אלון",
-                    "הרצאה 10"
-                ));
-                list.add(new CourseSlot(
-                    "פיסיקה 2",
-                    "09:30 - 10:30",
-                    570, 630,
-                    "שרמן - חינוך למדע וטכנולוגיה 107",
-                    "גב' נעם הנץ גמליאל",
-                    "תרגול 13"
-                ));
-                list.add(new CourseSlot(
-                    "מבוא לחישוב מדעי והנדסי",
-                    "14:30 - 17:30",
-                    870, 1050,
-                    "הנדסה כימית 1",
-                    "ד\"ר דניאל הקסנר",
-                    "הרצאה 10"
-                ));
-                break;
-
-            case Calendar.THURSDAY: // יום חמישי
-                list.add(new CourseSlot(
-                    "חינוך גופני - אתלטיקה קלה",
-                    "07:30 - 09:00",
-                    450, 540,
-                    "חינוך גופני - אתלטיקה קלה",
-                    "שלומית בן-איש",
-                    "יוגה 24"
-                ));
-                list.add(new CourseSlot(
-                    "משוואות דיפרנציאליות חלקיות מ'",
-                    "10:30 - 12:30",
-                    630, 750,
-                    "הנדסה כימית 1",
-                    "ד\"ר רועי בר און",
-                    "הרצאה 20"
-                ));
-                list.add(new CourseSlot(
-                    "מכניקת מוצקים 2מ'",
-                    "12:30 - 14:30",
-                    750, 870,
-                    "אולמן 205",
-                    "מר יובל בר-רצון",
-                    "תרגול 21"
-                ));
-                break;
-
-            case Calendar.FRIDAY:
-            case Calendar.SATURDAY:
-            default:
-                // Weekend
-                break;
+    private static String offText(String reason) {
+        switch (reason) {
+            case "holiday": return "חופשה, אין שיעורים";
+            case "exams": return "תקופת מבחנים";
+            case "break": return "חופשה בין סמסטרים";
+            default: return "אין שיעורים";
         }
-        return list;
     }
 
-    /**
-     * Builds enriched timeline items for any requested dayOfWeek (1=Sunday .. 7=Saturday).
-     */
-    public static List<WearCarouselAdapter.ClassItem> buildTimelineForDay(Context context, int dayOfWeek, int curDayOfWeek, int curTotalMin) {
-        List<CourseSlot> courses = getScheduleForDay(context, dayOfWeek);
-        List<WearCarouselAdapter.ClassItem> items = new ArrayList<>();
-        for (CourseSlot cs : courses) {
-            boolean active = (dayOfWeek == curDayOfWeek) && (curTotalMin >= cs.startMin && curTotalMin < cs.endMin);
-            String roomClean = formatRoom(cs.room);
-            String detailsLine = "📍 " + roomClean;
-            if (!cs.type.isEmpty()) {
-                detailsLine += " • " + cs.type;
-            }
-            if (!cs.lecturer.isEmpty()) {
-                detailsLine += "\n👨‍🏫 " + cs.lecturer;
-            }
-            if (cs.isDitched) {
-                detailsLine += " (🏠 למידה עצמית)";
-            }
-            items.add(new WearCarouselAdapter.ClassItem(
-                cs.title,
-                cs.time,
-                detailsLine,
-                active
-            ));
-        }
-        return items;
+    private static String startOf(CourseSlot slot) {
+        return slot.time.split(" - ")[0].trim();
+    }
+
+    /** Known long names get their usual short name. Any other name stays whole; the screen wraps it. */
+    static String screenCourseName(String title) {
+        String shortName = MainActivity.shortenCourseForWatch(title);
+        return shortName.endsWith("…") ? title.trim() : shortName;
+    }
+
+    /** Short building name with the room number, for example "אולמן 205". Unknown places stay whole. */
+    static String screenRoomName(String room) {
+        String clean = formatRoom(room);
+        String shortName = SemesteroComplicationService.getShortRoomName(clean);
+        // A name that was only cut off, and not shortened to a known building, is shown whole
+        return (shortName.length() >= 9 && clean.contains(shortName)) ? clean : shortName;
+    }
+
+    private static void fillScreen(ScheduleResolution res, CourseSlot slot, String headline) {
+        res.headline = headline;
+        res.screenTitle = screenCourseName(slot.title);
+        res.screenRoom = screenRoomName(slot.room);
+        res.screenDetail = slot.type + (!slot.type.isEmpty() && !slot.lecturer.isEmpty() ? " • " : "") + slot.lecturer;
+    }
+
+    private static void fillFreeDay(ScheduleResolution res, String status, String title, String time, String room, String detail) {
+        res.isFreeDay = true;
+        res.statusText = status;
+        res.courseTitle = title;
+        res.timeText = time;
+        res.roomText = room;
+        res.lecturerText = detail;
+        res.screenTitle = title;
+        res.screenDetail = detail;
     }
 
     /**
@@ -392,19 +268,18 @@ public class WearScheduleHelper {
         String dateFormatted = sdf.format(now.getTime());
         res.dayHeader = dayName + " • " + dateFormatted;
 
-        if (isExamPeriod(now)) {
-            res.isFreeDay = true;
-            res.statusText = "📝 תקופת מבחנים";
-            res.courseTitle = "תקופת בחינות";
-            res.timeText = "אין הרצאות ותרגולים";
-            res.roomText = "בהצלחה במבחנים!";
-            res.lecturerText = "סמסטרו ME • מועדי בחינות במסך משימות";
-            res.timelineItems = new ArrayList<>();
+        if (!hasTimetable(context)) {
+            fillFreeDay(res, "אין מערכת שעות", "אין מערכת שעות", "--:--", "", "פתח את סמסטרו בטלפון כדי לשלוח אותה לשעון");
             return res;
         }
 
-        List<CourseSlot> allTodaysCourses = getScheduleForDay(context, dayOfWeek);
-        res.timelineItems = buildTimelineForDay(context, dayOfWeek, dayOfWeek, curTotalMin);
+        String offToday = dayOffReason(context, now);
+        if (offToday.equals("exams")) {
+            fillFreeDay(res, "📝 תקופת מבחנים", "תקופת מבחנים", "אין הרצאות ותרגולים", "בהצלחה במבחנים!", "מועדי הבחינות במסך המשימות");
+            return res;
+        }
+
+        List<CourseSlot> allTodaysCourses = getScheduleForDate(context, now);
 
         // Filter non-ditched classes for Radar & Complication (fallback to all if all are ditched)
         List<CourseSlot> todaysCourses = new ArrayList<>();
@@ -462,6 +337,11 @@ public class WearScheduleHelper {
                     res.statusText = "⏳ השיעור הבא היום (" + radarSlot.time.split(" - ")[0] + ")";
                 }
             }
+            int minutesToStart = radarSlot.startMin - curTotalMin;
+            if (res.isStartingSoon) res.minutesLeft = minutesToStart;
+            fillScreen(res, radarSlot, slotIsActiveNow ? "מתקיים עכשיו"
+                : (!res.isStartingSoon ? "היום ב-" + startOf(radarSlot)
+                : (minutesToStart == 1 ? "בעוד דקה" : "בעוד " + minutesToStart + " דקות")));
             res.courseTitle = radarSlot.title;
             res.timeText = radarSlot.time;
             res.roomText = formatRoom(radarSlot.room);
@@ -469,144 +349,48 @@ public class WearScheduleHelper {
             return res;
         }
 
-        // 3. No active or upcoming class today.
-        // If today is a weekend / free day:
+        // 3. Nothing more today: look for the first class of the next study day.
+        CourseSlot nextSlot = null;
+        int nextOffset = 0;
+        String nextDayName = "";
+        for (int offset = 1; offset <= 14 && nextSlot == null; offset++) {
+            Calendar date = (Calendar) now.clone();
+            date.add(Calendar.DAY_OF_YEAR, offset);
+            nextSlot = pickFirstPreferredSlot(getScheduleForDate(context, date));
+            nextOffset = offset;
+            nextDayName = HEBREW_DAYS[date.get(Calendar.DAY_OF_WEEK)];
+        }
+
         if (allTodaysCourses.isEmpty()) {
-            res.isFreeDay = true;
-            res.isTomorrow = true;
-            if (dayOfWeek == Calendar.FRIDAY) {
-                res.statusText = "🎉 יום שישי חופשי";
-                res.courseTitle = "סוף שבוע רגוע ונעים!";
-            } else {
-                res.statusText = "✨ שבת שלום ומנוחה";
-                res.courseTitle = "שבת שלום!";
-            }
-            res.timeText = "יום חופשי";
-            res.roomText = "אין שיעורים פרונטליים";
-            String weekendNext = "אין שיעורים מתוזמנים לשבוע הקרוב";
-            for (int offset = 1; offset <= 6; offset++) {
-                Calendar candCal = (Calendar) now.clone();
-                candCal.add(Calendar.DAY_OF_YEAR, offset);
-                if (isExamPeriod(candCal)) continue;
-                int checkDay = (dayOfWeek - 1 + offset) % 7 + 1;
-                List<CourseSlot> candList = getScheduleForDay(context, checkDay);
-                CourseSlot picked = pickFirstPreferredSlot(candList);
-                if (picked != null) {
-                    String nextStart = picked.time.contains(" - ") ? picked.time.split(" - ")[0].trim() : picked.time;
-                    String nextRoom = formatRoom(picked.room);
-                    weekendNext = "השיעור הבא ב" + HEBREW_DAYS[checkDay] + " ב-" + nextStart
-                        + (!nextRoom.isEmpty() ? " (" + nextRoom + ")" : "");
-                    break;
-                }
-            }
-            res.lecturerText = weekendNext;
+            String title = offToday.isEmpty()
+                ? (dayOfWeek == Calendar.SATURDAY ? "שבת שלום!" : (dayOfWeek == Calendar.FRIDAY ? "סוף שבוע נעים!" : "יום חופשי"))
+                : offText(offToday);
+            String next = nextSlot == null ? "אין שיעורים בשבועיים הקרובים"
+                : "השיעור הבא ב" + nextDayName + " ב-" + startOf(nextSlot)
+                    + (nextSlot.room.isEmpty() ? "" : " (" + screenRoomName(nextSlot.room) + ")");
+            fillFreeDay(res, "אין שיעורים היום", title, "יום חופשי", "אין שיעורים היום", next);
             return res;
         }
 
-        // 4. Today had classes, and ALL of them are now FINISHED (curTotalMin >= lastClass.endMin).
-        res.isTomorrow = true;
-        CourseSlot nextDaySlot = null;
-        String nextDayName = "";
-        boolean isDirectTomorrow = false;
-
-        for (int offset = 1; offset <= 6; offset++) {
-            Calendar candCal = (Calendar) now.clone();
-            candCal.add(Calendar.DAY_OF_YEAR, offset);
-            if (isExamPeriod(candCal)) continue;
-            int checkDay = (dayOfWeek - 1 + offset) % 7 + 1;
-            List<CourseSlot> nextList = getScheduleForDay(context, checkDay);
-            CourseSlot picked = pickFirstPreferredSlot(nextList);
-            if (picked != null) {
-                nextDaySlot = picked;
-                nextDayName = HEBREW_DAYS[checkDay];
-                isDirectTomorrow = (offset == 1);
-                break;
-            }
-        }
-
-        if (nextDaySlot != null) {
-            if (isDirectTomorrow) {
-                res.statusText = "מחר (" + nextDayName + ") ב-" + nextDaySlot.time.split(" - ")[0];
-            } else {
-                res.statusText = "השיעור הבא ב" + nextDayName + " ב-" + nextDaySlot.time.split(" - ")[0];
-            }
-            res.courseTitle = nextDaySlot.title;
-            res.timeText = nextDaySlot.time;
-            res.roomText = formatRoom(nextDaySlot.room);
-            res.lecturerText = "👨‍🏫 " + nextDaySlot.lecturer + " • " + nextDaySlot.type;
+        // 4. All of today's classes have ended.
+        if (nextSlot != null) {
+            String day = nextOffset == 1 ? "מחר" : nextDayName;
+            res.statusText = (nextOffset == 1 ? "מחר (" + nextDayName + ") ב-" : "השיעור הבא ב" + nextDayName + " ב-") + startOf(nextSlot);
+            res.courseTitle = nextSlot.title;
+            res.timeText = nextSlot.time;
+            res.roomText = formatRoom(nextSlot.room);
+            res.lecturerText = "👨‍🏫 " + nextSlot.lecturer + " • " + nextSlot.type;
+            fillScreen(res, nextSlot, day + " ב-" + startOf(nextSlot));
         } else {
-            res.statusText = "יום חופשי";
-            res.courseTitle = "סיום שיעורי השבוע";
-            res.timeText = "--:--";
-            res.roomText = "יום חופשי";
-            res.lecturerText = "סמסטרו ME";
+            fillFreeDay(res, "אין עוד שיעורים", "אין עוד שיעורים", "--:--", "", "אין שיעורים בשבועיים הקרובים");
         }
 
         return res;
     }
 
-    /**
-     * Schedules the next automatic watch complication/tile refresh and 10-minute pre-class reminder.
-     */
+    /** Sets the next class reminder and the next refresh of the tiles and the watch face. */
     public static void scheduleNextBoundaryUpdate(Context context) {
-        if (context == null) return;
-        try {
-            Calendar now = Calendar.getInstance();
-            int dayOfWeek = now.get(Calendar.DAY_OF_WEEK);
-            int curMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-            List<CourseSlot> today = isExamPeriod(now) ? new ArrayList<>() : getScheduleForDay(context, dayOfWeek);
-
-            int nextBoundaryMin = -1;
-            CourseSlot reminderSlot = null;
-
-            for (CourseSlot cs : today) {
-                if (cs.isDitched) continue;
-                int preRemindMin = cs.startMin - 10;
-                int switchMin = cs.startMin + 15;
-                if (curMin < preRemindMin) {
-                    nextBoundaryMin = preRemindMin;
-                    reminderSlot = cs;
-                    break;
-                } else if (curMin < cs.startMin) {
-                    nextBoundaryMin = cs.startMin;
-                    break;
-                } else if (curMin < switchMin) {
-                    nextBoundaryMin = switchMin;
-                    break;
-                } else if (curMin < cs.endMin) {
-                    nextBoundaryMin = cs.endMin;
-                    break;
-                }
-            }
-
-            if (nextBoundaryMin > curMin) {
-                Calendar triggerCal = (Calendar) now.clone();
-                triggerCal.set(Calendar.HOUR_OF_DAY, nextBoundaryMin / 60);
-                triggerCal.set(Calendar.MINUTE, nextBoundaryMin % 60);
-                triggerCal.set(Calendar.SECOND, 2);
-
-                Intent intent = new Intent(context, WearNotificationReceiver.class);
-                intent.setAction(WearNotificationReceiver.ACTION_BOUNDARY_REFRESH);
-                if (reminderSlot != null) {
-                    intent.putExtra("send_reminder", true);
-                    intent.putExtra("course_title", reminderSlot.title);
-                    intent.putExtra("course_time", reminderSlot.time.split(" - ")[0]);
-                    intent.putExtra("course_room", formatRoom(reminderSlot.room) + " • " + reminderSlot.type + " • " + reminderSlot.lecturer);
-                }
-
-                PendingIntent pi = PendingIntent.getBroadcast(
-                    context,
-                    1402,
-                    intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0)
-                );
-
-                AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-                if (am != null) {
-                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerCal.getTimeInMillis(), pi);
-                }
-            }
-        } catch (Exception ignored) {}
+        WearAlarms.schedule(context);
     }
 
     /**

@@ -2,6 +2,8 @@ package com.technion.semestero;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.wearable.DataItem;
@@ -18,9 +20,8 @@ import org.json.JSONObject;
 
 /**
  * WearSyncManager — Synchronizes academic schedule, tasks, and GPA to Galaxy Watch 8.
- * Features resilient dual-transport synchronization:
- * 1. Persistent Google Play Wearable Data Layer (DataClient PutDataRequest)
- * 2. Instant low-latency direct RPC broadcast (MessageClient /semestero/direct_sync)
+ * Changes go through the Data Layer (DataClient). PhoneWearListenerService answers a request of the watch
+ * with a direct message (/semestero/direct_sync).
  */
 public class WearSyncManager {
     private static final String TAG = "WearSyncManager";
@@ -92,23 +93,37 @@ public class WearSyncManager {
             json.put("sched_thu", schedPrefs.getString("sched_thu", ""));
             json.put("full_timetable_json", schedPrefs.getString("full_timetable_json", "[]"));
 
-            json.put("timestamp", System.currentTimeMillis());
+            json.put("data_at", context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getLong("data_at", 0L));
         } catch (Exception e) {
             Log.e(TAG, "Error building JSON payload: ", e);
         }
         return json;
     }
 
+    private static final String PREFS_NAME = "semestero_wear_sync";
+    private static final long JOIN_CALLS_MS = 1500;
+    private static final Handler syncHandler = new Handler(Looper.getMainLooper());
+
+    /** The app has just handed over fresh data. The watch shows this time, and not the time of the transfer. */
+    public static void markDataFresh(Context context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putLong("data_at", System.currentTimeMillis()).apply();
+    }
+
     /**
-     * Pushes a complete, consolidated synchronization payload to all paired Wear OS devices.
-     * Uses dual-channel dispatch: DataClient + MessageClient direct messaging.
+     * Sends everything to the watch through the Data Layer, which also delivers it later if the watch is away.
+     * One refresh of the app calls this several times in a row, so the calls are joined into one transfer.
      */
     public static void syncAllToWatch(Context context) {
         if (context == null) return;
+        Context app = context.getApplicationContext();
+        syncHandler.removeCallbacksAndMessages(null);
+        syncHandler.postDelayed(() -> sendToWatch(app), JOIN_CALLS_MS);
+    }
+
+    private static void sendToWatch(Context context) {
         try {
             JSONObject json = buildConsolidatedPayloadJson(context);
 
-            // Channel 1: Google Play Wearable Data Layer (DataClient PutDataRequest)
             PutDataMapRequest mapRequest = PutDataMapRequest.create(SYNC_PATH);
             java.util.Iterator<String> keys = json.keys();
             while (keys.hasNext()) {
@@ -131,21 +146,6 @@ public class WearSyncManager {
             Wearable.getDataClient(context).putDataItem(request)
                 .addOnSuccessListener(dataItem -> Log.d(TAG, "DataClient putDataItem successful"))
                 .addOnFailureListener(e -> Log.w(TAG, "DataClient putDataItem failed: " + e.getMessage()));
-
-            // Channel 2: High-speed direct RPC dispatch via MessageClient (sub-200ms latency)
-            byte[] directBytes = json.toString().getBytes(StandardCharsets.UTF_8);
-            Wearable.getNodeClient(context).getConnectedNodes().addOnSuccessListener(nodes -> {
-                if (nodes != null && !nodes.isEmpty()) {
-                    for (Node node : nodes) {
-                        Wearable.getMessageClient(context).sendMessage(
-                            node.getId(),
-                            PATH_DIRECT_SYNC,
-                            directBytes
-                        ).addOnSuccessListener(res -> Log.d(TAG, "Direct MessageClient sent to node: " + node.getDisplayName()))
-                         .addOnFailureListener(e -> Log.w(TAG, "Direct MessageClient failed for node " + node.getDisplayName() + ": " + e.getMessage()));
-                    }
-                }
-            }).addOnFailureListener(e -> Log.w(TAG, "Failed discovering connected nodes: " + e.getMessage()));
 
         } catch (Exception e) {
             Log.e(TAG, "Error syncing to Wear OS: ", e);

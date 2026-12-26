@@ -28012,7 +28012,17 @@ function syncNativeAndroidWidgets(classData, tasksData) {
                             isDitched
                         };
                     }) : [];
-                    fullTimetableDays.push({ dayIndex: dIdx, classes });
+                    // Dates without classes in the next half year, so the watch can skip them while the phone is away
+                    const offDates = {};
+                    const academicCalendar = window.TechnionAcademicCalendar;
+                    if (academicCalendar && typeof academicCalendar.getTermPhaseForDate === 'function') {
+                        for (let week = 0; week < 26; week++) {
+                            const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((dIdx - now.getDay() + 7) % 7) + week * 7);
+                            const phase = academicCalendar.getTermPhaseForDate(date);
+                            if (!phase.isTeachingDay) offDates[phase.ymd] = phase.isExamOrPrep ? 'exams' : (phase.isHoliday ? 'holiday' : 'break');
+                        }
+                    }
+                    fullTimetableDays.push({ dayIndex: dIdx, classes, offDates });
                 }
             }
 
