@@ -1,16 +1,21 @@
 // Sync between the phone app and the computer app over the home Wi-Fi, without the cloud. The phone starts every sync:
 // it sends its copy, the computer joins the two (AuthSync.mergeCopyFromDevice) and sends the result back.
+// Every change starts a sync a few seconds later. The computer can't call a phone, so each open phone keeps one request waiting there (follow).
 // The network part is wifi_server.js on the computer and WifiSync.java on the phone. What passes between them is encrypted here.
 (function () {
     const PAIR_KEY = 'semestero_wifi_pair', BASE_KEY = 'semestero_wifi_base_';
     const CODE_ROUNDS = 300000, CODE_LENGTH = 10; // also in wifi_server.js
     const AUTO_MS = 2 * 60000, SEARCH_AGAIN_MS = 10 * 60000;
+    const SOON_MS = 2500, AT_LATEST_MS = 10000, TYPING_MS = 20000;
     const computer = window.electronAPI && window.electronAPI.wifiStatus ? window.electronAPI : null;
     const bridge = () => window.SemesteroWidgetBridge;
     const phoneReady = () => Boolean(bridge() && typeof bridge().wifiAsk === 'function');
     const text = new TextEncoder(), waiting = {};
     let running = null, note = '', lastSearchAt = 0, clock = null;
     let onRequestKey = null;
+    let soon = null, soonSince = 0, following = false, typedAt = 0, forced = false, busyThere = false; // busyThere: the person is typing on the computer
+    let told = ''; // computer: the record as the devices last knew it
+    let syncingAll = false, results = null; // computer: what the button that syncs every device found
     let joining = null; // this device waits for approval on the computer: { number }
 
     const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } };
@@ -24,15 +29,51 @@
     const basesFor = (uid, device) => read(BASE_KEY + uid + '_' + device) || [];
     const saveBases = (uid, device, list) => write(BASE_KEY + uid + '_' + device, list.slice(0, 2));
 
+    // ---- A change on this device ----
+    // Showing a plan stamps it with the current time, so that stamp is no change
+    const printOf = fields => JSON.stringify(Object.keys(fields || {}).filter(k => k !== 'degreePlanUpdatedAt').sort().map(k => [k, fields[k]]));
+    const printNow = () => printOf(window.AuthSync.fingerprintsOf(window.AuthSync.getSavedCopy().state));
+    // A sync draws the screen again, so one that the app starts by itself waits while the person types
+    const typing = () => { const at = document.activeElement; return Date.now() - typedAt < TYPING_MS && Boolean(at && at.matches && at.matches('input, textarea, select, [contenteditable="true"]')); };
+
+    // Called after every save. Several quick changes go as one sync. always: something outside the saved record changed
+    function changed(always) {
+        if (computer ? !computer.wifiChanged : !(phoneReady() && read(PAIR_KEY))) return;
+        if (always === true) forced = true;
+        const now = Date.now(); if (!soon) soonSince = now;
+        clearTimeout(soon); soon = setTimeout(send, now - soonSince > AT_LATEST_MS ? 0 : SOON_MS);
+    }
+    function send() {
+        soon = null;
+        if (running) { running.finally(changed); return; } // this change may have missed the sync that is on its way
+        if (!computer && typing()) { changed(); return; }
+        const print = printNow();
+        if (computer) { if (forced || print !== told) { told = print; forced = false; computer.wifiChanged(); } return; }
+        const link = read(PAIR_KEY), base = link && basesFor(account(), link.pcId)[0];
+        if (link && (forced || !(base && printOf(base.fields) === print))) { const always = forced; forced = false; sync(true).then(done => { if (!done) forced = forced || always; if (!done && busyThere) changed(); }); }
+    }
+
+    // A phone can lose the list of the last sync, or part of its newest data, when it is closed right after a save. A field that is still
+    // as it was in one of the last two syncs was not changed there, so it must not win over a newer value on the computer.
+    function lastInCommon(state, bases, known) {
+        if (!bases.length || known === bases[0]) return known ? known.fields : null;
+        const fields = Object.assign({}, known && known.fields), now = window.AuthSync.fingerprintsOf(state);
+        bases.forEach(b => Object.keys(now).forEach(k => { if (b.fields[k] === now[k]) fields[k] = now[k]; }));
+        return fields;
+    }
+
     // ---- Computer: join a phone's copy and return the result ----
-    function receive({ deviceId, uid, state, baseId }) {
+    function receive({ deviceId, uid, state, baseId, auto }) {
         if (uid !== account()) return { error: 'account' };
+        if (auto && typing()) return { error: 'typing' };
+        const before = printNow();
         const bases = basesFor(uid, deviceId), known = bases.find(b => b.id === baseId);
-        const joined = window.AuthSync.mergeCopyFromDevice(state, known ? known.fields : null);
+        const joined = window.AuthSync.mergeCopyFromDevice(state, lastInCommon(state, bases, known));
         if (!joined) return { error: 'busy' };
         const base = { id: newId(), fields: window.AuthSync.fingerprintsOf(joined) };
         saveBases(uid, deviceId, known ? [base, known] : [base]);
-        return { state: joined, baseId: base.id };
+        const print = printOf(base.fields), isNew = print !== before; if (isNew || !told) told = print;
+        return { state: joined, baseId: base.id, changed: isNew };
     }
 
     // ---- Computer: what a watch shows. A watch only reads ----
@@ -151,12 +192,31 @@
         const { host, hello } = await greet(link, quiet);
         const { uid, state } = window.AuthSync.getSavedCopy(); if (!state) throw new Error('busy');
         const sent = window.AuthSync.fingerprintsOf(state), base = basesFor(uid, link.pcId)[0];
-        const answer = await exchange(host, hello, await importKey(fromBase64(link.key)), link.deviceId, { uid, state, baseId: base ? base.id : '' });
+        const answer = await exchange(host, hello, await importKey(fromBase64(link.key)), link.deviceId, { uid, state, baseId: base ? base.id : '', auto: quiet });
         if (uid !== account()) throw new Error('account'); // signed out or switched while waiting
         // Something may have changed here in the meantime: only what is still as it was sent takes the answer
         if (!window.AuthSync.mergeCopyFromDevice(answer.state, sent)) throw new Error('busy');
         saveBases(uid, link.pcId, [{ id: answer.baseId, fields: window.AuthSync.fingerprintsOf(answer.state) }]);
         const now = read(PAIR_KEY); if (now && now.deviceId === link.deviceId) write(PAIR_KEY, Object.assign(now, { host, lastAt: Date.now() }));
+        if (hello.wait) follow();
+    }
+
+    // Phone: while the app is open, one request waits at the computer, which answers it when there is something new
+    async function follow() {
+        if (following) return;
+        following = true;
+        try {
+            while (!document.hidden && !joining) {
+                const link = read(PAIR_KEY); if (!link || link.uid !== account()) return;
+                const hello = JSON.parse(await ask(link.host, '')); if (hello.id !== link.pcId || !hello.wait) return;
+                const news = await exchange(link.host, hello, await importKey(fromBase64(link.key)), link.deviceId, { uid: link.uid, wait: true });
+                if (!news.changed) continue;
+                while (typing()) await new Promise(r => setTimeout(r, 1000));
+                if (running) await running;
+                if (!await sync(true)) await new Promise(r => setTimeout(r, 5000)); // the person is typing on the computer
+            }
+        } catch (e) { // the computer went away: the regular sync finds it again
+        } finally { following = false; showDevices(); }
     }
 
     const PROBLEMS = {
@@ -174,10 +234,26 @@
     // One sync at a time. Quiet: started by the app itself, so a computer that is off is not reported.
     function sync(quiet) {
         if (running) return running;
-        running = syncOnce(quiet).then(() => { note = ''; }, e => { if (!quiet) note = explain(e); }).finally(() => { running = null; render(); });
+        running = syncOnce(quiet).then(() => { note = ''; return true; }, e => { busyThere = e.message === 'typing'; if (!quiet) note = explain(e); return false; }).finally(() => { running = null; render(); });
         if (!quiet) { note = ''; render(); }
         return running;
     }
+
+    // ---- Every device at once, and the list of devices in the sync window at the top ----
+    async function syncAll() {
+        if (!computer) { await sync(false); return note || 'סונכרן עם המחשב'; }
+        if (syncingAll) return '';
+        syncingAll = true; results = null; render();
+        try { results = await computer.wifiSyncAll(); } finally { syncingAll = false; render(); }
+        const names = synced => results.filter(d => d.kind !== 'watch' && d.synced === synced).map(d => d.name).join(', ');
+        return [names(true) && 'סונכרנו: ' + names(true), names(false) && 'לא מחוברים עכשיו: ' + names(false)].filter(Boolean).join('. ');
+    }
+    async function devices() {
+        if (computer) return (await computer.wifiStatus()).devices;
+        const link = phoneReady() && read(PAIR_KEY);
+        return link ? [{ id: link.pcId, name: 'המחשב', kind: 'computer', lastAt: link.lastAt, online: following }] : [];
+    }
+    function showDevices() { document.dispatchEvent(new CustomEvent('semestero-wifi-devices')); }
 
     // ---- The card in Settings ----
     const el = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -212,6 +288,7 @@
     async function render() {
         const status = computer ? await computer.wifiStatus() : null;
         if (computer) showRequest(status.request);
+        showDevices();
         const card = document.getElementById('settings-card-wifi'), box = document.getElementById('wifi-sync-content');
         if (!card || !box) return;
         card.hidden = !computer && !bridge();
@@ -220,6 +297,17 @@
         clearTimeout(clock);
         if (computer) return renderComputer(box, status);
         renderPhone(box);
+    }
+
+    // Under a device's name: whether it is reachable, and what the button that syncs every device found
+    function outcome(d) {
+        const line = (value, color) => [el('small', { textContent: value, style: 'display: block; margin-top: 2px; color: ' + color })];
+        const found = results && results.find(r => r.id === d.id);
+        if (d.kind === 'watch') return line('השעון מתעדכן כשפותחים בו את Semestero', '#94a3b8');
+        if (syncingAll) return line(d.online ? 'מסנכרן…' : 'מחפש…', '#94a3b8');
+        if (found && found.synced) return line('סונכרן עכשיו', '#10b981');
+        if (d.online) return line('מחובר עכשיו', '#10b981');
+        return line((found ? 'לא סונכרן: ' : '') + 'לא מחובר עכשיו. הוא יסתנכרן כשתפתח בו את Semestero', found ? '#f59e0b' : '#94a3b8');
     }
 
     function renderComputer(box, s) {
@@ -234,7 +322,8 @@
         } else {
             parts.push(hint(s.devices.length ? 'המכשירים האלה מסתנכרנים עם המחשב כש-Semestero פתוח בשניהם, באותו Wi-Fi. כדי להוסיף מכשיר, לחץ בהגדרות שלו על ״חבר למחשב״, או בשעון על ״חיבור למחשב״, ואשר כאן.' : 'חבר את הטלפון או הטאבלט פעם אחת, והנתונים יעברו ביניהם ישירות ב-Wi-Fi של הבית, מוצפנים ובלי ענן.'));
             s.devices.forEach(d => parts.push(el('div', { style: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;' },
-                el('span', {}, el('bdi', { textContent: d.name }), ' · ' + when(d.lastAt)), button('נתק', () => computer.wifiForget(d.id).then(render)))));
+                el('span', {}, el('bdi', { textContent: d.name }), ' · ' + when(d.lastAt), ...outcome(d)), button('נתק', () => computer.wifiForget(d.id).then(render)))));
+            if (s.devices.some(d => d.kind !== 'watch')) { const all = button(syncingAll ? 'מסנכרן…' : 'סנכרן את כל המכשירים', syncAll, true); all.id = 'wifi-sync-all'; all.disabled = syncingAll; parts.push(all); }
             parts.push(button(s.devices.length ? 'חבר מכשיר נוסף' : 'חבר מכשיר', () => computer.wifiPair().then(render), !s.devices.length));
         }
         box.replaceChildren(...parts);
@@ -285,14 +374,17 @@
         box.replaceChildren(...parts);
     }
 
-    window.WifiSync = { account, receive, forWatch, nativeDone, sync, render };
+    window.WifiSync = { account, receive, forWatch, nativeDone, sync, syncAll, devices, changed, render };
 
     function start() {
         render();
-        if (computer || !phoneReady()) return;
+        document.addEventListener('input', () => { typedAt = Date.now(); }, true);
+        if (computer) { setInterval(() => { if (!document.hidden) render(); }, 30000); return; } // a device that closed is no longer connected
+        if (!phoneReady()) return;
         const auto = () => { if (!document.hidden && read(PAIR_KEY)) sync(true); };
         setTimeout(auto, 4000); setInterval(auto, AUTO_MS);
-        document.addEventListener('visibilitychange', auto);
+        document.addEventListener('visibilitychange', () => { if (document.hidden && soon) { clearTimeout(soon); send(); } auto(); }); // leaving the app: send now
+        window.addEventListener('online', auto);
     }
     if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
 })();

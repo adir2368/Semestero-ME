@@ -3030,12 +3030,11 @@
                 const hasGcal = Boolean(window.PhoneCalendar && window.PhoneCalendar.isOn());
                 const hasBackup = Boolean(localStorage.getItem('github_gist_token') || gs.lastModified);
                 const ts = loadSyncTimestamps();
-                let cloudTs = ts.cloud || 0;
+                let cloudTs = 0; // only what the cloud itself confirmed
                 try {
                     const storedCloud = localStorage.getItem('ast_cloud_updated_at_' + uid);
-                    if (storedCloud) cloudTs = Math.max(cloudTs, Date.parse(storedCloud) || 0);
+                    if (storedCloud) cloudTs = Date.parse(storedCloud) || 0;
                 } catch (_) {}
-                if (!cloudTs && gs.lastModified) cloudTs = Number(gs.lastModified) || 0;
                 const moodleTs = ts.moodle || (window.MoodleSync && window.MoodleSync.config && Date.parse(window.MoodleSync.config.lastSync || '')) || 0;
                 const cfTs = ts.cf || (gs.timetable && Number(gs.timetable.lastSyncedAt || gs.timetable.updatedAt)) || 0;
                 const sapSnap = (window.SapSyncEngine && typeof window.SapSyncEngine.getStatusSnapshot === 'function')
@@ -3060,6 +3059,13 @@
                     if (m) m.textContent = configured ? formatRelativeSyncTime(tsVal, 'זמין') : uncfgText;
                 };
                 setRow('cloud', 'v341-sync-dot-cloud', 'v331-sync-meta-cloud', info.hasCloud, info.ts.cloud, 'התחבר');
+                const cloud = window.AuthSync && typeof window.AuthSync.getSyncStatus === 'function' ? window.AuthSync.getSyncStatus() : null;
+                if (info.hasCloud && cloud && (cloud.state === 'down' || cloud.state === 'offline')) {
+                    setDotState('v341-sync-dot-cloud', 'red');
+                    const m = document.getElementById('v331-sync-meta-cloud');
+                    if (m) { m.textContent = cloud.state === 'down' ? 'לא זמין' : 'אין חיבור'; m.title = cloud.text; }
+                }
+                showSyncDevices();
                 setRow('moodle', 'v341-sync-dot-moodle', 'v331-sync-meta-moodle', info.hasMoodle, info.ts.moodle, 'הגדר');
                 setRow('cf', 'v341-sync-dot-cf', 'v331-sync-meta-cf', info.hasCf, info.ts.cf, 'הגדר');
                 setRow('gcal', 'v341-sync-dot-gcal', 'v341-sync-meta-gcal', info.hasGcal, info.ts.gcal, 'הגדר');
@@ -3074,6 +3080,23 @@
                     sapMetaEl.title = `${sapSnap.termLabel || 'SAP'} • ${ageTxt}`;
                 }
             };
+
+            // The devices that sync over the home Wi-Fi (wifi_sync.js), one row for each
+            const showSyncDevices = async () => {
+                const box = document.getElementById('sync-devices');
+                if (!box || !window.WifiSync || !window.WifiSync.devices) return;
+                const rows = (await window.WifiSync.devices()).map(d => {
+                    const row = document.createElement('div'); row.className = 'v341-sync-row';
+                    row.innerHTML = '<button type="button" class="v331-sync-pop-item v341-sync-main" data-sync-device role="menuitem"><span class="v341-sync-label-wrap"><span class="v341-sync-dot"></span><span></span></span><span class="v331-sync-item-meta"></span></button><button type="button" class="v341-sync-gear-btn" data-sync-gear="wifi" title="הגדרות מכשירים מחוברים" aria-label="הגדרות מכשירים מחוברים">⚙️</button>';
+                    row.querySelector('.v341-sync-dot').classList.add(d.online ? 'is-green' : 'is-gray');
+                    row.querySelector('.v341-sync-label-wrap').lastElementChild.textContent = ({ watch: '⌚ ', computer: '🖥️ ' }[d.kind] || '📱 ') + d.name;
+                    const meta = row.querySelector('.v331-sync-item-meta');
+                    meta.textContent = formatRelativeSyncTime(d.lastAt, 'עוד לא'); meta.title = d.online ? 'מחובר עכשיו' : 'לא מחובר עכשיו';
+                    return row;
+                });
+                box.replaceChildren(...rows);
+            };
+            document.addEventListener('semestero-wifi-devices', () => { const pop = document.getElementById('global-sync-popover'); if (pop && !pop.hidden) showSyncDevices(); });
 
             const notify = (msg, type = 'info') => {
                 if (typeof window.showToastNotification === 'function') window.showToastNotification(msg, type);
@@ -3102,6 +3125,8 @@
                         if (window.AuthSync && typeof window.AuthSync.openAuthModal === 'function') window.AuthSync.openAuthModal();
                     } else if (ch === 'backup') {
                         if (typeof window.openSettingsGroup === 'function') window.openSettingsGroup('backup');
+                    } else if (ch === 'wifi') {
+                        if (typeof window.openSettingsGroup === 'function') window.openSettingsGroup('sync');
                     } else if (ch === 'sap') {
                         window.open('https://portalex.technion.ac.il/', '_blank', 'noopener,noreferrer');
                     }
@@ -3153,7 +3178,7 @@
                         }
                         setDotState('v341-sync-dot-cloud', 'yellow');
                         if (typeof window.refreshTasks === 'function') window.refreshTasks({ isSilent: true });
-                        stampSyncChannel('cloud');
+                        if (window.WifiSync && window.WifiSync.devices) window.WifiSync.devices().then(list => list.length && window.WifiSync.syncAll()).then(result => { if (result) notify(result, 'info'); });
                         if (info.hasMoodle && window.MoodleSync && typeof window.MoodleSync.sync === 'function') {
                             setDotState('v341-sync-dot-moodle', 'yellow');
                             window.MoodleSync.sync({ isSilent: true });
@@ -3175,6 +3200,10 @@
                         updateSyncPopoverMeta();
                         notify(`סנכרון מאוחד הושלם: ${doneParts.join(', ')}`, 'success');
                     }, 650);
+                    return;
+                }
+                if (t.closest('[data-sync-device]')) {
+                    window.WifiSync.syncAll().then(result => { if (result) notify(result, 'info'); showSyncDevices(); });
                     return;
                 }
                 if (t.closest('#v346-sync-item-sap')) {
@@ -3232,9 +3261,9 @@
                     if (!info.hasCloud) {
                         if (window.AuthSync && typeof window.AuthSync.openAuthModal === 'function') window.AuthSync.openAuthModal();
                     } else {
-                        stampSyncChannel('cloud');
                         if (typeof window.refreshTasks === 'function') window.refreshTasks({ isSilent: false });
-                        notify('ענן ומשימות רועננו בהצלחה', 'info');
+                        const cloud = window.AuthSync.getSyncStatus();
+                        notify(cloud.state === 'down' || cloud.state === 'offline' ? cloud.text : 'ענן ומשימות רועננו בהצלחה', 'info');
                     }
                     return;
                 }
