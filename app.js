@@ -27945,7 +27945,8 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
             const targetGpaText = (typeof gameState !== 'undefined' && gameState && gameState.targetGpa)
                 ? `יעד סמסטר: ${Number(gameState.targetGpa).toFixed(1)}`
                 : "יעד סמסטר: --";
-            const gpaBadge = rawAvg > 0 ? "📈 במעקב אקדמי" : "✨ מצב התחלתי";
+            // Never empty: older watch apps then make up an honors label from the average
+            const gpaBadge = rawAvg > 0 ? "📊 ממוצע מצטבר" : "✨ מצב התחלתי";
             bridge.updateFinalsGpaWidget(
                 currentGpa,
                 targetGpaText,
