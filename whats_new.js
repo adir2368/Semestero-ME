@@ -3,14 +3,15 @@
 // The card in the notifications panel shows the same announcement. The full list of versions stays in Settings.
 (function() {
     const ANNOUNCEMENT = {
-        version: '3.5.16',
-        picture: { src: 'whats_new_picture.webp', width: 706, height: 234, alt: 'תיבת התזכורות במסך המשימות, והכפתור ״סנכרן ממודל״ מסומן בה' },
+        version: '4.0.0',
+        picture: { src: 'whats_new_picture.webp', width: 706, height: 234, alt: 'מפת הקמפוס, ובה סימון על הבניין של השיעור' },
         // The picture is shown under the first item. The card shows only the titles.
         items: [
-            { title: 'מסך המשימות נקי יותר', text: 'סנכרון מודל ויומן נמצאים בתיבת התזכורות, וסינון לפי סוג נמצא ב״סינון וחיפוש״.' },
-            { title: 'אפשר לבטל מחיקה', text: 'אחרי מחיקת קורס או משימה מופיע לכמה שניות כפתור ״ביטול״.' },
-            { title: 'מתכנן התואר מדויק יותר', text: 'קורסי הקדם נבדקים גם בקורסים שסונכרנו מצ׳יזפורק.' },
-            { title: 'חיפושים אחרונים בפנגייה', text: 'חמשת החיפושים האחרונים מחכים בחלון החיפוש.' }
+            { title: 'מפת קמפוס', text: 'לחיצה על המיקום של שיעור מראה את הבניין, הפקולטה ודרך הגעה.' },
+            { title: 'משימות לפי צבע וסדר', text: 'לכל קורס יש צבע משלו, ואפשר לסדר לפי תאריך, קורס או שינוי אחרון.' },
+            { title: 'תזכורות שאפשר לענות להן', text: 'באפליקציית האנדרואיד מסמנים ״בוצע״ ישר מההתראה. צריך להתקין את הגרסה החדשה.' },
+            { title: 'הסבר מ-AI בפנגיה', text: 'מסמנים בעט משפט, נוסחה או תרשים, ואפשר להמשיך לשאול. צריך לחבר מפתח AI בהגדרות.' },
+            { title: 'סנכרון ב-Wi-Fi הביתי', text: 'הטלפון, הטאבלט והמחשב מתעדכנים זה מזה תוך כמה שניות, גם בלי הענן.' }
         ]
     };
     const SEEN_KEY = 'ast_whats_new_seen', FIRST_TRY_MS = 2500, RETRY_MS = 1000, GIVE_UP_MS = 60000;
