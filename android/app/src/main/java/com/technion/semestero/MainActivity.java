@@ -56,6 +56,13 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    /** An answer on a notification can now be saved. When the app is closed, the page finds it at the next start. */
+    static void remindersChanged() {
+        MainActivity activity = instance;
+        if (activity == null || activity.getBridge() == null || activity.getBridge().getWebView() == null) return;
+        activity.getBridge().getWebView().evaluateJavascript("window.PhoneReminders && window.PhoneReminders.changed()", null);
+    }
+
     public static void requestWidgetRefreshFromWear() {
         if (instance != null && instance.getBridge() != null && instance.getBridge().getWebView() != null) {
             instance.runOnUiThread(() -> {
@@ -378,6 +385,19 @@ public class MainActivity extends BridgeActivity {
             context.startActivity(intent);
         }
 
+        // Reminders that work while the app is closed (phone_reminders.js, Reminders.java)
+        @JavascriptInterface
+        public void remindersPlan(String json) { Reminders.setPlan(context.getApplicationContext(), json); }
+
+        @JavascriptInterface
+        public String remindersMarks() { return Reminders.marks(context); }
+
+        @JavascriptInterface
+        public void remindersMarksSaved(String idsJson) { Reminders.marksSaved(context, idsJson); }
+
+        @JavascriptInterface
+        public void remindersTest(String itemsJson) { Reminders.test(context, itemsJson); }
+
         @JavascriptInterface
         public void syncAllToWatch() {
             WearSyncManager.syncAllToWatch(context);
@@ -551,6 +571,7 @@ public class MainActivity extends BridgeActivity {
             SharedPreferences prefs = context.getSharedPreferences(SemesteroNextClassWidget.PREFS_NAME, Context.MODE_PRIVATE);
             prefs.edit().clear().apply();
             WearSyncManager.setSource(context, "", 0L);
+            Reminders.setPlan(context.getApplicationContext(), "{}");
             refreshAllWidgets();
             WearSyncManager.syncAllToWatch(context);
         }

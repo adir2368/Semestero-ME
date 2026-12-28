@@ -1228,8 +1228,19 @@
                                                 <span class="notif-pref-custom-check"></span>
                                             </div>
                                             <div class="notif-pref-info">
-                                                <div class="notif-pref-title">⏰ תזכורות שיעורים (10 דקות מראש)</div>
-                                                <div class="notif-pref-desc">התראה מדויקת 10 דקות לפני כל הרצאה או תרגול במערכת</div>
+                                                <div class="notif-pref-title">⏰ תזכורת 10 דקות לפני שיעור</div>
+                                                <div class="notif-pref-desc">עם הכיתה והזמן שנשאר. בטלפון היא נעלמת כשהשיעור מתחיל</div>
+                                            </div>
+                                        </label>
+
+                                        <label class="notif-pref-card" for="pref-notif-class-attendance">
+                                            <div class="notif-pref-checkbox-wrap">
+                                                <input type="checkbox" id="pref-notif-class-attendance" class="notif-pref-checkbox">
+                                                <span class="notif-pref-custom-check"></span>
+                                            </div>
+                                            <div class="notif-pref-info">
+                                                <div class="notif-pref-title">✅ שאלת נוכחות בסוף שיעור</div>
+                                                <div class="notif-pref-desc">בטלפון ובטאבלט, בלי צליל: ״הייתי״ או ״החסרתי״ מתוך ההתראה</div>
                                             </div>
                                         </label>
 
@@ -1250,8 +1261,19 @@
                                                 <span class="notif-pref-custom-check"></span>
                                             </div>
                                             <div class="notif-pref-info">
-                                                <div class="notif-pref-title">🚨 דדליינים דחופים למשימות והגשות</div>
-                                                <div class="notif-pref-desc">התראה על משימות אקדמיות שמועד הגשתן מתקרב</div>
+                                                <div class="notif-pref-title">🚨 תזכורת לפני הגשת משימה</div>
+                                                <div class="notif-pref-desc">בטלפון ובטאבלט: בערב שלפני ההגשה, ב-18:00</div>
+                                            </div>
+                                        </label>
+
+                                        <label class="notif-pref-card" for="pref-notif-task-buttons">
+                                            <div class="notif-pref-checkbox-wrap">
+                                                <input type="checkbox" id="pref-notif-task-buttons" class="notif-pref-checkbox" checked>
+                                                <span class="notif-pref-custom-check"></span>
+                                            </div>
+                                            <div class="notif-pref-info">
+                                                <div class="notif-pref-title">📌 כפתורים על תזכורת של משימה</div>
+                                                <div class="notif-pref-desc">״בוצע״ ו״הזכר לי אחר כך״, בלי לפתוח את האפליקציה</div>
                                             </div>
                                         </label>
 
@@ -1266,6 +1288,9 @@
                                             </div>
                                         </label>
                                     </div>
+
+                                    <!-- phone_reminders.js: shown only when something stops the reminders on this phone -->
+                                    <p id="phone-reminders-note" class="notif-pref-desc" style="margin: 10px 0 0;" hidden></p>
 
                                     <!-- Channel Selection -->
                                     <div class="notif-channels-bar">
@@ -5135,6 +5160,7 @@
     <script defer src="version_window.js?v=3.9.1"></script>
     <script defer src="wifi_sync.js?v=3.9.1"></script>
     <script defer src="phone_calendar.js?v=3.9.1"></script>
+    <script defer src="phone_reminders.js?v=3.9.1"></script>
     <script defer src="ai_render.js?v=3.9.1"></script>
     <script defer src="ai_assistant.js?v=3.9.1"></script>
     <script defer src="pen_circle.js?v=3.9.1"></script>

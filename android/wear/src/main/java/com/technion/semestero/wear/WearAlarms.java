@@ -5,8 +5,13 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.util.Log;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
+import com.google.android.gms.wearable.Node;
+import com.google.android.gms.wearable.Wearable;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -20,6 +25,7 @@ public final class WearAlarms {
     private static final String TAG = "WearAlarms";
     private static final int REQUEST_REFRESH = 1402;
     private static final int REQUEST_REMINDER = 1403;
+    private static final String PATH_REMINDED = "/semestero/reminded";
     private static final int DAYS_AHEAD = 14;
     private static final String PREF_LAST_REMINDED = "last_reminded_class"; // "2026-12-28|630"
 
@@ -71,8 +77,8 @@ public final class WearAlarms {
         }
     }
 
-    /** Sends the reminder that is due now. The timetable is read again, so a removed class is not announced. */
-    public static void remindIfDue(Context context) {
+    /** Sends the reminder that is due now, and returns whether there was one. The timetable is read again, so a removed class is not announced. */
+    public static boolean remindIfDue(Context context) {
         Calendar now = Calendar.getInstance();
         int nowMin = minutesOf(now);
         int last = lastRemindedStart(context, now);
@@ -80,8 +86,20 @@ public final class WearAlarms {
             if (!WearReminderTimes.isDue(slot.startMin, nowMin, last)) continue;
             prefs(context).edit().putString(PREF_LAST_REMINDED, ymd(now) + "|" + slot.startMin).apply();
             WearNotificationHelper.sendUpcomingClass(context, slot, slot.startMin - nowMin);
-            return;
+            return true;
         }
+        return false;
+    }
+
+    /** The phone stays silent about a class that the watch has just announced (Reminders.java). A watch on its charger isn't worn, so it says nothing. */
+    static void tellPhone(Context context, Runnable done) {
+        BatteryManager battery = (BatteryManager) context.getSystemService(Context.BATTERY_SERVICE);
+        if ((battery != null && battery.isCharging()) || !WearNotificationHelper.hasNotificationPermission(context)) { done.run(); return; }
+        Wearable.getNodeClient(context).getConnectedNodes().onSuccessTask(nodes -> {
+            List<Task<Integer>> sent = new ArrayList<>();
+            for (Node node : nodes) sent.add(Wearable.getMessageClient(context).sendMessage(node.getId(), PATH_REMINDED, new byte[0]));
+            return Tasks.whenAll(sent);
+        }).addOnCompleteListener(task -> done.run());
     }
 
     private static List<WearScheduleHelper.CourseSlot> attendedClasses(Context context, Calendar date) {
