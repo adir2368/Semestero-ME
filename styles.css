@@ -6432,41 +6432,11 @@ html.is-iphone .app-global-footer {
     width: 4px;
 }
 
-.timetable-card-physics {
-    background: linear-gradient(135deg, rgba(8, 145, 178, 0.18) 0%, rgba(14, 116, 144, 0.1) 100%);
-    border-color: rgba(6, 182, 212, 0.35);
+:where(.timetable-card).has-course-accent { /* :where, so the week grid keeps its own background */
+    background: linear-gradient(135deg, color-mix(in srgb, var(--course-accent, #38bdf8) 18%, transparent) 0%, color-mix(in srgb, var(--course-accent, #38bdf8) 10%, transparent) 100%);
+    border-color: color-mix(in srgb, var(--course-accent, #38bdf8) 38%, transparent);
 }
-.timetable-card-physics::before { background: #06b6d4; }
-
-.timetable-card-solids {
-    background: linear-gradient(135deg, rgba(147, 51, 234, 0.18) 0%, rgba(126, 34, 206, 0.1) 100%);
-    border-color: rgba(168, 85, 247, 0.35);
-}
-.timetable-card-solids::before { background: #a855f7; }
-
-.timetable-card-computing {
-    background: linear-gradient(135deg, rgba(219, 39, 119, 0.18) 0%, rgba(190, 24, 93, 0.1) 100%);
-    border-color: rgba(236, 72, 153, 0.35);
-}
-.timetable-card-computing::before { background: #ec4899; }
-
-.timetable-card-thermo {
-    background: linear-gradient(135deg, rgba(234, 88, 12, 0.18) 0%, rgba(194, 65, 12, 0.1) 100%);
-    border-color: rgba(249, 115, 22, 0.35);
-}
-.timetable-card-thermo::before { background: #f97316; }
-
-.timetable-card-pde {
-    background: linear-gradient(135deg, rgba(225, 29, 72, 0.18) 0%, rgba(190, 18, 60, 0.1) 100%);
-    border-color: rgba(244, 63, 94, 0.35);
-}
-.timetable-card-pde::before { background: #f43f5e; }
-
-.timetable-card-yoga {
-    background: linear-gradient(135deg, rgba(101, 163, 13, 0.18) 0%, rgba(77, 124, 15, 0.1) 100%);
-    border-color: rgba(132, 204, 22, 0.35);
-}
-.timetable-card-yoga::before { background: #84cc16; }
+:where(.timetable-card).has-course-accent::before { background: var(--course-accent, #38bdf8); }
 
 .timetable-card-top {
     display: flex;
@@ -17991,6 +17961,18 @@ input[type="number"] {
     padding: 3px 9px;
 }
 
+/* The whole task is in the color of its course. Finished tasks are calmer than open ones. The strength is set only in the next two lines. */
+#notion-tasks-table-body { --tint: 4%; --tint-done: 2%; }
+#notion-tasks-table-body tr[data-task-id] { --tile: color-mix(in srgb, var(--course-accent) var(--tint), var(--tile-base, #0b1020)); background: var(--tile) !important; }
+#notion-tasks-table-body tr.is-task-done { --tint: var(--tint-done); }
+#notion-tasks-table-body tr[data-task-id]:hover { --tile-base: #1e293b; }
+html.a11y-light-mode #notion-tasks-table-body { --tint: 3%; --tint-done: 1.5%; }
+html.a11y-light-mode #notion-tasks-table-body tr[data-task-id] { --tile-base: #ffffff; }
+html.a11y-light-mode #notion-tasks-table-body tr[data-task-id]:hover { --tile-base: #f1f5f9; }
+#notion-tasks-table-body tr[data-task-id] .time-remaining.normal { color: #cbd5e1; }
+html.a11y-light-mode #notion-tasks-table-body tr[data-task-id] :is(.time-remaining.normal, .notion-date-formatted) { color: #334155; }
+#notion-tasks-table-body tr.is-row-selected { background: color-mix(in srgb, #38bdf8 30%, var(--tile-base, #0b1020)) !important; }
+
 tr.has-course-accent td:first-child {
     box-shadow: inset -3px 0 0 var(--course-accent, #38bdf8);
 }
@@ -18034,6 +18016,31 @@ tr.has-course-accent td:first-child {
 
 .timetable-card.has-course-accent:not(.timetable-card-physics):not(.timetable-card-solids):not(.timetable-card-computing):not(.timetable-card-thermo):not(.timetable-card-pde):not(.timetable-card-yoga)::before {
     background: var(--course-accent, #38bdf8);
+
+/* 14. Horizontal Tab Swipe Feedback Transition */
+@keyframes workspaceSwipeEnterNext {
+    from { opacity: 0.72; transform: translateX(-16px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes workspaceSwipeEnterPrev {
+    from { opacity: 0.72; transform: translateX(16px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+.workspace-swipe-enter-next {
+    animation: workspaceSwipeEnterNext 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.workspace-swipe-enter-prev {
+    animation: workspaceSwipeEnterPrev 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .workspace-swipe-enter-next,
+    .workspace-swipe-enter-prev {
+        animation: none !important;
+    }
 }
 
 /* 15. What's New Card — Show ONLY latest update by default; auto-collapse older updates */
@@ -23747,11 +23754,12 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     #notion-tasks-table-body tr[data-task-id] {
         display: grid; grid-template: "select status title due" auto "select status course due" auto / auto 26px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 3px; align-items: center;
         position: relative; min-height: 64px; padding: 11px 14px; box-sizing: border-box; align-content: center;
-        background: var(--row) !important; border: 1px solid var(--row-line); border-bottom-width: 0; touch-action: pan-y pinch-zoom; transition: transform 0.18s ease; -webkit-user-select: none; user-select: none;
+        --tile-base: var(--row) !important; --row-line: color-mix(in srgb, var(--course-accent) 18%, var(--row)); border: 1px solid var(--row-line); border-bottom-width: 0; touch-action: pan-y pinch-zoom; transition: transform 0.18s ease; -webkit-user-select: none; user-select: none;
     }
     #notion-tasks-table-body tr.phone-group-first { border-start-start-radius: 16px; border-start-end-radius: 16px; }
     #notion-tasks-table-body tr.phone-group-last { border-end-start-radius: 16px; border-end-end-radius: 16px; border-bottom-width: 1px; }
-    #notion-tasks-table-body tr.is-row-selected { background: color-mix(in srgb, #38bdf8 16%, var(--row)) !important; }
+    #notion-tasks-table-body tr[data-task-id]:not(.is-task-done) { --row-muted: #cbd5e1; --row-late: #ff8a9b; } /* gray text and circles stay clear on the color */
+    html.a11y-light-mode #notion-tasks-table-body tr[data-task-id]:not(.is-task-done) { --row-muted: #334155; --row-late: #be123c; }
     #notion-tasks-table-body tr.is-swiping { transition: none; z-index: 1; }
     .notion-table-date-cell, .notion-task-time-td, .notion-title-actions, .notion-pin-task-btn:not(.is-pinned) { display: none !important; }
     .notion-table-select-cell { grid-area: select; margin-inline-end: -14px; }
