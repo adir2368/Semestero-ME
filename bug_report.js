@@ -7,7 +7,7 @@
 
     const SUPABASE_URL = 'https://asxpbepuvhbafsjlogag.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_BdrsUJFsNOGssCY7Gv7eNQ_UXkm2zFy';
-    const STORE_KEY = 'semestero_bug_reports'; // [{ id, uid, kind, area, text, details, withName, createdAt, status, fixedIn }]
+    const STORE_KEY = 'semestero_bug_reports'; // [{ id, uid, kind, area, place, pictures, text, details, withName, createdAt, status, fixedIn }]
     const MAX_KEPT = 20;
     const MIN_TEXT = 5;
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -40,6 +40,8 @@
     const kindOf = (report) => KINDS[report.kind] || KINDS.bug;
     const statusOf = (report) => (report.status === 'fixed' ? kindOf(report).done : STATUS[report.status] || '');
 
+    const extras = window.ReportExtras;
+    let draft = { uid: '', place: '', pictures: [] }; // what is added to the report being written
     let lastWorkTab = '';
     let flushing = null;
     let inbox = null; // null until loaded
@@ -135,15 +137,17 @@
     }
 
     // ---------- sending ----------
-    async function sendOne(report) {
+    async function sendOne(report, given) {
+        const pictures = given || (report.pictures ? await extras.read(report.id) : []);
         const mayName = report.withName && report.uid === activeUid();
         const res = await callCloud('sem_report_bug', {
             p_token: mayName ? token() : null, p_id: report.id, p_area: report.area, p_text: report.text, p_details: report.details,
-            p_kind: report.kind || 'bug'
+            p_kind: report.kind || 'bug', p_place: report.place || '', p_pictures: pictures
         });
         if (res.ok) updateStored(report.id, { status: 'new', details: null });
         else if (res.error === 'invalid') updateStored(report.id, { status: 'refused' });
-        return !!res.ok;
+        if (report.pictures && (res.ok || res.error === 'invalid')) extras.forget(report.id);
+        return res;
     }
 
     function flushWaiting() {
@@ -226,6 +230,66 @@
         }));
     }
 
+    function renderExtras() {
+        $('bug-report-place').hidden = !draft.place;
+        $('bug-report-place-text').textContent = draft.place;
+        $('btn-bug-report-place').textContent = draft.place ? '🎯 סמן מקום אחר' : '🎯 סמן את המקום באפליקציה';
+        $('btn-bug-report-pictures').disabled = draft.pictures.length >= extras.MAX_PICTURES;
+        $('bug-report-pictures-note').hidden = !draft.pictures.length;
+        $('bug-report-pictures').replaceChildren(...draft.pictures.map((data, i) => {
+            const item = el('li', 'bug-report-picture');
+            const picture = el('img');
+            picture.src = data;
+            picture.alt = `תמונה ${i + 1}`;
+            const remove = el('button', '', '✕');
+            remove.type = 'button';
+            remove.setAttribute('aria-label', `הסר תמונה ${i + 1}`);
+            remove.onclick = () => { draft.pictures = draft.pictures.filter(p => p !== data); renderExtras(); };
+            item.append(picture, remove);
+            return item;
+        }));
+    }
+
+    async function addPictures(files) {
+        const pictures = [...files].filter(f => /^image\//.test(f.type) || !f.type);
+        if (!pictures.length) return;
+        const target = draft;
+        const button = $('btn-send-bug-report');
+        button.disabled = true; // a report must not leave without a picture that is still being prepared
+        let problem = '';
+        for (const file of pictures) {
+            if (target.pictures.length >= extras.MAX_PICTURES) {
+                problem = `אפשר לצרף עד ${extras.MAX_PICTURES} תמונות.`;
+                break;
+            }
+            try {
+                const data = await extras.shrink(file);
+                if (!target.pictures.includes(data)) target.pictures = [...target.pictures, data];
+            } catch (e) {
+                problem = 'לא הצלחתי לפתוח את אחת התמונות. נסה צילום מסך או תמונת JPG.';
+            }
+        }
+        button.disabled = false;
+        renderExtras();
+        setMessage(problem, !!problem);
+        $('bug-report-fallback').hidden = true;
+    }
+
+    async function markPlace() {
+        const modal = $('bug-report-modal');
+        window.closeBugReportModal();
+        const place = await extras.pickPlace();
+        if (draft.uid !== activeUid()) return; // signed in or out meanwhile
+        if (place) {
+            draft.place = place;
+            if (TAB_TO_AREA[lastWorkTab]) $('bug-report-area').value = TAB_TO_AREA[lastWorkTab];
+        }
+        renderExtras();
+        renderDetails();
+        modal.style.display = 'flex';
+        modal.classList.add('active');
+    }
+
     async function submitReport() {
         const text = $('bug-report-text').value.trim();
         const area = $('bug-report-area').value;
@@ -237,17 +301,27 @@
             return;
         }
         const report = {
-            id: newId(), uid: activeUid(), kind, area, text, withName: $('bug-report-with-name').checked,
+            id: newId(), uid: activeUid(), kind, area, text, place: draft.place, pictures: draft.pictures.length, withName: $('bug-report-with-name').checked,
             details: kind === 'bug' && $('bug-report-attach').checked ? collectDetails() : {},
             createdAt: new Date().toISOString(), status: 'waiting', fixedIn: ''
         };
         const button = $('btn-send-bug-report');
         button.disabled = true;
+        const pictures = draft.pictures;
+        const picturesKept = !pictures.length || await extras.keep(report.id, pictures);
         const saved = writeStore([...readStore(), report]);
-        const sent = await sendOne(report);
+        const res = await sendOne(report, pictures);
+        const sent = !!res.ok;
         button.disabled = false;
-        if (sent || saved) $('bug-report-text').value = '';
-        if (sent) setMessage('✓ הדיווח נשלח. תודה! הסטטוס שלו מופיע כאן למטה.');
+        if (sent || saved) {
+            $('bug-report-text').value = '';
+            draft = { uid: activeUid(), place: '', pictures: sent || picturesKept ? [] : pictures };
+            renderExtras();
+        }
+        if (sent) {
+            const lost = pictures.length && !res.pictures ? ' התמונות לא נשמרו, כי אין כרגע מקום.' : '';
+            setMessage(`✓ הדיווח נשלח. תודה! הסטטוס שלו מופיע כאן למטה.${lost}`);
+        } else if (saved && !picturesKept) setMessage('הדיווח לא נשלח עדיין. הטקסט שמור במכשיר ויישלח לבד, אבל בלי התמונות.', true);
         else if (saved) setMessage('הדיווח לא נשלח עדיין. הוא שמור במכשיר הזה ויישלח לבד בפעם הבאה שהאפליקציה תיפתח עם חיבור.', true);
         else setMessage('הדיווח לא נשלח ולא נשמר. הטקסט נשאר כאן, ואפשר לשלוח אותו במייל.', true);
         renderMine();
@@ -266,7 +340,7 @@
 
     // Leaves out who sent it, so the text can be pasted into the public GitHub repository.
     function reportAsText(r) {
-        return `${r.kind === 'idea' ? 'Improvement request' : 'Bug report'} (${AREAS[r.area] || r.area}), ${r.created_at.slice(0, 10)}\n\n${r.body}${r.kind === 'idea' ? '' : `\n\n${JSON.stringify(r.details, null, 2)}`}`;
+        return `${r.kind === 'idea' ? 'Improvement request' : 'Bug report'} (${AREAS[r.area] || r.area}), ${r.created_at.slice(0, 10)}\n${r.place ? `Place: ${r.place}\n` : ''}\n${r.body}${r.kind === 'idea' ? '' : `\n\n${JSON.stringify(r.details, null, 2)}`}`;
     }
 
     async function setStatus(report, status) {
@@ -286,6 +360,26 @@
         if (res.error) toast(res.error === 'invalid' ? 'מספר הגרסה לא תקין. לא בוצע שינוי.' : 'השינוי לא נשמר. נסה שוב.', 'error');
         await loadInbox();
         renderInbox();
+    }
+
+    function picturesOf(r) {
+        const box = el('div', 'bug-report-pictures');
+        const show = el('button', 'btn btn-xs btn-outline', `📷 הצג תמונות (${r.pictures})`);
+        show.type = 'button';
+        show.onclick = async () => {
+            show.disabled = true;
+            const res = await callCloud('sem_admin_report_pictures', { p_token: token(), p_id: r.id });
+            show.disabled = false;
+            if (!Array.isArray(res.pictures)) return toast('התמונות לא נטענו. נסה שוב.', 'error');
+            box.replaceChildren(...res.pictures.map((data, i) => {
+                const picture = el('img', 'bug-report-picture-full');
+                picture.src = data;
+                picture.alt = `תמונה ${i + 1} מהדיווח`;
+                return picture;
+            }));
+        };
+        box.append(show);
+        return box;
     }
 
     function inboxCard(r) {
@@ -321,6 +415,8 @@
             el('div', 'bug-report-card-head', `${kindOf(r).label} · ${AREAS[r.area] || r.area}`),
             el('div', 'bug-report-card-meta', `${statusOf(r).replace('נשלח', 'חדש')} · ${who} · ${when}`), asWritten('p', 'bug-report-card-body', r.body)
         );
+        if (r.place) card.append(asWritten('p', 'bug-report-place-text', `🎯 ${r.place}`));
+        if (r.pictures) card.append(picturesOf(r));
         if (r.kind !== 'idea') card.append(details);
         card.append(actions);
         return card;
@@ -342,6 +438,8 @@
     window.openBugReportModal = async function () {
         const modal = $('bug-report-modal');
         if (!modal) return;
+        if (draft.uid !== activeUid()) draft = { uid: activeUid(), place: '', pictures: [] }; // on a shared device
+        renderExtras();
         renderKind();
         $('bug-report-area').value = TAB_TO_AREA[lastWorkTab] || '';
         $('bug-report-name-row').hidden = activeUid() === 'guest';
@@ -380,6 +478,12 @@
         area.append(new Option('בחר...', ''), ...Object.entries(AREAS).map(([key, label]) => new Option(label, key)));
         $('btn-send-bug-report').onclick = submitReport;
         $('bug-report-attach').onchange = renderDetails;
+        $('btn-bug-report-place').onclick = markPlace;
+        $('btn-bug-report-place-remove').onclick = () => { draft.place = ''; renderExtras(); };
+        const input = $('bug-report-picture-input');
+        $('btn-bug-report-pictures').onclick = () => input.click();
+        input.onchange = async () => { await addPictures(input.files); input.value = ''; };
+        $('bug-report-modal').addEventListener('paste', e => { if (e.clipboardData) addPictures(e.clipboardData.files); });
         $('bug-report-kind-bug').onchange = renderKind;
         $('bug-report-kind-idea').onchange = renderKind;
         $('btn-bug-report-handled').onclick = () => { showHandled = !showHandled; renderInbox(); };

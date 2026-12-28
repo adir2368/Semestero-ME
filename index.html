@@ -4854,6 +4854,18 @@
                 <label class="bug-report-label" id="bug-report-text-label" for="bug-report-text">מה ניסית לעשות, ומה קרה במקום?</label>
                 <textarea id="bug-report-text" class="bug-report-field" rows="5" maxlength="4000" placeholder="לדוגמה: סימנתי קורס כהושלם ולחצתי על שמור, אבל החלון לא נסגר והקורס נשאר בתהליך."></textarea>
 
+                <div class="bug-report-extras">
+                    <button type="button" class="btn btn-sm btn-outline" id="btn-bug-report-place">🎯 סמן את המקום באפליקציה</button>
+                    <button type="button" class="btn btn-sm btn-outline" id="btn-bug-report-pictures">📷 הוסף תמונות (עד 3)</button>
+                    <input type="file" id="bug-report-picture-input" accept="image/*" multiple hidden aria-label="בחירת תמונות לדיווח">
+                </div>
+                <div class="bug-report-place" id="bug-report-place" hidden>
+                    <span id="bug-report-place-text" class="bug-report-place-text" data-keep-emoji></span>
+                    <button type="button" id="btn-bug-report-place-remove" aria-label="הסר את המקום שסומן">✕</button>
+                </div>
+                <ul class="bug-report-pictures" id="bug-report-pictures"></ul>
+                <p class="bug-report-note" id="bug-report-pictures-note" hidden>רק המפתח יראה את התמונות. בדוק שאין בהן פרטים שלא תרצה לשתף.</p>
+
                 <label class="bug-report-check" id="bug-report-name-row"><input type="checkbox" id="bug-report-with-name" checked> <span>צרף את השם והאימייל שלי, כדי שהמפתח יוכל לחזור אליי</span></label>
                 <div id="bug-report-technical">
                     <label class="bug-report-check"><input type="checkbox" id="bug-report-attach" checked> <span>צרף מידע טכני (גרסה, סוג מכשיר ושגיאות אחרונות, בלי ציונים וקורסים)</span></label>
@@ -4880,6 +4892,7 @@
         </div>
     </div>
     <!-- Loads before app.js, which binds its buttons -->
+    <script defer src="bug_report_extras.js?v=3.9.1"></script>
     <script defer src="bug_report.js?v=3.9.1"></script>
 
     <!-- "New update" window: the text and picture come from whats_new.js -->
@@ -5081,7 +5094,7 @@
                 <div class="privacy-section-block">
                     <h3>🐛 דיווח על תקלה או שיפור</h3>
                     <p>
-                        דיווח נשלח רק כשלוחצים על "שלח דיווח". נשמרים הטקסט שכתבת, ואם בחרת בכך גם השם והאימייל שלך ומידע טכני שמוצג לפני השליחה. רק המפתח רואה אותם. דיווח שטופל נמחק אחרי שנה, ומחיקת החשבון מוחקת את הדיווחים ששמך מצורף אליהם.
+                        דיווח נשלח רק כשלוחצים על "שלח דיווח". נשמרים הטקסט, המקום שסימנת והתמונות שהוספת, ואם בחרת בכך גם השם והאימייל שלך ומידע טכני שמוצג לפני השליחה. רק המפתח רואה אותם. התמונות נמחקות 30 יום אחרי שהדיווח טופל, והדיווח נמחק אחרי שנה (המחיקה מתבצעת כשמגיע דיווח חדש), ומחיקת החשבון מוחקת את הדיווחים ששמך מצורף אליהם.
                     </p>
                 </div>
 
