@@ -6432,41 +6432,11 @@ html.is-iphone .app-global-footer {
     width: 4px;
 }
 
-.timetable-card-physics {
-    background: linear-gradient(135deg, rgba(8, 145, 178, 0.18) 0%, rgba(14, 116, 144, 0.1) 100%);
-    border-color: rgba(6, 182, 212, 0.35);
+:where(.timetable-card).has-course-accent { /* :where, so the week grid keeps its own background */
+    background: linear-gradient(135deg, color-mix(in srgb, var(--course-accent, #38bdf8) 18%, transparent) 0%, color-mix(in srgb, var(--course-accent, #38bdf8) 10%, transparent) 100%);
+    border-color: color-mix(in srgb, var(--course-accent, #38bdf8) 38%, transparent);
 }
-.timetable-card-physics::before { background: #06b6d4; }
-
-.timetable-card-solids {
-    background: linear-gradient(135deg, rgba(147, 51, 234, 0.18) 0%, rgba(126, 34, 206, 0.1) 100%);
-    border-color: rgba(168, 85, 247, 0.35);
-}
-.timetable-card-solids::before { background: #a855f7; }
-
-.timetable-card-computing {
-    background: linear-gradient(135deg, rgba(219, 39, 119, 0.18) 0%, rgba(190, 24, 93, 0.1) 100%);
-    border-color: rgba(236, 72, 153, 0.35);
-}
-.timetable-card-computing::before { background: #ec4899; }
-
-.timetable-card-thermo {
-    background: linear-gradient(135deg, rgba(234, 88, 12, 0.18) 0%, rgba(194, 65, 12, 0.1) 100%);
-    border-color: rgba(249, 115, 22, 0.35);
-}
-.timetable-card-thermo::before { background: #f97316; }
-
-.timetable-card-pde {
-    background: linear-gradient(135deg, rgba(225, 29, 72, 0.18) 0%, rgba(190, 18, 60, 0.1) 100%);
-    border-color: rgba(244, 63, 94, 0.35);
-}
-.timetable-card-pde::before { background: #f43f5e; }
-
-.timetable-card-yoga {
-    background: linear-gradient(135deg, rgba(101, 163, 13, 0.18) 0%, rgba(77, 124, 15, 0.1) 100%);
-    border-color: rgba(132, 204, 22, 0.35);
-}
-.timetable-card-yoga::before { background: #84cc16; }
+:where(.timetable-card).has-course-accent::before { background: var(--course-accent, #38bdf8); }
 
 .timetable-card-top {
     display: flex;
@@ -18019,15 +17989,6 @@ tr.has-course-accent td:first-child {
 .course-hw-capsule.has-course-accent {
     border-inline-start: 4px solid var(--course-accent, #38bdf8) !important;
     background: color-mix(in srgb, var(--course-accent, #38bdf8) 10%, rgba(15, 23, 42, 0.85)) !important;
-}
-
-.timetable-card.has-course-accent:not(.timetable-card-physics):not(.timetable-card-solids):not(.timetable-card-computing):not(.timetable-card-thermo):not(.timetable-card-pde):not(.timetable-card-yoga) {
-    background: linear-gradient(135deg, color-mix(in srgb, var(--course-accent, #38bdf8) 18%, rgba(15, 23, 42, 0.92)) 0%, rgba(15, 23, 42, 0.88) 100%);
-    border-color: color-mix(in srgb, var(--course-accent, #38bdf8) 38%, transparent);
-}
-
-.timetable-card.has-course-accent:not(.timetable-card-physics):not(.timetable-card-solids):not(.timetable-card-computing):not(.timetable-card-thermo):not(.timetable-card-pde):not(.timetable-card-yoga)::before {
-    background: var(--course-accent, #38bdf8);
 }
 
 /* 14. Horizontal Tab Swipe Feedback Transition */

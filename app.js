@@ -1435,9 +1435,9 @@ let activeIconPickerSearch = '';
 const COURSE_ACCENT_COLORS = {
     '114052': '#06b6d4', // Physics 2 - Cyan
     '034053': '#a855f7', // Solids 2 - Purple
-    '034056': '#ec4899', // Scientific Computing - Pink
+    '034056': '#f472d0', // Scientific Computing - Pink
     '034035': '#f97316', // Thermodynamics 1 - Orange
-    '104228': '#f43f5e', // PDEs - Rose
+    '104228': '#facc15', // PDEs - Yellow
     '03940805': '#84cc16', // PE / Yoga - Lime
     '3940805': '#84cc16',
     '104041': '#3b82f6', // Calc 1m - Blue
@@ -1457,7 +1457,9 @@ const COURSE_ACCENT_COLORS = {
     '234128': '#60a5fa', // Python - Light Blue
     '125001': '#10b981'  // Chemistry - Green
 };
-const COURSE_FALLBACK_ACCENT_PALETTE = ['#38bdf8', '#f97316', '#a855f7', '#ec4899', '#10b981', '#f43f5e', '#eab308', '#14b8a6'];
+// Colors that are easy to tell apart, best ones first. No red: that is the color of an urgent task.
+const COURSE_COLOR_PALETTE = ['#06b6d4', '#a855f7', '#f97316', '#84cc16', '#f472d0', '#facc15', '#3b82f6', '#a16207', '#5eead4', '#15803d'];
+const COURSE_COLORS_ALIKE = 0.14; // below this distance two colors look almost the same
 
 function normalizeCourseAccentKey(rawCode) {
     if (!rawCode) return '';
@@ -1473,23 +1475,90 @@ function normalizeCourseAccentKey(rawCode) {
     return s;
 }
 
-function getCourseAccentColor(courseCode) {
-    const raw = courseCode ? String(courseCode).trim() : '';
-    const norm = normalizeCourseAccentKey(raw);
-    if (window.gameState && gameState.courseCustomIcons) {
-        const custom = gameState.courseCustomIcons[raw] || gameState.courseCustomIcons[norm];
-        if (custom && custom.color) return custom.color;
+const isHexColor = value => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(value || ''));
+
+// How different two colors look (distance in the OKLab color space)
+const courseColorLab = new Map();
+function getColorLab(hex) {
+    if (!courseColorLab.has(hex)) {
+        const digits = hex.length === 4 ? hex.slice(1).replace(/./g, '$&$&') : hex.slice(1);
+        const [r, g, b] = [0, 2, 4].map(i => parseInt(digits.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        courseColorLab.set(hex, [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]);
     }
-    if (COURSE_ACCENT_COLORS[raw]) return COURSE_ACCENT_COLORS[raw];
-    if (COURSE_ACCENT_COLORS[norm]) return COURSE_ACCENT_COLORS[norm];
-    if (COURSE_NOTION_ICONS[raw] && COURSE_NOTION_ICONS[raw].color) return COURSE_NOTION_ICONS[raw].color;
-    if (COURSE_NOTION_ICONS[norm] && COURSE_NOTION_ICONS[norm].color) return COURSE_NOTION_ICONS[norm].color;
-    const str = norm || raw || '000000';
+    return courseColorLab.get(hex);
+}
+const colorDistance = (a, b) => Math.hypot(...getColorLab(a).map((v, i) => v - getColorLab(b)[i]));
+
+// One key for all spellings of a course code (034053, 34053, 00340053)
+const getCourseColorKey = code => normalizeCourseAccentKey(code).replace(/^0+/, '');
+
+// The color a course gets when no other course of its semester has it: a color from the palette, close to the course's usual one
+function getUsualCourseColor(key) {
+    const known = COURSE_ACCENT_COLORS[key.padStart(6, '0')] || COURSE_ACCENT_COLORS[key];
+    if (known) return COURSE_COLOR_PALETTE.reduce((best, c) => colorDistance(c, known) < colorDistance(best, known) ? c : best);
     let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-        hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
-    }
-    return COURSE_FALLBACK_ACCENT_PALETTE[Math.abs(hash) % COURSE_FALLBACK_ACCENT_PALETTE.length];
+    for (let i = 0; i < key.length; i++) hash = ((hash << 5) - hash + key.charCodeAt(i)) | 0;
+    return COURSE_COLOR_PALETTE[Math.abs(hash) % COURSE_COLOR_PALETTE.length];
+}
+
+// Gives the courses of one semester different colors. The result depends only on the courses and on the colors the student chose,
+// so it is the same every day and on every device, and nothing has to be saved. `keys` come in order of priority.
+function assignCourseColors(keys, chosen) {
+    const colors = new Map();
+    keys.forEach(key => { if (chosen.has(key)) colors.set(key, chosen.get(key)); });
+    const distance = color => Math.min(Infinity, ...[...colors.values()].map(taken => colorDistance(color, taken)));
+    const waiting = keys.filter(key => {
+        if (colors.has(key)) return false;
+        const usual = getUsualCourseColor(key);
+        if (distance(usual) < COURSE_COLORS_ALIKE) return true;
+        colors.set(key, usual);
+        return false;
+    });
+    waiting.forEach(key => {
+        colors.set(key, COURSE_COLOR_PALETTE.find(c => distance(c) >= COURSE_COLORS_ALIKE)
+            || COURSE_COLOR_PALETTE.reduce((best, c) => distance(c) > distance(best) ? c : best));
+    });
+    return colors;
+}
+
+let courseColorsCache = { signature: null, colors: new Map() };
+function getAllCourseColors() {
+    const state = window.gameState || {};
+    const courses = Object.entries(state.courses || {}).filter(([, c]) => c && c.status !== 'exempt');
+    const lessons = ((state.timetable && state.timetable.days) || []).flatMap(day => ((day && day.classes) || []).map(c => c && c.courseId)).filter(Boolean);
+    const current = Number(state.currentActiveSemester || 3);
+    const signature = JSON.stringify([current, courses.map(([code, c]) => [c.code || code, c.status, c.semester]), lessons, state.courseCustomIcons]);
+    if (signature === courseColorsCache.signature) return courseColorsCache.colors;
+
+    const chosen = new Map();
+    Object.entries(state.courseCustomIcons || {}).forEach(([code, icon]) => { if (icon && isHexColor(icon.color)) chosen.set(getCourseColorKey(code), icon.color); });
+
+    // This semester: the courses the student takes now, and after them the ones the plan only suggests
+    const taking = new Set(lessons.map(getCourseColorKey)), suggested = new Set(), others = {};
+    courses.forEach(([code, c]) => {
+        const key = getCourseColorKey(c.code || code), semester = Number(c.semester || 1);
+        if (c.status === 'active' || (semester === current && c.status === 'mastered')) taking.add(key);
+        else if (semester === current) suggested.add(key);
+        else (others[semester] = others[semester] || new Set()).add(key);
+    });
+    const isKnown = key => Boolean(COURSE_ACCENT_COLORS[key.padStart(6, '0')] || COURSE_ACCENT_COLORS[key]);
+    const inOrder = keys => [...keys].sort((a, b) => isKnown(b) - isKnown(a) || (a < b ? -1 : 1));
+    const now = [...inOrder(taking), ...inOrder([...suggested].filter(key => !taking.has(key)))];
+    const colors = new Map();
+    Object.values(others).forEach(keys => assignCourseColors(inOrder([...keys].filter(key => !now.includes(key))), chosen).forEach((color, key) => colors.set(key, color)));
+    assignCourseColors(now, chosen).forEach((color, key) => colors.set(key, color));
+    chosen.forEach((color, key) => colors.set(key, color));
+    courseColorsCache = { signature, colors };
+    return colors;
+}
+
+// The color of a course on every screen: the one the student chose, or one that no other course of the same semester has
+function getCourseAccentColor(courseCode) {
+    const key = getCourseColorKey(courseCode);
+    return getAllCourseColors().get(key) || getUsualCourseColor(key);
 }
 window.getCourseAccentColor = getCourseAccentColor;
 
@@ -1512,6 +1581,7 @@ function getCourseNotionIconHtml(courseCode) {
     if (!courseCode) return `<span class="notion-course-icon">📘</span>`;
     const canonCode = normalizeIconCourseKey(courseCode);
     const safeCourseAttr = escapeHtml(courseCode);
+    const color = getCourseAccentColor(courseCode);
     
     // 1. Check custom user icon in gameState
     const custom = (window.gameState && gameState.courseCustomIcons)
@@ -1520,18 +1590,18 @@ function getCourseNotionIconHtml(courseCode) {
     if (custom) {
         const iconDef = NOTION_ICON_LIBRARY[custom.iconKey];
         if (iconDef) {
-            return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${escapeHtml(custom.color)};"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${escapeHtml(custom.color)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${iconDef.svg}</svg></span>`;
+            return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${color};"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${iconDef.svg}</svg></span>`;
         }
     }
     
     // 2. Predefined default in COURSE_NOTION_ICONS
     const defaultDef = COURSE_NOTION_ICONS[courseCode] || COURSE_NOTION_ICONS[canonCode];
     if (defaultDef) {
-        return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${defaultDef.color};">${defaultDef.svg}</span>`;
+        return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${color};">${defaultDef.svg.replaceAll(defaultDef.color, color).replace(/fill="rgba\([^"]*\)"/g, `fill="${color}" fill-opacity="0.2"`)}</span>`;
     }
     
     // 3. Fallback generic academic book
-    return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: #3b82f6;"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>`;
+    return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${color};"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>`;
 }
 
 // Find default icon key for existing course
@@ -1581,14 +1651,12 @@ function openCourseIconPicker(courseCode) {
     const defaultIconDef = COURSE_NOTION_ICONS[courseCode] || COURSE_NOTION_ICONS[canonCode];
     if (existingCustom) {
         activeIconPickerKey = existingCustom.iconKey || getDefaultCourseIconKey(courseCode);
-        activeIconPickerColor = existingCustom.color || '#3b82f6';
     } else if (defaultIconDef) {
         activeIconPickerKey = getDefaultCourseIconKey(courseCode);
-        activeIconPickerColor = defaultIconDef.color || '#3b82f6';
     } else {
         activeIconPickerKey = 'book';
-        activeIconPickerColor = '#3b82f6';
     }
+    activeIconPickerColor = getCourseAccentColor(courseCode);
     
     // Set course name / title
     const courseObj = (window.gameState && gameState.courses && (gameState.courses[courseCode] || gameState.courses[canonCode])) || null;
@@ -1638,7 +1706,9 @@ function renderIconPickerPalette() {
     const paletteContainer = document.getElementById('notion-color-palette');
     if (!paletteContainer) return;
     
-    paletteContainer.innerHTML = NOTION_COLORS.map(c => `
+    const isListed = NOTION_COLORS.some(c => c.hex === activeIconPickerColor.toLowerCase());
+    const current = isListed ? [] : [{ hex: activeIconPickerColor, label: 'הצבע הנוכחי' }];
+    paletteContainer.innerHTML = [...current, ...NOTION_COLORS].map(c => `
         <div class="color-circle ${c.hex.toLowerCase() === activeIconPickerColor.toLowerCase() ? 'active' : ''}" 
              data-hex="${c.hex}" 
              title="${c.label}" 
