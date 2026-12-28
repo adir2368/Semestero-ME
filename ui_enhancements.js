@@ -4068,6 +4068,7 @@ ${closeTag}`;
                 const isFs = Boolean(st.subTab === 'tracker' && st.viewMode === 'reader');
                 if (studyWs) {
                     studyWs.classList.toggle('v337-fs-mode', isFs);
+                    studyWs.classList.toggle('v343-kmap-mode', st.subTab === 'knowledge');
                     document.body.classList.toggle('is-large-reader', isFs); // hides the bottom line, see styles.css
                     if (isFs) {
                         requestAnimationFrame(syncStudyFsTopOffset);
@@ -5093,6 +5094,22 @@ ${closeTag}`;
                         window._v343KmapScroll = { left: el.scrollLeft, top: el.scrollTop };
                     }
                 }, true);
+                document.addEventListener('wheel', (e) => {
+                    if (!e || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                    const canvas = e.target && e.target.closest ? e.target.closest('.v340-kmap-canvas') : null;
+                    if (!canvas) return;
+                    if (e.deltaY === 0 || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+                    const canScrollX = canvas.scrollWidth > canvas.clientWidth + 1;
+                    const canScrollY = canvas.scrollHeight > canvas.clientHeight + 1;
+                    if (canScrollX && !canScrollY) {
+                        const prev = canvas.scrollLeft;
+                        canvas.scrollLeft += e.deltaY;
+                        if (canvas.scrollLeft !== prev) {
+                            e.preventDefault();
+                            window._v343KmapScroll = { left: canvas.scrollLeft, top: canvas.scrollTop };
+                        }
+                    }
+                }, { passive: false });
             }
             document.addEventListener('change', (e) => {
                 const t = e.target;
