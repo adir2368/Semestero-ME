@@ -762,7 +762,11 @@
             if (!live || pending !== job || !open || page.url !== job.url) return;
             const got = soFar(job.raw);
             if (got.title && !job.talk) $('#sm-ai-pending-q').textContent = got.title;
-            if (got.text && live.dataset.shown !== got.text) { live.dataset.shown = got.text; render().renderInto(live, got.text); }
+            if (!got.text || live.dataset.shown === got.text) return;
+            const first = !live.dataset.shown;
+            live.dataset.shown = got.text;
+            render().renderInto(live, got.text);
+            if (first) $('#sm-ai-thinking').scrollIntoView({ block: 'start' }); // from here on the page stays where the student puts it
         }, 300);
     }
 

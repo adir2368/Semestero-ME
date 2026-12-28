@@ -146,7 +146,7 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await ev(`window.__aiDelay = 1600; document.getElementById('sm-ai-q').value = 'מה זה מאמץ גזירה?'; document.getElementById('sm-ai-send').click();`);
             await until('thinking', `!document.getElementById('sm-ai-thinking').hidden && Boolean(document.querySelector('#sm-ai-orb canvas')) && document.querySelector('.sm-ai-flow .is-now').textContent === 'חושב' && document.querySelectorAll('.sm-ai-flow .is-done').length === 2`);
             await delay(1150);
-            assert(await ev(`/[1-9]/.test(document.getElementById('sm-ai-elapsed').textContent)`), 'timer does not move');
+            assert(await ev(`/[1-9]|אחת/.test(document.getElementById('sm-ai-elapsed').textContent)`), 'timer does not move');
             await shot('02_tablet_thinking');
             await until('answer', `Boolean(document.querySelector('.sm-ai-answer .katex')) && document.getElementById('sm-ai-thinking').hidden`);
             const r = await ev(`(() => { const a = document.querySelector('.sm-ai-answer'); const c = a.cloneNode(true); c.querySelectorAll('.sm-math').forEach(x => x.remove()); const b = a.querySelector('.sm-math-block'); return { text: c.textContent, h: a.querySelectorAll('h5,h4,h3').length, strong: a.querySelectorAll('strong').length, li: a.querySelectorAll('ul>li').length, ol: a.querySelectorAll('ol>li').length, hr: a.querySelectorAll('hr').length, td: a.querySelectorAll('td').length, k: a.querySelectorAll('.katex').length, err: a.querySelectorAll('.katex-error').length, dir: getComputedStyle(b).direction, scroll: b.scrollWidth > b.clientWidth, wide: a.scrollWidth <= a.clientWidth + 1, xss: Boolean(window.__xss || a.querySelector('img')) }; })()`);
@@ -575,9 +575,12 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await until('first line', `${now} === 'כותב תשובה' && document.getElementById('sm-ai-live').textContent.trim() === 'שורה ראשונה.'`, 4000);
             assert(await ev(`document.getElementById('sm-ai-pending-q').textContent`) === 'שיווי משקל', 'the title did not appear');
             await shot('17_writing');
+            const inSight = (q) => ev(`(() => { const a = [...document.querySelectorAll('${q}')].pop().getBoundingClientRect(), b = document.getElementById('sm-ai-scroll').getBoundingClientRect(); return a.top >= b.top && a.top < b.bottom - 20; })()`);
+            assert(await inSight('#sm-ai-live'), 'the answer is written out of sight');
             await until('done', `document.getElementById('sm-ai-thinking').hidden`);
             const c = await ev(`(() => { const c = document.querySelector('.sm-ai-entry.is-open'); return [c.querySelector('.sm-ai-q span').textContent, c.querySelector('.sm-ai-asked').textContent, c.querySelectorAll('.katex-display').length, document.getElementById('sm-ai-live').childNodes.length]; })()`);
             assert.deepStrictEqual(c, ['שיווי משקל', 'שאלה', 1, 0]);
+            assert(await inSight('.sm-ai-entry.is-open .sm-ai-answer'), 'the finished answer is out of sight');
             await ev(`window.__parts = null`);
         });
 
