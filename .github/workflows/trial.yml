@@ -33,7 +33,7 @@ jobs:
         run: npm test
 
   build-windows:
-        name: Build Windows x64 Electron App
+    name: Build Windows x64 Electron App
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -67,7 +67,7 @@ jobs:
           if-no-files-found: error
 
   build-android:
-        name: Build Android Phone, Tablet & Galaxy Watch APKs
+    name: Build Android Phone, Tablet & Galaxy Watch APKs
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
