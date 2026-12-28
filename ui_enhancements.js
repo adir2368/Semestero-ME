@@ -1942,6 +1942,7 @@
 
         isElementVisible: function(el) {
             if (!el || el.hidden) return false;
+            if (el.classList && el.classList.contains('is-returning')) return false; // closed, only its movement still plays (screen_motion.js)
             if (el.style && el.style.display === 'none') return false;
             if (el.classList && el.classList.contains('active')) return true;
             if (el.style && (el.style.display === 'flex' || el.style.display === 'block' || el.style.display === 'grid')) return true;
@@ -2241,24 +2242,6 @@
             this._lastSwitchMs = now;
             window.setActiveMainTab(nextTab);
 
-            // Subtle directional enter class on newly active workspace
-            const wsMap = {
-                curriculum: 'curriculum-tree-workspace',
-                planner: 'planner-workspace',
-                tasks: 'notion-tasks-workspace',
-                calendar: 'tasks-calendar-view-pane',
-                timetable: 'timetable-workspace',
-                settings: 'settings-workspace'
-            };
-            const wsEl = document.getElementById(wsMap[nextTab]);
-            if (wsEl && !UiMotionPromptsSuite.getReducedMotion()) {
-                wsEl.classList.remove('workspace-swipe-enter-next', 'workspace-swipe-enter-prev');
-                void wsEl.offsetWidth;
-                wsEl.classList.add(step > 0 ? 'workspace-swipe-enter-next' : 'workspace-swipe-enter-prev');
-                setTimeout(() => {
-                    wsEl.classList.remove('workspace-swipe-enter-next', 'workspace-swipe-enter-prev');
-                }, 260);
-            }
             return true;
         },
 
@@ -2658,66 +2641,6 @@
             }
         },
 
-        // Principle 2: Expand the same element (FLIP Spatial Origin Morph)
-        _lastOriginRect: null,
-        _lastOriginTs: 0,
-
-        captureOriginElement(el) {
-            if (!el || typeof el.getBoundingClientRect !== 'function') return;
-            const rect = el.getBoundingClientRect();
-            if (!rect || rect.width <= 0 || rect.height <= 0) return;
-            this._lastOriginRect = rect;
-            this._lastOriginTs = Date.now();
-        },
-
-        observeOriginClicks(rootDoc = document) {
-            if (!rootDoc || typeof rootDoc.addEventListener !== 'function') return;
-            if (rootDoc._uiMotionOriginBound) return;
-            rootDoc._uiMotionOriginBound = true;
-            rootDoc.addEventListener('click', (e) => {
-                const target = e.target && typeof e.target.closest === 'function'
-                    ? e.target.closest('.course-node, .planner-course-card, .course-card, .notion-task-row, .kanban-card, .cal-event-pill')
-                    : null;
-                if (target) {
-                    this.captureOriginElement(target);
-                }
-            }, { capture: true, passive: true });
-        },
-
-        animateSharedOriginExpand(targetEl, sourceEl) {
-            if (!targetEl || this.getReducedMotion() || typeof targetEl.getBoundingClientRect !== 'function') return;
-            let srcRect = null;
-            if (sourceEl && typeof sourceEl.getBoundingClientRect === 'function') {
-                srcRect = sourceEl.getBoundingClientRect();
-            } else if (this._lastOriginRect && (Date.now() - this._lastOriginTs) < 800) {
-                srcRect = this._lastOriginRect;
-                this._lastOriginRect = null;
-            }
-            if (!srcRect || srcRect.width <= 0 || srcRect.height <= 0) return;
-            const dstRect = targetEl.getBoundingClientRect();
-            if (!dstRect || dstRect.width <= 0 || dstRect.height <= 0) return;
-
-            const dx = (srcRect.left + srcRect.width / 2) - (dstRect.left + dstRect.width / 2);
-            const dy = (srcRect.top + srcRect.height / 2) - (dstRect.top + dstRect.height / 2);
-            const sx = Math.max(0.35, Math.min(1.25, srcRect.width / dstRect.width));
-            const sy = Math.max(0.35, Math.min(1.25, srcRect.height / dstRect.height));
-
-            targetEl.classList.add('ui-shared-origin-animating');
-            targetEl.style.transition = 'none';
-            targetEl.style.transformOrigin = 'center center';
-            targetEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
-            void targetEl.offsetWidth;
-            targetEl.style.transition = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
-            targetEl.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
-            if (targetEl._uiFlipTimer) clearTimeout(targetEl._uiFlipTimer);
-            targetEl._uiFlipTimer = setTimeout(() => {
-                targetEl.style.transition = '';
-                targetEl.style.transform = '';
-                targetEl.style.transformOrigin = '';
-                targetEl.classList.remove('ui-shared-origin-animating');
-            }, 280);
-        },
-
         // Principle 4: Rubber-band past scroll edges (Touch + Wheel overscroll spring-back, RTL-safe)
         attachEdgeRubberBand(el, axis = 'x') {
             if (!el || typeof el.addEventListener !== 'function') return;
@@ -2921,7 +2844,6 @@
         init(rootDoc = document) {
             this.observeTabs(rootDoc);
             this.observeBadge(rootDoc);
-            this.observeOriginClicks(rootDoc);
             this.initEdgeRubberBand(rootDoc);
         }
     };
@@ -5714,7 +5636,7 @@ ${closeTag}`;
             }
         }
 
-        // Monitor any opening modals to attach reading progress bar & FLIP shared-origin expand
+        // Monitor any opening modals to attach reading progress bar
         let modalObserverRaf = null;
         const isModalContainer = (el) => {
             if (!el || el.nodeType !== 1) return false;
@@ -5730,16 +5652,6 @@ ${closeTag}`;
                 if (m.type === 'attributes') {
                     if (isModalContainer(m.target)) {
                         relevant = true;
-                        // Trigger shared-origin FLIP expand on transition from closed -> active
-                        if ((m.target.id === 'course-modal' || m.target.id === 'task-side-peek') && m.target.classList && m.target.classList.contains('active')) {
-                            if (!m.target.dataset.uiFlipActive) {
-                                m.target.dataset.uiFlipActive = '1';
-                                const flipTarget = m.target.id === 'course-modal' ? (m.target.querySelector('.modal-content') || m.target) : m.target;
-                                UiMotionPromptsSuite.animateSharedOriginExpand(flipTarget);
-                            }
-                        } else if (m.target.dataset && m.target.dataset.uiFlipActive && (!m.target.classList || !m.target.classList.contains('active'))) {
-                            delete m.target.dataset.uiFlipActive;
-                        }
                     }
                 } else if (m.addedNodes && m.addedNodes.length) {
                     for (let j = 0; j < m.addedNodes.length; j++) {

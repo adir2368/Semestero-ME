@@ -12468,6 +12468,7 @@ window.switchTab = function(tabNameOrNumber) {
                 } catch (e) {}
             }
         }
+        const previousTabId = window.currentActiveTab;
         window.currentActiveTab = activeTabId;
         try {
             localStorage.setItem('semestero_last_active_tab', activeTabId);
@@ -12597,6 +12598,7 @@ window.switchTab = function(tabNameOrNumber) {
         if (typeof window.updateBackToTopVisibility === 'function') {
             window.updateBackToTopVisibility();
         }
+        if (window.ScreenMotion) window.ScreenMotion.screen(previousTabId, activeTabId);
         const schedulePostTabWork = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 0);
         schedulePostTabWork(() => {
             if (window.ModalHelp && typeof window.ModalHelp.setupAllModalHelpTriggers === 'function') {
@@ -14158,6 +14160,7 @@ function renderNotionTasksTable() {
         restoreNotionFilterPreferences();
     }
     
+    if (window.ScreenMotion) window.ScreenMotion.rows(tableBody); // rows that change places glide there
     tableBody.innerHTML = "";
     
     const courseFilterEl = document.getElementById("filter-course");

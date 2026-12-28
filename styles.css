@@ -18030,32 +18030,6 @@ tr.has-course-accent td:first-child {
     background: var(--course-accent, #38bdf8);
 }
 
-/* 14. Horizontal Tab Swipe Feedback Transition */
-@keyframes workspaceSwipeEnterNext {
-    from { opacity: 0.72; transform: translateX(-16px); }
-    to { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes workspaceSwipeEnterPrev {
-    from { opacity: 0.72; transform: translateX(16px); }
-    to { opacity: 1; transform: translateX(0); }
-}
-
-.workspace-swipe-enter-next {
-    animation: workspaceSwipeEnterNext 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.workspace-swipe-enter-prev {
-    animation: workspaceSwipeEnterPrev 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .workspace-swipe-enter-next,
-    .workspace-swipe-enter-prev {
-        animation: none !important;
-    }
-}
-
 /* 15. What's New Card — Show ONLY latest update by default; auto-collapse older updates */
 #settings-card-whats-new:not(.is-history-expanded) .whats-new-list > li:nth-child(n+2) {
     display: none !important;
@@ -20656,11 +20630,6 @@ body[data-active-tab="tasks"] .btn-back-to-top {
 @keyframes uiConfirmCheckDraw {
     from { stroke-dashoffset: 24; }
     to { stroke-dashoffset: 0; }
-}
-
-/* Principle 2: Expand the Same Element (Shared Origin FLIP Morph) */
-.ui-shared-origin-animating {
-    will-change: transform, opacity;
 }
 
 /* Principle 3: Crossfade Icons with Scale + Blur */
@@ -23855,3 +23824,9 @@ html.a11y-light-mode .notion-hidden-unregistered-line .notion-hidden-show-action
 @media (pointer: coarse) {
     .notion-hidden-unregistered-line { min-height: 44px; border-radius: 12px; }
 }
+
+/* A window that grew out of a card, and one on its way back to it (screen_motion.js) */
+.from-card, .from-card > .modal-content { animation: none !important; transition: none !important; }
+#course-modal.is-returning { display: flex !important; z-index: 100050 !important; }
+#task-side-peek.is-returning { transform: none; visibility: visible; }
+.is-returning, .is-returning * { pointer-events: none !important; }

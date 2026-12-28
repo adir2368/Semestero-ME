@@ -446,7 +446,6 @@ assert(cssSource.includes('@keyframes uiMaskRevealDown'), 'styles.css missing ui
 assert(cssSource.includes('.ui-fitts-dismiss-btn'), 'styles.css missing .ui-fitts-dismiss-btn');
 assert(typeof mockWindow.triggerConfirmPulse === 'function', 'window.triggerConfirmPulse must be exposed');
 assert(typeof mockWindow.crossfadeIcon === 'function', 'window.crossfadeIcon must be exposed');
-assert(typeof mockWindow.UiMotionPromptsSuite.animateSharedOriginExpand === 'function', 'animateSharedOriginExpand must be exposed');
 assert(typeof mockWindow.UiMotionPromptsSuite.attachEdgeRubberBand === 'function', 'attachEdgeRubberBand must be exposed');
 
 mockDoc.body.classList.remove('a11y-stop-animations');
