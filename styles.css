@@ -20184,7 +20184,7 @@ body[data-active-tab="tasks"] .btn-back-to-top {
 .fits-week .cal-timegrid-col { min-height: 0; }
 .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event {
     min-height: 0;
-    padding: 2px 12px 2px 6px !important;
+    padding: 1px 12px 1px 6px !important;
     gap: 0 !important;
     font-size: 12px;
     line-height: 15px;
@@ -20242,7 +20242,7 @@ body[data-active-tab="tasks"] .btn-back-to-top {
 @container (max-height: 44px) {
     .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event > :is(.timetable-fit-type, .oh-meta) { display: none; }
 }
-@container (max-height: 29px) {
+@container (max-height: 29.5px) {
     .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event > :is(.timetable-card-time, .oh-card-top, .cal-timegrid-event-meta) { display: none; }
     .fits-week .timetable-fit-place { display: inline; }
 }
