@@ -19617,7 +19617,10 @@ a.btn:focus-visible {
     /* About three semesters, and the edge of the next one shows that there are more */
     .planner-semester-col { flex-basis: max(236px, calc((100% - 36px) / 3.25)); min-width: 0; }
     /* A long name, or the active semester with its badge, puts the buttons on a second line instead of over the badge */
-    .semester-col-header { flex-wrap: wrap; gap: 4px; padding-block: 6px; }
+    .semester-col-header { flex-wrap: wrap; gap: 4px; padding-block: 3px; }
+    /* "מבחנים" also reacts to a finger around it, mostly under it, because the column cuts off everything above the header */
+    #planner-workspace .semester-col-header button { position: relative; min-width: 56px; min-height: 26px; font-family: inherit; }
+    #planner-workspace .semester-col-header button::after { content: ""; position: absolute; inset: -4px 0 -18px; }
     .semester-col-title { white-space: nowrap; }
     /* Lower cards, so about five courses are visible at once */
     .planner-semester-col .cheesefork-workload-widget { flex-direction: row; justify-content: center; gap: 10px; margin-block: 4px 0; padding-block: 3px; }
@@ -19693,8 +19696,10 @@ a.btn:focus-visible {
     /* Small buttons react to a finger around them (::after). The course cards keep their look and size. */
     #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button { position: relative; }
     #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button::after { content: ""; position: absolute; inset: -8px 0; }
-    .semester-col-header { padding-block: 6px; }
-    .semester-col-header button { min-width: 56px; min-height: 28px; }
+    /* The column cuts off everything above its header, so the finger area of "מבחנים" grows down, over the workload picture */
+    .semester-col-header { padding-block: 4px; }
+    .semester-col-header button { min-width: 56px; min-height: 32px; font-family: inherit; }
+    #planner-workspace .semester-col-header button::after { inset: -8px 0 -13px; }
     #planner-workspace .planner-course-card .btn-course-workload::after { inset: -13px 0 -15px; }
     #planner-workspace .planner-course-card .btn-card-move::after { inset: -12px -18px -14px -2px; }
     #planner-workspace .planner-course-card .btn-card-remove::after { inset: -14px -2px -16px -20px; }
