@@ -15,8 +15,13 @@
         if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // the app is only opening
         if (window.InteractiveTour && window.InteractiveTour.isActive && window.InteractiveTour.isActive()) return; // the tour measures where things are
         SCREENS.forEach(s => { const el = document.getElementById(s[1]); if (el) stop(el); });
-        const el = document.getElementById(SCREENS[place(to)][1]), side = place(to) > place(from) ? -1 : 1;
-        if (el) play(el, [{ opacity: 0.25, transform: `translateX(${side * 36}px)` }, { opacity: 1, transform: 'none' }], 240);
+        const el = document.getElementById(SCREENS[place(to)][1]);
+        if (el) glide(el, place(to) - place(from));
+    }
+    // What comes next enters from the left, what came before from the right. Also used by the calendar for its months, weeks and days
+    function glide(el, step) {
+        if (calm()) return;
+        stop(el); play(el, [{ opacity: 0.25, transform: `translateX(${step > 0 ? -36 : 36}px)` }, { opacity: 1, transform: 'none' }], 240);
     }
 
     // 2. Windows
@@ -93,5 +98,5 @@
         if (task) follow(task, task, task);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-    window.ScreenMotion = { screen, rows };
+    window.ScreenMotion = { screen, glide, rows };
 })();

@@ -2215,10 +2215,29 @@
             return false;
         },
 
-        handleSwipe: function(dx, dy, targetEl) {
+        // On the calendar itself a sideways swipe turns the month, week or day. A week that is wider than the screen scrolls first,
+        // and turns only when the finger started with the last (or first) day already in view. Returns null outside the calendar.
+        calendarTurns: function(target) {
+            if (!target || typeof target.closest !== 'function' || !target.closest('#finals-calendar-container')) return null;
+            if (target.closest('.cal-timegrid-personal, .cal-event-resize-handle')) return { next: false, prev: false }; // these are dragged to another time
+            const days = target.closest('.cal-timegrid-scroll-x'), hidden = days ? days.scrollWidth - days.clientWidth : 0;
+            if (hidden <= 80) return { next: true, prev: true }; // only part of one day is out of view, as on a tablet
+            const fromStart = Math.abs(days.scrollLeft);
+            return { next: hidden - fromStart <= 8, prev: fromStart <= 8 };
+        },
+
+        turnCalendar: function(dx, turns) {
+            const step = dx > 0 ? 1 : -1; // right to left, as with the screens: what comes next is on the left
+            if (!(step > 0 ? turns.next : turns.prev) || typeof window.moveCalendar !== 'function' || this.hasBlockingOverlay()) return false;
+            window.moveCalendar(step, true);
+            return true;
+        },
+
+        handleSwipe: function(dx, dy, targetEl, turns = this.calendarTurns(targetEl)) {
             const absX = Math.abs(dx || 0);
             const absY = Math.abs(dy || 0);
             if (absX < 68 || absX < absY * 1.45) return false;
+            if (turns) return this.turnCalendar(dx, turns);
 
             const now = Date.now();
             if (now - this._lastSwitchMs < 420) return false;
@@ -2258,6 +2277,7 @@
                 this._touchStartY = t.clientY;
                 this._touchStartTime = Date.now();
                 this._touchStartTarget = e.target;
+                this._touchTurns = this.calendarTurns(e.target); // now, before the finger scrolls the week
                 this._touchActive = true;
             }, { passive: true });
 
@@ -2269,7 +2289,7 @@
                 const t = e.changedTouches[0];
                 const dx = t.clientX - this._touchStartX;
                 const dy = t.clientY - this._touchStartY;
-                this.handleSwipe(dx, dy, this._touchStartTarget);
+                this.handleSwipe(dx, dy, this._touchStartTarget, this._touchTurns);
             }, { passive: true });
 
             document.addEventListener('touchcancel', () => {
@@ -2279,6 +2299,14 @@
             // Desktop trackpad two-finger horizontal swipe / horizontal scroll wheel
             document.addEventListener('wheel', (e) => {
                 if (!e || e.ctrlKey || e.metaKey) return;
+                // One movement of the fingers sends many small steps and goes on after they left: together they turn the calendar once
+                const now = Date.now(), wheel = this._wheel && now - this._wheel.at < 180 ? this._wheel : (this._wheel = { x: 0, y: 0, turns: this.calendarTurns(e.target) });
+                wheel.at = now;
+                if (wheel.turns) {
+                    wheel.x += e.deltaX; wheel.y += e.deltaY;
+                    if (!wheel.done && Math.abs(wheel.x) >= 68) wheel.done = this.handleSwipe(-wheel.x, wheel.y, e.target, wheel.turns);
+                    return;
+                }
                 if (Math.abs(e.deltaX) >= 52 && Math.abs(e.deltaY) <= 18) {
                     // Trackpad swipe right pushes deltaX positive in natural/reversed scrolling; normalize directly
                     const dx = -e.deltaX;
