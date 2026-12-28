@@ -27,7 +27,7 @@ function unlock(key, box, aad) {
 }
 
 // file: where the paired phones are kept. seal/unseal: protects that file. onSync(request): merges a phone's copy and returns
-// { state, baseId, changed } or { error }. changed: the computer's copy is different now. onWatch({ uid }): returns { data } for a watch, or { error }. account(): the signed-in account. onChange(): something shown on the page changed.
+// { state, baseId, changed, aiKey } or { error }. changed: the computer's copy is different now. onWatch({ uid }): returns { data } for a watch, or { error }. account(): the signed-in account. onChange(): something shown on the page changed.
 // onJoin(): a new device waits for approval.
 function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.toString('utf8'), onSync, onWatch = () => ({ error: 'busy' }), account, onChange = () => {}, onJoin = () => {}, port = PORT }) {
     let server = null, pairing = null, joining = null, refusals = 0, problem = '', saved = { pcId: crypto.randomUUID(), devices: {} };
@@ -129,11 +129,11 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
         }
         const first = !online(ask.from); seen.set(ask.from, Date.now());
         if (request.wait) { const news = hold(ask.from); if (first) onChange(); return lock(key, await news, aad('answer')); }
-        const result = await onSync({ deviceId: ask.from, uid: request.uid, state: request.state, baseId: request.baseId, auto: request.auto === true });
+        const result = await onSync({ deviceId: ask.from, uid: request.uid, state: request.state, baseId: request.baseId, auto: request.auto === true, aiKey: request.aiKey });
         if (!result || result.error || !result.state) return { error: (result && result.error) || 'busy' };
         if (result.changed) tellDevices(ask.from);
         if (saved.devices[ask.from]) { device.lastAt = Date.now(); store(); onChange(); }
-        return lock(key, { state: result.state, baseId: result.baseId }, aad('answer'));
+        return lock(key, { state: result.state, baseId: result.baseId, aiKey: result.aiKey }, aad('answer'));
     }
 
     function onConnection(socket) {

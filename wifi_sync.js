@@ -63,7 +63,7 @@
     }
 
     // ---- Computer: join a phone's copy and return the result ----
-    function receive({ deviceId, uid, state, baseId, auto }) {
+    function receive({ deviceId, uid, state, baseId, auto, aiKey }) {
         if (uid !== account()) return { error: 'account' };
         if (auto && typing()) return { error: 'typing' };
         const before = printNow();
@@ -73,7 +73,9 @@
         const base = { id: newId(), fields: window.AuthSync.fingerprintsOf(joined) };
         saveBases(uid, deviceId, known ? [base, known] : [base]);
         const print = printOf(base.fields), isNew = print !== before; if (isNew || !told) told = print;
-        return { state: joined, baseId: base.id, changed: isNew };
+        // The AI key travels next to the record, not in it: the record also goes to the cloud and to backups (ai_assistant.js)
+        const ai = window.SemesteroAI, newKey = Boolean(ai && ai.takeKeyFromDevice(aiKey));
+        return { state: joined, baseId: base.id, changed: isNew || newKey, aiKey: ai ? ai.keyForDevices() : null };
     }
 
     // ---- Computer: what a watch shows. A watch only reads ----
@@ -192,11 +194,12 @@
         const { host, hello } = await greet(link, quiet);
         const { uid, state } = window.AuthSync.getSavedCopy(); if (!state) throw new Error('busy');
         const sent = window.AuthSync.fingerprintsOf(state), base = basesFor(uid, link.pcId)[0];
-        const answer = await exchange(host, hello, await importKey(fromBase64(link.key)), link.deviceId, { uid, state, baseId: base ? base.id : '', auto: quiet });
+        const answer = await exchange(host, hello, await importKey(fromBase64(link.key)), link.deviceId, { uid, state, baseId: base ? base.id : '', auto: quiet, aiKey: window.SemesteroAI ? window.SemesteroAI.keyForDevices() : null });
         if (uid !== account()) throw new Error('account'); // signed out or switched while waiting
         // Something may have changed here in the meantime: only what is still as it was sent takes the answer
         if (!window.AuthSync.mergeCopyFromDevice(answer.state, sent)) throw new Error('busy');
         saveBases(uid, link.pcId, [{ id: answer.baseId, fields: window.AuthSync.fingerprintsOf(answer.state) }]);
+        if (window.SemesteroAI) window.SemesteroAI.takeKeyFromDevice(answer.aiKey, true);
         const now = read(PAIR_KEY); if (now && now.deviceId === link.deviceId) write(PAIR_KEY, Object.assign(now, { host, lastAt: Date.now() }));
         if (hello.wait) follow();
     }
