@@ -4068,6 +4068,7 @@ ${closeTag}`;
                 const isFs = Boolean(st.subTab === 'tracker' && st.viewMode === 'reader');
                 if (studyWs) {
                     studyWs.classList.toggle('v337-fs-mode', isFs);
+                    studyWs.classList.toggle('v343-kmap-mode', st.subTab === 'knowledge');
                     document.body.classList.toggle('is-large-reader', isFs); // hides the bottom line, see styles.css
                     if (isFs) {
                         requestAnimationFrame(syncStudyFsTopOffset);
@@ -4390,6 +4391,16 @@ ${closeTag}`;
                     };
                     applyClampedScroll();
                     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyClampedScroll);
+                    // A plain mouse wheel moves the map sideways, but only when neither the map nor the page can move up or down.
+                    // Listens on the map itself: on the whole document it would slow down scrolling on every screen.
+                    if (nextKmapCanvas) nextKmapCanvas.addEventListener('wheel', (e) => {
+                        if (e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+                        const movesUpDown = el => Boolean(el) && el.scrollHeight > el.clientHeight + 1;
+                        if (movesUpDown(nextKmapCanvas) || movesUpDown(studyWs)) return;
+                        const before = nextKmapCanvas.scrollLeft;
+                        nextKmapCanvas.scrollLeft += e.deltaY;
+                        if (nextKmapCanvas.scrollLeft !== before) e.preventDefault();
+                    }, { passive: false });
                     return;
                 }
 

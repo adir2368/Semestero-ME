@@ -314,19 +314,8 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
         if (gpaCurrent == null || gpaCurrent.trim().isEmpty() || gpaCurrent.equals("0.0") || isCorruptedText(gpaCurrent)) {
             gpaCurrent = "--";
         }
-        String gpaBadge = prefs.getString("gpa_badge", "סמסטרו ME");
-        if (gpaBadge == null || gpaBadge.trim().isEmpty() || gpaBadge.equals("סמסטרו ME") || isCorruptedText(gpaBadge)) {
-            gpaBadge = "סמסטרו ME";
-            try {
-                double gpaVal = Double.parseDouble(gpaCurrent.trim());
-                if (gpaVal > 0.0) {
-                    gpaBadge = (gpaVal >= 91.0) ? "הצטיינות נשיא" : (gpaVal >= 85.0 ? "הצטיינות דיקן" : "במעקב אקדמי");
-                }
-            } catch (Exception ignored) {}
-        }
-        adapter.gpaSummaryText = gpaCurrent.equals("--")
-            ? ""
-            : ("ממוצע " + gpaCurrent + " • " + gpaBadge);
+        // Only the average: the label that the phone sends with it reads like academic probation
+        adapter.gpaSummaryText = gpaCurrent.equals("--") ? "" : "ממוצע " + gpaCurrent;
 
         String schedHours = prefs.getString("sched_total_hours", "");
         long lastSyncMs = prefs.getLong("last_sync_timestamp", 0L);
