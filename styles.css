@@ -17956,11 +17956,11 @@ input[type="number"] {
 }
 
 /* The whole task is in the color of its course. Finished tasks are calmer than open ones. */
-#notion-tasks-table-body { --tint: 18%; --tint-done: 7%; }
+#notion-tasks-table-body { --tint: 11%; --tint-done: 5%; }
 #notion-tasks-table-body tr[data-task-id] { --tile: color-mix(in srgb, var(--course-accent) var(--tint), var(--tile-base, #0b1020)); background: var(--tile) !important; }
 #notion-tasks-table-body tr.is-task-done { --tint: var(--tint-done); }
 #notion-tasks-table-body tr[data-task-id]:hover { --tile-base: #1e293b; }
-html.a11y-light-mode #notion-tasks-table-body { --tint: 14%; }
+html.a11y-light-mode #notion-tasks-table-body { --tint: 9%; }
 html.a11y-light-mode #notion-tasks-table-body tr[data-task-id] { --tile-base: #ffffff; }
 html.a11y-light-mode #notion-tasks-table-body tr[data-task-id]:hover { --tile-base: #f1f5f9; }
 #notion-tasks-table-body tr[data-task-id] .time-remaining.normal { color: #cbd5e1; }
@@ -23553,7 +23553,6 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     }
     #notion-tasks-table-body tr.phone-group-first { border-start-start-radius: 16px; border-start-end-radius: 16px; }
     #notion-tasks-table-body tr.phone-group-last { border-end-start-radius: 16px; border-end-end-radius: 16px; border-bottom-width: 1px; }
-    #notion-tasks-table-body, html.a11y-light-mode #notion-tasks-table-body { --tint: 26%; }
     #notion-tasks-table-body tr[data-task-id]:not(.is-task-done) { --row-muted: #cbd5e1; --row-late: #ff8a9b; } /* gray text and circles stay clear on the color */
     html.a11y-light-mode #notion-tasks-table-body tr[data-task-id]:not(.is-task-done) { --row-muted: #334155; --row-late: #be123c; }
     #notion-tasks-table-body tr.is-swiping { transition: none; z-index: 1; }
