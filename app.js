@@ -26401,7 +26401,11 @@ function renderTimetableWeekendTasks() {
 
 // On a computer the whole week fits in the window without scrolling (owner's choice, 2026-12-28). Phones, tablets, a single day and the cards view stay as they were.
 const timetableFitScreen = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)') : null;
-if (timetableFitScreen && timetableFitScreen.addEventListener) timetableFitScreen.addEventListener('change', () => renderTimetableGrid());
+if (timetableFitScreen && timetableFitScreen.addEventListener) {
+    const markComputerWindow = () => document.documentElement.classList.toggle('is-computer-window', timetableFitScreen.matches); // the slim top of לו״ז ויומן in styles.css
+    markComputerWindow();
+    timetableFitScreen.addEventListener('change', () => { markComputerWindow(); renderTimetableGrid(); });
+}
 
 function isTimetableWeekFitted() {
     return !!(timetableFitScreen && timetableFitScreen.matches) && timetableViewMode === 'timegrid' && currentMobileDayFilter === 'all';

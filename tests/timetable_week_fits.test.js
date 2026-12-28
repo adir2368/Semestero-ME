@@ -97,6 +97,17 @@ const LOOK = `(() => {
         c.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + 20, clientY: r.top + r.height * 0.56 })); openCalendarDayModal = real; return got; })()`);
     assert.strictEqual(opened, '13:00', 'A click at 13:06 opens 13:00');
 
+    // The top of the app is slim in all of לו״ז ויומן, and only there
+    const top = async tab => { await app.ev(`setActiveMainTab('${tab}')`); await wait(700); return app.ev(`(() => { const box = e => e.getBoundingClientRect(), pill = box(document.querySelector('.nav-sliding-pill')), tab = box(document.querySelector('.nav-tab.active'));
+        const parts = [...document.querySelectorAll('.hud-logo, #hud-auth-controls, .character-card, .hud-stats')].map(box).filter(b => b.width).sort((a, b) => a.left - b.left);
+        const level = document.getElementById('char-level'); return { squeezed: level.offsetWidth > 0 && level.scrollWidth > level.clientWidth + 1, height: Math.round(box(document.querySelector('.hud-nav-tabs')).bottom), tabs: [...document.querySelectorAll('.nav-tab')].filter(e => e.offsetWidth).length, pill: Math.abs(pill.top - tab.top) < 2 && Math.abs(pill.height - tab.height) < 2, overlap: parts.some((b, i) => i && b.left < parts[i - 1].right - 1) || parts[0].left < 0 || parts[parts.length - 1].right > innerWidth }; })()`); };
+    for (const width of [1030, 1200, 1345, 1396]) {
+        await app.size(width, 710); const tasks = await top('tasks'), calendar = await top('calendar'), timetable = await top('timetable');
+        assert(timetable.height < 90 && calendar.height === timetable.height && tasks.height > 140, 'The slim top: ' + JSON.stringify({ width, tasks, calendar, timetable }));
+        assert(timetable.pill && !timetable.overlap && !timetable.squeezed && timetable.tabs === tasks.tabs, 'Nothing in the slim top is covered or added: ' + JSON.stringify({ width, tasks, timetable })); await app.picture('slim-' + width);
+    }
+    whole(await app.look(), 'With the slim top', 12);
+
     // One day, the cards and the attendance screen are as before
     await app.day('1'); seen = await app.look(); assert(!seen.fits && seen.banner && seen.hour === 104, 'One day keeps the card of today and the tall hours'); assert.deepStrictEqual(seen.wrong, [], 'One day');
     await app.day('3'); assert.deepStrictEqual((await app.look()).wrong, [], 'One-hour lessons in one day'); await app.picture('one-day'); await app.day('all');
@@ -118,7 +129,7 @@ const LOOK = `(() => {
     // 4. A tablet and a phone keep the tall hours, and the time does not cover the name of a one-hour lesson there either
     for (const [name, width, height] of [['tablet', 876, 1185], ['wide tablet', 1280, 800], ['phone', 390, 844]]) {
         app = await open(student, MONDAY, width, height, true); seen = await app.look();
-        assert(!seen.fits && seen.hour === 104, name + ' keeps the tall hours'); assert.deepStrictEqual(seen.wrong, [], name);
+        assert(!seen.fits && seen.hour === 104 && await app.ev(`!document.documentElement.classList.contains('is-computer-window')`), name + ' keeps the tall hours and its top'); assert.deepStrictEqual(seen.wrong, [], name);
         await app.ev(`document.querySelector('[data-day-col="3"] .timetable-card').scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })`); await wait(300); await app.picture('touch-' + name.replace(' ', '-')); await app.close();
     }
     console.log('The whole week fits on a computer: OK'); await stop(0);
