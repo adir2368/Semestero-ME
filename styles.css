@@ -19706,8 +19706,10 @@ a.btn:focus-visible {
     /* Small buttons react to a finger around them (::after). The course cards keep their look and size. */
     #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button { position: relative; }
     #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button::after { content: ""; position: absolute; inset: -8px 0; }
-    .semester-col-header { padding-block: 6px; }
-    .semester-col-header button { min-width: 56px; min-height: 28px; }
+    /* The column cuts off everything above its header, so the finger area of "מבחנים" grows down, over the workload picture */
+    .semester-col-header { padding-block: 4px; }
+    .semester-col-header button { min-width: 56px; min-height: 32px; font-family: inherit; }
+    #planner-workspace .semester-col-header button::after { inset: -8px 0 -13px; }
     #planner-workspace .planner-course-card .btn-course-workload::after { inset: -13px 0 -15px; }
     #planner-workspace .planner-course-card .btn-card-move::after { inset: -12px -18px -14px -2px; }
     #planner-workspace .planner-course-card .btn-card-remove::after { inset: -14px -2px -16px -20px; }
