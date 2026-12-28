@@ -1,4 +1,4 @@
-// Real swipes on the calendar: a finger (or two fingers on a trackpad) moving sideways turns the month, week or day, a week wider than the screen scrolls first, scrolling up and down and dragging an event still work, and swipes elsewhere still switch screens.
+// Real swipes on the calendar: a finger (or two fingers on a trackpad) moving sideways turns the month, week or day, a week wider than the screen scrolls first, scrolling up and down and dragging an event still work, and swipes on the other screens still switch screens.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -88,11 +88,18 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
     await swipe(box.x, box.y, 120, 10); check(await title() === day && await tab() === 'calendar', 'dragging an event turned the day');
     await ev(`document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'))`);
 
-    // 4. Outside the days a swipe still switches screens
-    await view('month'); await ev(`document.querySelector('#tasks-calendar-view-pane .v331-schedule-subtabs').scrollIntoView({ block: 'center', behavior: 'instant' })`); await wait(200);
-    const month = await title(), bar = await ev(`document.getElementById('cal-paging-bar').getBoundingClientRect().top + 12`);
-    await swipe(120, bar, 160); check(await tab() === 'timetable', 'a swipe above the calendar no longer switches screens: ' + await tab());
-    await ev(`setActiveMainTab('calendar')`); check(await title() === month, 'a swipe above the calendar turned the month');
+    // 4. Above the calendar a swipe does the same and never leaves the screen, also when a week is scrolled halfway. Rows that scroll sideways by themselves only scroll
+    const top = find => ev(`(() => { const el = document.querySelector('#tasks-calendar-view-pane ${find}'); el.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = el.getBoundingClientRect(); return r.top + r.height / 2; })()`);
+    for (const name of ['month', 'week', 'day']) for (const find of ['.v331-schedule-subtabs', '#exam-gap-runway-card .runway-header', '#cal-paging-bar']) {
+        const next = await byArrow(name, 'next'), prev = await byArrow(name, 'prev'); if (name === 'week') await ev(`${scroller}.scrollLeft = -200`);
+        const y = await top(find); await wait(100); await swipe(120, y, 160); check(await title() === next && await tab() === 'calendar', `${name}: a swipe on ${find} gave ${await title()} on ${await tab()}, not ${next}`);
+        await view(name); const y2 = await top(find); await wait(100); await swipe(280, y2, -160); check(await title() === prev && await tab() === 'calendar', `${name}: a swipe back on ${find} gave ${await title()} on ${await tab()}, not ${prev}`);
+    }
+    await view('month'); const same = await title(); await ev(`{ const row = document.getElementById('cal-view-mode-toggle'); row.style.cssText = 'flex-wrap: nowrap; overflow-x: auto'; const wide = document.createElement('i'); wide.id = 'wide'; wide.style.cssText = 'flex: 0 0 900px'; row.append(wide); } 0`);
+    const rowY = await top('#cal-view-mode-toggle'); await wait(100); await swipe(120, rowY, 160); check(await title() === same && await tab() === 'calendar' && await ev(`Math.abs(document.getElementById('cal-view-mode-toggle').scrollLeft)`) > 50, 'a row that scrolls sideways turned the month or did not scroll');
+    await ev(`document.getElementById('wide').remove(); document.getElementById('cal-view-mode-toggle').style.cssText = ''`);
+    // The other screens still switch with a swipe
+    await ev(`setActiveMainTab('settings')`); await wait(500); await swipe(280, 160, -160); check(await tab() === 'timetable', 'a swipe on another screen no longer switches screens: ' + await tab());
 
     // 5. The new month glides in from the side it comes from, unless less movement is asked for
     const glide = async (act, ms = 100) => { await ev(`window.seen = []; { const t = performance.now(), f = () => { for (const a of document.getElementById('finals-calendar-grid').getAnimations()) if (a.id === 'screen-motion') seen.push(a.effect.getKeyframes()[0].transform); if (performance.now() - t < ${ms} + 500) requestAnimationFrame(f); }; f(); } 0`); await act(); await wait(ms); return ev(`[...new Set(seen)].join()`); };

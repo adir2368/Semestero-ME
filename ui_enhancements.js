@@ -2215,12 +2215,13 @@
             return false;
         },
 
-        // On the calendar itself a sideways swipe turns the month, week or day. A week that is wider than the screen scrolls first,
-        // and turns only when the finger started with the last (or first) day already in view. Returns null outside the calendar.
+        // Anywhere on the calendar screen a sideways swipe turns the month, week or day, and never leaves the screen. A week that is wider than the screen scrolls first,
+        // and turns only when the finger started with the last (or first) day already in view. Returns null on the other screens.
         calendarTurns: function(target) {
-            if (!target || typeof target.closest !== 'function' || !target.closest('#finals-calendar-container')) return null;
+            if (!target || typeof target.closest !== 'function' || window.currentActiveTab !== 'calendar') return null;
             if (target.closest('.cal-timegrid-personal, .cal-event-resize-handle')) return { next: false, prev: false }; // these are dragged to another time
             const days = target.closest('.cal-timegrid-scroll-x'), hidden = days ? days.scrollWidth - days.clientWidth : 0;
+            if (!days && this.isBlockedTarget(target)) return { next: false, prev: false }; // a row that scrolls sideways by itself
             if (hidden <= 80) return { next: true, prev: true }; // only part of one day is out of view, as on a tablet
             const fromStart = Math.abs(days.scrollLeft);
             return { next: hidden - fromStart <= 8, prev: fromStart <= 8 };
