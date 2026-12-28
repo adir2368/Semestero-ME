@@ -113,8 +113,8 @@ test('P7-12 & Hard-Ban: watch_companion.js guards querySelectorAll and Watch 8 a
 
 test('P7-14 (v3.2.1): Wear GPA/hours self-heal & app.js 6-arg widget fallback', () => {
     assert(!wearHelper.includes('טאוב - מדמ') && !wearHelper.includes('שרמן - חינוך'), 'WearScheduleHelper must not contain the timetable of one student');
-    assert(!wearMain.includes('הצטיינות דיקן') && !wearMain.includes('הצטיינות נשיא') && wearMain.includes('isCorruptedText(gpaBadge)') && wearMain.includes('ש״ס השבוע'),
-        'Wear MainActivity must not claim Dean/President honors from GPA alone, while self-healing mojibake gpa_badge and missing sched_total_hours');
+    assert(!wearMain.includes('הצטיינות דיקן') && !wearMain.includes('הצטיינות נשיא') && !wearMain.includes('gpa_badge') && wearMain.includes('isCorruptedText(gpaCurrent)') && wearMain.includes('ש״ס השבוע'),
+        'Wear MainActivity must show the average without any status label, and self-heal a mojibake average and missing sched_total_hours');
     assert(!appJs.includes('isSlotPerpetuallyDitched'), 'app.js must call isCoursePerpetualDitch, not undefined isSlotPerpetuallyDitched');
     assert(appJs.includes('catch (_schedBridgeErr)'), 'app.js must fall back to 6-arg updateScheduleWidget for older phone APKs');
     const phoneManifest = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
