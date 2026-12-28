@@ -73,6 +73,15 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
                     if (window.__offline) throw new Error('Unable to resolve host "generativelanguage.googleapis.com": No address associated with hostname');
                     window.__ai.push(JSON.parse(init.body));
                     await new Promise((res, rej) => { const t = setTimeout(res, window.__aiDelay); if (init.signal && !window.__deaf) init.signal.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Aborted', 'AbortError')); }); });
+                    if (window.__parts) {
+                        window.__partsUrl = url;
+                        const enc = new TextEncoder();
+                        const list = window.__parts;
+                        return new Response(new ReadableStream({ async start(c) {
+                            for (const p of list) { await new Promise((r) => setTimeout(r, p.wait || 0)); if (p.hang) return; c.enqueue(typeof p.raw === 'object' ? new Uint8Array(p.raw) : enc.encode(p.raw)); }
+                            c.close();
+                        } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+                    }
                     if (window.__aiFail) return new Response(window.__aiFail, { status: window.__aiStatus || 500 });
                     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: ${JSON.stringify(ANSWER)} }] } }] }), { status: 200 });
                 }
@@ -200,6 +209,55 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await ev(`window.__deaf = false; window.__aiDelay = 50; document.getElementById('sm-ai-q').value = '';`);
         });
 
+        await test('a request that never answers ends by itself, and the next question works', async () => {
+            const n = await ev(`document.querySelectorAll('.sm-ai-entry').length`);
+            await ev(`window.__deaf = true; window.__aiDelay = 60000; window.SemesteroStudyPanel.quietSeconds = 2; document.getElementById('sm-ai-q').value = 'שאלה בלי תשובה'; document.getElementById('sm-ai-send').click();`);
+            await until('the wait ends', `document.getElementById('sm-ai-thinking').hidden && !document.getElementById('sm-ai-send').disabled && document.getElementById('sm-ai-notice').textContent.includes('לא ענה')`, 6000);
+            assert(await ev(`document.getElementById('sm-ai-q').value`) === 'שאלה בלי תשובה', 'the question was lost');
+            await ev(`window.__deaf = false; window.__aiDelay = 50; document.querySelector('#sm-ai-notice [data-act=retry]').click();`);
+            await until('answered', `document.querySelectorAll('.sm-ai-entry').length === ${n + 1}`);
+            await ev(`document.querySelector('.sm-ai-entry.is-open [data-delete-entry]').click(); document.querySelector('.sm-ai-entry.is-open [data-delete-entry]').click();`);
+        });
+
+        await test('an answer that arrives slowly but steadily is not cut off', async () => {
+            const n = await ev(`document.querySelectorAll('.sm-ai-entry').length`);
+            const part = (text, end) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, ...(end ? { finishReason: 'STOP' } : {}) }] })}\r\n\r\n`;
+            // One Hebrew letter is cut in the middle between two parts
+            const cut = Buffer.from(part('שלום '));
+            const at = cut.indexOf(Buffer.from('ש')) + 1;
+            await ev((parts) => { window.__parts = parts; window.__viaBrowser = 0; const f = window.fetch; window.CapacitorWebFetch = (...a) => { window.__viaBrowser++; return f(...a); }; },
+                [{ raw: [...cut.subarray(0, at)] }, { wait: 1200, raw: [...cut.subarray(at)] }, { wait: 1200, raw: part('לכל ') }, { wait: 1200, raw: part('הסטודנטים') }, { wait: 1200, raw: part('.', true) }]);
+            await ev(`document.getElementById('sm-ai-q').value = 'שאלה ארוכה'; document.getElementById('sm-ai-send').click();`);
+            await until('answered', `document.querySelectorAll('.sm-ai-entry').length === ${n + 1}`);
+            const got = await ev(`({ text: document.querySelector('.sm-ai-entry.is-open .sm-ai-answer').textContent.trim(), url: window.__partsUrl, via: window.__viaBrowser })`);
+            assert(got.text === 'שלום לכל הסטודנטים.' && /:streamGenerateContent\?alt=sse&key=/.test(got.url) && got.via === 1, JSON.stringify(got));
+            await ev(`document.querySelector('.sm-ai-entry.is-open [data-delete-entry]').click(); document.querySelector('.sm-ai-entry.is-open [data-delete-entry]').click();`);
+            // The connection is lost in the middle: half an answer is not saved
+            await ev((parts) => { window.__parts = parts; }, [{ raw: part('חצי ') }]);
+            await ev(`document.getElementById('sm-ai-q').value = 'שאלה שנקטעה'; document.getElementById('sm-ai-send').click();`);
+            await until('cut off', `document.getElementById('sm-ai-notice').textContent.includes('נקטע')`);
+            assert(await ev(`document.querySelectorAll('.sm-ai-entry').length`) === n, 'half an answer was saved');
+            await ev(`window.__parts = null; delete window.CapacitorWebFetch; window.SemesteroStudyPanel.quietSeconds = 90; document.getElementById('sm-ai-q').value = '';`);
+        });
+
+        await test('OpenAI and Claude answers are read in parts', async () => {
+            const data = (list) => list.map((d) => `data: ${typeof d === 'string' ? d : JSON.stringify(d)}\n\n`).join('');
+            const got = await ev(async (openai, claude) => {
+                const real = window.fetch;
+                const out = [];
+                for (const [provider, body] of [['openai', openai], ['anthropic', claude]]) {
+                    const seen = [];
+                    let sent;
+                    window.fetch = async (u, o) => { sent = JSON.parse(o.body).stream; return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }); };
+                    const text = await window.SemesteroAI.callAI({ userPrompt: 'q', configOverride: { provider, apiKey: 'k', model: 'm' }, onText: (t) => seen.push(t) }).finally(() => { window.fetch = real; });
+                    out.push({ text, seen, sent });
+                }
+                return out;
+            }, data([{ choices: [{ delta: { role: 'assistant' } }] }, { choices: [{ delta: { content: 'א' } }] }, { choices: [{ delta: { content: 'ב' }, finish_reason: null }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }, '[DONE]']),
+            `event: message_start\n${data([{ type: 'message_start' }, { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'x' } }, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'א' } }, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'ב' } }, { type: 'message_stop' }])}`);
+            got.forEach((g) => assert.deepStrictEqual(g, { text: 'אב', seen: ['א', 'אב'], sent: true }));
+        });
+
         await test("Pangea's own link updates title, progress, bookmark and AI history", async () => {
             const before = await ev(readerTitle);
             await ev(`(() => { const d = document.getElementById('v331-study-iframe').contentDocument; const a = Array.from(d.querySelectorAll('a[href]')).find(x => { try { return decodeURI(x.href).includes('SLD2_008'); } catch (_) { return false; } }); a.dispatchEvent(new d.defaultView.MouseEvent('click', { bubbles: true, cancelable: true, view: d.defaultView })); })()`);
@@ -281,6 +339,21 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await delay(300);
             await shot('10_desktop_light');
             await ev(`document.body.classList.remove('a11y-light-mode'); window.SemesteroStudyPanel.close()`);
+        });
+
+        await test('tablet: the bottom bar does not cover the page or the panel', async () => {
+            await size(800, 1280);
+            await ev(`(() => { document.documentElement.classList.add('is-mobile-device'); const s = document.getElementById('v335-reader-shell'); window.__wasFull = s.classList.contains('v3312-true-fullscreen'); s.classList.remove('v3312-true-fullscreen'); window.SemesteroStudyPanel.open(); })()`);
+            await delay(300);
+            // The earlier change of size looks like an open keyboard, which hides the bottom bar
+            await ev(`document.activeElement.blur(); document.documentElement.classList.remove('mobile-keyboard-open'); document.body.classList.remove('mobile-keyboard-open'); window.dispatchEvent(new Event('resize'));`);
+            await delay(500);
+            const b = await ev(`(() => { const nav = document.querySelector('.nav-tabs-left').getBoundingClientRect(); return { nav: nav.top, h: nav.height, end: innerHeight, panel: document.getElementById('sm-ai-panel').getBoundingClientRect().bottom, shell: document.getElementById('v335-reader-shell').getBoundingClientRect().bottom }; })()`);
+            assert(b.h > 40 && b.nav + b.h >= b.end - 1 && b.panel <= b.nav && b.shell <= b.nav && b.shell > b.nav - 40, JSON.stringify(b));
+            await shot('14_tablet_bottom_bar');
+            await ev(`(() => { window.SemesteroStudyPanel.close(); document.documentElement.classList.remove('is-mobile-device'); document.getElementById('v335-reader-shell').classList.toggle('v3312-true-fullscreen', window.__wasFull); })()`);
+            await size(1366, 850);
+            await delay(300);
         });
 
         if (!LIVE) await test('the Android app proxy address is accepted by the reader', async () => {

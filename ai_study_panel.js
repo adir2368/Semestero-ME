@@ -14,6 +14,7 @@
     const MAX_IMAGES = 4;
     const MAX_ATTACHMENTS = 8;
     const PAGE_CHARS = 16000;
+    const PICTURE_SECONDS = 20; // a diagram that takes longer counts as not loaded
     const PRESETS = [
         ['הסבר פשוט', 'הסבר לי את הפרק הזה בפשטות, צעד אחר צעד.'],
         ['נוסחאות הפרק', 'רכז את הנוסחאות החשובות בפרק והסבר מה מייצג כל סימון ומתי משתמשים בכל נוסחה.'],
@@ -135,7 +136,9 @@
         att.loading = true;
         renderAttachments();
         try {
-            att.dataUrl = await imageToPng(att.img);
+            let timer;
+            const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('late')), PICTURE_SECONDS * 1000); });
+            att.dataUrl = await Promise.race([imageToPng(att.img), late]).finally(() => clearTimeout(timer));
         } catch (_) {}
         att.loading = false;
         renderAttachments();
@@ -372,6 +375,11 @@
         }
         renderAll();
         scrollToEnd();
+        // A lost connection may never report back, so a long silence ends the wait. Seconds are counted while the app runs:
+        // coming back to it after a while must not end a question at once.
+        let quiet = 0;
+        let watch = null;
+        const onSign = () => { quiet = 0; };
         try {
             const signal = job.abort.signal;
             const getAnswer = async () => {
@@ -384,13 +392,25 @@
                     userPrompt,
                     images: job.attachments.filter((a) => a.type === 'image' && a.dataUrl).map((a) => ({ mime: 'image/png', data: a.dataUrl.split(',')[1] })),
                     history,
-                    signal
+                    signal,
+                    onSign,
+                    onText: onSign
                 });
             };
             // Not every request stops when it is told to (the phone app's network layer, a diagram that is loading, a wait
             // before another try), so cancelling does not wait for it: a late answer is dropped.
             const cancelled = new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
-            const answer = String(await Promise.race([getAnswer(), cancelled]) || '').trim();
+            const silent = new Promise((_, reject) => {
+                watch = setInterval(() => {
+                    quiet += 1;
+                    if (quiet < global.SemesteroStudyPanel.quietSeconds) return;
+                    clearInterval(watch);
+                    job.silent = true;
+                    reject(new Error('ה-AI לא ענה. נסה שוב.'));
+                    job.abort.abort();
+                }, 1000);
+            });
+            const answer = String(await Promise.race([getAnswer(), cancelled, silent]) || '').trim();
             if (!answer) throw new Error('התקבלה תשובה ריקה. נסה שוב.');
             const h = loadHistory();
             const entry = {
@@ -417,7 +437,7 @@
                 toast(`התשובה נשמרה בעמוד "${job.title}"`, 'success');
             }
         } catch (err) {
-            const cancelled = job.abort.signal.aborted;
+            const cancelled = job.abort.signal.aborted && !job.silent;
             pending = null;
             job.message = cancelled ? 'השאלה בוטלה.' : `❌ ${err && err.message ? err.message : 'הבקשה נכשלה'}`;
             failed.set(job.url, job);
@@ -425,7 +445,7 @@
             else if (!cancelled) toast(`השאלה בעמוד "${job.title}" לא נענתה. היא מחכה לך שם.`, 'error');
             renderAll();
             scrollToEnd();
-        }
+        } finally { clearInterval(watch); }
     }
 
     // ---------------- Drawing the panel ----------------
@@ -729,5 +749,5 @@
         }
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 
-    global.SemesteroStudyPanel = { open: openPanel, close: closePanel, toggle: () => (open ? closePanel() : openPanel()), isOpen: () => open };
+    global.SemesteroStudyPanel = { open: openPanel, close: closePanel, toggle: () => (open ? closePanel() : openPanel()), isOpen: () => open, quietSeconds: 90 };
 })(window);

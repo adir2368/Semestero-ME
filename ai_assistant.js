@@ -366,7 +366,43 @@
         }
     }
 
-    async function callAI({ systemPrompt = '', userPrompt = '', jsonMode = false, configOverride = null, onStatus = null, maxOutputTokens = 0, fastProbe = false, images = [], history = [], signal = null }) {
+    /** Read an answer that arrives in parts. `pick` gives { text, done, error } for one part. */
+    async function readParts(res, pick, onText, onSign) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let waiting = '';
+        let text = '';
+        let ended = false;
+        const take = (line) => {
+            const data = line.startsWith('data:') ? line.slice(5).trim() : '';
+            if (!data) return;
+            if (data === '[DONE]') { ended = true; return; }
+            const part = pick(JSON.parse(data));
+            if (part.error) throw new Error(part.error);
+            if (part.done) ended = true;
+            if (part.text) { text += part.text; onText(text); }
+        };
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (value) onSign();
+            waiting += done ? decoder.decode() : decoder.decode(value, { stream: true });
+            const lines = waiting.split(/\r?\n/);
+            waiting = done ? '' : lines.pop();
+            lines.forEach(take);
+            if (done) break;
+        }
+        if (!ended) throw new Error('החיבור נקטע באמצע התשובה. נסה שוב.');
+        return text;
+    }
+    const inParts = (res) => Boolean(res.body) && /event-stream/i.test(res.headers.get('content-type') || '');
+
+    /**
+     * With `onText` the answer is asked for in parts: onText(all the text so far) runs on every part, and onSign() on every
+     * sign of life. The Android app's own network layer can't do that. It also has no time limit and can't be stopped, so a
+     * lost connection waited forever. Such a request therefore goes through the browser engine (CapacitorWebFetch).
+     */
+    async function callAI({ systemPrompt = '', userPrompt = '', jsonMode = false, configOverride = null, onStatus = null, maxOutputTokens = 0, fastProbe = false, images = [], history = [], signal = null, onText = null, onSign = () => {} }) {
+        const send = onText && global.CapacitorWebFetch ? global.CapacitorWebFetch.bind(global) : (...a) => fetch(...a);
         const cfg = configOverride || loadConfig();
         if (!cfg.apiKey) {
             throw new Error('לא הוגדר מפתח API. פתח הגדרות או מרכז חיבורים והוסף מפתח אישי (חינמי ב-Google AI Studio).');
@@ -376,7 +412,7 @@
 
         if (cfg.provider === 'gemini') {
             const postGemini = async (m) => {
-                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:${onText ? 'streamGenerateContent?alt=sse&' : 'generateContent?'}key=${encodeURIComponent(cfg.apiKey)}`;
                 const body = {
                     contents: [
                         ...history.map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.text }] })),
@@ -389,7 +425,7 @@
                     }
                 };
                 if (systemPrompt) body.systemInstruction = { parts: [{ text: systemPrompt }] };
-                return fetch(endpoint, {
+                return send(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(body),
@@ -409,10 +445,18 @@
                 tried.add(curModel);
                 const res = await postGemini(curModel);
                 lastStatus = res.status;
+                onSign();
 
                 if (res.ok) {
-                    const data = await res.json();
-                    const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && Array.isArray(data.candidates[0].content.parts)
+                    const data = inParts(res) ? null : await res.json();
+                    const txt = !data ? await readParts(res, (d) => {
+                        const c = (d.candidates || [])[0] || {};
+                        return {
+                            text: ((c.content || {}).parts || []).filter(p => !p.thought).map(p => p.text || '').join(''),
+                            done: Boolean(c.finishReason || (d.promptFeedback || {}).blockReason),
+                            error: d.error && (d.error.message || 'שגיאת Gemini')
+                        };
+                    }, onText, onSign) : data && data.candidates && data.candidates[0] && data.candidates[0].content && Array.isArray(data.candidates[0].content.parts)
                         ? data.candidates[0].content.parts.map(p => p.text || '').join('\n')
                         : '';
                     if (!txt.trim()) throw new Error('Gemini החזיר תשובה ריקה.');
@@ -470,10 +514,11 @@
             const body = {
                 model,
                 messages,
+                ...(onText ? { stream: true } : {}),
                 temperature: jsonMode ? 0.25 : 0.45,
                 ...(jsonMode ? { response_format: { type: 'json_object' } } : {})
             };
-            const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            const res = await send('https://api.openai.com/v1/chat/completions', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -486,6 +531,13 @@
                 const errTxt = await res.text().catch(() => '');
                 throw new Error(`שגיאת OpenAI (HTTP ${res.status}): ${errTxt.slice(0, 180)}`);
             }
+            onSign();
+            if (inParts(res)) {
+                return (await readParts(res, (d) => {
+                    const c = (d.choices || [])[0] || {};
+                    return { text: (c.delta || {}).content || '', done: Boolean(c.finish_reason), error: d.error && (d.error.message || 'שגיאת OpenAI') };
+                }, onText, onSign)).trim();
+            }
             const data = await res.json();
             return String(data?.choices?.[0]?.message?.content || '').trim();
         }
@@ -493,6 +545,7 @@
         // Anthropic Claude
         const body = {
             model,
+            ...(onText ? { stream: true } : {}),
             max_tokens: 8192, // current Claude models reject a custom temperature, so none is sent
             ...(systemPrompt ? { system: systemPrompt } : {}),
             messages: [
@@ -505,7 +558,7 @@
                 }
             ]
         };
-        const res = await fetch('https://api.anthropic.com/v1/messages', {
+        const res = await send('https://api.anthropic.com/v1/messages', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -519,6 +572,14 @@
         if (!res.ok) {
             const errTxt = await res.text().catch(() => '');
             throw new Error(`שגיאת Claude (HTTP ${res.status}): ${errTxt.slice(0, 180)}`);
+        }
+        onSign();
+        if (inParts(res)) {
+            return (await readParts(res, (d) => ({
+                text: d.type === 'content_block_delta' ? (d.delta || {}).text || '' : '',
+                done: d.type === 'message_stop',
+                error: d.type === 'error' && ((d.error || {}).message || 'שגיאת Claude')
+            }), onText, onSign)).trim();
         }
         const data = await res.json();
         const txt = Array.isArray(data?.content) ? data.content.map(c => c.text || '').join('\n') : '';

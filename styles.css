@@ -21791,6 +21791,16 @@ body[data-active-tab="study"] #study-workspace.v337-fs-mode {
     flex-direction: column !important;
     box-sizing: border-box !important;
 }
+/* On a phone or tablet the app's bottom bar floats over the page, so the reader ends above it */
+html.is-mobile-device:not(.mobile-keyboard-open) #study-workspace.v337-fs-mode .v331-study-container,
+html.is-iphone:not(.mobile-keyboard-open) #study-workspace.v337-fs-mode .v331-study-container {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+}
+@media (max-width: 768px), screen and (max-device-width: 768px) {
+    html:not(.mobile-keyboard-open) #study-workspace.v337-fs-mode .v331-study-container {
+        padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+}
 #study-workspace.v337-fs-mode .v331-subtabs-bar,
 #study-workspace.v337-fs-mode .v331-study-header-card {
     display: none !important;
