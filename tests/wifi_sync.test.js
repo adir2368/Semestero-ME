@@ -1,7 +1,7 @@
 // The phone and the computer sync over the home Wi-Fi while the cloud is down. Real server, real encryption, two simulated devices.
 const assert = require('assert'), net = require('net'), fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 const { createCloudDb } = require('./helpers/cloud_db'); const { device } = require('./helpers/device'); const { createWifiServer, isHomeAddress } = require('../wifi_server');
-const source = fs.readFileSync(path.join(__dirname, '../wifi_sync.js'), 'utf8'), copy = v => JSON.parse(JSON.stringify(v)), wait = ms => new Promise(r => setTimeout(r, ms));
+const source = ['wifi_history', 'wifi_host', 'wifi_sync'].map(f => fs.readFileSync(path.join(__dirname, '../' + f + '.js'), 'utf8')).join('\n'), copy = v => JSON.parse(JSON.stringify(v)), wait = ms => new Promise(r => setTimeout(r, ms));
 const course = (more = {}) => ({ status: 'active', tasks: [], ...more });
 const start = { credits: 7, gpa: 80, lastModified: 1000, currentActiveSemester: 3, courses: { 104031: course({ tasks: [{ id: 'hw', title: 'hw', completed: false }] }), 104032: course() }, customCalendarEvents: [], userSettings: { theme: 'dark', size: 1 }, pastExamsBank: {}, miluimDays: {} };
 const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java does
@@ -139,7 +139,7 @@ const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java
     console.log('ok: the AI key passes between the devices');
 
     // Someone else on the network
-    const all = traffic.join(''); ['mastered', 'pastExamsBank', 'st_a', JSON.parse(phone.mem.get('semestero_wifi_pair')).key].forEach(t => assert(!all.includes(t), t + ' is readable on the network'));
+    const all = traffic.join(''); ['mastered', 'pastExamsBank', 'st_a', JSON.parse(phone.mem.get('semestero_wifi_pair'))[0].key].forEach(t => assert(!all.includes(t), t + ' is readable on the network'));
     const recorded = traffic.filter(t => t.includes('"from"')).pop(); assert.equal(JSON.parse(await line(port, recorded)).error, 'expired', 'a recorded message must not work again');
     const nonce = JSON.parse(await line(port, '')).nonce, forged = JSON.parse(recorded); assert.equal(JSON.parse(await line(port, JSON.stringify({ ...forged, nonce }))).error, 'unknown');
     code = server.startPairing().code; const guess = async () => JSON.parse(await line(port, JSON.stringify({ from: 'pair', nonce: JSON.parse(await line(port, '')).nonce, iv: crypto.randomBytes(12).toString('base64'), data: crypto.randomBytes(80).toString('base64') }))).error;
