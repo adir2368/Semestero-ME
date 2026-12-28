@@ -2103,10 +2103,46 @@ function applySavedUserTaskOverrides(st) {
 }
 window.applySavedUserTaskOverrides = applySavedUserTaskOverrides;
 
+// auth_sync.js stamps completedAt=Date.now() (without statusUpdatedAt) when merging legacy finished tasks that had no timestamp.
+// Strip that synthetic timestamp when the task had neither statusUpdatedAt nor completedAt before the merge.
+function stripSyncInventedCompletedAt(prevState, nextState) {
+    if (!prevState || !prevState.courses || !nextState || !nextState.courses) return false;
+    const prevUntimestamped = new Set();
+    Object.values(prevState.courses).forEach(c => {
+        (c && Array.isArray(c.tasks) ? c.tasks : []).forEach(t => {
+            if (!t || t.statusUpdatedAt || t.completedAt) return;
+            if (t.id) prevUntimestamped.add('id:' + String(t.id));
+            if (t.moodleUid) prevUntimestamped.add('uid:' + String(t.moodleUid));
+        });
+    });
+    if (prevUntimestamped.size === 0) return false;
+    let stripped = false;
+    Object.values(nextState.courses).forEach(c => {
+        (c && Array.isArray(c.tasks) ? c.tasks : []).forEach(t => {
+            if (!t || t.statusUpdatedAt || !t.completedAt) return;
+            const matched = (t.id && prevUntimestamped.has('id:' + String(t.id))) ||
+                            (t.moodleUid && prevUntimestamped.has('uid:' + String(t.moodleUid)));
+            if (matched) {
+                delete t.completedAt;
+                stripped = true;
+            }
+        });
+    });
+    return stripped;
+}
+
 window.setGlobalGameState = function(newState) {
+    const strippedSyntheticTs = stripSyncInventedCompletedAt(gameState, newState);
     gameState = newState;
     window.gameState = gameState;
     applySavedUserTaskOverrides(gameState);
+    if (strippedSyntheticTs && window.AuthSync && typeof window.AuthSync.getActiveUser === 'function' && typeof window.AuthSync.getUserStorageKey === 'function') {
+        try {
+            const uid = window.AuthSync.getActiveUser().id;
+            const key = window.AuthSync.getUserStorageKey(uid);
+            if (key) localStorage.setItem(key, JSON.stringify(gameState));
+        } catch (e) {}
+    }
     if (window.AttendanceHub && newState && newState.attendance) {
         window.AttendanceHub.loadFromGameState(newState.attendance);
     }
@@ -10764,8 +10800,11 @@ function renderModalTaskList(course) {
                             } else {
                                 alert(`⚠️ נכשל במבחן (ציון ${task.grade} מתוך 100). נדרש מועד ב'!`);
                                 if (task.status !== 'done') {
+                                    const nowTs = Date.now();
                                     task.status = 'done';
                                     task.completed = true;
+                                    task.statusUpdatedAt = nowTs;
+                                    task.completedAt = nowTs;
                                     addXp(task.xp);
                                 }
                                 
@@ -10789,8 +10828,11 @@ function renderModalTaskList(course) {
                             }
                         } else if (task.grade !== null && task.grade >= 55) {
                             if (task.status !== 'done') {
+                                const nowTs = Date.now();
                                 task.status = 'done';
                                 task.completed = true;
+                                task.statusUpdatedAt = nowTs;
+                                task.completedAt = nowTs;
                                 alert(`🔥 עברת את המבחן עם ציון ${task.grade}! שים לב: ציון זה הוא ציון המבחן בלבד. הציון הסופי בקורס מורכב מחלקו של ציון המבחן יחד עם שאר המטלות.`);
                             }
                         }
@@ -10816,11 +10858,30 @@ function renderModalTaskList(course) {
             // Date picker listener
             const datePicker = row.querySelector(".quest-date-picker");
             datePicker.addEventListener("change", (e) => {
-                task.dueDate = e.target.value;
+                const timeMatch = String(task.dueDate || '').match(/\s+(\d{1,2}:\d{2})$/);
+                const nextDue = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+                if (nextDue === String(task.dueDate || '')) return;
+                const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+                task.dueDate = nextDue;
+                task.dueDateUpdatedAt = syncTs;
+                if (task.sapOfficialDueDate) {
+                    task.manualDateLocked = true;
+                    task.sapDateDrifted = !!(e.target.value && e.target.value !== task.sapOfficialDueDate);
+                    gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+                    gameState.userTaskOverrides[task.id] = {
+                        ...(gameState.userTaskOverrides[task.id] || {}),
+                        dueDate: task.dueDate,
+                        dueDateLocked: true,
+                        dueDateUpdatedAt: syncTs,
+                        updatedAt: syncTs
+                    };
+                }
                 const statusSelect = row.querySelector(".quest-status-select");
                 statusSelect.classList.toggle('due-soon', isTaskDueSoon(task));
                 statusSelect.querySelector('option[value="not_started"]').textContent = notStartedLabel(task);
+                autoUpdateTaskStatusesByDueDate();
                 saveState();
+                if (typeof renderNotionTasksTable === 'function') renderNotionTasksTable();
             });
 
             // Delete task listener
@@ -10867,7 +10928,8 @@ function saveQuest() {
         status: 'not_started',
         dueDate: date,
         source: 'manual',
-        dueTimestamp: date ? (Date.parse(date) || 0) : 0
+        dueTimestamp: date ? (Date.parse(date) || 0) : 0,
+        titleUpdatedAt: (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now()
     };
 
     if (!Array.isArray(course.tasks)) course.tasks = [];
@@ -12653,6 +12715,21 @@ window.switchTab = function(tabNameOrNumber) {
     setupNotionCourseFilterPopover();
     setupNotionFocusToggle();
     setupFlowchartViewMode();
+    const taskSortBar = document.getElementById("notion-task-sort-bar");
+    if (taskSortBar && !taskSortBar.dataset.sortBound) {
+        taskSortBar.dataset.sortBound = "true";
+        taskSortBar.addEventListener("click", (e) => {
+            const btn = e.target && e.target.closest ? e.target.closest("[data-task-sort]") : null;
+            if (!btn) return;
+            if (typeof window.setNotionTaskSort === 'function') {
+                window.setNotionTaskSort(btn.dataset.taskSort);
+            }
+        });
+    }
+    if (typeof syncNotionTaskSortButtons === 'function') {
+        syncNotionTaskSortButtons();
+    }
+    initComputerIconButtonNames();
     if (typeof restoreNotionFilterPreferences === 'function') {
         restoreNotionFilterPreferences(true);
     }
@@ -12862,8 +12939,23 @@ window.switchTab = function(tabNameOrNumber) {
                 const task = course ? (course.tasks || []).find(t => t.id === taskId) : null;
                 if (task) {
                     const timeMatch = String(task.dueDate || '').match(/\s+(\d{1,2}:\d{2})$/);
-                    task.dueDate = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
-                    task.dueDateUpdatedAt = Date.now();
+                    const nextDue = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+                    if (nextDue === String(task.dueDate || '')) return;
+                    const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+                    task.dueDate = nextDue;
+                    task.dueDateUpdatedAt = syncTs;
+                    if (task.sapOfficialDueDate) {
+                        task.manualDateLocked = true;
+                        task.sapDateDrifted = !!(e.target.value && e.target.value !== task.sapOfficialDueDate);
+                        gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+                        gameState.userTaskOverrides[task.id] = {
+                            ...(gameState.userTaskOverrides[task.id] || {}),
+                            dueDate: task.dueDate,
+                            dueDateLocked: true,
+                            dueDateUpdatedAt: syncTs,
+                            updatedAt: syncTs
+                        };
+                    }
                     autoUpdateTaskStatusesByDueDate();
                     notifyStateChanged({ tab: 'tasks' });
                 }
@@ -12885,7 +12977,16 @@ window.switchTab = function(tabNameOrNumber) {
                 if (task) {
                     const newText = e.target.innerText.trim();
                     if (newText && newText !== task.title) {
+                        const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
                         task.title = newText;
+                        task.titleUpdatedAt = syncTs;
+                        gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+                        gameState.userTaskOverrides[task.id] = {
+                            ...(gameState.userTaskOverrides[task.id] || {}),
+                            title: task.title,
+                            titleUpdatedAt: syncTs,
+                            updatedAt: syncTs
+                        };
                         notifyStateChanged({ tab: 'tasks' });
                     } else {
                         e.target.innerText = task.title;
@@ -13325,12 +13426,21 @@ function duplicateSingleTask(courseCode, taskId) {
     const task = course.tasks.find(t => t.id === taskId);
     if (!task) return;
 
+    const nowTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
     const clone = JSON.parse(JSON.stringify(task));
     clone.id = `task-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
     clone.title = clone.title.includes('(העתק)') ? `${clone.title} 2` : `${clone.title} (העתק)`;
     clone.completed = false;
     clone.status = 'not_started';
     clone.pinned = false;
+    delete clone.statusUpdatedAt;
+    delete clone.completedAt;
+    delete clone.gradeUpdatedAt;
+    delete clone.dueDateUpdatedAt;
+    delete clone.pinnedUpdatedAt;
+    delete clone.colorUpdatedAt;
+    delete clone.typeUpdatedAt;
+    clone.titleUpdatedAt = nowTs;
 
     course.tasks.push(clone);
     saveState();
@@ -13345,6 +13455,7 @@ function duplicateSelectedTasks() {
     if (!window.selectedTasksMap || window.selectedTasksMap.size === 0) return;
     const items = Array.from(window.selectedTasksMap.values());
     let duplicatedCount = 0;
+    const nowTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
 
     items.forEach(({ courseCode, taskId }) => {
         const course = resolveCourseForTask(courseCode);
@@ -13358,6 +13469,14 @@ function duplicateSelectedTasks() {
         clone.completed = false;
         clone.status = 'not_started';
         clone.pinned = false;
+        delete clone.statusUpdatedAt;
+        delete clone.completedAt;
+        delete clone.gradeUpdatedAt;
+        delete clone.dueDateUpdatedAt;
+        delete clone.pinnedUpdatedAt;
+        delete clone.colorUpdatedAt;
+        delete clone.typeUpdatedAt;
+        clone.titleUpdatedAt = nowTs;
 
         course.tasks.push(clone);
         duplicatedCount++;
@@ -13686,6 +13805,15 @@ function executeMoveTasksToCourse(targetCourseCode) {
         const idx = srcCourse.tasks.findIndex(t => t.id === taskId);
         if (idx !== -1) {
             const [task] = srcCourse.tasks.splice(idx, 1);
+            const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+            task.courseCode = targetCourseCode;
+            gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+            gameState.userTaskOverrides[task.id] = {
+                ...(gameState.userTaskOverrides[task.id] || {}),
+                courseCode: targetCourseCode,
+                courseUpdatedAt: syncTs,
+                updatedAt: syncTs
+            };
             destCourse.tasks.push(task);
             movedCount++;
         }
@@ -14147,6 +14275,350 @@ function getHiddenTaskListReason(course, task, opts) {
     return opts.hasExplicitActive ? 'unregistered' : '';
 }
 
+// Last-change sorting helpers (read only existing synced fields; never invent timestamps)
+window._notionTaskSort = window._notionTaskSort || 'default';
+
+function getTaskLastChangedAt(task) {
+    if (!task || typeof task !== 'object') return 0;
+    let maxTs = 0;
+    const consider = (val) => {
+        if (val === undefined || val === null || val === '') return;
+        const n = Number(val);
+        if (Number.isFinite(n) && n > maxTs) maxTs = n;
+    };
+    consider(task.statusUpdatedAt);
+    consider(task.completedAt);
+    consider(task.gradeUpdatedAt);
+    consider(task.titleUpdatedAt);
+    consider(task.dueDateUpdatedAt);
+    consider(task.typeUpdatedAt);
+    consider(task.pinnedUpdatedAt);
+    consider(task.colorUpdatedAt);
+    if (Array.isArray(task.comments)) {
+        for (let i = 0; i < task.comments.length; i++) {
+            const c = task.comments[i];
+            if (c && typeof c === 'object' && c.date !== undefined && c.date !== null && c.date !== '') {
+                const parsed = typeof c.date === 'number' ? c.date : Date.parse(String(c.date));
+                consider(parsed);
+            }
+        }
+    }
+    if (typeof gameState !== 'undefined' && gameState && gameState.userTaskOverrides && task.id) {
+        const ov = gameState.userTaskOverrides[task.id];
+        if (ov && typeof ov === 'object') {
+            consider(ov.titleUpdatedAt);
+            consider(ov.dueDateUpdatedAt);
+            consider(ov.typeUpdatedAt);
+            consider(ov.courseUpdatedAt);
+        }
+    }
+    return maxTs > 0 ? maxTs : 0;
+}
+window.getTaskLastChangedAt = getTaskLastChangedAt;
+
+function formatTaskLastChanged(ts, nowMs = Date.now()) {
+    if (!ts || ts <= 0) {
+        return { hasTime: false, desktop: 'ללא שינוי שמור', phoneMain: 'לא שונה', phoneSub: '' };
+    }
+    const d = new Date(ts);
+    const now = new Date(nowMs);
+    const hhmm = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const ddmm = d.getFullYear() === now.getFullYear()
+        ? `${d.getDate()}/${d.getMonth() + 1}`
+        : `${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(-2)}`;
+    const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffSec < 60) {
+        return { hasTime: true, desktop: `שונה עכשיו (${hhmm})`, phoneMain: 'עכשיו', phoneSub: hhmm };
+    }
+    if (diffMin < 60) {
+        const rel = diffMin === 1 ? 'לפני דקה' : diffMin === 2 ? 'לפני שתי דקות' : `לפני ${diffMin} דק׳`;
+        return { hasTime: true, desktop: `שונה ${rel} (${hhmm})`, phoneMain: rel, phoneSub: hhmm };
+    }
+    const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    if (sameDay(d, now)) {
+        return { hasTime: true, desktop: `שונה היום ב-${hhmm}`, phoneMain: 'היום', phoneSub: hhmm };
+    }
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    if (sameDay(d, yesterday)) {
+        return { hasTime: true, desktop: `שונה אתמול ב-${hhmm}`, phoneMain: 'אתמול', phoneSub: hhmm };
+    }
+    return { hasTime: true, desktop: `שונה ב-${ddmm}, ${hhmm}`, phoneMain: ddmm, phoneSub: hhmm };
+}
+window.formatTaskLastChanged = formatTaskLastChanged;
+
+function syncNotionTaskSortButtons() {
+    const mode = window._notionTaskSort === 'last_change' ? 'last_change' : 'default';
+    document.querySelectorAll('#notion-task-sort-bar [data-task-sort]').forEach(btn => {
+        const isActive = btn.dataset.taskSort === mode;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
+    });
+    const thTime = document.getElementById('notion-th-time-col');
+    if (thTime) thTime.textContent = mode === 'last_change' ? 'שינוי אחרון וציון' : 'זמן נותר וציון';
+    const tableEl = document.querySelector('.notion-tasks-table');
+    if (tableEl) tableEl.classList.toggle('is-sorted-last-change', mode === 'last_change');
+}
+
+window.setNotionTaskSort = function(mode) {
+    window._notionTaskSort = mode === 'last_change' ? 'last_change' : 'default';
+    syncNotionTaskSortButtons();
+    renderNotionTasksTable();
+};
+
+// Computer-only floating Hebrew labels for icon-only buttons (.v339-icon-btn).
+// Does nothing on touch screens. Never intercepts or delays clicks.
+function initComputerIconButtonNames() {
+    if (window._v339IconTooltipBound) return;
+    window._v339IconTooltipBound = true;
+
+    const isComputerPointer = () => {
+        if (typeof window.matchMedia !== 'function') return false;
+        if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) return true;
+        // On a touchscreen Windows laptop, Chrome can report pointer:coarse even when a mouse/trackpad is also attached.
+        if (window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) return true;
+        return false;
+    };
+
+    const isMouseInteraction = (e) => {
+        if (!isComputerPointer()) return false;
+        if (e && e.pointerType && e.pointerType !== 'mouse') return false;
+        return true;
+    };
+
+    let tip = null;
+    let hoveredBtn = null;
+    let focusedBtn = null;
+    let activeBtn = null;
+    let pointerDownBtn = null;
+    let attrObserver = null;
+
+    const ensureTip = () => {
+        if (tip && tip.isConnected) return tip;
+        tip = document.getElementById('v339-icon-tooltip');
+        if (!tip) {
+            tip = document.createElement('div');
+            tip.id = 'v339-icon-tooltip';
+            tip.className = 'v339-icon-tooltip';
+            tip.setAttribute('role', 'tooltip');
+            tip.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(tip);
+        }
+        return tip;
+    };
+
+    const suppressNativeTitle = (btn) => {
+        if (!btn || !btn.hasAttribute || !btn.hasAttribute('title')) return;
+        const t = btn.getAttribute('title');
+        if (t && t.trim()) {
+            btn.dataset.v339SavedTitle = t.trim();
+            if (!btn.getAttribute('aria-label')) {
+                btn.setAttribute('aria-label', t.trim());
+            }
+        }
+        btn.removeAttribute('title');
+    };
+
+    const restoreNativeTitle = (btn) => {
+        if (!btn || !btn.dataset) return;
+        if (!btn.hasAttribute('title') && btn.dataset.v339SavedTitle) {
+            btn.setAttribute('title', btn.dataset.v339SavedTitle);
+        }
+    };
+
+    const getButtonLabel = (btn) => {
+        if (!btn) return '';
+        const aria = (btn.getAttribute('aria-label') || '').trim();
+        if (aria) return aria;
+        const saved = (btn.dataset && btn.dataset.v339SavedTitle || '').trim();
+        if (saved) return saved;
+        return (btn.getAttribute('title') || '').trim();
+    };
+
+    const stopObserving = () => {
+        if (attrObserver) {
+            attrObserver.disconnect();
+            attrObserver = null;
+        }
+    };
+
+    const hideTip = () => {
+        stopObserving();
+        if (activeBtn) {
+            restoreNativeTitle(activeBtn);
+            activeBtn = null;
+        }
+        if (tip) {
+            tip.classList.remove('is-open');
+            tip.setAttribute('aria-hidden', 'true');
+        }
+    };
+
+    const positionTip = (btn) => {
+        if (!btn || !btn.isConnected || !btn.getClientRects || btn.getClientRects().length === 0) {
+            hideTip();
+            return;
+        }
+        suppressNativeTitle(btn);
+        const label = getButtonLabel(btn);
+        if (!label) {
+            hideTip();
+            return;
+        }
+        const el = ensureTip();
+        el.textContent = label;
+        el.style.left = '0px';
+        el.style.top = '0px';
+        el.classList.add('is-open');
+        el.setAttribute('aria-hidden', 'false');
+
+        const r = btn.getBoundingClientRect();
+        const tw = el.offsetWidth;
+        const th = el.offsetHeight;
+        const vw = document.documentElement.clientWidth || window.innerWidth;
+        const vh = document.documentElement.clientHeight || window.innerHeight;
+        const GAP = 6;
+        const EDGE = 8;
+
+        let top = Math.round(r.bottom + GAP);
+        if (top + th > vh - EDGE && r.top - th - GAP >= EDGE) {
+            top = Math.round(r.top - th - GAP);
+        }
+        top = Math.max(EDGE, Math.min(vh - th - EDGE, top));
+
+        let left = Math.round(r.left + (r.width - tw) / 2);
+        left = Math.max(EDGE, Math.min(vw - tw - EDGE, left));
+
+        el.style.top = `${top}px`;
+        el.style.left = `${left}px`;
+    };
+
+    const showFor = (btn) => {
+        if (!isComputerPointer() || !btn || !btn.isConnected || !btn.getClientRects().length) {
+            hideTip();
+            return;
+        }
+        if (activeBtn && activeBtn !== btn) {
+            stopObserving();
+            restoreNativeTitle(activeBtn);
+        }
+        activeBtn = btn;
+        positionTip(btn);
+        if (!activeBtn) return;
+        stopObserving();
+        if (typeof MutationObserver === 'function') {
+            attrObserver = new MutationObserver(() => {
+                if (activeBtn === btn) positionTip(btn);
+            });
+            attrObserver.observe(btn, { attributes: true, attributeFilter: ['aria-label', 'title'] });
+        }
+    };
+
+    const onPointerEnter = (e) => {
+        if (!isMouseInteraction(e)) return;
+        const btn = e.target && e.target.closest ? e.target.closest('.v339-icon-btn') : null;
+        if (!btn) return;
+        if (hoveredBtn === btn && activeBtn === btn) return;
+        hoveredBtn = btn;
+        showFor(btn);
+    };
+
+    const onPointerLeave = (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        if (!hoveredBtn) return;
+        const rel = e.relatedTarget;
+        if (rel && hoveredBtn.contains && hoveredBtn.contains(rel)) return;
+        hoveredBtn = null;
+        const nextBtn = rel && rel.closest ? rel.closest('.v339-icon-btn') : null;
+        if (nextBtn && isMouseInteraction(e)) {
+            hoveredBtn = nextBtn;
+            showFor(nextBtn);
+        } else if (focusedBtn && focusedBtn.isConnected && focusedBtn.getClientRects().length) {
+            showFor(focusedBtn);
+        } else {
+            hideTip();
+        }
+    };
+
+    document.addEventListener('pointerover', onPointerEnter, true);
+    document.addEventListener('mouseover', onPointerEnter, true);
+    document.addEventListener('pointerout', onPointerLeave, true);
+    document.addEventListener('mouseout', onPointerLeave, true);
+
+    document.addEventListener('pointerdown', (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') {
+            hoveredBtn = null;
+            focusedBtn = null;
+            hideTip();
+            return;
+        }
+        pointerDownBtn = e.target && e.target.closest ? e.target.closest('.v339-icon-btn') : null;
+        setTimeout(() => { pointerDownBtn = null; }, 0);
+    }, true);
+
+    document.addEventListener('focusin', (e) => {
+        if (!isComputerPointer()) return;
+        const btn = e.target && e.target.closest ? e.target.closest('.v339-icon-btn') : null;
+        if (!btn) return;
+        if (pointerDownBtn === btn) return;
+        focusedBtn = btn;
+        showFor(btn);
+    }, true);
+
+    document.addEventListener('focusout', (e) => {
+        if (!focusedBtn) return;
+        const rel = e.relatedTarget;
+        if (rel && focusedBtn.contains && focusedBtn.contains(rel)) return;
+        focusedBtn = null;
+        if (hoveredBtn && hoveredBtn.isConnected && hoveredBtn.getClientRects().length) {
+            showFor(hoveredBtn);
+        } else {
+            hideTip();
+        }
+    }, true);
+
+    document.addEventListener('click', () => {
+        if (!activeBtn) return;
+        requestAnimationFrame(() => {
+            if (!activeBtn) return;
+            if (!activeBtn.isConnected || !activeBtn.getClientRects().length) {
+                hoveredBtn = null;
+                focusedBtn = null;
+                hideTip();
+            } else {
+                positionTip(activeBtn);
+            }
+        });
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && (activeBtn || hoveredBtn || focusedBtn)) {
+            hoveredBtn = null;
+            focusedBtn = null;
+            hideTip();
+        }
+    }, true);
+
+    const refreshIfOpen = () => {
+        if (!activeBtn) return;
+        if (!isComputerPointer() || !activeBtn.isConnected || !activeBtn.getClientRects().length) {
+            hoveredBtn = null;
+            focusedBtn = null;
+            hideTip();
+            return;
+        }
+        positionTip(activeBtn);
+    };
+    window.addEventListener('scroll', refreshIfOpen, { capture: true, passive: true });
+    window.addEventListener('resize', refreshIfOpen, { passive: true });
+    window.addEventListener('blur', () => {
+        hoveredBtn = null;
+        focusedBtn = null;
+        hideTip();
+    });
+}
+window.initComputerIconButtonNames = initComputerIconButtonNames;
+
 function renderNotionTasksTable() {
     renderMoodlePolls();
     if (typeof renderNotionHomeworkPolicyStrip === 'function') renderNotionHomeworkPolicyStrip();
@@ -14157,6 +14629,8 @@ function renderNotionTasksTable() {
     if (!window._notionFiltersRestored && typeof restoreNotionFilterPreferences === 'function') {
         restoreNotionFilterPreferences();
     }
+    const isLastChangeSort = window._notionTaskSort === 'last_change';
+    syncNotionTaskSortButtons();
     
     tableBody.innerHTML = "";
     
@@ -14244,7 +14718,8 @@ function renderNotionTasksTable() {
             allTasks.push({
                 course: course,
                 task: task,
-                dueTime: dueTime
+                dueTime: dueTime,
+                lastChangedAt: getTaskLastChangedAt(task)
             });
         });
     });
@@ -14300,7 +14775,7 @@ function renderNotionTasksTable() {
             };
         }
     }
-    if (isFocusMode && !searchQuery) {
+    if (isFocusMode && !searchQuery && !isLastChangeSort) {
         const uncompletedSeqSeen = new Set();
         allTasks.sort((a, b) => a.dueTime - b.dueTime);
         allTasks = allTasks.filter(item => {
@@ -14360,20 +14835,31 @@ function renderNotionTasksTable() {
         }
     }
 
-    // Sort tasks: Pinned first, then incomplete first, then by pre-computed due date timestamp ascending
-    allTasks.sort((a, b) => {
-        const aPinned = a.task.pinned ? 1 : 0;
-        const bPinned = b.task.pinned ? 1 : 0;
-        if (aPinned !== bPinned) {
-            return bPinned - aPinned; // Pinned first
-        }
-        const aDone = a.task.status === 'done' || a.task.status === 'submitted';
-        const bDone = b.task.status === 'done' || b.task.status === 'submitted';
-        if (aDone !== bDone) {
-            return aDone ? 1 : -1; // Incomplete first
-        }
-        return a.dueTime - b.dueTime;
-    });
+    // Sort tasks: default keeps pinned -> incomplete -> due date; last_change mixes open and finished newest-first, untimestamped last
+    if (isLastChangeSort) {
+        allTasks.sort((a, b) => {
+            const aHas = a.lastChangedAt > 0 ? 1 : 0;
+            const bHas = b.lastChangedAt > 0 ? 1 : 0;
+            if (aHas !== bHas) return bHas - aHas;
+            if (a.lastChangedAt !== b.lastChangedAt) return b.lastChangedAt - a.lastChangedAt;
+            if (a.dueTime !== b.dueTime) return a.dueTime - b.dueTime;
+            return String(a.task.id || '').localeCompare(String(b.task.id || ''));
+        });
+    } else {
+        allTasks.sort((a, b) => {
+            const aPinned = a.task.pinned ? 1 : 0;
+            const bPinned = b.task.pinned ? 1 : 0;
+            if (aPinned !== bPinned) {
+                return bPinned - aPinned; // Pinned first
+            }
+            const aDone = a.task.status === 'done' || a.task.status === 'submitted';
+            const bDone = b.task.status === 'done' || b.task.status === 'submitted';
+            if (aDone !== bDone) {
+                return aDone ? 1 : -1; // Incomplete first
+            }
+            return a.dueTime - b.dueTime;
+        });
+    }
     
     // Render rows
     if (allTasks.length === 0) {
@@ -14419,13 +14905,19 @@ function renderNotionTasksTable() {
     let rowsHtml = "";
     let phoneGroup = null;
     const phoneGroupSizes = {};
-    allTasks.forEach(item => { item.phoneDue = phoneTaskDue(item); phoneGroupSizes[item.phoneDue.group] = (phoneGroupSizes[item.phoneDue.group] || 0) + 1; });
+    const nowMsForChange = Date.now();
+    if (!isLastChangeSort) {
+        allTasks.forEach(item => { item.phoneDue = phoneTaskDue(item); phoneGroupSizes[item.phoneDue.group] = (phoneGroupSizes[item.phoneDue.group] || 0) + 1; });
+    }
     allTasks.forEach((item, i) => {
-        const due = item.phoneDue, startsGroup = due.group !== phoneGroup, endsGroup = !allTasks[i + 1] || allTasks[i + 1].phoneDue.group !== due.group;
-        if (startsGroup) {
+        const due = isLastChangeSort ? null : item.phoneDue;
+        const startsGroup = isLastChangeSort ? (i === 0) : (due.group !== phoneGroup);
+        const endsGroup = isLastChangeSort ? (i === allTasks.length - 1) : (!allTasks[i + 1] || allTasks[i + 1].phoneDue.group !== due.group);
+        if (!isLastChangeSort && startsGroup) {
             phoneGroup = due.group;
             rowsHtml += `<tr class="phone-group-row is-${due.group}"><td colspan="7"><h3>${PHONE_TASK_GROUPS[due.group]} <span>${phoneGroupSizes[due.group]}</span></h3></td></tr>`;
         }
+        const changeInfo = isLastChangeSort ? formatTaskLastChanged(item.lastChangedAt, nowMsForChange) : null;
         const c = item.course;
         const t = item.task;
         const isDone = (t.status === 'done' || t.status === 'submitted');
@@ -14496,6 +14988,12 @@ function renderNotionTasksTable() {
                     <input type="number" class="notion-inline-grade-input ${taskGradeTier}" min="0" max="100" step="0.5" value="${escapeHtml(taskGradeVal)}" placeholder="--" title="${t.type === 'exam' ? 'ציון מבחן (0-100)' : 'ציון ש״ב / מטלה (0-100)'}" aria-label="ציון משימה">
                </div>`
             : `<span class="time-remaining ${timeInfo.className}">${escapeHtml(timeInfo.text)}</span>`;
+        const lastChangedDesktopHtml = isLastChangeSort
+            ? `<div class="notion-last-changed-label${changeInfo.hasTime ? '' : ' is-no-time'}">${escapeHtml(changeInfo.desktop)}</div>`
+            : '';
+        const phoneRightCellHtml = isLastChangeSort
+            ? `<td class="phone-due-cell is-last-change-cell${changeInfo.hasTime ? '' : ' is-no-time'}"><strong>${escapeHtml(changeInfo.phoneMain)}</strong>${changeInfo.phoneSub ? `<span>${escapeHtml(changeInfo.phoneSub)}</span>` : ''}</td>`
+            : `<td class="phone-due-cell ${due.tone}"><strong>${escapeHtml(due.text)}</strong><span>${due.date}</span></td>`;
         const isSelected = window.selectedTasksMap && window.selectedTasksMap.has(`${c.code}:::${t.id}`);
         rowsHtml += `
             <tr data-course-code="${safeCourseCodeAttr}" data-task-id="${safeTaskIdAttr}" style="--course-accent: ${taskCustomColor};" class="${isPinned ? 'is-task-pinned' : ''} ${isSelected ? 'is-row-selected' : ''} has-course-accent${startsGroup ? ' phone-group-first' : ''}${endsGroup ? ' phone-group-last' : ''}${isDone ? ' is-task-done' : ''}">
@@ -14532,11 +15030,11 @@ function renderNotionTasksTable() {
                         <input type="date" class="notion-inline-date-input" value="${escapeHtml(toIsoDateOnly(t.dueDate))}" aria-label="עריכת תאריך הגשה">
                     </div>
                 </td>
-                <td class="notion-task-time-td">${timeOrCompletedGradeHtml}</td>
+                <td class="notion-task-time-td">${lastChangedDesktopHtml}${timeOrCompletedGradeHtml}</td>
                 <td class="notion-task-status-td" style="position: relative;">
                     <span class="notion-status-pill ${statusClass}${statusClass === 'not_started' && isTaskDueSoon(t) ? ' due-soon' : ''}" title="שנה סטטוס ישירות מהרשימה">${displayLabel}</span>
                 </td>
-                <td class="phone-due-cell ${due.tone}"><strong>${escapeHtml(due.text)}</strong><span>${due.date}</span></td>
+                ${phoneRightCellHtml}
             </tr>
         `;
     });
@@ -14885,13 +15383,19 @@ function openTaskSidePeek(courseCode, taskId) {
                 if (!newCode || newCode === course.code) return;
                 const targetCourse = gameState && gameState.courses && gameState.courses[newCode];
                 if (!targetCourse) return;
+                const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
                 const idx = course.tasks.indexOf(task);
                 if (idx >= 0) course.tasks.splice(idx, 1);
                 targetCourse.tasks = Array.isArray(targetCourse.tasks) ? targetCourse.tasks : [];
                 task.courseCode = newCode;
                 targetCourse.tasks.push(task);
                 gameState.userTaskOverrides = gameState.userTaskOverrides || {};
-                gameState.userTaskOverrides[task.id] = { ...(gameState.userTaskOverrides[task.id] || {}), courseCode: newCode };
+                gameState.userTaskOverrides[task.id] = {
+                    ...(gameState.userTaskOverrides[task.id] || {}),
+                    courseCode: newCode,
+                    courseUpdatedAt: syncTs,
+                    updatedAt: syncTs
+                };
                 currentNotionTask = { courseCode: newCode, taskId: task.id };
                 renderNotionTasksTable();
                 renderUI();
@@ -14997,8 +15501,13 @@ function openTaskSidePeek(courseCode, taskId) {
     
     const titleInput = document.getElementById("peek-task-title");
     titleInput.onchange = (e) => {
+        const nextTitle = e.target.value.trim() || "משימה ללא שם";
+        if (nextTitle === task.title) {
+            e.target.value = task.title;
+            return;
+        }
         const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
-        task.title = e.target.value.trim() || "משימה ללא שם";
+        task.title = nextTitle;
         task.titleUpdatedAt = syncTs;
         gameState.userTaskOverrides = gameState.userTaskOverrides || {};
         gameState.userTaskOverrides[task.id] = {
@@ -15070,9 +15579,11 @@ function openTaskSidePeek(courseCode, taskId) {
     };
     renderSapLockBar();
     dateInput.onchange = (e) => {
-        const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
         const timeMatch = String(task.dueDate || '').match(/\s+(\d{1,2}:\d{2})$/);
-        task.dueDate = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+        const nextDue = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+        if (nextDue === String(task.dueDate || '')) return;
+        const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+        task.dueDate = nextDue;
         task.dueDateUpdatedAt = syncTs;
         if (task.sapOfficialDueDate) {
             task.manualDateLocked = true;
@@ -15209,8 +15720,11 @@ function openTaskSidePeek(courseCode, taskId) {
                     } else if (isMoedB && isReservistCourse && !sittingsCapReached) {
                         // Reservist missed Moed A and failed Moed B (<2 sittings taken) -> unlock Moed C
                         if (task.status !== 'done') {
+                            const nowTs = Date.now();
                             task.status = 'done';
                             task.completed = true;
+                            task.statusUpdatedAt = nowTs;
+                            task.completedAt = nowTs;
                             addXp(task.xp);
                         }
                         const hasMoedC = course.tasks.some(t => /מועד\s*ג|moed\s*c/i.test(t.title || ''));
@@ -15230,8 +15744,11 @@ function openTaskSidePeek(courseCode, taskId) {
                     } else {
                         showToastNotification(`⚠️ נכשל במבחן (ציון ${task.grade} מתוך 100). נדרש מועד ב'!`, 'warning');
                         if (task.status !== 'done') {
+                            const nowTs = Date.now();
                             task.status = 'done';
                             task.completed = true;
+                            task.statusUpdatedAt = nowTs;
+                            task.completedAt = nowTs;
                             addXp(task.xp);
                         }
 
@@ -15256,8 +15773,11 @@ function openTaskSidePeek(courseCode, taskId) {
                     }
                 } else if (task.grade !== null && task.grade >= 55) {
                     if (task.status !== 'done') {
+                        const nowTs = Date.now();
                         task.status = 'done';
                         task.completed = true;
+                        task.statusUpdatedAt = nowTs;
+                        task.completedAt = nowTs;
                         addXp(task.xp);
                         showToastNotification(`🔥 עברת את המבחן עם ציון ${task.grade}!`, 'success');
                     }
@@ -15454,6 +15974,7 @@ function handlePeekAddComment() {
     textarea.value = "";
     saveState();
     renderPeekComments(task);
+    if (typeof renderNotionTasksTable === 'function') renderNotionTasksTable();
 }
 
 // ==============================================================================
@@ -16352,7 +16873,8 @@ function handleCreateTaskSubmit() {
         status: "not_started",
         xp: xp,
         dueDate: eventDate,
-        source: "manual"
+        source: "manual",
+        titleUpdatedAt: (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now()
     };
 
     // Auto-reconcile with existing unlinked Moodle task if present
@@ -27503,11 +28025,15 @@ function getUpcomingPriorityTasks(limit = 15) {
 window.markTaskCompletedById = function(taskId, isDone) {
     if (!taskId || !window.gameState || !window.gameState.courses) return;
     let changed = false;
+    const nowTs = Date.now();
     Object.values(window.gameState.courses).forEach(course => {
         (course.tasks || []).forEach(task => {
             if (task.id === taskId) {
                 task.completed = !!isDone;
-                task.status = isDone ? 'done' : 'todo';
+                task.status = isDone ? 'done' : 'not_started';
+                task.statusUpdatedAt = nowTs;
+                if (isDone) task.completedAt = nowTs;
+                else delete task.completedAt;
                 changed = true;
             }
         });
@@ -27985,11 +28511,14 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
                 const completedIds = completedIdsStr.split(',').filter(Boolean);
                 let changed = false;
                 completedIds.forEach(id => {
+                    const nowTs = Date.now();
                     Object.values(gameState.courses || {}).forEach(course => {
                         (course.tasks || []).forEach(task => {
                             if (task.id === id && !task.completed) {
                                 task.completed = true;
                                 task.status = 'done';
+                                task.statusUpdatedAt = nowTs;
+                                task.completedAt = nowTs;
                                 changed = true;
                             }
                         });
@@ -28292,8 +28821,11 @@ function completeTaskFromNotification(courseCode, taskId) {
     const task = (course.tasks || []).find(t => t.id === taskId);
     if (!task) return;
 
+    const nowTs = Date.now();
     task.completed = true;
     task.status = 'done';
+    task.statusUpdatedAt = nowTs;
+    task.completedAt = nowTs;
     const xpGained = task.xp || 50;
 
     if (typeof addXp === 'function') {
@@ -31396,10 +31928,12 @@ window.resetAllNotionFilters = function() {
     const hiddenCourseSelect = document.getElementById("filter-course");
     if (hiddenCourseSelect) hiddenCourseSelect.value = "all";
 
-    // Disable Focus Mode
+    // Disable Focus Mode and reset sort to default
     const focusBtn = document.getElementById("notion-focus-toggle-btn");
     if (focusBtn) focusBtn.classList.remove("active");
     localStorage.removeItem("semestero_notion_focus_mode");
+    window._notionTaskSort = 'default';
+    if (typeof syncNotionTaskSortButtons === 'function') syncNotionTaskSortButtons();
 
     try {
         localStorage.removeItem('semestero_tasks_filters_v1');

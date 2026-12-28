@@ -2059,6 +2059,13 @@
                             </div>
                         </div>
 
+                        <!-- Task Sort Switcher (Visible on computer, tablet, and phone) -->
+                        <div class="notion-task-sort-bar" id="notion-task-sort-bar" role="group" aria-label="מיון משימות">
+                            <span class="notion-task-sort-label">מיון:</span>
+                            <button type="button" class="notion-task-sort-btn active" id="btn-sort-tasks-default" data-task-sort="default" aria-pressed="true">תאריך הגשה</button>
+                            <button type="button" class="notion-task-sort-btn" id="btn-sort-tasks-last-change" data-task-sort="last_change" aria-pressed="false">שינוי אחרון</button>
+                        </div>
+
                         <!-- Filters Toolbar (Semester first -> Course cascading -> Status -> Type) -->
                         <div class="notion-filters-toolbar" id="notion-filters-toolbar">
                             <!-- Semester Filter Multi-Select Popover (Chronological Order) -->
@@ -2328,7 +2335,7 @@
                                     <th>משימה (Task)</th>
                                     <th>קורס (Course)</th>
                                     <th class="notion-th-date-cell" style="width: 140px;">תאריך הגשה (DD/MM/YYYY)</th>
-                                    <th style="width: 175px;">זמן נותר וציון</th>
+                                    <th id="notion-th-time-col" style="width: 175px;">זמן נותר וציון</th>
                                     <th style="width: 145px;">סטטוס (Status)</th>
                                 </tr>
                             </thead>
