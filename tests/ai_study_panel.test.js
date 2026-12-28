@@ -561,6 +561,42 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             assert(await ev(`window.__ai.length`) === n + 1, 'a tick was sent');
         });
 
+        if (!LIVE) await test('pen: a diagonal marks a rectangle, and a line under words marks them', async () => {
+            const n = await ev(`window.__ai.length`);
+            const line = (x1, y1, x2, y2, bend = 0) => Array.from({ length: 21 }, (_, i) => { const t = i / 20; const s = Math.sin(t * Math.PI) * bend; return [x1 + (x2 - x1) * t + s, y1 + (y2 - y1) * t + s]; });
+            // Any of the four directions, with the bend of a hand
+            const ways = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+            for (let i = 0; i < ways.length; i++) {
+                const p = await placeOf(formula);
+                const [a, b] = [ways[i][0] * (p.w / 2 + 14), ways[i][1] * (p.h / 2 + 14)];
+                await draw(line(p.x + a, p.y + b, p.x - a, p.y - b, 7));
+                await answered(n + 1 + i);
+                assert((await lastPrompt()).text.includes('Formula: $$'), `direction ${i}`);
+            }
+            // The rectangle is seen while drawing, and it does not appear while circling
+            const pic = await placeOf(picture);
+            const stroke = line(pic.x - pic.w / 2 - 8, pic.y - pic.h / 2 - 8, pic.x + pic.w / 2 + 8, pic.y + pic.h / 2 + 8);
+            const box = () => ev(`(() => { const p = [...${FRAME}.contentDocument.querySelectorAll('[data-semestero-ui=pen] path[stroke-dasharray]')].pop(); return p ? p.getAttribute('d') : ''; })()`);
+            await pen('mousePressed', ...stroke[0]);
+            for (const p of stroke.slice(1)) await pen('mouseMoved', ...p);
+            assert(/^M.*L.*L.*L.*Z$/.test(await box()), 'no rectangle while drawing');
+            await shot('17_rectangle');
+            await pen('mouseReleased', ...stroke[20]);
+            await answered(n + 5);
+            assert((await lastPrompt()).images === 1, 'the diagram was not sent');
+            const round = circle(await placeOf(formula));
+            await pen('mousePressed', ...round[0]);
+            for (const p of round.slice(1)) { await pen('mouseMoved', ...p); assert(!(await box()), 'a rectangle flickers while circling'); }
+            await pen('mouseReleased', ...round[24]);
+            await answered(n + 6);
+            // Under one word: that word, and nothing from the line below
+            const words = await ev(`${FRAME}.contentDocument.getElementById('t1').firstChild.nodeValue.trim().split(' ')`);
+            const word = await placeOf('window.__word');
+            await draw(line(word.x - word.w / 2, word.y + word.h / 2 + 2, word.x + word.w / 2, word.y + word.h / 2 + 4));
+            await answered(n + 7);
+            assert((await lastPrompt()).text.includes(`"""${words[1]}"""`), (await lastPrompt()).text);
+        });
+
         if (!LIVE) await test('an explanation gets its own title, and shows what was marked', async () => {
             const n = await ev(`window.__ai.length`);
             await ev(`window.__answer = 'TITLE: מאמצי גזירה, רש"י\\n\\nהסבר על הנוסחה.\\n\\nNEED: התרשים של הקורה'`);

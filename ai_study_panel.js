@@ -195,10 +195,10 @@
     }
 
     // ---------------- Circling with a pen ----------------
-    async function onPenStroke(doc, points, closed) {
-        const range = closed ? global.SemesteroPen.rangeInside(doc.querySelector('article'), points) : null;
+    async function onPenStroke(doc, shape) {
+        const range = shape.kind ? global.SemesteroPen.rangeInside(doc.querySelector('article'), shape) : null;
         if (!range) {
-            toast(closed ? 'לא מצאתי טקסט, נוסחה או תרשים במה שהקפת. נסה להקיף קצת יותר רחב.' : 'כדי לשאול את ה-AI, הקף משהו בעמוד. לגלילה השתמש באצבע.', 'info');
+            toast(shape.kind ? 'לא מצאתי טקסט, נוסחה או תרשים במה שסימנת. נסה לסמן קצת יותר רחב.' : 'כדי לשאול את ה-AI, הקף משהו בעמוד או מתח עליו אלכסון. לגלילה השתמש באצבע.', 'info');
             return;
         }
         openPanel();
@@ -277,7 +277,7 @@
             global.SemesteroPen.watch(doc, {
                 // Until an AI is connected the pen scrolls the page as before
                 enabled: (e) => ai().hasKey() && !picking && Boolean(e.target.closest && e.target.closest('article')),
-                onStroke: (points, closed) => { if (pageDoc() === doc) onPenStroke(doc, points, closed); }
+                onStroke: (shape) => { if (pageDoc() === doc) onPenStroke(doc, shape); }
             });
         }
         renderPageState();
