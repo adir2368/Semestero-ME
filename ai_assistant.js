@@ -84,17 +84,48 @@
         return { provider: 'gemini', apiKey: '', model: '' };
     }
 
+    // `at` says when the key was last changed, for the sync between devices. A removed key leaves only its time.
+    const readStored = () => { try { return JSON.parse(localStorage.getItem(AI_CONFIG_KEY)) || {}; } catch (_) { return {}; } };
+    const changedAt = (stored) => Number(stored.at) || (stored.apiKey ? 1 : 0); // 1: a key from an older version, its age is unknown
+    const cleanConfig = (cfg) => ({
+        provider: ['gemini', 'openai', 'anthropic'].includes(cfg.provider) ? cfg.provider : 'gemini',
+        apiKey: String(cfg.apiKey || '').trim(),
+        model: String(cfg.model || '').trim()
+    });
+
+    // The Wi-Fi sync (wifi_sync.js) passes the key between approved devices, encrypted. The key is not part of the saved record,
+    // because that one also goes to Supabase and to backup files, and it is never sent to a watch.
+    function keyForDevices() {
+        const stored = readStored();
+        const at = changedAt(stored);
+        if (!at) return null;
+        return stored.apiKey ? { ...cleanConfig(stored), at } : { at };
+    }
+    // The last change wins, also when it was a removal. On a tie (two keys from older versions) the computer's key stays: the other
+    // devices get its answer. Returns whether something changed here.
+    function takeKeyFromDevice(given, isAnswer = false) {
+        const at = given && Number(given.at);
+        if (!(at > 0 && at < 1e15) || String(given.apiKey || '').length > 1000 || String(given.model || '').length > 200) return false;
+        const stored = readStored();
+        const clean = cleanConfig(given);
+        const same = clean.apiKey === (stored.apiKey || '') && (!clean.apiKey || clean.provider === stored.provider);
+        if (at < changedAt(stored) || (at === changedAt(stored) && (same || !isAnswer))) return false;
+        try { localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean.apiKey ? { ...clean, at } : { at })); } catch (_) { return false; }
+        syncConnectedClass();
+        refreshAllSetupWidgets();
+        return !same;
+    }
+
     function saveConfig(cfg) {
-        const clean = {
-            provider: ['gemini', 'openai', 'anthropic'].includes(cfg.provider) ? cfg.provider : 'gemini',
-            apiKey: String(cfg.apiKey || '').trim(),
-            model: String(cfg.model || '').trim()
-        };
+        const clean = cleanConfig(cfg);
+        const before = readStored();
+        const sameKey = clean.apiKey === (before.apiKey || '') && (!clean.apiKey || clean.provider === before.provider); // another model is not another key
+        const at = sameKey ? changedAt(before) : Math.max(Date.now(), changedAt(before) + 1);
         let stored = true;
         try {
-            if (!clean.apiKey) localStorage.removeItem(AI_CONFIG_KEY);
-            else localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean));
+            if (at) localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean.apiKey ? { ...clean, at } : { at }));
         } catch (_) { stored = false; }
+        if (stored && !sameKey && global.WifiSync && global.WifiSync.changed) global.WifiSync.changed(true);
         syncConnectedClass();
         refreshAllSetupWidgets();
         try {
@@ -554,7 +585,7 @@
                     <span class="v340-ai-status-pill" style="font-size:0.74rem; font-weight:700; padding:2px 9px; border-radius:999px; ${connected ? 'background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.4);' : 'background:rgba(148,163,184,0.14); color:#94a3b8; border:1px solid rgba(148,163,184,0.3);'}">${connected ? 'מחובר ✓' : 'לא מוגדר'}</span>
                 </div>
                 <div style="font-size:0.8rem; color:#cbd5e1; line-height:1.45;">
-                    המפתח נשמר <strong>אך ורק במכשיר הזה</strong> — הוא לעולם לא נשלח לשרתי סמסטרו, ולכן צריך להזין אותו פעם אחת בכל מכשיר (מחשב, טאבלט, טלפון). מפתח שהוזן במסך אחד עובד בכל האפליקציה. כשלא מוגדר מפתח, כפתורי ה-AI המשניים נשארים מוסתרים כדי לשמור על ממשק נקי.
+                    המפתח נשמר <strong>אך ורק במכשירים שלך</strong> — הוא לעולם לא נשלח לשרתי סמסטרו, ומפתח שהוזן במסך אחד עובד בכל האפליקציה. מכשירים שחיברת ביניהם ב-Wi-Fi (הגדרות, ״סנכרון וחיבורים״) מקבלים אותו לבד, מוצפן, וגם הסרה של המפתח עוברת ביניהם. בכל מכשיר אחר מזינים אותו פעם אחת. כשלא מוגדר מפתח, כפתורי ה-AI המשניים נשארים מוסתרים כדי לשמור על ממשק נקי.
                 </div>
                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:8px;">
                     <label style="display:flex; flex-direction:column; gap:4px; font-size:0.76rem; color:#cbd5e1;">
@@ -2228,6 +2259,8 @@ Return JSON strictly in this schema:
         hasKey,
         loadConfig,
         saveConfig,
+        keyForDevices,
+        takeKeyFromDevice,
         callAI,
         discoverGeminiModels,
         discoverProviderModels,

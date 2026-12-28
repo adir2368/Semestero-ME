@@ -7,6 +7,7 @@ const PORT = 47631; // also in WifiSync.java
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // without characters that look alike
 const CODE_LENGTH = 10, CODE_MINUTES = 5, CODE_TRIES = 5, CODE_ROUNDS = 300000; // CODE_ROUNDS is also in wifi_sync.js
 const JOIN_MS = 2 * 60000, JOIN_GONE_MS = 10000, JOIN_REFUSALS = 3; // a new device waits for approval; it asks again every 1.5 seconds while it waits
+const WAIT_MS = 25000, SEEN_MS = 8000; // a device with Semestero open keeps one request waiting here, so the computer can tell it about news. WifiSync.java gives up after 30 seconds
 const NONCE_MS = 60000, MAX_NONCES = 500, MAX_LINE = 12 * 1024 * 1024;
 
 const isHomeAddress = address => /^(::ffff:)?(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(String(address || ''));
@@ -26,11 +27,12 @@ function unlock(key, box, aad) {
 }
 
 // file: where the paired phones are kept. seal/unseal: protects that file. onSync(request): merges a phone's copy and returns
-// { state, baseId } or { error }. onWatch({ uid }): returns { data } for a watch, or { error }. account(): the signed-in account. onChange(): something shown on the page changed.
+// { state, baseId, changed, aiKey } or { error }. changed: the computer's copy is different now. onWatch({ uid }): returns { data } for a watch, or { error }. account(): the signed-in account. onChange(): something shown on the page changed.
 // onJoin(): a new device waits for approval.
 function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.toString('utf8'), onSync, onWatch = () => ({ error: 'busy' }), account, onChange = () => {}, onJoin = () => {}, port = PORT }) {
     let server = null, pairing = null, joining = null, refusals = 0, problem = '', saved = { pcId: crypto.randomUUID(), devices: {} };
-    const nonces = new Map();
+    let newsAt = 0; // when the computer last had something the devices should fetch
+    const nonces = new Map(), waiting = new Map(), seen = new Map();
     try { const read = JSON.parse(unseal(fs.readFileSync(file))); if (read && read.pcId && read.devices) saved = read; } catch (_) {}
     const store = () => fs.writeFileSync(file, seal(JSON.stringify(saved)));
 
@@ -125,17 +127,20 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
             if (saved.devices[ask.from]) { device.lastAt = Date.now(); store(); onChange(); }
             return lock(key, result.data, aad('answer'));
         }
-        const result = await onSync({ deviceId: ask.from, uid: request.uid, state: request.state, baseId: request.baseId });
+        const first = !online(ask.from); seen.set(ask.from, Date.now());
+        if (request.wait) { const news = hold(ask.from); if (first) onChange(); return lock(key, await news, aad('answer')); }
+        const result = await onSync({ deviceId: ask.from, uid: request.uid, state: request.state, baseId: request.baseId, auto: request.auto === true, aiKey: request.aiKey });
         if (!result || result.error || !result.state) return { error: (result && result.error) || 'busy' };
+        if (result.changed) tellDevices(ask.from);
         if (saved.devices[ask.from]) { device.lastAt = Date.now(); store(); onChange(); }
-        return lock(key, { state: result.state, baseId: result.baseId }, aad('answer'));
+        return lock(key, { state: result.state, baseId: result.baseId, aiKey: result.aiKey }, aad('answer'));
     }
 
     function onConnection(socket) {
         if (!isHomeAddress(socket.remoteAddress)) { socket.destroy(); return; }
         const parts = []; let size = 0, busy = false;
         socket.setTimeout(30000, () => socket.destroy()); socket.on('error', () => socket.destroy());
-        socket.write(JSON.stringify({ semestero: 1, id: saved.pcId, nonce: newNonce(), pairing: Boolean(pairing), join: canJoin(), watch: true }) + '\n');
+        socket.write(JSON.stringify({ semestero: 1, id: saved.pcId, nonce: newNonce(), pairing: Boolean(pairing), join: canJoin(), watch: true, wait: true }) + '\n');
         socket.on('data', async chunk => {
             if (busy) return;
             size += chunk.length; if (size > MAX_LINE) { socket.destroy(); return; }
@@ -144,6 +149,28 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
             try { reply = await answer(Buffer.concat(parts).toString('utf8')); } catch (_) { reply = { error: 'busy' }; }
             if (!socket.destroyed) socket.end(JSON.stringify(reply) + '\n');
         });
+    }
+
+    // ---- News for the devices. The computer can't call them, so it answers the request that each open one keeps waiting ----
+    const online = id => waiting.has(id) || Date.now() - (seen.get(id) || 0) < SEEN_MS;
+    function hold(id) {
+        const device = saved.devices[id], before = waiting.get(id); if (before) before({});
+        if (newsAt > device.lastAt) return { changed: true };
+        return new Promise(done => {
+            const finish = value => { clearTimeout(timer); if (waiting.get(id) === finish) waiting.delete(id); seen.set(id, Date.now()); done(value); };
+            const timer = setTimeout(finish, WAIT_MS, {}); waiting.set(id, finish);
+        });
+    }
+    function tellDevices(except) {
+        newsAt = Date.now();
+        for (const [id, finish] of [...waiting]) if (id !== except) finish({ changed: true });
+    }
+    // Asks every open device to sync and says which ones did. A device that is closed or asleep can't be reached
+    async function syncAll() {
+        const from = Date.now(); tellDevices();
+        const left = () => Object.entries(saved.devices).filter(([id, d]) => d.kind !== 'watch' && d.lastAt < from && (online(id) ? Date.now() - from < 20000 : Date.now() - from < 3000));
+        while (left().length) await new Promise(r => setTimeout(r, 150));
+        return Object.entries(saved.devices).map(([id, d]) => ({ id, name: d.name, kind: d.kind || '', synced: d.lastAt >= from }));
     }
 
     // Listens only while there is a paired phone or an open code, so other students' computers open no port
@@ -167,14 +194,14 @@ function createWifiServer({ file, seal = t => Buffer.from(t), unseal = b => b.to
         update(); return status();
     }
     function stopPairing() { if (pairing) clearTimeout(pairing.timer); pairing = null; update(); return status(); }
-    function forget(id) { delete saved.devices[id]; store(); update(); return status(); }
+    function forget(id) { delete saved.devices[id]; if (waiting.has(id)) waiting.get(id)({}); store(); update(); return status(); }
     function status() {
         return { problem, code: pairing ? pairing.code : '', until: pairing ? pairing.until : 0,
             request: joining && joining.state === 'asked' ? { id: joining.id, number: joining.number, name: joining.name, kind: joining.kind } : null,
-            devices: Object.entries(saved.devices).map(([id, d]) => ({ id, name: d.name, kind: d.kind || '', addedAt: d.addedAt, lastAt: d.lastAt })) };
+            devices: Object.entries(saved.devices).map(([id, d]) => ({ id, name: d.name, kind: d.kind || '', addedAt: d.addedAt, lastAt: d.lastAt, online: online(id) })) };
     }
-    function close() { if (pairing) clearTimeout(pairing.timer); pairing = null; if (joining) clearInterval(joining.timer); joining = null; if (server) server.close(); server = null; }
-    return { start: update, startPairing, stopPairing, answerRequest, forget, status, close };
+    function close() { for (const finish of [...waiting.values()]) finish({}); if (pairing) clearTimeout(pairing.timer); pairing = null; if (joining) clearInterval(joining.timer); joining = null; if (server) server.close(); server = null; }
+    return { start: update, startPairing, stopPairing, answerRequest, forget, status, tellDevices: () => tellDevices(), syncAll, close };
 }
 
 module.exports = { createWifiServer, isHomeAddress, PORT };
