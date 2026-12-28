@@ -108,7 +108,7 @@
     }
 
     // ---- The side that answers: join a device's copy and return the result ----
-    function receive({ deviceId, uid, state, baseId, history, auto }) {
+    function receive({ deviceId, uid, state, baseId, history, auto, aiKey }) {
         if (uid !== account()) return { error: 'account' };
         if (auto && typing()) return { error: 'typing' };
         const before = printNow();
@@ -118,8 +118,10 @@
         const base = { id: newId(), fields: window.AuthSync.fingerprintsOf(result.joined) };
         saveBases(uid, deviceId, known ? [base, known] : [base]);
         const print = printOf(base.fields), isNew = print !== before; if (isNew || !told) told = print;
-        if (isNew && !computer) changed(); // pass it on to the devices that this one asks
-        return { state: result.joined, baseId: base.id, history: result.history, changed: isNew };
+        // The AI key travels next to the record, not in it: the record also goes to the cloud and to backups (ai_assistant.js)
+        const ai = window.SemesteroAI, newKey = Boolean(ai && ai.takeKeyFromDevice(aiKey));
+        if (!computer && (isNew || newKey)) changed(newKey); // pass it on to the devices that this one asks
+        return { state: result.joined, baseId: base.id, history: result.history, changed: isNew || newKey, aiKey: ai ? ai.keyForDevices() : null };
     }
 
     // ---- Computer: what a watch shows. A watch only reads ----
@@ -258,14 +260,16 @@
         if (!hello.history && triangle()) throw new Error('oldComputer');
         const { uid, state } = window.AuthSync.getSavedCopy(); if (!state) throw new Error('busy');
         const { history, prints: sent } = noteHistory(uid, state), base = basesFor(uid, link.pcId)[0];
-        const answer = await exchange(host, hello, await importKey(fromBase64(link.key)), link.deviceId, { uid, state, baseId: base ? base.id : '', history, auto: quiet });
+        const answer = await exchange(host, hello, await importKey(fromBase64(link.key)), link.deviceId, { uid, state, baseId: base ? base.id : '', history, auto: quiet, aiKey: window.SemesteroAI ? window.SemesteroAI.keyForDevices() : null });
         if (uid !== account()) throw new Error('account'); // signed out or switched while waiting
         // Something may have changed here in the meantime: only what is still as it was sent takes the answer
         const before = printNow(); if (!joinCopy(uid, answer.state, sent, answer.history)) throw new Error('busy');
         saveBases(uid, link.pcId, [{ id: answer.baseId, fields: window.AuthSync.fingerprintsOf(answer.state) }]);
         const now = links(), mine = now.find(l => l.deviceId === link.deviceId); if (mine) { Object.assign(mine, { host, lastAt: Date.now() }); saveLinks(now); }
         owed.delete(link.pcId);
-        if (triangle() && printNow() !== before) changed(); // pass it on to the other devices
+        // On a tie between two old AI keys, a device that also asks the computer waits for the computer's key
+        const newKey = Boolean(window.SemesteroAI && window.SemesteroAI.takeKeyFromDevice(answer.aiKey, !link.phone || links().every(l => l.phone)));
+        if (triangle() && (newKey || printNow() !== before)) changed(newKey); // pass it on to the other devices
         if (hello.wait) follow(link.pcId);
     }
 

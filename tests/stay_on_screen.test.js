@@ -57,6 +57,9 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
         };
         const moveTo = async tab => { await tap('#tab-' + tab); await until(`window.currentActiveTab === '${tab}'`, `a tap did not open ${tab}`); };
         const workerIs = v => until(`navigator.serviceWorker.getRegistration().then(async r => !!navigator.serviceWorker.controller && !!r.active && r.active.state === 'activated' && !r.installing && !r.waiting && (await caches.keys()).includes('semestero-me-v${v}'))`, 'the files of ' + v + ' did not arrive');
+        // Like coming back to the app. The app also looks by itself when it opens, and the browser joins a second look to one that is still
+        // running. That one may have read the old version just before the new one went live, so it is waited for first.
+        const lookForNew = () => ev(`navigator.serviceWorker.getRegistration().then(async r => { await r.update().catch(() => {}); r.update().catch(() => {}); })`);
         const stayedOn = async tab => { await wait(1500); assert.equal(await ev('window.opened'), true, 'the page loaded again'); assert.equal(await ev('window.currentActiveTab'), tab); };
         const check = async (what, fn) => { try { await fn(); console.log('✓', device + ':', what); } catch (e) { problems.push(what); console.error('✗', device + ':', what, '\n   ', e.message); } };
 
@@ -70,9 +73,10 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
             await open('99.0.0'); await moveTo('settings'); live = '99.1.0';
             await ev(`(() => { const screen = document.getElementById('settings-workspace'); screen.querySelectorAll('details').forEach(d => { d.open = true; });
                 const field = [...screen.querySelectorAll('input[type="text"], textarea')].find(e => e.offsetHeight > 0 && !e.readOnly && !e.disabled); field.value = ''; field.focus(); window.halfTyped = field; })()`);
-            await send('Input.insertText', { text: 'חצי מיל' }); await ev(`document.getElementById('settings-workspace').scrollTop = 240`); await wait(300);
-            const now = () => ev(`[halfTyped.value, Math.round(document.getElementById('settings-workspace').scrollTop)]`); assert.deepEqual(await now(), ['חצי מיל', 240]);
-            await ev(`navigator.serviceWorker.getRegistration().then(r => { r.update(); })`); await workerIs(live); await until(`!!document.getElementById('mobile-update-now')`, 'the update is not offered');
+            await send('Input.insertText', { text: 'חצי מיל' }); const now = () => ev(`[halfTyped.value, Math.round(document.getElementById('settings-workspace').scrollTop)]`);
+            await until(`(() => { const screen = document.getElementById('settings-workspace'); if (screen.scrollTop === 240) return true; screen.scrollTo({ top: 240, behavior: 'instant' }); })()`, 'the screen did not scroll'); // focus() may still be scrolling
+            await wait(300); assert.deepEqual(await now(), ['חצי מיל', 240]);
+            await lookForNew(); await workerIs(live); await until(`!!document.getElementById('mobile-update-now')`, 'the update is not offered');
             await ev('window.checkRemoteAppVersion(false)'); await stayedOn('settings');
             assert.deepEqual(await now(), ['חצי מיל', 240]); await ev(`halfTyped.blur()`); await until(`!document.querySelector('.mobile-keyboard-open')`, 'the keyboard layout stayed'); await wait(700); // the tab bar comes back
         });
@@ -81,7 +85,7 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
             await until(`window.currentActiveTab === 'study' && document.getElementById('study-workspace').offsetHeight > 0`, 'another screen opened');
         });
         await check('a page that nobody touched still updates by itself', async () => {
-            await open('99.1.0'); await workerIs('99.1.0'); live = '99.2.0'; await ev(`navigator.serviceWorker.getRegistration().then(r => { r.update(); })`);
+            await open('99.1.0'); await workerIs('99.1.0'); live = '99.2.0'; await lookForNew();
             await until(`window.APP_VERSION === '99.2.0' && document.readyState === 'complete'`, 'it stayed on the old version'); await until(`window.currentActiveTab === 'study'`, 'another screen opened');
         });
         await command('Target.disposeBrowserContext', { browserContextId });

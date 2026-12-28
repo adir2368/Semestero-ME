@@ -107,6 +107,14 @@ function checkRule() {
     await everywhere(s => s.courses['104031'].grade === 91 && s.courses['104032'].tasks.some(t => t.id === 'p') && s.studyTracking && s.studyTracking.progress['104031'].done.length === 1); await quiet();
     console.log('ok: changes on all three at once');
 
+    // The AI key: three old keys without a time become one, a new one and a removal reach all three, and it becomes quiet
+    const KEY = 'semestero_byok_ai_config', keys = () => Object.values(all).map(d => d.win.SemesteroAI.loadConfig().apiKey), keysAre = key => until(() => keys().every(k => k === key)).catch(() => { throw new Error('The AI keys are ' + JSON.stringify(keys()) + ', not ' + key); });
+    Object.entries(all).forEach(([n, d]) => { d.mem.set(KEY, JSON.stringify({ provider: 'gemini', apiKey: 'OLD-' + n })); d.win.document.body = null; vm.runInContext(fs.readFileSync(path.join(__dirname, '../ai_assistant.js'), 'utf8'), d.win); });
+    await phone.win.WifiSync.sync(false); await tablet.win.WifiSync.sync(false); await keysAre('OLD-pc');
+    tablet.win.SemesteroAI.saveConfig({ provider: 'gemini', apiKey: 'NEW-1', model: '' }); await keysAre('NEW-1'); await quiet();
+    computerOff(); phone.win.SemesteroAI.saveConfig({ provider: 'gemini', apiKey: '', model: '' }); await until(() => !tablet.win.SemesteroAI.loadConfig().apiKey); await computerOn(); awayTurn(tablet); awayTurn(phone); await keysAre('');
+    assert(!/OLD-|NEW-1/.test(traffic.join('')), 'the AI key is readable on the network'); console.log('ok: one AI key on all three');
+
     // An older version on the computer can't tell old values from new ones, so it is left out until it is updated
     oldComputer = true; await phone.win.WifiSync.sync(false); assert.match(onPhone.text(), /גרסה ישנה/); oldComputer = false; await phone.win.WifiSync.sync(false); assert.doesNotMatch(onPhone.text(), /גרסה ישנה/);
 

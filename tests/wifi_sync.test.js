@@ -121,6 +121,23 @@ const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java
     // After a restart the pairing is still there
     server.close(); server = make(); server.start(); await wait(100); await edit(pc, s => { s.pastExamsBank.g = 1; }); await sync(); both(s => s.pastExamsBank.g === 1);
 
+    // The AI key passes between approved devices, by itself. The last change wins, a removal too. On a tie of two old keys the computer's stays
+    const KEY = 'semestero_byok_ai_config', keyOn = d => d.win.SemesteroAI.loadConfig().apiKey, setKey = async (d, apiKey) => { await wait(3); d.win.SemesteroAI.saveConfig({ provider: 'gemini', apiKey, model: 'm' }); };
+    phone.mem.set(KEY, JSON.stringify({ provider: 'gemini', apiKey: 'OLD-PHONE-KEY' })); pc.mem.set(KEY, JSON.stringify({ provider: 'openai', apiKey: 'OLD-PC-KEY' }));
+    [phone, pc].forEach(d => { d.win.document.body = null; vm.runInContext(fs.readFileSync(path.join(__dirname, '../ai_assistant.js'), 'utf8'), d.win); });
+    await sync(); assert.deepEqual([keyOn(pc), keyOn(phone), phone.win.SemesteroAI.loadConfig().provider], ['OLD-PC-KEY', 'OLD-PC-KEY', 'openai']);
+    const keysAre = async key => { const from = Date.now(); while (keyOn(pc) !== key || keyOn(phone) !== key) { assert(Date.now() - from < 9000, `the key did not become "${key}": computer "${keyOn(pc)}", phone "${keyOn(phone)}"`); await wait(50); } };
+    await setKey(phone, 'SECRET-FROM-PHONE'); await keysAre('SECRET-FROM-PHONE'); await setKey(pc, 'SECRET-FROM-PC'); await keysAre('SECRET-FROM-PC');
+    await setKey(phone, 'SECRET-1'); await setKey(pc, 'SECRET-2'); await keysAre('SECRET-2');
+    await setKey(phone, ''); await keysAre(''); await sync(); assert.equal(keyOn(pc), '', 'the removed key came back');
+    // A device whose clock is a day ahead does not block a later change
+    pc.mem.set(KEY, JSON.stringify({ provider: 'gemini', apiKey: 'SECRET-AHEAD', model: '', at: Date.now() + 86400000 })); await sync(); assert.equal(keyOn(phone), 'SECRET-AHEAD'); await setKey(phone, 'SECRET-LAST'); await keysAre('SECRET-LAST');
+    [null, 5, { at: 'x' }, { at: Infinity }, { at: 9e14, apiKey: 'x'.repeat(2000) }].forEach(bad => assert.equal(pc.win.SemesteroAI.takeKeyFromDevice(bad), false));
+    // Never in the saved record (cloud and backups), never on a watch, never readable on the network
+    [pc, phone].forEach(d => { assert(!/SECRET-|OLD-PC/.test(JSON.stringify(d.A.getSavedCopy().state))); [...d.mem].forEach(([k, v]) => assert(k === KEY || !/SECRET-|OLD-PC/.test(v), 'the AI key is also in ' + k)); });
+    pc.win.collectWatchData = () => ({ tasks: [] }); assert(!/SECRET-/.test(JSON.stringify(pc.win.WifiSync.forWatch('st_a')))); assert(!/SECRET-|OLD-P/.test(traffic.join('')));
+    console.log('ok: the AI key passes between the devices');
+
     // Someone else on the network
     const all = traffic.join(''); ['mastered', 'pastExamsBank', 'st_a', JSON.parse(phone.mem.get('semestero_wifi_pair'))[0].key].forEach(t => assert(!all.includes(t), t + ' is readable on the network'));
     const recorded = traffic.filter(t => t.includes('"from"')).pop(); assert.equal(JSON.parse(await line(port, recorded)).error, 'expired', 'a recorded message must not work again');

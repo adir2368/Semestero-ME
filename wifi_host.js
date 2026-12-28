@@ -30,7 +30,7 @@
     const later = (timer) => { if (timer && timer.unref) timer.unref(); return timer; }; // on the computer: a timer must not keep the app running
 
     // saved: { pcId, devices } from the last time, or null. store(saved): keeps it. listen(wanted): starts or stops accepting connections.
-    // onSync(request): merges a device's copy and returns { state, baseId, changed } or { error }. changed: the copy here is different now.
+    // onSync(request): merges a device's copy and returns { state, baseId, history, aiKey, changed } or { error }. changed: the copy here is different now.
     // onWatch({ uid }): returns { data } for a watch, or { error }. account(): the signed-in account. onChange(): something shown on the page changed.
     // onJoin(): a new device waits for approval. name(): what the other device calls this one.
     // phone: this is a phone or a tablet. Watches and devices that look for a computer pass over it.
@@ -144,11 +144,11 @@
             }
             const first = !online(ask.from); seen.set(ask.from, Date.now());
             if (request.wait) { const news = hold(ask.from); if (first) onChange(); return lock(key, await news, aad('answer')); }
-            const result = await onSync({ deviceId: ask.from, uid: request.uid, state: request.state, baseId: request.baseId, history: request.history, auto: request.auto === true });
+            const result = await onSync({ deviceId: ask.from, uid: request.uid, state: request.state, baseId: request.baseId, history: request.history, auto: request.auto === true, aiKey: request.aiKey });
             if (!result || result.error || !result.state) return { error: (result && result.error) || 'busy' };
             if (result.changed) tellDevices(ask.from);
             if (saved.devices[ask.from]) { device.lastAt = Date.now(); store(saved); onChange(); }
-            return lock(key, { state: result.state, baseId: result.baseId, history: result.history }, aad('answer'));
+            return lock(key, { state: result.state, baseId: result.baseId, history: result.history, aiKey: result.aiKey }, aad('answer'));
         }
         // direct: 2 while this phone or tablet waits for another one, 1 when it already has one, otherwise 0. The watch then says that the computer isn't there
         const greeting = () => ({ semestero: 1, id: saved.pcId, nonce: newNonce(), wait: true, history: true, watch: true,
