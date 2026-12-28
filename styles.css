@@ -21979,8 +21979,15 @@ body.a11y-light-mode #v335-reader-shell .v340-reader-side-checklist {
     border: none !important;
     z-index: 2147483000 !important;
     background: #07080d !important;
-    padding: 8px 10px 10px !important;
+    /* Clear of the clock and the battery. --status-bar-room is for Android devices that report no room for them, see ui_enhancements.js */
+    padding: calc(8px + max(env(safe-area-inset-top, 0px), var(--status-bar-room, 0px))) 10px max(10px, env(safe-area-inset-bottom, 0px)) !important;
     box-sizing: border-box !important;
+}
+/* The chapter bar's icons: one size, in the middle of their buttons */
+:is(.v331-study-reader-bar, .v331-study-header-card) .v339-icon-btn > .ico {
+    width: 20px;
+    height: 20px;
+    display: block;
 }
 
 /* v3.3.13 Reader Body + Toggleable Quick-Notes Drawer */
