@@ -23,6 +23,8 @@ const FILES_TO_COPY = [
     'safe_storage.js',
     'tap_feedback.js',
     'icons.js',
+    'campus_map.js',
+    'campus_map_data.js',
     'app.js',
     'whats_new.js',
     'version_window.js',

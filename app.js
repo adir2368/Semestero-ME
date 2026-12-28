@@ -26625,10 +26625,11 @@ function renderTimetableGrid() {
             const ttCardAccent = getCourseAccentColor(c.courseId);
 
             const room = (c.room && c.room.trim() && c.room !== 'כיתת טכניון') ? c.room : '';
+            const roomBar = 'class="timetable-card-room-bar' + (room && window.CampusMap && window.CampusMap.find(room) ? ' opens-map" role="button" tabindex="0" title="איפה זה? פתיחת מפת הקמפוס"' : '"');
 
             // In the fitted week a card is as tall as its lesson, so styles.css hides the last lines of short ones. The tooltip has everything.
             const fittedHtml = () => {
-                const place = room ? `<span class="timetable-card-room-bar"><span class="room-text">${escapeHtml(room)}</span></span>` : '';
+                const place = room ? `<span ${roomBar}><span class="room-text">${escapeHtml(room)}</span></span>` : '';
                 const mark = (status, sign, label) => `<button type="button" class="btn-attendance-action ${attStatus === status ? (status === 'attended' ? 'is-attended' : 'is-missed') : ''}" onclick="window.handleTimetableAttendance(this, ${day.dayIndex}, ${origIdx}, '${status}')" title="${label} (שבוע ${selectedWeek})" aria-label="${label}" aria-pressed="${attStatus === status}">${sign}</button>`;
                 return `
                     <div class="timetable-card-title">${escapeHtml(c.courseName)}<span class="timetable-fit-place"> ${room ? '• ' : ''}${place}</span></div>
@@ -26650,7 +26651,7 @@ function renderTimetableGrid() {
                 </div>
                 <div class="timetable-card-title">${escapeHtml(c.courseName)} <span class="course-code-dim">(${escapeHtml(c.courseId)})</span></div>
                 <div class="timetable-card-time"><span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span></div>
-                ${room ? `<div class="timetable-card-room-bar"><span class="room-icon">📍</span><span class="room-text">${escapeHtml(room)}</span></div>` : ''}
+                ${room ? `<div ${roomBar}><span class="room-icon">📍</span><span class="room-text">${escapeHtml(room)}</span></div>` : ''}
                 ${c.lecturer ? `<div class="timetable-lecturer ${instructorClass}"><span>${instructorRole}:</span> <strong>${escapeHtml(c.lecturer)}</strong></div>` : ''}
                 ${isPerpetual ? `
                     <div class="attendance-card-actions is-perpetual-actions">

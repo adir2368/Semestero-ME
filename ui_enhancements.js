@@ -2032,6 +2032,12 @@
                 return true;
             }
 
+            // E2. Campus map: from a building back to the list it was opened from, then close
+            if (window.CampusMap && window.CampusMap.isOpen()) {
+                window.CampusMap.goBack();
+                return true;
+            }
+
             // F. Check Attendance Hub (step back through internal tabs first, then close)
             const attendanceModal = document.getElementById('modal-attendance-hub');
             if (attendanceModal && this.isElementVisible(attendanceModal)) {

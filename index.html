@@ -2023,6 +2023,7 @@
                             </div>
                         </div>
                         <p class="icons-credit">חלק מהאייקונים: <a href="https://www.figma.com/community/file/1166831539721848736" target="_blank" rel="noopener noreferrer">Solar</a> מאת <bdi dir="ltr">480 Design</bdi>, ברישיון <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" dir="ltr" style="white-space: nowrap;">CC BY 4.0</a></p>
+                        <p class="icons-credit">מפת הקמפוס: נתונים מתוך <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" dir="ltr">OpenStreetMap</a>, ברישיון <bdi dir="ltr">ODbL</bdi></p>
                     </div>
                 </details>
             </div>
@@ -2492,10 +2493,12 @@
                         <button type="button" class="btn-sync-action btn-attendance-hub-action v331-dup-hidden" id="btn-open-attendance-hub-timetable" onclick="if(window.AttendanceHub) window.AttendanceHub.openModal();" title="נוכחות והשלמות" aria-label="נוכחות והשלמות" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.4); color: #34d399;">🙋 נוכחות</button>
                         <button type="button" class="btn-sync-action btn-office-hours-toggle v331-dup-hidden" id="btn-toggle-office-hours-timetable" onclick="if(window.toggleOfficeHoursTimetable) window.toggleOfficeHoursTimetable();" title="הצג/הסתר שעות קבלה" aria-label="שעות קבלה">🗣️ שעות קבלה</button>
                         <button type="button" class="btn-sync-action btn-timetable-view-toggle" id="btn-toggle-timetable-view-mode" onclick="if(window.toggleTimetableViewMode) window.toggleTimetableViewMode();" title="החלף תצוגה (לו״ז שעות / כרטיסיות)" aria-label="החלף תצוגה"><span id="timetable-view-mode-icon">🗂️</span> <span id="timetable-view-mode-label">תצוגה</span></button>
+                        <button type="button" class="btn-sync-action v331-dup-hidden" id="btn-open-campus-map" onclick="if(window.CampusMap) window.CampusMap.open();">מפת הקמפוס</button>
                         <button type="button" class="btn-sync-action v331-dup-hidden" id="btn-manage-integrations-timetable" onclick="window.openConnectModal('cheesefork')" title="חיבורים" aria-label="חיבורים">⚙️</button>
                         <div class="v331-overflow-wrap">
                             <button type="button" class="btn-sync-action" id="btn-tt-overflow-toggle" aria-expanded="false" aria-haspopup="true" title="כלים, ייצוא וחיבורים" aria-label="עוד פעולות">⋯ עוד</button>
                             <div class="v331-overflow-menu" id="v331-tt-overflow-menu" hidden role="menu">
+                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-open-campus-map" role="menuitem"><span>🗺️ מפת הקמפוס</span><small>כל הבניינים, הפקולטות והוראות הליכה</small></button>
                                 <button type="button" class="v331-overflow-item" data-delegate-click="btn-toggle-office-hours-timetable" role="menuitemcheckbox" aria-checked="false"><span>🗣️ שעות קבלה</span><small>מציג או מסתיר אותן בתוך המערכת</small></button>
                                 <button type="button" class="v331-overflow-item" data-delegate-click="btn-export-timetable-png" role="menuitem"><span>📸 שמור כתמונה</span><small>תמונה של המערכת, לשמירה או לשליחה</small></button>
                                 <button type="button" class="v331-overflow-item" data-delegate-click="btn-export-timetable-ics" role="menuitem"><span>📲 סנכרון ליומן הטלפון</span><small>קובץ שמתאים ל-Samsung, ל-Apple ול-Google</small></button>
@@ -5171,6 +5174,7 @@
 
     <script defer src="ui_enhancements.js?v=3.10.0"></script>
     <script defer src="accessibility.js?v=3.10.0"></script>
+    <script defer src="campus_map.js?v=3.10.0"></script>
     <script defer src="app.js?v=3.10.0"></script>
     <script defer src="whats_new.js?v=3.10.0"></script>
     <script defer src="version_window.js?v=3.10.0"></script>
