@@ -78,7 +78,7 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
                         const enc = new TextEncoder();
                         const list = window.__parts;
                         return new Response(new ReadableStream({ async start(c) {
-                            for (const p of list) { await new Promise((r) => setTimeout(r, p.wait || 0)); if (p.hang) return; c.enqueue(typeof p.raw === 'object' ? new Uint8Array(p.raw) : enc.encode(p.raw)); }
+                            for (const p of list) { await new Promise((r) => setTimeout(r, p.wait || 0)); while (p.gate > (window.__gate || 0)) await new Promise((r) => setTimeout(r, 30)); if (p.hang) return; c.enqueue(typeof p.raw === 'object' ? new Uint8Array(p.raw) : enc.encode(p.raw)); }
                             c.close();
                         } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
                     }
@@ -641,21 +641,24 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
 
         if (!LIVE) await test('the answer is shown while it is written, and the steps follow it', async () => {
             const part = (text, end) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, ...(end ? { finishReason: 'STOP' } : {}) }] })}\n\n`;
-            await ev((parts) => { window.__parts = parts; }, [{ wait: 700, raw: part('TITLE: שיווי משקל\n\nשורה ראשונה.\n\n$$x =') }, { wait: 1500, raw: part(' 1$$\n\nסוף.', true) }]);
+            // Each part waits until the step before it was seen, so a slow computer misses nothing
+            await ev((parts) => { window.__gate = 0; window.__parts = parts; }, [{ gate: 1, raw: part('TITLE: שיווי משקל\n\nשורה ראשונה.\n\n$$x =') }, { gate: 2, raw: part(' 1$$\n\nסוף.', true) }]);
             await ev(`document.getElementById('sm-ai-q').value = 'שאלה'; document.getElementById('sm-ai-send').click()`);
             const now = `(document.querySelector('.sm-ai-flow .is-now') || {}).textContent`;
-            await until('thinking', `${now} === 'חושב'`, 2000);
-            await until('first line', `${now} === 'כותב תשובה' && document.getElementById('sm-ai-live').textContent.trim() === 'שורה ראשונה.'`, 4000);
+            await until('thinking', `${now} === 'חושב'`); await ev(`window.__gate = 1`);
+            await until('first line', `${now} === 'כותב תשובה' && document.getElementById('sm-ai-live').textContent.trim() === 'שורה ראשונה.'`);
             assert(await ev(`document.getElementById('sm-ai-pending-q').textContent`) === 'שיווי משקל', 'the title did not appear');
             await shot('17_writing');
             const inSight = (q) => ev(`(() => { const a = [...document.querySelectorAll('${q}')].pop().getBoundingClientRect(), b = document.getElementById('sm-ai-scroll').getBoundingClientRect(); return a.top >= b.top && a.top < b.bottom - 20; })()`);
             assert(await inSight('#sm-ai-live'), 'the answer is written out of sight');
-            await until('done', `document.getElementById('sm-ai-thinking').hidden`);
+            await ev(`window.__gate = 2`); await until('done', `document.getElementById('sm-ai-thinking').hidden`);
             const c = await ev(`(() => { const c = document.querySelector('.sm-ai-entry.is-open'); return [c.querySelector('.sm-ai-q span').textContent, c.querySelector('.sm-ai-asked').textContent, c.querySelectorAll('.katex-display').length, document.getElementById('sm-ai-live').childNodes.length]; })()`);
             assert.deepStrictEqual(c, ['שיווי משקל', 'שאלה', 1, 0]);
             assert(await inSight('.sm-ai-entry.is-open .sm-ai-answer'), 'the finished answer is out of sight');
             await ev(`window.__parts = null`);
         });
+
+        if (!LIVE) await ev(`window.__parts = null; window.__gate = 9`); // also when the check above failed, so the next ones are not disturbed
 
         if (!LIVE) await test('the gear opens the AI settings and nothing written is lost', async () => {
             await ev(`document.getElementById('sm-ai-q').value = 'חצי שאלה'; document.querySelector('.sm-ai-head [data-act=settings]').click()`);
