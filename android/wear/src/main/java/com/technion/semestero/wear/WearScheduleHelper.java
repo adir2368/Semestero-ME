@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import androidx.wear.tiles.TileService;
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -59,7 +58,6 @@ public class WearScheduleHelper {
     }
 
     public static class ScheduleResolution {
-        public String dayHeader = "";
         public String statusText = "";
         public String courseTitle = "";
         public String timeText = "";
@@ -72,6 +70,9 @@ public class WearScheduleHelper {
         public String screenDetail = "";
         /** Minutes until the class starts, only when it is an hour or less away; otherwise -1. */
         public int minutesLeft = -1;
+        /** For the tile: a line above the class, and how much of the ring is full (0 to 1). */
+        public String tileHeadline = "";
+        public float ringLeft = 0;
         public boolean isActive = false;
         public boolean isStartingSoon = false;
         public boolean isFreeDay = false;
@@ -204,6 +205,10 @@ public class WearScheduleHelper {
         }
     }
 
+    private static String endOf(CourseSlot slot) {
+        return String.format(Locale.US, "%02d:%02d", slot.endMin / 60, slot.endMin % 60);
+    }
+
     private static String startOf(CourseSlot slot) {
         return slot.time.split(" - ")[0].trim();
     }
@@ -262,11 +267,6 @@ public class WearScheduleHelper {
         int curHour = now.get(Calendar.HOUR_OF_DAY);
         int curMin = now.get(Calendar.MINUTE);
         int curTotalMin = curHour * 60 + curMin;
-
-        String dayName = (dayOfWeek >= 1 && dayOfWeek <= 7) ? HEBREW_DAYS[dayOfWeek] : "יום ראשון";
-        SimpleDateFormat sdf = new SimpleDateFormat("d בMMMM", new Locale("he", "IL"));
-        String dateFormatted = sdf.format(now.getTime());
-        res.dayHeader = dayName + " • " + dateFormatted;
 
         if (!hasTimetable(context)) {
             fillFreeDay(res, "אין מערכת שעות", "אין מערכת שעות", "--:--", "", "פתח את סמסטרו בטלפון כדי לשלוח אותה לשעון");
@@ -342,6 +342,10 @@ public class WearScheduleHelper {
             fillScreen(res, radarSlot, slotIsActiveNow ? "מתקיים עכשיו"
                 : (!res.isStartingSoon ? "היום ב-" + startOf(radarSlot)
                 : (minutesToStart == 1 ? "בעוד דקה" : "בעוד " + minutesToStart + " דקות")));
+            res.tileHeadline = slotIsActiveNow ? "עכשיו, עד " + endOf(radarSlot) : res.headline;
+            if (res.isStartingSoon) res.ringLeft = minutesToStart / 60f;
+            // During a class the ring moves in steps of five minutes
+            else if (slotIsActiveNow && radarSlot.endMin > radarSlot.startMin) res.ringLeft = Math.min(1f, (radarSlot.endMin - curTotalMin + 4) / 5 * 5f / (radarSlot.endMin - radarSlot.startMin));
             res.courseTitle = radarSlot.title;
             res.timeText = radarSlot.time;
             res.roomText = formatRoom(radarSlot.room);
@@ -375,6 +379,10 @@ public class WearScheduleHelper {
         // 4. All of today's classes have ended.
         if (nextSlot != null) {
             String day = nextOffset == 1 ? "מחר" : nextDayName;
+            Calendar nextDate = (Calendar) now.clone();
+            nextDate.add(Calendar.DAY_OF_YEAR, nextOffset);
+            res.tileHeadline = nextOffset == 1 ? "מחר, " + nextDayName : nextOffset < 7 ? nextDayName
+                : nextDayName + ", " + nextDate.get(Calendar.DAY_OF_MONTH) + "." + (nextDate.get(Calendar.MONTH) + 1);
             res.statusText = (nextOffset == 1 ? "מחר (" + nextDayName + ") ב-" : "השיעור הבא ב" + nextDayName + " ב-") + startOf(nextSlot);
             res.courseTitle = nextSlot.title;
             res.timeText = nextSlot.time;

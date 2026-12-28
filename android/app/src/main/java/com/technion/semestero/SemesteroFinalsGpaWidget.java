@@ -34,6 +34,8 @@ public class SemesteroFinalsGpaWidget extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_gpa_current, currentGpa);
         views.setTextViewText(R.id.widget_gpa_target, targetGpa);
         views.setTextViewText(R.id.widget_gpa_honors_badge, badge);
+        // The label is only for a student with no average yet; next to an average it says nothing
+        views.setViewVisibility(R.id.widget_gpa_honors_badge, "0.0".equals(currentGpa) ? android.view.View.VISIBLE : android.view.View.GONE);
         views.setTextViewText(R.id.widget_finals_exam_days, examDays);
         views.setTextViewText(R.id.widget_finals_exam_name, examName);
         views.setTextViewText(R.id.widget_finals_exam_course, examCourse);

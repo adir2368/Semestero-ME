@@ -227,10 +227,12 @@ async function runBrowserQA() {
         const screen3Active = await cdp.eval('document.getElementById("screen-stats").classList.contains("active")');
         assert(screen3Active, 'Screen 3 (Stats) should be active after rotating bezel');
         const gpaVal = await cdp.eval('document.getElementById("w-gpa-val").innerText');
-        const honorsVal = await cdp.eval('document.getElementById("w-honors-pill").innerText');
+        const honorsElExists = await cdp.eval('Boolean(document.getElementById("w-honors-pill"))');
+        const statsText = await cdp.eval('document.getElementById("screen-stats").innerText');
         assert(/^\d{2,3}(\.\d+)?$/.test(gpaVal), `Expected a GPA number, got: ${gpaVal}`);
-        assert(honorsVal.includes('הצטיינות דיקן'), `Expected honors badge, got: ${honorsVal}`);
-        console.log(`  ✓ Screen 3 active: GPA ${gpaVal} with ${honorsVal}.`);
+        assert(!honorsElExists, 'GPA-only honors pill must not exist');
+        assert(!statsText.includes('הצטיינות דיקן') && !statsText.includes('הצטיינות נשיא'), `Unexpected honors label in stats screen: ${statsText}`);
+        console.log(`  ✓ Screen 3 active: GPA ${gpaVal} without honors label.`);
 
         // 6. Verify Ambient Always-On Display (AOD) Mode
         console.log('▶ Step 6: Verifying Ambient AOD mode toggle...');
