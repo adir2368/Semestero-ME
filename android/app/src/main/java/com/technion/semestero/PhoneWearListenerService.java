@@ -46,9 +46,6 @@ public class PhoneWearListenerService extends WearableListenerService {
                 Log.e(TAG, "Error building direct sync response: ", e);
             }
 
-            // 3. Also trigger standard DataClient synchronization
-            WearSyncManager.syncAllToWatch(this);
-
         } else if (PATH_COMPLETE_TASK.equals(path)) {
             try {
                 String payload = new String(messageEvent.getData(), StandardCharsets.UTF_8);

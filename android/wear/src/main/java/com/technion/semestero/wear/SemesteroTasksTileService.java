@@ -91,6 +91,7 @@ public class SemesteroTasksTileService extends TileService {
             StateBuilders.State state = requestParams.getCurrentState();
             if (state != null && CLICK_ID_SYNC_NOW.equals(state.getLastClickableId())) {
                 syncTriggered = true;
+                getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE).edit().remove("shown_fingerprint").apply(); // the answer must redraw the tile
                 requestSyncFromPhone();
             }
         }
@@ -376,7 +377,7 @@ public class SemesteroTasksTileService extends TileService {
         TileBuilders.Tile tile = new TileBuilders.Tile.Builder()
             .setResourcesVersion(RESOURCES_VERSION)
             .setTileTimeline(timeline)
-            .setFreshnessIntervalMillis(60000) // Refresh every 60s
+            .setFreshnessIntervalMillis(syncTriggered ? 10000 : 1800000) // new tasks and midnight refresh it at once
             .build();
 
         return Futures.immediateFuture(tile);

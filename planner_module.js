@@ -968,6 +968,13 @@
         }
     }
 
+    // Upright phone: the action buttons and the program choice are behind "⋯ עוד". Other screens always show them.
+    function setPlannerPhoneMenu(open) {
+        const banner = document.getElementById('planner-header-banner'), more = document.getElementById('btn-planner-more');
+        if (!banner || !more) return;
+        more.setAttribute('aria-expanded', String(banner.classList.toggle('phone-menu-open', open)));
+    }
+
     function togglePlannerHeaderCollapse() {
         const banner = document.getElementById('planner-header-banner');
         if (!banner) return;
@@ -4538,6 +4545,9 @@
 
         // 5. Global Click Delegation inside Planner
         plannerTab.addEventListener('click', (e) => {
+            // An action closes the phone menu. Saving leaves it open, because the button itself says that it saved.
+            if (e.target.closest('.planner-header-right button:not(#btn-planner-save)')) setPlannerPhoneMenu(false);
+
             // Mode buttons
             const modeBtn = e.target.closest('#btn-planner-mode-custom, #btn-planner-mode-suggested');
             if (modeBtn) {
@@ -6774,6 +6784,7 @@
     global.applyEnglishLevelState = applyEnglishLevelState;
     global.getEnglishLevel = () => englishLevel;
     global.togglePlannerHeaderCollapse = togglePlannerHeaderCollapse;
+    global.setPlannerPhoneMenu = setPlannerPhoneMenu;
     global.updatePlannerCollapsedPills = updatePlannerCollapsedPills;
     global.setPlannerMobileView = setPlannerMobileView;
     if (global.DegreePlanner) {

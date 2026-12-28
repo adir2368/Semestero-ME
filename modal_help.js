@@ -38,12 +38,17 @@
                 {
                     icon: '🔗',
                     title: 'דרישות קדם ושרשראות קורסים',
-                    desc: 'לחיצה על הקורס בעץ מאירה את כל הקדמים שלו אחורה (בכחול/זהב) ואת הקורסים שהם תלויים בו קדימה (בירוק).'
+                    desc: 'לחיצה על הקורס בעץ מאירה את כל הקדמים שלו אחורה ואת כל הקורסים שתלויים בו קדימה. לכל צעד יש צבע אחר, והמספר על הקורס אומר כמה צעדים הוא רחוק.'
                 },
                 {
                     icon: '📝',
                     title: 'מועדי בחינות רשמיים',
                     desc: 'מועדי א\' וב\' הרשמיים של המבחנים, זמני שעת הבחינה וקישורים רלוונטיים.'
+                },
+                {
+                    icon: '⋮',
+                    title: 'תפריט הקורס (⋮)',
+                    desc: 'סימון הקורס כהושלם, עריכה, ביטול רישום ומחיקה. ביטול רישום ומחיקה פועלים רק בלחיצה ארוכה של כשנייה, ואפשר להחזיר מיד אחריהם.'
                 }
             ],
             tip: '💡 טיפ: אם שובצת מחדש בסמסטר אחר, שנה את הסמסטר בבורר ולחץ "שמור שינוי" — העץ יתעדכן מיד!'
@@ -820,7 +825,7 @@
             // Observe DOM for dynamically opened modals & re-rendered workspace headers (debounced to avoid layout thrash)
             let helpObserverTimer = null;
             const modalIdsSet = new Set(Object.keys(MODAL_HELP_REGISTRY));
-            const headerTriggerSelector = '.modal-header, .planner-header-right, .planner-header-banner, .cal-actions-row, .notion-tasks-header-actions, .settings-header-actions, .flowchart-actions, #timetable-day-selector, [id^="modal-"], [id$="-modal"]';
+            const headerTriggerSelector = '.modal-header, .planner-header-right, .planner-header-banner, .notion-tasks-header-actions, .settings-header-actions, .flowchart-actions, #timetable-day-selector, [id^="modal-"], [id$="-modal"]';
             const isHelpRelevantNode = (n) => {
                 if (!n || n.nodeType !== 1) return false;
                 if (n.classList && n.classList.contains('btn-modal-help')) return false;
@@ -832,7 +837,6 @@
                     n.classList.contains('modal-content') ||
                     n.classList.contains('planner-header-right') ||
                     n.classList.contains('planner-header-banner') ||
-                    n.classList.contains('cal-actions-row') ||
                     n.classList.contains('notion-tasks-header-actions') ||
                     n.classList.contains('settings-header-actions') ||
                     n.classList.contains('flowchart-actions')
@@ -1032,7 +1036,7 @@
             } else if (modalId === 'timetable-workspace') {
                 targetContainer = modalEl.querySelector('#timetable-day-selector') || modalEl.querySelector('.timetable-day-selector') || modalEl.querySelector('.timetable-container');
             } else if (modalId === 'tasks-calendar-view-pane') {
-                targetContainer = modalEl.querySelector('.cal-actions-row') || modalEl.querySelector('.finals-calendar-header-bar') || modalEl.querySelector('.cal-title-group');
+                targetContainer = modalEl.querySelector('#cal-view-mode-toggle');
             } else if (modalId === 'notion-tasks-workspace') {
                 targetContainer = modalEl.querySelector('.notion-tasks-header-actions') || modalEl.querySelector('.notion-tasks-header-main');
             } else if (modalId === 'accessibility-modal') {
@@ -1137,7 +1141,6 @@
                 targetContainer.classList.contains('course-settings-container') || 
                 targetContainer.classList.contains('flowchart-actions') || 
                 targetContainer.classList.contains('timetable-sync-actions') ||
-                targetContainer.classList.contains('cal-actions-row') ||
                 targetContainer.id === 'timetable-day-selector' ||
                 targetContainer.classList.contains('timetable-day-selector')
             )) {

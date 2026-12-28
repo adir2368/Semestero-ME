@@ -3028,11 +3028,7 @@
                     (gs.timetable && gs.timetable.url) ||
                     (typeof window.getResolvedCheeseForkUrl === 'function' && window.getResolvedCheeseForkUrl())
                 );
-                const hasGcal = Boolean(
-                    localStorage.getItem('gcal_access_token') ||
-                    localStorage.getItem('semestero_gcal_connected') ||
-                    gs.gcalSyncEnabled
-                );
+                const hasGcal = Boolean(window.PhoneCalendar && window.PhoneCalendar.isOn());
                 const hasBackup = Boolean(localStorage.getItem('github_gist_token') || gs.lastModified);
                 const ts = loadSyncTimestamps();
                 let cloudTs = ts.cloud || 0;
@@ -3048,7 +3044,7 @@
                     : { status: 'idle', termLabel: 'חורף • 2026_200', lastCheckedAt: 0, lastSuccessAt: 0, hasLiveData: false };
                 return {
                     hasCloud, hasMoodle, hasCf, hasGcal, hasIcs: true, hasBackup, sapSnap,
-                    ts: { cloud: cloudTs, moodle: moodleTs, cf: cfTs, gcal: ts.gcal || 0, ics: ts.ics || 0, backup: ts.backup || Number(gs.lastModified || 0) }
+                    ts: { cloud: cloudTs, moodle: moodleTs, cf: cfTs, gcal: hasGcal ? window.PhoneCalendar.updatedAt() : 0, ics: ts.ics || 0, backup: ts.backup || Number(gs.lastModified || 0) }
                 };
             };
             const setDotState = (id, state) => {
@@ -3220,8 +3216,7 @@
                 }
                 if (t.closest('#v341-sync-item-gcal')) {
                     closeAllV331Menus();
-                    stampSyncChannel('gcal');
-                    if (typeof window.openGoogleCalendarManagerModal === 'function') window.openGoogleCalendarManagerModal();
+                    if (typeof window.openSettingsGroup === 'function') window.openSettingsGroup('sync');
                     return;
                 }
                 if (t.closest('#v331-sync-item-cal')) {

@@ -75,12 +75,8 @@ console.log('\n4. Auditing Wear MainActivity.java (Galaxy Watch UI & Hardware Sa
 const wearMainPath = path.join(ROOT_DIR, 'android/wear/src/main/java/com/technion/semestero/wear/MainActivity.java');
 const wearMainContent = fs.readFileSync(wearMainPath, 'utf8');
 
-assert(wearMainContent.includes('implements MessageClient.OnMessageReceivedListener'),
-    'Implements MessageClient.OnMessageReceivedListener for zero-latency foreground updates');
-assert(wearMainContent.includes('Wearable.getMessageClient(this).addListener(this)'),
-    'Registers message listener in onResume');
-assert(wearMainContent.includes('Wearable.getMessageClient(this).removeListener(this)'),
-    'Unregisters message listener in onPause to prevent leaks');
+assert(!wearMainContent.includes('OnMessageReceivedListener') && wearMainContent.includes('WearDataSyncService.ACTION_DATA_SYNCED'),
+    'Only WearDataSyncService stores phone data, and the open app updates from its broadcast');
 assert(wearMainContent.includes('title.isEmpty() || isCorruptedText(title)'),
     'Filters corrupted or empty task titles from watch payload');
 assert(!wearMainContent.includes('SCREEN_ORIENTATION_NOSENSOR'),

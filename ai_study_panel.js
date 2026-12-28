@@ -2,11 +2,13 @@
  * Semestero ME - AI side panel for the Pangea reader.
  * Opens on the left of the material, keeps the questions asked on every page (on this device only),
  * and lets the student attach text, formulas and diagrams from the page to a question.
+ * Circling something with a pen asks about it at once.
  */
 (function (global) {
     'use strict';
 
     const HISTORY_KEY = 'semestero_ai_page_history_v1';
+    const SHEET_KEY = 'semestero_ai_sheet_height';
     const MAX_PER_PAGE = 30;
     const MAX_PAGES = 60;
     const MAX_IMAGES = 4;
@@ -34,6 +36,8 @@
     let ticker = null;
     let expandedId = null;
     let notice = '';
+    let canRetry = false; // the notice offers to send again
+    const failed = new Map(); // page address -> the question that did not get through, until it is answered
 
     const $ = (sel) => panel && panel.querySelector(sel);
     const render = () => global.SemesteroAIRender;
@@ -123,16 +127,17 @@
     async function addImage(img) {
         if (attachments.filter((a) => a.type === 'image').length >= MAX_IMAGES) { toast(`אפשר לצרף עד ${MAX_IMAGES} תרשימים לשאלה`, 'warning'); return; }
         const src = img.currentSrc || img.src;
-        const forUrl = page.url;
-        const att = { type: 'image', src, text: '', label: 'תרשים', loading: true };
-        if (!addAttachment(att)) return;
+        const att = { type: 'image', src, text: '', label: 'תרשים', img };
+        if (addAttachment(att)) await loadImage(att);
+    }
+    // A diagram that did not load stays attached, and is loaded again when the question is sent
+    async function loadImage(att) {
+        att.loading = true;
+        renderAttachments();
         try {
-            att.dataUrl = await imageToPng(img);
-            att.loading = false;
-        } catch (_) {
-            attachments = attachments.filter((a) => a !== att);
-            if (forUrl === page.url) toast('לא הצלחתי לטעון את התרשים. נסה שוב.', 'error');
-        }
+            att.dataUrl = await imageToPng(att.img);
+        } catch (_) {}
+        att.loading = false;
         renderAttachments();
     }
     function addText(text) {
@@ -158,7 +163,40 @@
         if (formulas.length === 1 && text.replace(/\$/g, '').trim() === render().mathToTex(formulas[0])) addFormula(formulas[0]);
         else if (text.replace(/\[תרשים\]/g, '').trim()) addText(text);
         const doc = range.startContainer.ownerDocument;
-        Array.from(doc.querySelectorAll('article img')).filter((im) => r.intersectsNode(im)).slice(0, MAX_IMAGES).forEach(addImage);
+        return Promise.all(Array.from(doc.querySelectorAll('article img')).filter((im) => r.intersectsNode(im)).slice(0, MAX_IMAGES).map(addImage));
+    }
+
+    // The panel takes space from the page, so what was marked may have moved out of sight
+    function keepInView(range) {
+        const win = range.startContainer.ownerDocument.defaultView;
+        const box = range.getBoundingClientRect();
+        if (box.top >= 16 && box.bottom <= win.innerHeight - 16) return;
+        const room = Math.max(16, (win.innerHeight - box.height) / 2);
+        win.scrollBy({ top: box.top - room, behavior: 'instant' });
+    }
+
+    // ---------------- Circling with a pen ----------------
+    async function onPenStroke(doc, points, closed) {
+        const range = closed ? global.SemesteroPen.rangeInside(doc.querySelector('article'), points) : null;
+        if (!range) {
+            toast(closed ? 'לא מצאתי טקסט, נוסחה או תרשים בתוך העיגול. נסה להקיף קצת יותר רחב.' : 'כדי לשאול את ה-AI, הקף בעיגול סגור. לגלילה השתמש באצבע.', 'info');
+            return;
+        }
+        openPanel();
+        keepInView(range);
+        // A question that did not get through must not hold up this one. It stays in `failed`.
+        if (holds(failed.get(page.url))) {
+            attachments = [];
+            $('#sm-ai-q').value = '';
+        }
+        // Someone who is already writing a question gets the circled part added to it, and sends it when ready
+        const writing = Boolean(attachments.length || $('#sm-ai-q').value.trim());
+        const url = page.url;
+        await addRange(range);
+        if (page.url !== url || !attachments.length) return;
+        if (writing) { toast('מה שהקפת נוסף לשאלה', 'success'); return; }
+        if (pending) { toast('מה שהקפת מחכה כאן. אפשר לשלוח אחרי התשובה הנוכחית.', 'info'); return; }
+        ask();
     }
 
     // ---------------- Selecting inside the page ----------------
@@ -210,11 +248,19 @@
             const range = savedRange;
             if (!range) return;
             openPanel();
+            keepInView(range);
             addRange(range);
             doc.getSelection().removeAllRanges();
             hide();
             if (!isPhone()) focusInput();
         });
+        if (global.SemesteroPen) {
+            global.SemesteroPen.watch(doc, {
+                // Until an AI is connected the pen scrolls the page as before
+                enabled: (e) => ai().hasKey() && !picking && Boolean(e.target.closest && e.target.closest('article')),
+                onStroke: (points, closed) => { if (pageDoc() === doc) onPenStroke(doc, points, closed); }
+            });
+        }
         renderPageState();
     }
 
@@ -280,14 +326,28 @@
     }
 
     // ---------------- Asking ----------------
-    async function ask() {
+    const holds = (job) => Boolean(job) && $('#sm-ai-q').value.trim() === job.typed && attachments.length === job.attachments.length && attachments.every((a, n) => a === job.attachments[n]);
+    // A typed question goes back to the text box. A circle waits behind the button only, so that it never joins the next question.
+    function giveBack(job) {
+        if (job.typed && !$('#sm-ai-q').value.trim() && !attachments.length) {
+            $('#sm-ai-q').value = job.typed;
+            attachments = job.attachments.slice();
+        }
+        notice = job.message;
+        canRetry = true;
+    }
+
+    /** Send what is written, or `again`: a question that did not get through. */
+    async function ask(again) {
         const input = $('#sm-ai-q');
-        const typed = input.value.trim();
         if (pending) return;
-        if (attachments.some((a) => a.loading)) { toast('רגע, התרשים עדיין נטען', 'info'); return; }
-        if (!typed && !attachments.length) { input.focus(); return; }
+        const typed = again ? again.typed : input.value.trim();
+        const items = again ? again.attachments : attachments.slice();
+        if (items.some((a) => a.loading)) { toast('רגע, התרשים עדיין נטען', 'info'); return; }
+        if (!typed && !items.length) { input.focus(); return; }
         const question = typed || 'הסבר לי את מה שסימנתי.';
-        const job = { url: page.url, title: page.title, question, typed, attachments: attachments.slice(), abort: new AbortController(), startedAt: Date.now() };
+        const job = { url: page.url, title: page.title, question, typed, attachments: items, abort: new AbortController(), startedAt: Date.now() };
+        const keepWritten = Boolean(again && !holds(again)); // something else was written meanwhile
         const text = pageText();
         const history = entriesFor(job.url).slice(-3).reduce((acc, e) => acc.concat(
             { role: 'user', text: e.q + (e.refs || []).filter((r) => r.text).map((r) => `\n[סומן: ${r.text}]`).join('') },
@@ -303,19 +363,34 @@
 
         pending = job;
         notice = '';
-        input.value = '';
-        attachments = [];
+        canRetry = false;
+        const waiting = failed.get(job.url);
+        if (waiting && (waiting === again || !waiting.typed || waiting.typed === typed)) failed.delete(job.url);
+        if (!keepWritten) {
+            input.value = '';
+            attachments = [];
+        }
         renderAll();
         scrollToEnd();
         try {
-            const answer = String(await ai().callAI({
-                systemPrompt,
-                userPrompt,
-                images: job.attachments.filter((a) => a.type === 'image' && a.dataUrl).map((a) => ({ mime: 'image/png', data: a.dataUrl.split(',')[1] })),
-                history,
-                signal: job.abort.signal
-            }) || '').trim();
-            if (job.abort.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            const signal = job.abort.signal;
+            const getAnswer = async () => {
+                const missing = items.filter((a) => a.type === 'image' && !a.dataUrl);
+                await Promise.all(missing.map(loadImage));
+                if (missing.some((a) => !a.dataUrl)) throw new Error('לא הצלחתי לטעון את התרשים. נסה שוב.');
+                if (signal.aborted) return '';
+                return ai().callAI({
+                    systemPrompt,
+                    userPrompt,
+                    images: job.attachments.filter((a) => a.type === 'image' && a.dataUrl).map((a) => ({ mime: 'image/png', data: a.dataUrl.split(',')[1] })),
+                    history,
+                    signal
+                });
+            };
+            // Not every request stops when it is told to (the phone app's network layer, a diagram that is loading, a wait
+            // before another try), so cancelling does not wait for it: a late answer is dropped.
+            const cancelled = new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
+            const answer = String(await Promise.race([getAnswer(), cancelled]) || '').trim();
             if (!answer) throw new Error('התקבלה תשובה ריקה. נסה שוב.');
             const h = loadHistory();
             const entry = {
@@ -333,6 +408,7 @@
             if (!saved) toast('אין מקום פנוי במכשיר, השאלה לא נשמרה בהיסטוריה', 'warning');
             if (page.url === job.url) {
                 expandedId = entry.id;
+                if (failed.has(job.url)) giveBack(failed.get(job.url));
                 renderAll();
                 const el = panel && panel.querySelector(`[data-entry="${entry.id}"]`);
                 if (el) el.scrollIntoView({ block: 'start' });
@@ -343,12 +419,10 @@
         } catch (err) {
             const cancelled = job.abort.signal.aborted;
             pending = null;
-            if (page.url === job.url) {
-                // Give the question back, so nothing has to be typed again
-                if (input.value.trim() === '') input.value = job.typed;
-                if (!attachments.length) attachments = job.attachments;
-                notice = cancelled ? 'השאלה בוטלה.' : `❌ ${err && err.message ? err.message : 'הבקשה נכשלה'}`;
-            } else if (!cancelled) toast(`השאלה בעמוד "${job.title}" נכשלה`, 'error');
+            job.message = cancelled ? 'השאלה בוטלה.' : `❌ ${err && err.message ? err.message : 'הבקשה נכשלה'}`;
+            failed.set(job.url, job);
+            if (page.url === job.url) giveBack(job);
+            else if (!cancelled) toast(`השאלה בעמוד "${job.title}" לא נענתה. היא מחכה לך שם.`, 'error');
             renderAll();
             scrollToEnd();
         }
@@ -363,6 +437,7 @@
         panel.dir = 'rtl';
         panel.setAttribute('aria-label', 'עוזר למידה AI');
         panel.innerHTML = `
+            <div class="sm-ai-grip" id="sm-ai-grip" role="separator" aria-orientation="horizontal" aria-label="גובה החלונית" tabindex="0"></div>
             <header class="sm-ai-head">
                 <div class="sm-ai-titles"><strong>✨ עוזר למידה</strong><span id="sm-ai-page"></span></div>
                 <button type="button" class="sm-ai-icon" data-act="close" title="סגור" aria-label="סגור">✕</button>
@@ -391,10 +466,41 @@
                 </div>
             </footer>`;
         panel.addEventListener('click', onPanelClick);
+        wireGrip();
         panel.addEventListener('keydown', (e) => {
             e.stopPropagation(); // the reader's arrow shortcuts must not fire while typing
             if (e.key === 'Escape') { closePanel(); return; }
             if (e.target.id === 'sm-ai-q' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isPhone()) { e.preventDefault(); ask(); }
+        });
+    }
+
+    // On an upright tablet the panel is a sheet under the page: its top edge is dragged to make it taller or shorter
+    function setSheetHeight(percent, save) {
+        const p = Math.round(Math.max(20, Math.min(80, percent)));
+        panel.style.setProperty('--sm-ai-sheet', `${p}%`);
+        $('#sm-ai-grip').setAttribute('aria-valuenow', String(p));
+        if (save) { try { localStorage.setItem(SHEET_KEY, String(p)); } catch (_) {} }
+        return p;
+    }
+    function wireGrip() {
+        const grip = $('#sm-ai-grip');
+        let height = 42;
+        try { height = Number(localStorage.getItem(SHEET_KEY)) || 42; } catch (_) {}
+        height = setSheetHeight(height);
+        let dragging = false;
+        grip.addEventListener('pointerdown', (e) => { dragging = true; grip.setPointerCapture(e.pointerId); e.preventDefault(); });
+        grip.addEventListener('pointermove', (e) => {
+            if (!dragging || !panel.parentElement) return;
+            const box = panel.parentElement.getBoundingClientRect();
+            height = setSheetHeight(((box.bottom - e.clientY + 12) / box.height) * 100);
+        });
+        const stop = () => { if (dragging) { dragging = false; setSheetHeight(height, true); } };
+        grip.addEventListener('pointerup', stop);
+        grip.addEventListener('pointercancel', stop);
+        grip.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            height = setSheetHeight(height + (e.key === 'ArrowUp' ? 5 : -5), true);
         });
     }
 
@@ -422,6 +528,7 @@
         if (!act) return;
         if (act.dataset.act === 'close') closePanel();
         else if (act.dataset.act === 'send') ask();
+        else if (act.dataset.act === 'retry') ask(failed.get(page.url));
         else if (act.dataset.act === 'pick') startPicking();
         else if (act.dataset.act === 'cancel' && pending) pending.abort.abort();
     }
@@ -431,7 +538,7 @@
         if (!box) return;
         box.innerHTML = attachments.map((a, i) => {
             const body = a.type === 'image'
-                ? (a.loading ? '<span>⏳ טוען תרשים...</span>' : `<img src="${a.dataUrl}" alt="תרשים מצורף">`)
+                ? (a.loading ? '<span>⏳ טוען תרשים...</span>' : !a.dataUrl ? '<span>⚠️ התרשים לא נטען</span>' : `<img src="${a.dataUrl}" alt="תרשים מצורף">`)
                 : a.type === 'formula' ? `<span class="sm-math" dir="ltr" data-tex="${esc(a.text)}">${esc(a.text)}</span>`
                     : `<span class="sm-ai-att-text">${render().toHtml(a.label)}</span>`;
             return `<div class="sm-ai-att">${body}<button type="button" data-remove-att="${i}" aria-label="הסר">✕</button></div>`;
@@ -451,7 +558,7 @@
         const list = $('#sm-ai-list');
         if (!list) return;
         const entries = entriesFor(page.url);
-        list.innerHTML = entries.length ? '' : (pending || !ai().hasKey() ? '' : '<div class="sm-ai-empty">אפשר לשאול כל שאלה על העמוד, לסמן בו טקסט, או לבחור נוסחה ותרשים.<br>השאלות נשמרות כאן לכל עמוד, במכשיר הזה.</div>');
+        list.innerHTML = entries.length ? '' : (pending || !ai().hasKey() ? '' : '<div class="sm-ai-empty">אפשר לשאול כל שאלה על העמוד, לסמן בו טקסט, או לבחור נוסחה ותרשים.<br>יש לך עט? הקף משהו בעמוד ותקבל הסבר מיד.<br>השאלות נשמרות כאן לכל עמוד, במכשיר הזה.</div>');
         entries.forEach((e) => {
             const isOpen = e.id === expandedId;
             const card = document.createElement('section');
@@ -522,7 +629,16 @@
         panel.querySelector('[data-act="pick"]').disabled = !doc;
         const n = $('#sm-ai-notice');
         n.hidden = !notice;
-        n.textContent = notice;
+        n.innerHTML = '<span></span>';
+        n.firstChild.textContent = notice;
+        if (notice && canRetry) {
+            const again = document.createElement('button');
+            again.type = 'button';
+            again.dataset.act = 'retry';
+            again.textContent = 'שלח שוב';
+            again.disabled = Boolean(pending);
+            n.appendChild(again);
+        }
         const send = $('#sm-ai-send');
         send.disabled = Boolean(pending);
         send.textContent = pending ? (pending.url === page.url ? 'חושב...' : 'עונה בעמוד אחר...') : 'שלח';
@@ -581,9 +697,15 @@
             stopPicking();
             attachments = [];
             notice = '';
+            canRetry = false;
             const entries = entriesFor(page.url);
             expandedId = entries.length ? entries[entries.length - 1].id : null;
-            if (panel) { $('#sm-ai-q').value = ''; renderAll(); scrollToEnd(); }
+            if (panel) {
+                $('#sm-ai-q').value = '';
+                if (failed.has(page.url)) giveBack(failed.get(page.url));
+                renderAll();
+                scrollToEnd();
+            }
         } else if (panel) renderPageState();
     });
     global.addEventListener('semestero-reader-rendered', () => { stopPicking(); place(); wireDocument(); });

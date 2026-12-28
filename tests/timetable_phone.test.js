@@ -29,7 +29,7 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     closeBrowser = () => command('Browser.close');
 
     // Opens the timetable in a new tab, at the given time
-    const open = async (state, time) => {
+    const open = async (state, time, width = 390, height = 844) => {
         const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
         const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }); const send = (method, params) => command(method, params, sessionId);
         const ev = async e => {
@@ -37,7 +37,7 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
             if (r.failed || r.exceptionDetails) throw new Error(JSON.stringify(r.failed || (r.exceptionDetails.exception || {}).description || r.exceptionDetails.text));
             return r.result.value;
         };
-        await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true });
         await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Jerusalem' }); await send('Page.enable');
         await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const Real = Date, shift = new Real('${time}').getTime() - Real.now(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } }; }` });
         await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*', '*cheesefork.cf*', '*technion-sap-info-fetcher*'] }); await send('Network.setBypassServiceWorker', { bypass: true });
@@ -79,6 +79,10 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
         assert((await bar()).startsWith('6 משימות פתוחות'), 'The bar says: ' + await bar());
         await app.ev(`Object.assign(gameState.courses['034035'].tasks.find(t => t.id === 't2'), { status: 'done', completed: true }); notifyStateChanged()`); await wait(300);
         assert((await bar()).startsWith('5 משימות פתוחות'), 'After finishing a task the bar says: ' + await bar());
+        await app.ev(`document.querySelector('[data-sched-sub="attendance"]').click()`); await wait(300); await app.picture('attendance');
+        assert.strictEqual((await app.look()).note + await bar(), '', 'The note and the bar do not belong in attendance and office hours');
+        await app.ev(`document.querySelector('[data-sched-sub="timetable"]').click()`); await wait(300);
+        assert((await bar()).startsWith('5 '), 'The bar is back in the timetable');
         await app.ev(`document.querySelector('#timetable-day-selector [data-day="all"]').click()`); await wait(300);
         assert((await bar()).startsWith('5 '), 'The bar must show in the whole week too');
         await app.ev(`document.getElementById('timetable-weekend-tasks').click()`); await wait(500);
@@ -86,6 +90,14 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
         await app.ev(`document.querySelector('#timetable-day-selector [data-day="2"]').click()`); await wait(300);
         assert.strictEqual((await app.look()).note + await bar(), '', 'The note and the bar must go away when another day is chosen'); await app.close();
     }
+
+    // A tablet on Friday: today's schedule is one line and holds the task button, and the CheeseFork line is beside the buttons
+    app = await open(student, '2026-12-25T09:00:00+02:00', 876, 1185);
+    const top = await app.ev(`(() => { const box = e => e.getBoundingClientRect(), card = document.getElementById('timetable-today-banner'); return { card: box(card).height, bar: box(document.getElementById('timetable-sync-bar')).height,
+        tasks: [...document.querySelectorAll('.timetable-weekend-tasks')].filter(e => e.offsetWidth).map(e => card.contains(e) + e.textContent).join() }; })()`);
+    assert.strictEqual(top.tasks, 'true6 משימות פתוחות ‹', 'One task button, inside the card'); assert(top.card < 70 && top.bar < 60, 'One line each: ' + JSON.stringify(top));
+    await app.picture('tablet-friday'); await app.ev(`document.querySelector('#timetable-today-banner .timetable-weekend-tasks').click()`); await wait(500);
+    assert.strictEqual(await app.ev(`window.currentActiveTab`), 'tasks', 'The button in the card opens the task board'); await app.close();
 
     // 3. A lesson on Friday: this Friday is shown, with a button of its own
     app = await open(withFriday, '2026-12-25T09:00:00+02:00');
@@ -98,21 +110,54 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     app = await open(student, '2027-01-29T09:00:00+02:00');
     assert.strictEqual((await app.look()).note, '', 'Before the exams'); await app.close();
 
-    // 5. The buttons above the timetable: three, in one row. The rest is in a menu that is not cut off, and every item in it works
+    // 5. The buttons above the timetable: five, in two rows. The rest is in a menu that is not cut off, and every item in it works
     app = await open(student, '2026-12-24T09:00:00+02:00');
     const buttons = await app.ev(`[...document.querySelectorAll('#timetable-sync-bar .btn-sync-action')].filter(e => e.offsetWidth).map(e => ({ id: e.id, top: Math.round(e.getBoundingClientRect().top) }))`);
-    assert.deepStrictEqual(buttons.map(b => b.id), ['btn-add-timetable-event', 'btn-toggle-timetable-view-mode', 'btn-tt-overflow-toggle'], 'The buttons above the timetable');
-    assert(buttons.every(b => Math.abs(b.top - buttons[0].top) < 3), 'The buttons are in one row');
+    assert.deepStrictEqual(buttons.map(b => b.id), ['btn-add-timetable-event', 'btn-open-timetable-generator', 'btn-open-cheesefork', 'btn-toggle-timetable-view-mode', 'btn-tt-overflow-toggle'], 'The buttons above the timetable');
+    assert(buttons.every(b => b.top - buttons[0].top < 60), 'The buttons take at most two rows');
     const openMenu = async () => { await app.ev(`document.getElementById('btn-tt-overflow-toggle').click()`); await wait(300); };
     await openMenu(); await app.picture('menu');
     const items = await app.ev(`[...document.querySelectorAll('#v331-tt-overflow-menu .v331-overflow-item')].filter(e => e.offsetWidth).map(e => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
         return { name: e.textContent, target: !!document.getElementById(e.dataset.delegateClick), onTop: e.contains(at), fits: r.left >= 0 && r.right <= innerWidth }; })`);
-    assert.strictEqual(items.length, 7, 'Without an AI key the menu has 7 items'); for (const i of items) assert(i.target && i.onTop && i.fits, 'Cut off, covered or without an action: ' + i.name);
+    assert.strictEqual(items.length, 5, 'Without an AI key the menu has 5 items'); for (const i of items) assert(i.target && i.onTop && i.fits, 'Cut off, covered or without an action: ' + i.name);
     const officeHours = () => app.ev(`document.querySelector('[data-delegate-click="btn-toggle-office-hours-timetable"]').getAttribute('aria-checked') + isOfficeHoursOverlayEnabled() + document.getElementById('v331-tt-overflow-menu').hidden`);
     const before = await officeHours(); await app.ev(`document.querySelector('[data-delegate-click="btn-toggle-office-hours-timetable"]').click()`); await wait(300);
     assert.deepStrictEqual([before, await officeHours()], ['falsefalsefalse', 'truetruetrue'], 'Office hours are switched on, the menu shows it and closes');
     await openMenu(); await app.ev(`document.querySelector('[data-delegate-click="btn-export-timetable-ics"]').click()`); await wait(300);
     assert(await app.ev(`!!document.getElementById('modal-unified-calendar-sync').offsetWidth`), 'The phone calendar window opens'); await app.close();
+
+    // 6. The calendar, the timetable and attendance start at the same place, so switching between them doesn't make the page jump
+    app = await open(student, '2026-12-24T09:00:00+02:00'); const places = [];
+    for (const name of ['calendar', 'timetable', 'attendance', 'calendar']) {
+        await app.ev(`[...document.querySelectorAll('[data-sched-sub="${name}"]')].find(e => e.offsetWidth).click()`); await wait(700);
+        places.push(await app.ev(`(() => { const bar = [...document.querySelectorAll('.v331-schedule-subtabs')].find(e => e.offsetWidth), next = [...bar.parentElement.children].find(e => e !== bar && e.offsetWidth && e.getBoundingClientRect().top > bar.getBoundingClientRect().top);
+            const r = bar.getBoundingClientRect(), n = next.getBoundingClientRect(); return [r.left, r.right, r.top, n.left, n.right].map(Math.round).join(); })()`));
+        await app.picture('tab-' + name);
+    }
+    assert.strictEqual(new Set(places).size, 1, 'The three tabs start at different places: ' + places.join(' | '));
+    // The arrows sit together at the right edge, and the length of the date beside them doesn't move them
+    const arrows = await app.ev(`(async () => { const seen = [], box = id => document.getElementById(id).getBoundingClientRect(), bar = box('cal-paging-bar');
+        for (const view of ['month', 'week', 'day']) { document.getElementById('btn-view-' + view).click(); for (let i = 0; i < 6; i++) { document.getElementById('cal-nav-next').click(); await new Promise(r => setTimeout(r, 60));
+            const prev = box('cal-nav-prev'), next = box('cal-nav-next'), text = box('cal-current-month-title'); seen.push({ at: [prev.right, next.right].map(Math.round).join(), gap: prev.left - next.right, edge: bar.right - prev.right, text: Math.round(text.width), fits: text.left >= 0 }); } }
+        document.getElementById('btn-view-month').click(); document.getElementById('cal-nav-today').click(); return seen; })()`);
+    assert(new Set(arrows.map(a => a.text)).size > 1, 'The dates have different lengths');
+    assert.strictEqual(new Set(arrows.map(a => a.at)).size, 1, 'The arrows moved: ' + JSON.stringify(arrows));
+    assert(arrows.every(a => a.gap >= 0 && a.gap < 12 && a.edge < 1 && a.fits), 'The arrows are together at the right edge: ' + JSON.stringify(arrows[0]));
+    await app.ev(`setActiveMainTab('tasks')`); await wait(500);
+    assert.strictEqual(await app.ev(`document.querySelectorAll('.shows-calendar').length`), 0, 'The task board keeps its own frame'); await app.close();
+
+    // 7. The box at the top counts every open task, like the timetable's button: electronic ones, a second sheet of the same course, and tasks due in more than two weeks.
+    // The reminders keep their own rule: only the next task of each kind in a course, due within two weeks
+    const moodle = (id, title, dueDate, extra) => homework(id, title, dueDate, { source: 'moodle', ...extra }), withElectronic = JSON.parse(JSON.stringify(student));
+    withElectronic.courses['034035'].tasks = [moodle('w1', 'גיליון 3', '2026-12-28'), moodle('w2', 'גיליון 4', '2027-01-20'), moodle('e1', 'תרגיל אלקטרוני 3', '2026-12-30'), moodle('e2', 'תרגיל אלקטרוני 4', '2027-01-04'), moodle('e3', 'לומדה - סיווג', '2027-01-05', { type: 'webwork' }),
+        moodle('e4', 'תרגיל אלקטרוני 2', '2026-12-20', { status: 'done', completed: true })];
+    app = await open(withElectronic, '2026-12-25T09:00:00+02:00', 876, 1185); await app.ev(`setActiveMainTab('tasks')`); await wait(1500);
+    const counts = () => app.ev(`({ top: gameState.openTasks, box: document.getElementById('stat-open-tasks').textContent.replace(/\\s/g, ''), reminders: document.querySelectorAll('#reminders-banner-body .reminder-chip').length,
+        timetable: parseInt(document.querySelector('#timetable-today-banner .timetable-weekend-tasks').textContent), board: document.querySelectorAll('#notion-tasks-table-body tr[data-task-id]').length })`);
+    const all = await counts(); await app.picture('electronic');
+    assert.deepStrictEqual([all.top, all.box, all.reminders, all.timetable, all.board], [5, '5', 2, 5, 6], 'The top and the timetable count every open task (the board also lists the finished one): ' + JSON.stringify(all));
+    await app.ev(`toggleTaskStatusInState('034035', 'w2', 'done'); saveState(); renderNotionTasksTable(); renderUI(); setActiveMainTab('timetable')`); await wait(1200);
+    const after = await counts(); assert.deepStrictEqual([after.box, after.timetable], ['4', 4], 'Finishing a task lowers both: ' + JSON.stringify(after)); await app.close();
 
     console.log('Phone timetable test passed'); stop(0);
 })().catch(e => { console.error('✗', e.message); stop(1); });

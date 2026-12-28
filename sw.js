@@ -1,5 +1,5 @@
-// Service Worker for Academic Skill Tree (Semestero ME) - v3.5.22
-const CACHE_NAME = 'semestero-me-v3.5.22';
+// Service Worker for Academic Skill Tree (Semestero ME) - v3.9.1
+const CACHE_NAME = 'semestero-me-v3.9.1';
 
 const STATIC_ASSETS = [
     './',
@@ -34,10 +34,12 @@ const STATIC_ASSETS = [
     './whats_new.js',
     './version_window.js',
     './wifi_sync.js',
+    './phone_calendar.js',
     './icons.js',
     './whats_new_picture.webp',
     './ai_render.js',
     './ai_assistant.js',
+    './pen_circle.js',
     './ai_study_panel.js',
     './manifest.json',
     './llms.txt',
@@ -171,6 +173,9 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('message', (event) => {
     if (event.data && event.data.action === 'skipWaiting') {
         self.skipWaiting();
+    }
+    if (event.data && event.data.action === 'version' && event.ports[0]) {
+        event.ports[0].postMessage(CACHE_NAME.replace('semestero-me-v', ''));
     }
 });
 

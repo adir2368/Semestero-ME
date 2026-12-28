@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     wifiStatus: () => ipcRenderer.invoke('wifi-status'),
     wifiPair: () => ipcRenderer.invoke('wifi-pair'),
     wifiPairStop: () => ipcRenderer.invoke('wifi-pair-stop'),
+    wifiAnswer: (id, yes) => ipcRenderer.invoke('wifi-answer', id, yes),
     wifiForget: (id) => ipcRenderer.invoke('wifi-forget', id)
 });

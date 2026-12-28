@@ -43,7 +43,7 @@ console.log('▶ Test 3: Verifying Watch Day Detection & Carousel Layout Header.
 const wearActivityXml = fs.readFileSync(path.join(ROOT, 'android', 'wear', 'src', 'main', 'res', 'layout', 'activity_main.xml'), 'utf8');
 assert(wearActivityXml.includes('wear_view_pager'), 'Wear layout must contain wear_view_pager ViewPager2');
 const wearRadarXml = fs.readFileSync(path.join(ROOT, 'android', 'wear', 'src', 'main', 'res', 'layout', 'page_radar.xml'), 'utf8');
-assert(wearRadarXml.includes('radar_day_chip'), 'Wear radar layout must contain radar_day_chip TextView');
+assert(wearRadarXml.includes('radar_course_title'), 'Wear radar layout must contain radar_course_title TextView');
 const wearSyncXml = fs.readFileSync(path.join(ROOT, 'android', 'wear', 'src', 'main', 'res', 'layout', 'page_sync.xml'), 'utf8');
 assert(wearSyncXml.includes('tv_phone_status_text'), 'Wear sync layout must contain tv_phone_status_text TextView');
 
@@ -53,7 +53,7 @@ assert(wearActivitySrc.includes('requestSyncFromPhone'), 'MainActivity must impl
 assert(wearActivitySrc.includes('updateUIFromPrefsAndSchedule'), 'MainActivity must implement updateUIFromPrefsAndSchedule()');
 assert(wearScheduleHelperSrc.includes('HEBREW_DAYS'), 'WearScheduleHelper must define HEBREW_DAYS');
 assert(wearScheduleHelperSrc.includes('יום ראשון'), 'WearScheduleHelper must support Hebrew day calculation');
-assert(wearScheduleHelperSrc.includes('משוואות דיפרנציאליות חלקיות'), 'WearScheduleHelper must resolve Sunday PDE class');
+assert(!wearScheduleHelperSrc.includes('משוואות דיפרנציאליות חלקיות'), 'WearScheduleHelper must show only classes that the phone sent');
 console.log('  ✓ Test 3 passed: Watch Day Detection engine and ViewPager2 header verified.');
 
 // 4. Wear OS Tile Service Hebrew Day Detection

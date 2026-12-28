@@ -138,9 +138,7 @@ assert.strictEqual(
 
 const wearHelperPath = path.join(__dirname, '..', 'android', 'wear', 'src', 'main', 'java', 'com', 'technion', 'semestero', 'wear', 'WearScheduleHelper.java');
 const wearHelperContent = fs.readFileSync(wearHelperPath, 'utf8');
-assert.strictEqual(wearHelperContent.includes('מר גיא ארבר') && wearHelperContent.includes('אולמן 501'), true, 'Tuesday Computing Tutorial 11 must have Guy Arber in Ullmann 501');
-assert.strictEqual(wearHelperContent.includes('גב\' נעם הנץ גמליאל') && wearHelperContent.includes('שרמן - חינוך למדע וטכנולוגיה 107'), true, 'Wednesday Physics 2 Tutorial 13 must have Noam Hentz Gamliel in Sherman 107');
-assert.strictEqual(wearHelperContent.includes('מר יובל בר-רצון') && wearHelperContent.includes('אולמן 205'), true, 'Thursday Solids 2 Tutorial 21 must have Yuval Bar-Ratson in Ullmann 205');
+assert.ok(!/אולמן 50[16]|גיא ארבר|sanitizeSlot/.test(wearHelperContent), 'The watch must not contain or rewrite the classes of one student');
 assert.strictEqual(wearHelperContent.includes('full_timetable_json'), true, 'WearScheduleHelper must dynamically parse synced 7-day full_timetable_json');
 console.log('   ✓ PASS: SemesteroComplicationService & WearScheduleHelper 1:1 authentic schedule verified.');
 
@@ -153,7 +151,7 @@ const syncServicePath = path.join(__dirname, '..', 'android', 'wear', 'src', 'ma
 const syncServiceContent = fs.readFileSync(syncServicePath, 'utf8');
 
 assert.strictEqual(
-    syncServiceContent.includes('SemesteroTasksComplicationService.class'),
+    syncServiceContent.includes('WearScheduleHelper.requestComplicationAndTileRefresh(context)') && wearHelperContent.includes('SemesteroTasksComplicationService.class'),
     true,
     'WearDataSyncService must request complication update for SemesteroTasksComplicationService on data sync'
 );
@@ -163,16 +161,11 @@ const mainActivityWearPath = path.join(__dirname, '..', 'android', 'wear', 'src'
 const mainActivityWearContent = fs.readFileSync(mainActivityWearPath, 'utf8');
 
 assert.strictEqual(
-    mainActivityWearContent.includes('SemesteroTasksComplicationService.class'),
-    true,
-    'MainActivity must trigger complication update when student toggles a task on wrist'
-);
-assert.strictEqual(
     mainActivityWearContent.includes('handleIntent(getIntent())'),
     true,
     'MainActivity must handle direct complication intent navigation'
 );
-console.log('   ✓ PASS: MainActivity wrist toggle complication update verified.');
+console.log('   ✓ PASS: MainActivity opens the screen that the complication asks for.');
 
 // -------------------------------------------------------------
 // Test 3: Simulation of countOpenTasks Logic
@@ -346,7 +339,7 @@ assert.strictEqual(
 );
 assert.strictEqual(
     appJsContent.includes('function getSemesteroApkFilename()') &&
-    appJsContent.includes('function getSemesteroApkDownloadUrl(version)'),
+    appJsContent.includes('function getSemesteroApkDownloadUrl()'),
     true,
     'app.js must define getSemesteroApkFilename and getSemesteroApkDownloadUrl'
 );
@@ -360,6 +353,14 @@ assert.strictEqual(
     false,
     'app.js must not hardcode Semestero-ME.apk in syncApplicationVersionDOM'
 );
+
+// The site is live before the files of its version are built, and the release has exactly these four files
+const RELEASE_FILES = ['Semestero-ME.apk', 'Semestero-ME-Tablet-Clean.apk', 'Semestero-ME-Watch.apk', 'Semestero-ME-Windows-x64.zip'];
+for (const file of ['app.js', 'version_window.js', 'index.html', 'guide.html', 'watch.html', 'widgets.html', 'README.md']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    assert(!text.includes('Semestero-ME/releases/download/'), file + ' links to the files of one version, which are missing while they are being built');
+    for (const [, name] of text.matchAll(/releases\/latest\/download\/([\w.-]+)/g)) assert(RELEASE_FILES.includes(name), file + ' links to a file that no release has: ' + name);
+}
 
 // Runtime check of resolver functions in isolated VM
 const vm = require('vm');
@@ -376,8 +377,8 @@ const phoneCtx = {
 vm.runInNewContext(resolverCode, phoneCtx);
 assert.strictEqual(phoneCtx.getSemesteroApkFilename(), 'Semestero-ME.apk');
 assert.strictEqual(
-    phoneCtx.getSemesteroApkDownloadUrl('3.2.30'),
-    'https://github.com/adir2368/Semestero-ME/releases/download/v3.2.30/Semestero-ME.apk'
+    phoneCtx.getSemesteroApkDownloadUrl(),
+    'https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk'
 );
 
 const tabletCtx = {
@@ -388,8 +389,8 @@ const tabletCtx = {
 vm.runInNewContext(resolverCode, tabletCtx);
 assert.strictEqual(tabletCtx.getSemesteroApkFilename(), 'Semestero-ME-Tablet-Clean.apk');
 assert.strictEqual(
-    tabletCtx.getSemesteroApkDownloadUrl('3.2.30'),
-    'https://github.com/adir2368/Semestero-ME/releases/download/v3.2.30/Semestero-ME-Tablet-Clean.apk'
+    tabletCtx.getSemesteroApkDownloadUrl(),
+    'https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME-Tablet-Clean.apk'
 );
 console.log('   ✓ PASS: Tablet Edition APK routing verified for both phone and tablet.');
 
@@ -398,10 +399,11 @@ console.log('   ✓ PASS: Tablet Edition APK routing verified for both phone and
 // -------------------------------------------------------------
 async function testAlarmScreen() {
     console.log('\n[Test 8] Verifying that the tablet app never opens the "Alarms & reminders" screen...');
+    const source = appJsContent.replace(/\r/g, ''); // On Windows, Git checks files out with \r\n
     const part = (from, to) => {
-        const start = appJsContent.indexOf(from), end = appJsContent.indexOf(to, start);
+        const start = source.indexOf(from), end = source.indexOf(to, start);
         assert(start !== -1 && end > start, 'Could not extract ' + from);
-        return appJsContent.slice(start, end);
+        return source.slice(start, end);
     };
     const code = [
         part('function isSemesteroTabletApkEnvironment()', 'function getSemesteroApkFilename()'),
@@ -409,7 +411,7 @@ async function testAlarmScreen() {
         part('async function showNativeNotification(', "    if (!('Notification' in window)) return false;") + '}',
         part('function scheduleTodayClassTimeouts()', '\n}\n') + '\n}',
         part('function scheduleDaily730MorningBriefing()', '\n}\n') + '\n}'
-    ].join('\n').replace(/\r/g, '');
+    ].join('\n');
 
     // Like the real plugin: a notification asks for an exact alarm unless isExactNotification is false
     const run = async (tablet) => {

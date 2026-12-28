@@ -200,7 +200,7 @@ public class SemesteroClassTileService extends TileService {
         TileBuilders.Tile tile = new TileBuilders.Tile.Builder()
             .setResourcesVersion(RESOURCES_VERSION)
             .setTileTimeline(timeline)
-            .setFreshnessIntervalMillis(60000) // Refresh every 60s so class status is always live
+            .setFreshnessIntervalMillis(res.minutesLeft >= 0 ? 60000 : 1800000) // every minute only while counting down
             .build();
 
         return Futures.immediateFuture(tile);

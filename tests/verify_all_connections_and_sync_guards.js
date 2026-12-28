@@ -311,7 +311,7 @@ async function run() {
                     if (origToast) origToast.apply(this, arguments);
                 };
 
-                const saveBtn = document.getElementById('btn-save-section-calendars');
+                const saveBtn = document.getElementById('btn-save-section-moodle');
                 if (saveBtn) saveBtn.click();
 
                 setTimeout(() => {
@@ -464,7 +464,7 @@ async function run() {
             })()
         `);
         console.log(`   Timetable bar text after connecting: "${cfConnectTest}"`);
-        assert(cfConnectTest.includes('מחובר ל-CheeseFork'), `Timetable should show 'מחובר ל-CheeseFork', got: "${cfConnectTest}"`);
+        assert(cfConnectTest.includes('סונכרן ב-'), `Timetable should show 'סונכרן ב-', got: "${cfConnectTest}"`);
         console.log('✓ Test 10 Passed: CheeseFork correctly indicates connected only after link is configured.');
 
         // Capture verification screenshot

@@ -206,7 +206,7 @@ console.log('=== Running Pass 4 (tab-calendar + Unified Calendar Sync) Hardening
 
 // P4-5 & P4-6: Toolbar wrapping, Calendar Day Modal sticky header/footer, mobile date clamping, help registration
 (() => {
-    assert(stylesCss.includes('.cal-actions-row') && stylesCss.includes('flex-wrap: wrap !important'), '.cal-actions-row must wrap cleanly');
+    assert(/#cal-view-mode-toggle,[^{]*\{[^}]*flex-wrap: wrap/.test(stylesCss), 'The calendar view pills must wrap');
     assert(indexHtml.includes('class="modal-header day-modal-header"'), '#calendar-day-modal must have sticky .day-modal-header');
     assert(indexHtml.includes('class="modal-body day-modal-body"'), '#calendar-day-modal must have scrollable .day-modal-body');
     assert(indexHtml.includes('class="modal-footer day-modal-footer"'), '#calendar-day-modal must have sticky .day-modal-footer');
