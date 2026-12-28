@@ -27,8 +27,10 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
     ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) pending[d.id](d.result || d.error); };
     const send = (method, params) => new Promise(r => { pending[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
     const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); return r.result && !r.exceptionDetails ? r.result.value : undefined; };
-    const until = async (e, what, tries = 75) => { for (let i = 0; i < tries; i++) { if (await ev(e)) return; await wait(200); } throw new Error(what + ' (the page is on ' + await ev('window.APP_VERSION') + ')'); };
-    const started = v => until(`document.readyState === 'complete' && window.APP_VERSION === '${v}' && !!navigator.serviceWorker.controller`, 'the app did not start on ' + v);
+    const STATE = `(async () => { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(), names = await caches.keys(); return [window.APP_VERSION, document.readyState, 'controlled: ' + !!navigator.serviceWorker.controller,
+        'worker: ' + (r ? ['installing', 'waiting', 'active'].filter(k => r[k]).map(k => k + ' ' + r[k].state).join(', ') || 'none' : 'not registered'), 'saved files: ' + (await Promise.all(names.map(async n => (await (await caches.open(n)).keys()).length))).join(', ')].join('; '); })()`;
+    const until = async (e, what, seconds = 15) => { const end = Date.now() + seconds * 1000; do { if (await ev(e)) return; await wait(200); } while (Date.now() < end); throw new Error(what + ' (' + await ev(STATE) + ')'); };
+    const started = v => until(`document.readyState === 'complete' && window.APP_VERSION === '${v}' && !!navigator.serviceWorker.controller`, 'the app did not start on ' + v, 90); // the worker first saves all files of the app, which can take over 15 seconds on a busy computer
 
     await send('Page.navigate', { url: site + '/' }); await started(NOW); await wait(6000); await started(NOW);
     next = true;
