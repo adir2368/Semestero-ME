@@ -88,6 +88,8 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     await step('a phone gets the room only when the app lies under its clock, also while the keyboard is open', async () => {
         await click('#v335-study-fullscreen-btn'); await size(390, 780, 64); assert(await barTop() < 24, 'an empty strip on a phone: ' + await barTop());
         await size(390, 844); assert(await barTop() >= 36, 'the bar starts at ' + await barTop());
+        await click('#v340-ai-pangea-btn'); await wait(500); const closeTop = await ev(`document.querySelector('.sm-ai-panel [data-act="close"]').getBoundingClientRect().top`); // on a phone the AI covers the whole screen
+        await click('.sm-ai-panel [data-act="close"]'); await wait(300); assert(closeTop >= 32, 'the close button of the AI starts at ' + closeTop);
         await size(390, 500, 344); assert(await barTop() >= 36, 'the bar jumped under the clock with the keyboard open');
         await size(876, 1370); await click('#v335-study-fullscreen-btn');
     });

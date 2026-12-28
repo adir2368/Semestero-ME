@@ -23523,7 +23523,7 @@ button.sm-ai-q { cursor: pointer; }
 @media (max-width: 900px) and (max-height: 479.98px) {
     .v3313-reader-body > .sm-ai-panel { position: absolute; inset-block: 0; left: 0; z-index: 30; width: min(420px, 62%); height: auto; box-shadow: 12px 0 40px rgba(0, 0, 0, 0.5); }
 }
-body > .sm-ai-panel { position: fixed; inset: 0; z-index: 2147483600; height: auto; border: 0; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body > .sm-ai-panel { position: fixed; inset: 0; z-index: 2147483600; height: auto; border: 0; border-radius: 0; padding-top: max(env(safe-area-inset-top, 0px), var(--status-bar-room, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); }
 @media (max-width: 900px) { .sm-ai-panel.is-picking { display: none; } }
 body.a11y-light-mode .sm-ai-panel { background: #f8fafc; color: #0f172a; border-color: #c4b5fd; }
 body.a11y-light-mode .sm-ai-panel .sm-rich :is(h3, h4, h5, h6),
