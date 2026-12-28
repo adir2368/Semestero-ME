@@ -25765,6 +25765,7 @@ window.confirmAndWipeLocalData = async function() {
         })
         : true;
     if (!confirmed) return;
+    if (window.SemesteroAI) await window.SemesteroAI.forgetConfig(); // the AI key has a second copy outside localStorage
     try { localStorage.clear(); } catch (e) {}
     location.reload();
 };
@@ -25806,7 +25807,8 @@ window.performFactoryReset = async function() {
     }
 
     try {
-        // 1. Clear LocalStorage & SessionStorage
+        // 1. Clear LocalStorage & SessionStorage, and the second copy of the AI key
+        if (window.SemesteroAI) await window.SemesteroAI.forgetConfig();
         localStorage.clear();
         sessionStorage.clear();
 
