@@ -2952,12 +2952,11 @@
                 const hasGcal = Boolean(window.PhoneCalendar && window.PhoneCalendar.isOn());
                 const hasBackup = Boolean(localStorage.getItem('github_gist_token') || gs.lastModified);
                 const ts = loadSyncTimestamps();
-                let cloudTs = ts.cloud || 0;
+                let cloudTs = 0; // only what the cloud itself confirmed
                 try {
                     const storedCloud = localStorage.getItem('ast_cloud_updated_at_' + uid);
-                    if (storedCloud) cloudTs = Math.max(cloudTs, Date.parse(storedCloud) || 0);
+                    if (storedCloud) cloudTs = Date.parse(storedCloud) || 0;
                 } catch (_) {}
-                if (!cloudTs && gs.lastModified) cloudTs = Number(gs.lastModified) || 0;
                 const moodleTs = ts.moodle || (window.MoodleSync && window.MoodleSync.config && Date.parse(window.MoodleSync.config.lastSync || '')) || 0;
                 const cfTs = ts.cf || (gs.timetable && Number(gs.timetable.lastSyncedAt || gs.timetable.updatedAt)) || 0;
                 const sapSnap = (window.SapSyncEngine && typeof window.SapSyncEngine.getStatusSnapshot === 'function')
@@ -2982,6 +2981,13 @@
                     if (m) m.textContent = configured ? formatRelativeSyncTime(tsVal, 'זמין') : uncfgText;
                 };
                 setRow('cloud', 'v341-sync-dot-cloud', 'v331-sync-meta-cloud', info.hasCloud, info.ts.cloud, 'התחבר');
+                const cloud = window.AuthSync && typeof window.AuthSync.getSyncStatus === 'function' ? window.AuthSync.getSyncStatus() : null;
+                if (info.hasCloud && cloud && (cloud.state === 'down' || cloud.state === 'offline')) {
+                    setDotState('v341-sync-dot-cloud', 'red');
+                    const m = document.getElementById('v331-sync-meta-cloud');
+                    if (m) { m.textContent = cloud.state === 'down' ? 'לא זמין' : 'אין חיבור'; m.title = cloud.text; }
+                }
+                showSyncDevices();
                 setRow('moodle', 'v341-sync-dot-moodle', 'v331-sync-meta-moodle', info.hasMoodle, info.ts.moodle, 'הגדר');
                 setRow('cf', 'v341-sync-dot-cf', 'v331-sync-meta-cf', info.hasCf, info.ts.cf, 'הגדר');
                 setRow('gcal', 'v341-sync-dot-gcal', 'v341-sync-meta-gcal', info.hasGcal, info.ts.gcal, 'הגדר');
@@ -2996,6 +3002,23 @@
                     sapMetaEl.title = `${sapSnap.termLabel || 'SAP'} • ${ageTxt}`;
                 }
             };
+
+            // The devices that sync over the home Wi-Fi (wifi_sync.js), one row for each
+            const showSyncDevices = async () => {
+                const box = document.getElementById('sync-devices');
+                if (!box || !window.WifiSync || !window.WifiSync.devices) return;
+                const rows = (await window.WifiSync.devices()).map(d => {
+                    const row = document.createElement('div'); row.className = 'v341-sync-row';
+                    row.innerHTML = '<button type="button" class="v331-sync-pop-item v341-sync-main" data-sync-device role="menuitem"><span class="v341-sync-label-wrap"><span class="v341-sync-dot"></span><span></span></span><span class="v331-sync-item-meta"></span></button><button type="button" class="v341-sync-gear-btn" data-sync-gear="wifi" title="הגדרות מכשירים מחוברים" aria-label="הגדרות מכשירים מחוברים">⚙️</button>';
+                    row.querySelector('.v341-sync-dot').classList.add(d.online ? 'is-green' : 'is-gray');
+                    row.querySelector('.v341-sync-label-wrap').lastElementChild.textContent = ({ watch: '⌚ ', computer: '🖥️ ' }[d.kind] || '📱 ') + d.name;
+                    const meta = row.querySelector('.v331-sync-item-meta');
+                    meta.textContent = formatRelativeSyncTime(d.lastAt, 'עוד לא'); meta.title = d.online ? 'מחובר עכשיו' : 'לא מחובר עכשיו';
+                    return row;
+                });
+                box.replaceChildren(...rows);
+            };
+            document.addEventListener('semestero-wifi-devices', () => { const pop = document.getElementById('global-sync-popover'); if (pop && !pop.hidden) showSyncDevices(); });
 
             const notify = (msg, type = 'info') => {
                 if (typeof window.showToastNotification === 'function') window.showToastNotification(msg, type);
@@ -3024,6 +3047,8 @@
                         if (window.AuthSync && typeof window.AuthSync.openAuthModal === 'function') window.AuthSync.openAuthModal();
                     } else if (ch === 'backup') {
                         if (typeof window.openSettingsGroup === 'function') window.openSettingsGroup('backup');
+                    } else if (ch === 'wifi') {
+                        if (typeof window.openSettingsGroup === 'function') window.openSettingsGroup('sync');
                     } else if (ch === 'sap') {
                         window.open('https://portalex.technion.ac.il/', '_blank', 'noopener,noreferrer');
                     }
@@ -3075,7 +3100,7 @@
                         }
                         setDotState('v341-sync-dot-cloud', 'yellow');
                         if (typeof window.refreshTasks === 'function') window.refreshTasks({ isSilent: true });
-                        stampSyncChannel('cloud');
+                        if (window.WifiSync && window.WifiSync.devices) window.WifiSync.devices().then(list => list.length && window.WifiSync.syncAll()).then(result => { if (result) notify(result, 'info'); });
                         if (info.hasMoodle && window.MoodleSync && typeof window.MoodleSync.sync === 'function') {
                             setDotState('v341-sync-dot-moodle', 'yellow');
                             window.MoodleSync.sync({ isSilent: true });
@@ -3097,6 +3122,10 @@
                         updateSyncPopoverMeta();
                         notify(`סנכרון מאוחד הושלם: ${doneParts.join(', ')}`, 'success');
                     }, 650);
+                    return;
+                }
+                if (t.closest('[data-sync-device]')) {
+                    window.WifiSync.syncAll().then(result => { if (result) notify(result, 'info'); showSyncDevices(); });
                     return;
                 }
                 if (t.closest('#v346-sync-item-sap')) {
@@ -3154,9 +3183,9 @@
                     if (!info.hasCloud) {
                         if (window.AuthSync && typeof window.AuthSync.openAuthModal === 'function') window.AuthSync.openAuthModal();
                     } else {
-                        stampSyncChannel('cloud');
                         if (typeof window.refreshTasks === 'function') window.refreshTasks({ isSilent: false });
-                        notify('ענן ומשימות רועננו בהצלחה', 'info');
+                        const cloud = window.AuthSync.getSyncStatus();
+                        notify(cloud.state === 'down' || cloud.state === 'offline' ? cloud.text : 'ענן ומשימות רועננו בהצלחה', 'info');
                     }
                     return;
                 }
@@ -3349,6 +3378,38 @@
                     }
                 } catch (_) {}
             };
+            // Where the student last was on each Pangea page. Kept on this device only, so scrolling never starts a cloud save.
+            const SPOTS_KEPT = 200;
+            const getSpotsKey = () => `semestero_reader_spots_v1_${getStudyUid()}`;
+            const loadSpots = () => {
+                try { return JSON.parse(localStorage.getItem(getSpotsKey())) || {}; } catch (_) { return {}; }
+            };
+            // spot comes from the page itself, see getSpot in the bridge script. Also kept in the open step of the history.
+            const keepSpot = (st, spot) => {
+                if (!spot || !spot.page) return;
+                const { page, ...place } = spot, key = pangeaPageKey(page), spots = loadSpots();
+                spots[key] = { ...place, at: Date.now() };
+                const keys = Object.keys(spots);
+                if (keys.length > SPOTS_KEPT) keys.sort((a, b) => spots[a].at - spots[b].at).slice(0, keys.length - SPOTS_KEPT).forEach(k => delete spots[k]);
+                const step = (st.history || [])[st.histIdx];
+                if (step && pangeaPageKey(step.url) === key) { step.scrollY = place.y; step.spot = place; }
+                try {
+                    localStorage.setItem(getSpotsKey(), JSON.stringify(spots));
+                    localStorage.setItem(getStudyStoreKey(), JSON.stringify(st));
+                } catch (_) {}
+            };
+            const isReaderShown = (ifr) => Boolean(ifr && ifr.getClientRects().length); // a hidden page reports the top
+            // Reads the place at this moment, for when the page is about to be replaced
+            const keepOpenSpot = (st) => {
+                const ifr = document.getElementById('v331-study-iframe');
+                if (!isReaderShown(ifr)) return;
+                try { if (ifr.contentWindow.semesteroSpot) keepSpot(st, ifr.contentWindow.semesteroSpot()); } catch (_) {} // another site's page can't be read
+            };
+            // A step of the history returns to its own place, a link to a heading goes to the heading, and any other page to its last place
+            const startOf = (step) => {
+                const spot = step.spot || (typeof step.scrollY === 'number' || String(step.url).includes('#') ? null : loadSpots()[pangeaPageKey(step.url)]);
+                return { spot: spot || null, scrollY: spot ? spot.y : step.scrollY };
+            };
             const studyEsc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
             const getStudyCourses = () => {
@@ -3420,7 +3481,30 @@
             };
             window.addEventListener('resize', syncStudyFsTopOffset, { passive: true });
 
+            // On some Android devices the clock and the battery lie over the app, and the browser may report that they take no room.
+            // The owner's tablet does this. On other devices the app is over them only when the page is as tall as the screen.
+            const coveredByStatusBar = {};
+            const syncStatusBarRoom = () => {
+                if (!document.documentElement.classList.contains('is-android-native')) return;
+                const { width, height } = window.screen, side = width + 'x' + height;
+                if (Math.min(width, height) >= 600 || window.innerHeight >= height - 8) coveredByStatusBar[side] = true; // remembered, because the keyboard shortens the page
+                document.documentElement.style.setProperty('--status-bar-room', coveredByStatusBar[side] ? '32px' : '0px');
+            };
+            window.addEventListener('resize', syncStatusBarRoom, { passive: true });
+
             // v3.3.13 Same-origin clean Pangea URL helpers & deterministic iframe navigation
+            const sideListIcon = (isOpen) => isOpen ? uiIcon('reader-side-open') : uiIcon('reader-side');
+            const fullscreenIcon = (isFull) => isFull ? uiIcon('reader-shrink') : uiIcon('reader-enlarge');
+            const bookmarkIcon = (isSaved) => isSaved ? uiIcon('reader-bookmark-on') : uiIcon('reader-bookmark');
+            const paintDoneButton = (btn, isDone) => {
+                btn.title = isDone ? 'סומן כהושלם (לחץ לביטול)' : 'סמן כהושלם';
+                btn.setAttribute('aria-label', isDone ? 'הושלם' : 'סמן כהושלם');
+                btn.classList.toggle('btn-primary', isDone);
+                btn.classList.toggle('btn-outline', !isDone);
+                btn.style.background = isDone ? '#10b981' : '';
+                btn.style.borderColor = isDone ? '#10b981' : '';
+                btn.style.color = isDone ? '#052e16' : '';
+            };
             const setSideChecklistCollapsed = (collapsed) => {
                 const isCollapsed = Boolean(collapsed);
                 const st = loadStudyState();
@@ -3434,7 +3518,7 @@
                 if (backdrop) backdrop.hidden = isCollapsed;
                 if (grid) grid.classList.toggle('v340-side-checklist-collapsed', isCollapsed);
                 if (btn) {
-                    btn.textContent = isCollapsed ? '⇤' : '⇥';
+                    btn.innerHTML = sideListIcon(!isCollapsed);
                     btn.title = isCollapsed ? 'הצג רשימת עמודים בצד' : 'הסתר רשימת עמודים בצד';
                     btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
                     btn.classList.toggle('btn-primary', !isCollapsed);
@@ -3520,6 +3604,7 @@
                     ? Math.max(0, Math.round(opts.scrollY))
                     : null;
                 const initHash = typeof opts.hash === 'string' ? opts.hash : '';
+                const inScript = (value) => JSON.stringify(value || null).replace(/</g, '\\u003c');
                 let html = String(rawHtml || '');
                 html = html.replace(/fetch\((['"])[^'"]*contentIndex\.json\1\)\.then\s*\(\s*[a-zA-Z_$][\w$]*\s*=>\s*[a-zA-Z_$][\w$]*\.json\(\)\s*\)/g, 'Promise.resolve({})');
                 const closeTag = '</' + 'script>';
@@ -3584,13 +3669,17 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
   const THEME = ${JSON.stringify(theme)};
   const INIT_SCROLL = ${JSON.stringify(initScroll)};
   const INIT_HASH = ${JSON.stringify(initHash)};
+  const INIT_SPOT = ${inScript(opts.spot)};
+  const PAGE = ${inScript(opts.page)};
   let currentHash = INIT_HASH || (window.location.hash || '');
   let userScrolled = false;
   let scrollTimer = null;
+  let restoring = Boolean(INIT_SPOT) || typeof INIT_SCROLL === 'number'; // until the page has its final height
 
   const markUserScrolled = () => { userScrolled = true; };
   window.addEventListener('wheel', markUserScrolled, { passive: true });
   window.addEventListener('touchmove', markUserScrolled, { passive: true });
+  window.addEventListener('pointerdown', markUserScrolled, { passive: true, capture: true });
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'PageDown' || ev.key === 'PageUp' || ev.key === 'Home' || ev.key === 'End' || ev.key === ' ') {
       markUserScrolled();
@@ -3603,6 +3692,38 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
   };
 
   const getCurrentScrollY = () => Math.round(window.scrollY || document.documentElement.scrollTop || 0);
+
+  // The place is the paragraph at the top edge and how much of it has passed. Unlike a number of pixels,
+  // it stays right when the width changes, a picture loads late or a folded part was open.
+  const getBlocks = () => Array.from(document.querySelectorAll('article :is(h1, h2, h3, h4, h5, h6, p, li, pre, table, figure, img, blockquote)'));
+  const startOfText = (el) => (el.textContent || el.getAttribute('alt') || '').trim().slice(0, 40);
+
+  const getSpot = () => {
+    const spot = { page: PAGE, y: getCurrentScrollY() };
+    let top = -Infinity, found = null;
+    const blocks = getBlocks();
+    blocks.forEach((el, i) => {
+      const box = el.getBoundingClientRect();
+      if (box.height && box.top <= 0 && box.top >= top) { top = box.top; found = { i, box }; }
+    });
+    if (!found || !spot.y) return spot;
+    return { ...spot, i: found.i, text: startOfText(blocks[found.i]), part: Math.min(1, -top / found.box.height), below: Math.max(0, Math.round(-found.box.bottom)) };
+  };
+  window.semesteroSpot = () => restoring && !userScrolled ? { ...(INIT_SPOT || { y: INIT_SCROLL }), page: PAGE } : getSpot();
+
+  const scrollToSpot = (spot) => {
+    let y = spot.y, part = spot.part, below = spot.below;
+    if (typeof spot.i === 'number') {
+      const blocks = getBlocks();
+      let i = blocks[spot.i] && startOfText(blocks[spot.i]) === spot.text ? spot.i : blocks.findIndex((el) => startOfText(el) === spot.text);
+      while (i >= 0 && !blocks[i].getBoundingClientRect().height) { i--; part = 1; below = 0; } // inside a part that is folded now
+      if (i >= 0) {
+        const box = blocks[i].getBoundingClientRect();
+        y = window.scrollY + box.top + part * box.height + below;
+      }
+    }
+    window.scrollTo({ top: Math.round(y), behavior: 'instant' });
+  };
 
   const postToParent = (payload) => {
     if (window.parent && window.parent !== window) {
@@ -3627,8 +3748,10 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
 
   const restorePosition = () => {
     if (userScrolled) return;
-    if (typeof INIT_SCROLL === 'number' && INIT_SCROLL >= 0) {
-      window.scrollTo(0, INIT_SCROLL);
+    if (INIT_SPOT) {
+      scrollToSpot(INIT_SPOT);
+    } else if (typeof INIT_SCROLL === 'number' && INIT_SCROLL >= 0) {
+      window.scrollTo({ top: INIT_SCROLL, behavior: 'instant' });
     } else if (currentHash && currentHash.length > 1) {
       scrollToHash(currentHash);
     }
@@ -3648,12 +3771,18 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
   window.addEventListener('load', () => {
     restorePosition();
     setTimeout(restorePosition, 200);
+    if (!restoring) return;
+    const heightWatcher = new ResizeObserver(restorePosition);
+    heightWatcher.observe(document.body);
+    setTimeout(() => { restoring = false; heightWatcher.disconnect(); }, 5000);
   });
 
   window.addEventListener('scroll', () => {
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
+      if (restoring && !userScrolled) return; // a page that is still loading would report a place that is too high
       postToParent({
+        spot: getSpot(),
         type: 'semestero-pangea-scroll',
         url: UPSTREAM_URL + (currentHash || ''),
         scrollY: getCurrentScrollY()
@@ -3662,13 +3791,14 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
   }, { passive: true });
 
   const handleInPageHash = (hash) => {
-    const fromScrollY = getCurrentScrollY();
+    const fromScrollY = getCurrentScrollY(), fromSpot = getSpot();
     const fromUrl = UPSTREAM_URL + (currentHash || '');
     currentHash = hash || '';
     postToParent({
       type: 'semestero-pangea-anchor',
       fromUrl,
       fromScrollY,
+      spot: fromSpot,
       toUrl: UPSTREAM_URL + currentHash,
       title: getPageTitle()
     });
@@ -3710,6 +3840,7 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
           type: 'semestero-pangea-navigate',
           fromUrl: UPSTREAM_URL + (currentHash || ''),
           fromScrollY: getCurrentScrollY(),
+          spot: getSpot(),
           toUrl: resolved.href,
           linkTitle: (a.textContent || '').trim()
         });
@@ -3758,7 +3889,7 @@ ${closeTag}`;
                 const cached = cache.get(baseNoHash);
                 if (cached && (Date.now() - cached.ts) < 600000) {
                     if (ifr._v342ReqId !== reqId) return;
-                    ifr.srcdoc = window.transformCleanPangeaHtml(cached.html, cached.canonicalUrl, { theme, scrollY: initScroll, hash: hashPart });
+                    ifr.srcdoc = window.transformCleanPangeaHtml(cached.html, cached.canonicalUrl, { theme, scrollY: initScroll, hash: hashPart, spot: opts.spot, page: baseNoHash });
                     return;
                 }
                 let timeoutId = null;
@@ -3789,7 +3920,7 @@ ${closeTag}`;
                     }
                     cache.set(baseNoHash, { html: rawHtml, canonicalUrl, ts: Date.now() });
                     if (ifr._v342ReqId !== reqId) return;
-                    ifr.srcdoc = window.transformCleanPangeaHtml(rawHtml, canonicalUrl, { theme, scrollY: initScroll, hash: hashPart });
+                    ifr.srcdoc = window.transformCleanPangeaHtml(rawHtml, canonicalUrl, { theme, scrollY: initScroll, hash: hashPart, spot: opts.spot, page: baseNoHash });
                 } catch (_) {
                     if (ifr._v342ReqId !== reqId) return;
                     try { ifr.removeAttribute('srcdoc'); } catch (_) {}
@@ -3836,7 +3967,7 @@ ${closeTag}`;
                     bmBtn.dataset.bmTitle = curHist.title || activeUrl;
                     bmBtn.dataset.bmCode = st.courseCode || '';
                     bmBtn.title = isBm ? 'שמור בסימניות (לחץ להסרה)' : 'שמור לסימניות';
-                    bmBtn.textContent = isBm ? '★' : '☆';
+                    bmBtn.innerHTML = bookmarkIcon(isBm);
                     bmBtn.classList.toggle('btn-primary', isBm);
                     bmBtn.classList.toggle('btn-outline', !isBm);
                     bmBtn.style.background = isBm ? '#f59e0b' : '';
@@ -3854,14 +3985,7 @@ ${closeTag}`;
                     doneBtn.hidden = curNum === null;
                     doneBtn.style.display = curNum === null ? 'none' : '';
                     doneBtn.dataset.doneNum = curNum === null ? '' : String(curNum);
-                    doneBtn.textContent = isCurDone ? '✓' : '○';
-                    doneBtn.title = isCurDone ? 'סומן כהושלם (לחץ לביטול)' : 'סמן כהושלם';
-                    doneBtn.classList.toggle('btn-primary', isCurDone);
-                    doneBtn.classList.toggle('btn-outline', !isCurDone);
-                    doneBtn.style.background = isCurDone ? '#10b981' : '';
-                    doneBtn.style.borderColor = isCurDone ? '#10b981' : '';
-                    doneBtn.style.color = isCurDone ? '#052e16' : '';
-                    doneBtn.style.fontWeight = isCurDone ? '900' : '';
+                    paintDoneButton(doneBtn, isCurDone);
                 }
             };
             const syncModalReaderTitle = (title, url) => {
@@ -3902,6 +4026,7 @@ ${closeTag}`;
                         if (msgType === 'semestero-pangea-navigate') {
                             if (typeof ev.data.fromScrollY === 'number' && Number.isFinite(ev.data.fromScrollY)) {
                                 cur.scrollY = Math.max(0, Math.round(ev.data.fromScrollY));
+                                keepSpot(st, ev.data.spot);
                             }
                             st.history = st.history.slice(0, st.histIdx + 1);
                             const toUrl = window.unwrapCleanPangeaUrl(ev.data.toUrl);
@@ -3918,10 +4043,11 @@ ${closeTag}`;
                             saveStudyState(st);
                             syncStudyReaderToolbar(st, curCourse, items, lp, baseUrl);
                             syncSideChecklistActiveRow(toUrl);
-                            window.loadCleanPangeaIntoIframe(studyIfr, toUrl, { scrollY: null });
+                            window.loadCleanPangeaIntoIframe(studyIfr, toUrl, startOf(st.history[st.histIdx]));
                         } else if (msgType === 'semestero-pangea-anchor') {
                             if (typeof ev.data.fromScrollY === 'number' && Number.isFinite(ev.data.fromScrollY)) {
                                 cur.scrollY = Math.max(0, Math.round(ev.data.fromScrollY));
+                                keepSpot(st, ev.data.spot);
                             }
                             st.history = st.history.slice(0, st.histIdx + 1);
                             const toUrl = window.unwrapCleanPangeaUrl(ev.data.toUrl);
@@ -3935,9 +4061,8 @@ ${closeTag}`;
                             saveStudyState(st);
                             syncSideChecklistActiveRow(cur.url);
                         } else if (msgType === 'semestero-pangea-scroll') {
-                            if (typeof ev.data.scrollY === 'number' && Number.isFinite(ev.data.scrollY)) {
-                                cur.scrollY = Math.max(0, Math.round(ev.data.scrollY));
-                                saveStudyState(st);
+                            if (typeof ev.data.scrollY === 'number' && Number.isFinite(ev.data.scrollY) && isReaderShown(studyIfr)) {
+                                keepSpot(st, ev.data.spot || { page: ev.data.url, y: Math.max(0, Math.round(ev.data.scrollY)) });
                             }
                         }
                         return;
@@ -3977,7 +4102,7 @@ ${closeTag}`;
                 });
             }
 
-            window.renderV331StudyWorkspace = (opts = {}) => {
+            const drawStudyWorkspace = (opts = {}) => {
                 const host = document.getElementById('v331-study-container');
                 if (!host) return;
                 const studyWs = document.getElementById('study-workspace');
@@ -3990,6 +4115,7 @@ ${closeTag}`;
                 const isFs = Boolean(st.subTab === 'tracker' && st.viewMode === 'reader');
                 if (studyWs) {
                     studyWs.classList.toggle('v337-fs-mode', isFs);
+                    studyWs.classList.toggle('v343-kmap-mode', st.subTab === 'knowledge');
                     document.body.classList.toggle('is-large-reader', isFs); // hides the bottom line, see styles.css
                     if (isFs) {
                         requestAnimationFrame(syncStudyFsTopOffset);
@@ -4312,6 +4438,16 @@ ${closeTag}`;
                     };
                     applyClampedScroll();
                     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyClampedScroll);
+                    // A plain mouse wheel moves the map sideways, but only when neither the map nor the page can move up or down.
+                    // Listens on the map itself: on the whole document it would slow down scrolling on every screen.
+                    if (nextKmapCanvas) nextKmapCanvas.addEventListener('wheel', (e) => {
+                        if (e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+                        const movesUpDown = el => Boolean(el) && el.scrollHeight > el.clientHeight + 1;
+                        if (movesUpDown(nextKmapCanvas) || movesUpDown(studyWs)) return;
+                        const before = nextKmapCanvas.scrollLeft;
+                        nextKmapCanvas.scrollLeft += e.deltaY;
+                        if (nextKmapCanvas.scrollLeft !== before) e.preventDefault();
+                    }, { passive: false });
                     return;
                 }
 
@@ -4394,7 +4530,7 @@ ${closeTag}`;
                             <div style="flex:1 1 280px; min-width:0;">
                                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v333-study-back-to-courses" title="כל הקורסים" aria-label="כל הקורסים">⊞</button>
+                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v333-study-back-to-courses" title="כל הקורסים" aria-label="כל הקורסים">${uiIcon('reader-courses')}</button>
                                         <span style="font-size:1rem; font-weight:800;">📖 ${studyEsc(curCourse.name || curCourse.code)}</span>
                                     </div>
                                     <span style="font-size:0.82rem; font-weight:700; color:#a78bfa;">${lp.done.length}/${total} (${pct}%)</span>
@@ -4485,10 +4621,10 @@ ${closeTag}`;
                             <div class="v331-study-panel v335-reader-fullscreen ${st.readerFullscreen ? 'v3312-true-fullscreen' : ''}" id="v335-reader-shell">
                                 <div class="v331-study-reader-bar">
                                     <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1 1 200px;">
-                                        <button type="button" class="btn btn-sm ${st.sideChecklistCollapsed ? 'btn-outline' : 'btn-primary'} v339-icon-btn" id="v340-toggle-side-checklist" title="${st.sideChecklistCollapsed ? 'הצג רשימת עמודים בצד' : 'הסתר רשימת עמודים בצד'}" aria-label="הצג או הסתר רשימת עמודים" aria-expanded="${st.sideChecklistCollapsed ? 'false' : 'true'}">${st.sideChecklistCollapsed ? '⇤' : '⇥'}</button>
-                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v335-fs-courses" title="כל הקורסים" aria-label="כל הקורסים">⊞</button><button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v3310-fs-chapters" title="חזרה לרשימת העמודים בקורס" aria-label="רשימת עמודים">☰</button>
-                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v331-study-back" title="חזור אחורה" aria-label="חזור אחורה">→</button>
-                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v331-study-fwd" title="קדימה" aria-label="קדימה">←</button>
+                                        <button type="button" class="btn btn-sm ${st.sideChecklistCollapsed ? 'btn-outline' : 'btn-primary'} v339-icon-btn" id="v340-toggle-side-checklist" title="${st.sideChecklistCollapsed ? 'הצג רשימת עמודים בצד' : 'הסתר רשימת עמודים בצד'}" aria-label="הצג או הסתר רשימת עמודים" aria-expanded="${st.sideChecklistCollapsed ? 'false' : 'true'}">${sideListIcon(!st.sideChecklistCollapsed)}</button>
+                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v335-fs-courses" title="כל הקורסים" aria-label="כל הקורסים">${uiIcon('reader-courses')}</button><button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v3310-fs-chapters" title="חזרה לרשימת העמודים בקורס" aria-label="רשימת עמודים">${uiIcon('reader-pages')}</button>
+                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v331-study-back" title="חזור אחורה" aria-label="חזור אחורה">${uiIcon('reader-back')}</button>
+                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v331-study-fwd" title="קדימה" aria-label="קדימה">${uiIcon('reader-forward')}</button>
                                         <span id="v3313-study-cur-title" style="font-size:0.84rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-inline-start:4px;">${studyEsc(curHist.title)}</span>
                                     </div>
                                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
@@ -4499,15 +4635,15 @@ ${closeTag}`;
                                             const isCurDone = Boolean(matchedItem) && lp.done.includes(curNum);
                                             const isBm = (st.bookmarks || []).some(b => pangeaPageKey(b.url) === pangeaPageKey(activeUrl));
                                             return `
-                                                <button type="button" class="btn btn-sm ${isCurDone ? 'btn-primary' : 'btn-outline'} v339-icon-btn" id="v338-study-mark-done-btn" data-done-num="${curNum}" title="${isCurDone ? 'סומן כהושלם (לחץ לביטול)' : 'סמן כהושלם'}" aria-label="${isCurDone ? 'הושלם' : 'סמן כהושלם'}" style="${matchedItem ? '' : 'display:none;'}${isCurDone ? 'background:#10b981; border-color:#10b981; color:#052e16; font-weight:900;' : ''}">${isCurDone ? '✓' : '○'}</button>
-                                                <button type="button" class="btn btn-sm ${isBm ? 'btn-primary' : 'btn-outline'} v339-icon-btn" id="v335-study-bookmark-btn" data-bm-url="${studyEsc(activeUrl)}" data-bm-title="${studyEsc(curHist.title)}" data-bm-code="${studyEsc(curCourse.code)}" title="${isBm ? 'שמור בסימניות (לחץ להסרה)' : 'שמור לסימניות'}" aria-label="סימנייה" style="${isBm ? 'background:#f59e0b; border-color:#f59e0b; color:#07080d;' : ''}">${isBm ? '★' : '☆'}</button>
+                                                <button type="button" class="btn btn-sm ${isCurDone ? 'btn-primary' : 'btn-outline'} v339-icon-btn" id="v338-study-mark-done-btn" data-done-num="${curNum}" title="${isCurDone ? 'סומן כהושלם (לחץ לביטול)' : 'סמן כהושלם'}" aria-label="${isCurDone ? 'הושלם' : 'סמן כהושלם'}" style="${matchedItem ? '' : 'display:none;'}${isCurDone ? 'background:#10b981; border-color:#10b981; color:#052e16;' : ''}">${uiIcon('reader-done')}</button>
+                                                <button type="button" class="btn btn-sm ${isBm ? 'btn-primary' : 'btn-outline'} v339-icon-btn" id="v335-study-bookmark-btn" data-bm-url="${studyEsc(activeUrl)}" data-bm-title="${studyEsc(curHist.title)}" data-bm-code="${studyEsc(curCourse.code)}" title="${isBm ? 'שמור בסימניות (לחץ להסרה)' : 'שמור לסימניות'}" aria-label="סימנייה" style="${isBm ? 'background:#f59e0b; border-color:#f59e0b; color:#07080d;' : ''}">${bookmarkIcon(isBm)}</button>
                                             `;
                                         })()}
-                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v340-ai-pangea-btn" title="שאל את ה-AI על הפרק הפתוח" aria-label="עוזר AI לפרק" style="border-color:rgba(167,139,250,0.55); color:#c4b5fd;">✨</button>
-                                        <button type="button" class="btn btn-sm ${st.readerNotesOpen ? 'btn-primary' : 'btn-outline'} v339-icon-btn" id="v3313-study-notes-toggle" title="הערות מהירות לקורס" aria-label="הערות מהירות">📝</button>
-                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v338-study-popout-btn" data-popout-url="${studyEsc(window.unwrapCleanPangeaUrl(curHist.url || baseUrl))}" title="פתח פנגייה בחלון נפרד נקי" aria-label="חלון נפרד">🪟</button>
-                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v335-study-fullscreen-btn" title="${st.readerFullscreen ? 'חזור לתצוגה מתחת לסרגל (Esc)' : 'מסך מלא אמיתי על כל המסך'}" aria-label="${st.readerFullscreen ? 'חזור לתצוגה רגילה' : 'מסך מלא'}">${st.readerFullscreen ? '⤡' : '⤢'}</button>
-                                        <a id="v3313-study-ext-link" class="btn btn-sm btn-outline v339-icon-btn" href="${studyEsc(window.unwrapCleanPangeaUrl(curHist.url || baseUrl))}" target="_blank" rel="noopener noreferrer" title="פתח בלשונית חדשה" aria-label="פתח בלשונית חדשה" style="text-decoration:none;">↗</a>
+                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v340-ai-pangea-btn" title="שאל את ה-AI על הפרק הפתוח" aria-label="עוזר AI לפרק" style="border-color:rgba(167,139,250,0.55); color:#c4b5fd;">${uiIcon('reader-ai')}</button>
+                                        <button type="button" class="btn btn-sm ${st.readerNotesOpen ? 'btn-primary' : 'btn-outline'} v339-icon-btn" id="v3313-study-notes-toggle" title="הערות מהירות לקורס" aria-label="הערות מהירות">${uiIcon('reader-notes')}</button>
+                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v338-study-popout-btn" data-popout-url="${studyEsc(window.unwrapCleanPangeaUrl(curHist.url || baseUrl))}" title="פתח פנגייה בחלון נפרד נקי" aria-label="חלון נפרד">${uiIcon('reader-window')}</button>
+                                        <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v335-study-fullscreen-btn" title="${st.readerFullscreen ? 'חזור לתצוגה מתחת לסרגל (Esc)' : 'מסך מלא אמיתי על כל המסך'}" aria-label="${st.readerFullscreen ? 'חזור לתצוגה רגילה' : 'מסך מלא'}">${fullscreenIcon(st.readerFullscreen)}</button>
+                                        <a id="v3313-study-ext-link" class="btn btn-sm btn-outline v339-icon-btn" href="${studyEsc(window.unwrapCleanPangeaUrl(curHist.url || baseUrl))}" target="_blank" rel="noopener noreferrer" title="פתח בלשונית חדשה" aria-label="פתח בלשונית חדשה" style="text-decoration:none;">${uiIcon('reader-outside')}</a>
                                     </div>
                                 </div>
                                 <div class="v3313-reader-body ${st.readerNotesOpen ? 'has-notes-open' : ''}">
@@ -4571,8 +4707,21 @@ ${closeTag}`;
                 if (renderedStudyIfr) {
                     window.dispatchEvent(new CustomEvent('semestero-reader-rendered'));
                     announceReaderPage(curHist.url || baseUrl, curHist.title, curCourse.code);
-                    window.loadCleanPangeaIntoIframe(renderedStudyIfr, curHist.url || baseUrl, { scrollY: curHist.scrollY });
+                    window.loadCleanPangeaIntoIframe(renderedStudyIfr, curHist.url || baseUrl, startOf({ ...curHist, url: curHist.url || baseUrl }));
                 }
+            };
+            // Each list (the courses, the pages of a course) also returns to where it was scrolled
+            const listScroll = {};
+            let shownList = '';
+            window.renderV331StudyWorkspace = (opts = {}) => {
+                const ws = document.getElementById('study-workspace');
+                syncStatusBarRoom();
+                keepOpenSpot(loadStudyState());
+                if (ws && ws.getClientRects().length && shownList) listScroll[shownList] = ws.scrollTop;
+                drawStudyWorkspace(opts);
+                const st = loadStudyState();
+                shownList = st.subTab !== 'tracker' || st.viewMode === 'reader' ? '' : st.viewMode === 'chapters' ? st.courseCode : 'courses';
+                if (ws && shownList) ws.scrollTop = listScroll[shownList] || 0;
             };
 
             document.addEventListener('click', (e) => {
@@ -4675,10 +4824,7 @@ ${closeTag}`;
                 if (t.closest('#v335-study-fullscreen-btn')) {
                     const st = loadStudyState();
                     const studyIfr = document.getElementById('v331-study-iframe');
-                    const curScroll = readSameOriginIframeScroll(studyIfr);
-                    if (curScroll !== null && Array.isArray(st.history) && st.history[st.histIdx]) {
-                        st.history[st.histIdx].scrollY = curScroll;
-                    }
+                    keepOpenSpot(st);
                     st.readerFullscreen = !st.readerFullscreen;
                     saveStudyState(st);
                     const shell = document.getElementById('v335-reader-shell');
@@ -4686,7 +4832,7 @@ ${closeTag}`;
                     if (shell && studyIfr) {
                         shell.classList.toggle('v3312-true-fullscreen', Boolean(st.readerFullscreen));
                         if (fsBtn) {
-                            fsBtn.textContent = st.readerFullscreen ? '⤡' : '⤢';
+                            fsBtn.innerHTML = fullscreenIcon(st.readerFullscreen);
                             fsBtn.title = st.readerFullscreen ? 'חזור לתצוגה מתחת לסרגל (Esc)' : 'מסך מלא אמיתי על כל המסך';
                             fsBtn.setAttribute('aria-label', st.readerFullscreen ? 'חזור לתצוגה רגילה' : 'מסך מלא');
                         }
@@ -4801,10 +4947,7 @@ ${closeTag}`;
                     const st = loadStudyState();
                     const studyIfr = document.getElementById('v331-study-iframe');
                     if (st.viewMode === 'reader' && studyIfr && Array.isArray(st.history)) {
-                        const curScroll = readSameOriginIframeScroll(studyIfr);
-                        if (curScroll !== null && st.history[st.histIdx]) {
-                            st.history[st.histIdx].scrollY = curScroll;
-                        }
+                        keepOpenSpot(st);
                         const entry = { url: window.unwrapCleanPangeaUrl(op.dataset.v331OpenUrl), title: op.dataset.v331OpenTitle, code: st.courseCode, scrollY: null };
                         st.history = st.history.slice(0, st.histIdx + 1);
                         st.history.push(entry);
@@ -4816,7 +4959,7 @@ ${closeTag}`;
                         const lp = st.progress[curCourse.code] || { resume: items[0]?.num ?? 1, done: [], pangea: [], review: [] };
                         syncStudyReaderToolbar(st, curCourse, items, lp, baseUrl);
                         syncSideChecklistActiveRow(entry.url);
-                        window.loadCleanPangeaIntoIframe(studyIfr, entry.url, { scrollY: null });
+                        window.loadCleanPangeaIntoIframe(studyIfr, entry.url, startOf(entry));
                         return;
                     }
                     const entry = { url: window.unwrapCleanPangeaUrl(op.dataset.v331OpenUrl), title: op.dataset.v331OpenTitle, code: st.courseCode, scrollY: null };
@@ -4870,14 +5013,7 @@ ${closeTag}`;
                     }
                     saveStudyState(st);
                     if (st.subTab === 'tracker' && st.viewMode === 'reader' && document.getElementById('v331-study-iframe')) {
-                        markDoneBtn.textContent = isNowDone ? '✓' : '○';
-                        markDoneBtn.title = isNowDone ? 'סומן כהושלם (לחץ לביטול)' : 'סמן כהושלם';
-                        markDoneBtn.classList.toggle('btn-primary', isNowDone);
-                        markDoneBtn.classList.toggle('btn-outline', !isNowDone);
-                        markDoneBtn.style.background = isNowDone ? '#10b981' : '';
-                        markDoneBtn.style.borderColor = isNowDone ? '#10b981' : '';
-                        markDoneBtn.style.color = isNowDone ? '#052e16' : '';
-                        markDoneBtn.style.fontWeight = isNowDone ? '900' : '';
+                        paintDoneButton(markDoneBtn, isNowDone);
                         const cb = document.querySelector(`#v340-reader-side-checklist input[data-v331-lec-done="${n}"]`);
                         if (cb) {
                             cb.checked = isNowDone;
@@ -4925,10 +5061,7 @@ ${closeTag}`;
                     const st = loadStudyState();
                     st.history = Array.isArray(st.history) ? st.history : [];
                     const ifr = document.getElementById('v331-study-iframe');
-                    const curScroll = readSameOriginIframeScroll(ifr);
-                    if (curScroll !== null && st.history[st.histIdx]) {
-                        st.history[st.histIdx].scrollY = curScroll;
-                    }
+                    keepOpenSpot(st);
                     const nextIdx = st.histIdx + dir;
                     if (nextIdx < 0) {
                         st.viewMode = 'chapters';
@@ -4957,7 +5090,7 @@ ${closeTag}`;
                     const lp = st.progress[curCourse.code] || { resume: items[0]?.num ?? 1, done: [], pangea: [], review: [] };
                     syncStudyReaderToolbar(st, curCourse, items, lp, baseUrl);
                     syncSideChecklistActiveRow(target.url);
-                    window.loadCleanPangeaIntoIframe(ifr, target.url, { scrollY: target.scrollY });
+                    window.loadCleanPangeaIntoIframe(ifr, target.url, startOf(target));
                 };
                 window._v333OnPangeaRootBack = () => {
                     const panel = window.SemesteroStudyPanel;
@@ -5053,14 +5186,7 @@ ${closeTag}`;
                         if (badge) badge.textContent = `${arr.length}/${tot} (${pct}%)`;
                         if (fill) fill.style.width = `${pct}%`;
                         const doneBtn = document.getElementById('v338-study-mark-done-btn');
-                        if (doneBtn && Number(doneBtn.dataset.doneNum) === n) {
-                            doneBtn.textContent = t.checked ? '✓' : '○';
-                            doneBtn.classList.toggle('btn-primary', t.checked);
-                            doneBtn.classList.toggle('btn-outline', !t.checked);
-                            doneBtn.style.background = t.checked ? '#10b981' : '';
-                            doneBtn.style.borderColor = t.checked ? '#10b981' : '';
-                            doneBtn.style.color = t.checked ? '#052e16' : '';
-                        }
+                        if (doneBtn && Number(doneBtn.dataset.doneNum) === n) paintDoneButton(doneBtn, t.checked);
                     } else {
                         window.renderV331StudyWorkspace();
                     }
