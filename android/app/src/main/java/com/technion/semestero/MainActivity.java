@@ -312,7 +312,8 @@ public class MainActivity extends BridgeActivity {
 
         // Wi-Fi sync with the computer (wifi_sync.js). The work runs in the background; when it is done the page is told, and reads
         // the result once with wifiTake. An empty line only asks for the greeting; an empty host searches the whole Wi-Fi.
-        private final java.util.Map<String, String> wifiResults = new java.util.concurrent.ConcurrentHashMap<>();
+        // Shared, because Android can make a new screen, with a new bridge, while the app runs.
+        private static final java.util.Map<String, String> wifiResults = new java.util.concurrent.ConcurrentHashMap<>();
 
         private static boolean isRequestId(String id) { return id != null && id.matches("[a-z0-9]{1,40}"); }
 
@@ -347,6 +348,26 @@ public class MainActivity extends BridgeActivity {
             String result = id == null ? null : wifiResults.remove(id);
             return result == null ? "" : result;
         }
+
+        // Another phone or tablet can sync with this one. Its lines reach the page the same way, with ids that start with "in",
+        // and the page answers with wifiReply. An empty line asks for the greeting.
+        private static final WifiListener wifiListener = new WifiListener(wifiResults, id -> tellPage("WifiSync", id));
+        private static final java.util.concurrent.ExecutorService wifiSwitch = java.util.concurrent.Executors.newSingleThreadExecutor(); // on and off, in order
+
+        @JavascriptInterface
+        public void wifiListen(boolean on) {
+            wifiSwitch.execute(() -> {
+                try {
+                    if (on) wifiListener.start(WifiSync.ownAddress(context), WifiSync.PORT);
+                    else wifiListener.stop();
+                } catch (Exception e) {
+                    wifiListener.stop(); // no Wi-Fi now; the page asks again every two minutes
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void wifiReply(String id, String line) { wifiListener.reply(id, line); }
 
         // The student's Google calendar (phone_calendar.js), read back the same way with calendarTake.
         // Turning it on or off needs access to the calendar, so Android asks the student first.

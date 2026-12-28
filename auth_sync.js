@@ -445,8 +445,8 @@
             if (localChanged && !cloudChanged) chosen[k] = l === undefined ? c : l;
             else if (cloudChanged && !localChanged) chosen[k] = c === undefined ? l : c;
             else {
-                const time = (state, v) => Number((v && v.updatedAt) || state.lastModified) || 0;
-                chosen[k] = time(local, l) > time(cloud, c) ? combineFieldVersions(c, l) : combineFieldVersions(l, c);
+                const time = (state, v) => Number((v && v.updatedAt) || state.lastModified) || 0, known = base && base.newer && base.newer[k];
+                chosen[k] = (known ? known === 'mine' : time(local, l) > time(cloud, c)) ? combineFieldVersions(c, l) : combineFieldVersions(l, c);
             }
         });
         Object.keys(chosen).forEach(k => { if (chosen[k] !== undefined) target[k] = JSON.parse(JSON.stringify(chosen[k])); });
@@ -1316,6 +1316,9 @@
         mergeCustomCalendarState(remoteState, localBased, localBased);
         mergeDegreePlanState(remoteState, localBased, localBased);
         mergeStudyTrackingState(remoteState, localBased, localBased);
+        localBased.migrationsApplied = Object.assign({}, remoteState.migrationsApplied || {}, localBased.migrationsApplied || {});
+        const filterTime = state => Number(state.taskFilterPreferences && state.taskFilterPreferences.updatedAt) || 0;
+        if (filterTime(remoteState) > filterTime(localBased)) localBased.taskFilterPreferences = JSON.parse(JSON.stringify(remoteState.taskFilterPreferences));
         mergeRemainingFields(localState, remoteState, localBased, cloudUnchanged, base);
         return localBased;
     }
@@ -4264,8 +4267,9 @@
         fingerprintsOf(state) { return stateFingerprints(state); },
 
         // Joins another device's copy of this account into this device. fields: fingerprints of what both devices last had in common, or null.
+        // decided: { take, newer } by field, 'mine' or 'theirs' (wifi_history.js), or null. take: one side only has an older value, so the other is used as it is.
         // Returns the joined record, or null if it could not be used or stored.
-        mergeCopyFromDevice(copy, fields) {
+        mergeCopyFromDevice(copy, fields, decided) {
             const { uid, state: localState } = this.getSavedCopy();
             if (!copy || typeof copy !== 'object' || !copy.courses || !Object.keys(copy.courses).length || isApplyingRemoteUpdate) return null;
             const other = sanitizeInboundState(JSON.parse(JSON.stringify(copy)), uid);
@@ -4280,7 +4284,11 @@
             }
             const content = state => canonicalStateForDiff(Object.assign({}, state, { degreePlanUpdatedAt: 0 }));
             const before = content(localState);
-            const joined = mergeTwoCopies(localState, other, { base: fields ? { fields } : null, localFirst: localTime > otherTime });
+            const joined = mergeTwoCopies(localState, other, { base: fields || decided ? { fields: fields || {}, newer: decided && decided.newer } : null, localFirst: localTime > otherTime });
+            Object.entries((decided && decided.take) || {}).forEach(([k, side]) => {
+                const value = (side === 'mine' ? localState : other)[k];
+                if (value === undefined) delete joined[k]; else joined[k] = JSON.parse(JSON.stringify(value));
+            });
             if (content(joined) === before) return localState;
             joined.lastModified = Math.max(Date.now(), localTime, otherTime);
             const json = JSON.stringify(joined);

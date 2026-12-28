@@ -23,7 +23,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import javax.net.SocketFactory;
 
-/** Carries lines of text between wifi_sync.js and the Semestero app on a computer in the same Wi-Fi. The text is already encrypted. */
+/** Carries lines of text from wifi_sync.js to the Semestero app on another device in the same Wi-Fi, and back. The text is already encrypted. */
 public final class WifiSync {
     static final int PORT = 47631; // also in wifi_server.js
     private static final int MAX_LINE = 12 * 1024 * 1024;
@@ -52,7 +52,7 @@ public final class WifiSync {
         }
     }
 
-    private static String readLine(InputStream in) throws IOException {
+    static String readLine(InputStream in) throws IOException {
         ByteArrayOutputStream text = new ByteArrayOutputStream();
         byte[] part = new byte[16384];
         int count;
@@ -79,11 +79,10 @@ public final class WifiSync {
         return ask(wifi(manager).getSocketFactory(), host, PORT, line, 3000);
     }
 
-    /** Every computer in this Wi-Fi that runs Semestero, as [{"host":"192.168.1.5","hello":{...}}]. Takes about 3 seconds. */
-    static String find(Context context) throws IOException {
+    /** This device's own address in the Wi-Fi. */
+    static String ownAddress(Context context) throws IOException {
         ConnectivityManager manager = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-        Network network = wifi(manager);
-        LinkProperties link = manager.getLinkProperties(network);
+        LinkProperties link = manager.getLinkProperties(wifi(manager));
         String own = null;
         if (link != null) {
             for (LinkAddress address : link.getLinkAddresses()) {
@@ -91,7 +90,14 @@ public final class WifiSync {
             }
         }
         if (own == null) throw new IOException("No home network");
-        return find(network.getSocketFactory(), own.substring(0, own.lastIndexOf('.') + 1), PORT);
+        return own;
+    }
+
+    /** Every device in this Wi-Fi that runs Semestero and answers, as [{"host":"192.168.1.5","hello":{...}}]. Takes about 3 seconds. */
+    static String find(Context context) throws IOException {
+        ConnectivityManager manager = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        String own = ownAddress(context);
+        return find(wifi(manager).getSocketFactory(), own.substring(0, own.lastIndexOf('.') + 1), PORT);
     }
 
     static String find(SocketFactory factory, String prefix, int port) {

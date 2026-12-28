@@ -25,6 +25,8 @@ const FILES_TO_COPY = [
     'app.js',
     'whats_new.js',
     'version_window.js',
+    'wifi_history.js',
+    'wifi_host.js',
     'wifi_sync.js',
     'phone_calendar.js',
     'whats_new_picture.webp',
