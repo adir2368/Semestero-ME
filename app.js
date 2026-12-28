@@ -23962,7 +23962,6 @@ function ensureNotificationPreferencesDefaults() {
             dailyBrief: true,
             taskDeadlines: true,
             taskButtons: true,
-            classAttendance: false,
             academicGrades: false,
             channelPush: true,
             channelPhone: true
@@ -23993,7 +23992,6 @@ function renderPhoneAndNotificationPreferences() {
     const prefGrades = document.getElementById("pref-notif-academic-grades");
     const chanPush = document.getElementById("pref-channel-push");
     const chanPhone = document.getElementById("pref-channel-phone");
-    const prefAttendance = document.getElementById("pref-notif-class-attendance");
     const prefTaskButtons = document.getElementById("pref-notif-task-buttons");
 
     if (phoneInput && document.activeElement !== phoneInput) phoneInput.value = phone;
@@ -24020,7 +24018,6 @@ function renderPhoneAndNotificationPreferences() {
     if (prefBrief) prefBrief.checked = prefs.dailyBrief !== false;
     if (prefTasks) prefTasks.checked = prefs.taskDeadlines !== false;
     if (prefGrades) prefGrades.checked = prefs.academicGrades === true;
-    if (prefAttendance) prefAttendance.checked = prefs.classAttendance === true;
     if (prefTaskButtons) prefTaskButtons.checked = prefs.taskButtons !== false;
     if (window.PhoneReminders) window.PhoneReminders.render();
     if (chanPush) chanPush.checked = prefs.channelPush !== false;
@@ -24113,10 +24110,8 @@ function savePhoneAndNotificationPreferences(source = 'settings') {
         const prefGrades = document.getElementById("pref-notif-academic-grades");
         const chanPush = document.getElementById("pref-channel-push");
         const chanPhone = document.getElementById("pref-channel-phone");
-        const prefAttendance = document.getElementById("pref-notif-class-attendance");
         const prefTaskButtons = document.getElementById("pref-notif-task-buttons");
 
-        if (prefAttendance) gameState.notificationPreferences.classAttendance = prefAttendance.checked;
         if (prefTaskButtons) gameState.notificationPreferences.taskButtons = prefTaskButtons.checked;
         if (prefClass) gameState.notificationPreferences.class10Min = prefClass.checked;
         if (prefBrief) gameState.notificationPreferences.dailyBrief = prefBrief.checked;
@@ -24492,7 +24487,7 @@ function setupSettingsPageButtons() {
     if (phoneInput) {
         phoneInput.addEventListener("change", () => savePhoneAndNotificationPreferences('settings'));
     }
-    ["pref-notif-class-10m", "pref-notif-daily-brief", "pref-notif-task-deadlines", "pref-notif-class-attendance", "pref-notif-task-buttons", "pref-notif-academic-grades", "pref-channel-push", "pref-channel-phone"].forEach(id => {
+    ["pref-notif-class-10m", "pref-notif-daily-brief", "pref-notif-task-deadlines", "pref-notif-task-buttons", "pref-notif-academic-grades", "pref-channel-push", "pref-channel-phone"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener("change", () => savePhoneAndNotificationPreferences('settings'));
     });

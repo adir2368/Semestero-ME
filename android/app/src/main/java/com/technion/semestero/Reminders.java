@@ -198,11 +198,11 @@ public final class Reminders {
 
     private static void show(Context context, JSONObject item, boolean silent, boolean phoneOnly) {
         long now = System.currentTimeMillis(), until = item.optLong("until");
-        boolean isClass = "class".equals(item.optString("kind")), quiet = "attend".equals(item.optString("kind"));
-        NotificationCompat.Builder builder = builder(context, item, quiet ? QUIET : LOUD)
+        boolean isClass = "class".equals(item.optString("kind"));
+        NotificationCompat.Builder builder = builder(context, item, LOUD)
             .setContentTitle(item.optString("title")).setContentText(item.optString("text"))
             .setStyle(new NotificationCompat.BigTextStyle().bigText(item.optString("text")))
-            .setSilent(silent || quiet).setLocalOnly(phoneOnly).setTimeoutAfter(Math.max(1000, until - now));
+            .setSilent(silent).setLocalOnly(phoneOnly).setTimeoutAfter(Math.max(1000, until - now));
         if (isClass) builder.setWhen(until).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true); // counts down to the start, and leaves then
         JSONArray buttons = item.optJSONArray("buttons");
         for (int i = 0; buttons != null && i < buttons.length(); i++) {
@@ -227,7 +227,7 @@ public final class Reminders {
                 loud.enableVibration(true);
                 manager.createNotificationChannel(loud);
             }
-            manager.createNotificationChannel(new NotificationChannel(QUIET, "שאלות נוכחות (בלי צליל)", NotificationManager.IMPORTANCE_LOW));
+            manager.createNotificationChannel(new NotificationChannel(QUIET, "אישור אחרי לחיצה על כפתור (בלי צליל)", NotificationManager.IMPORTANCE_LOW));
         }
         try {
             NotificationManagerCompat.from(context).notify(item.optString("id"), ID, builder.build());

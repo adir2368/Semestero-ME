@@ -9,8 +9,7 @@
 
     const prefs = () => (window.gameState && window.gameState.notificationPreferences) || {};
     const wants = {
-        classes: () => prefs().class10Min !== false, attendance: () => prefs().classAttendance === true,
-        tasks: () => prefs().taskDeadlines !== false, taskButtons: () => prefs().taskButtons !== false
+        classes: () => prefs().class10Min !== false, tasks: () => prefs().taskDeadlines !== false, taskButtons: () => prefs().taskButtons !== false
     };
     const uid = () => String(window.AuthSync ? window.AuthSync.getActiveUser().id : 'guest');
     const loaded = () => Boolean(window.gameState && window.gameState.courses && Object.keys(window.gameState.courses).length && !window._isInitialBootLoading);
@@ -18,22 +17,17 @@
     const timeOn = (day, text) => { const m = String(text || '').match(/^(\d{1,2}):(\d{2})/); return m ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), +m[1], +m[2]).getTime() : null; };
 
     // ---- What to remind about ----
-    const ATTENDANCE_BUTTONS = [{ label: 'הייתי', mark: 'attended', answer: 'נרשם: הייתי' }, { label: 'החסרתי', mark: 'missed', answer: 'נרשם: החסרתי' }];
     const TASK_BUTTONS = [{ label: 'בוצע', mark: 'done', answer: 'סומן כבוצע' }, { label: 'הזכר לי אחר כך', later: true }];
 
-    function classItems(c, day, start, end) {
+    function classItem(c, day, start) {
         const name = c.courseName || c.name || c.title || 'שיעור', room = String(c.room || '').trim(), known = room && !['טכניון', 'כיתת טכניון'].includes(room);
         const id = [c.courseId, day.getDay(), c.startTime, c.type, ymd(day)].join('|');
-        return {
-            before: { id: 'class|' + id, kind: 'class', tab: 'timetable', at: start - BEFORE_CLASS_MIN * 60000, until: start, title: known ? `${name} · ${room}` : name,
-                text: [`מתחיל ב-${c.startTime}`, c.type, c.lecturer].filter(Boolean).join(' · ') },
-            after: { id: 'attend|' + id, kind: 'attend', tab: 'timetable', at: end, until: new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime(), title: `היית ב${name}?`,
-                text: [c.type, `${c.startTime}–${c.endTime}`].filter(Boolean).join(' · '), buttons: ATTENDANCE_BUTTONS,
-                data: { courseId: String(c.courseId || ''), courseName: name, type: c.type || '', day: day.getDay(), start: c.startTime, end: c.endTime, room, date: ymd(day) } }
-        };
+        return { id: 'class|' + id, kind: 'class', tab: 'timetable', at: start - BEFORE_CLASS_MIN * 60000, until: start, title: known ? `${name} · ${room}` : name,
+            text: [`מתחיל ב-${c.startTime}`, c.type, c.lecturer].filter(Boolean).join(' · ') };
     }
 
     function classes(now) {
+        if (!wants.classes()) return [];
         const calendar = window.TechnionAcademicCalendar, timetable = window.getActiveTimetableSchedule && window.getActiveTimetableSchedule();
         if (!calendar || !timetable || !timetable.days || window.gameState.isFinalsMode) return [];
         const term = window.PhoneCalendar ? window.PhoneCalendar.termOf(timetable, now) : calendar.getActiveOrUpcomingTeachingTerm(now), items = [];
@@ -41,13 +35,9 @@
             const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), date = ymd(day), weekday = timetable.days.find(d => Number(d.dayIndex) === day.getDay());
             if (!weekday || weekday.isFree || date < term.start || date > term.end || !calendar.isTeachingDay(date)) continue;
             (weekday.classes || []).forEach(c => {
-                const start = timeOn(day, c.startTime), end = timeOn(day, c.endTime);
-                if (!start || !(end > start) || (window.isCoursePerpetualDitch && window.isCoursePerpetualDitch(c.courseId, c.type))) return;
-                const item = classItems(c, day, start, end);
-                if (wants.classes()) items.push(item.before);
-                // The attendance page knows only the weeks of one semester
-                const known = wants.attendance() && hub() && hub().getCanonicalDateForSemesterWeekDay(hub().getAcademicWeekForDateStr(date), day.getDay()) === date;
-                if (known && !attendanceOf(item.after.data)) items.push(item.after);
+                const start = timeOn(day, c.startTime);
+                if (!start || (window.isCoursePerpetualDitch && window.isCoursePerpetualDitch(c.courseId, c.type))) return;
+                items.push(classItem(c, day, start));
             });
         }
         return items;
@@ -75,17 +65,6 @@
     }
 
     // ---- The answers from the notifications ----
-    const hub = () => window.AttendanceHub;
-    function attendanceOf(data) {
-        return hub().getRecord(data.courseId, data.day, data.start, null, hub().getAcademicWeekForDateStr(data.date));
-    }
-
-    function saveAttendance(mark) {
-        const d = mark.data, record = attendanceOf(d);
-        if (record && (record.status === mark.value || Number(record.timestamp) > mark.at)) return;
-        hub().toggleAttendance(d.courseId, d.courseName, d.type, d.day, d.start, d.end, d.room, mark.value, hub().getAcademicWeekForDateStr(d.date));
-    }
-
     function saveTask(mark) {
         const list = Object.values(window.gameState.courses), holds = c => (c.tasks || []).some(t => t && String(t.id) === mark.data.task);
         const course = list.find(c => c && String(c.code) === mark.data.course && holds(c)) || list.find(c => c && holds(c));
@@ -102,7 +81,7 @@
         try { marks = JSON.parse(bridge().remindersMarks() || '[]'); saved = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); } catch (e) {}
         const mine = marks.filter(m => m.uid === uid()), open = mine.filter(m => !saved.includes(m.key));
         if (!open.length) return;
-        open.forEach(mark => { try { mark.data.task ? saveTask(mark) : saveAttendance(mark); } catch (e) { console.warn('[Reminders] An answer was not saved:', e); } });
+        open.forEach(mark => { try { saveTask(mark); } catch (e) { console.warn('[Reminders] An answer was not saved:', e); } });
         // The list is written together with the record itself, so if the app is closed before the disk has both, the answer is saved again next time
         try { localStorage.setItem(SAVED_KEY, JSON.stringify([...saved, ...open.map(m => m.key)].slice(-200))); } catch (e) { return; }
         bridge().remindersMarksSaved(JSON.stringify(open.map(m => m.key)));
@@ -122,9 +101,9 @@
     // The test button in the notification centre: one example of every kind that is turned on
     function test() {
         const now = Date.now(), text = time => { const d = new Date(time); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }, today = new Date();
-        const example = classItems({ courseId: 'test', courseName: 'שיעור לדוגמה', type: 'הרצאה', room: 'אולמן 506', startTime: text(now + 600000), endTime: text(now + 7800000) }, today, now + 600000, now);
+        const example = classItem({ courseId: 'test', courseName: 'שיעור לדוגמה', type: 'הרצאה', room: 'אולמן 506', startTime: text(now + 600000) }, today, now + 600000);
         const homework = taskItem({ id: 'test', courseCode: 'test', title: 'גיליון לדוגמה', courseName: 'קורס לדוגמה' }, new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1), '23:59');
-        const items = [...(wants.classes() ? [example.before] : []), ...(wants.attendance() ? [{ ...example.after, until: now + 3600000 }] : []), ...(wants.tasks() ? [homework] : [])];
+        const items = [...(wants.classes() ? [example] : []), ...(wants.tasks() ? [homework] : [])];
         bridge().remindersTest(JSON.stringify(items.map(item => ({ ...item, id: 'test|' + item.kind }))));
         return items.length;
     }
@@ -147,7 +126,7 @@
                 if (await allowed(true)) render(); else bridge().openAppPermissions(); // after two refusals only Android's own settings can allow it
             } });
             box.replaceChildren('ההתראות של Semestero חסומות במכשיר הזה. ', open);
-        } else box.textContent = 'הכפתורים ושאלת הנוכחות יופיעו אחרי התקנת הגרסה החדשה של האפליקציה.';
+        } else box.textContent = 'הכפתורים יופיעו אחרי התקנת הגרסה החדשה של האפליקציה.';
     }
 
     async function start() {

@@ -5,7 +5,7 @@ const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => ne
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r/g, '');
 
 // 1. The list
-const marked = new Set(), prefs = {};
+const prefs = {};
 const page = { console, setTimeout, clearTimeout, crypto: globalThis.crypto, addEventListener() {}, localStorage: { getItem: () => null, setItem() {} }, document: { readyState: 'loading', addEventListener() {}, getElementById: () => null } };
 page.window = page; vm.createContext(page); vm.runInContext(read('technion_academic_calendar.js') + read('phone_calendar.js') + read('phone_reminders.js'), page);
 const lesson = (startTime, endTime, more) => ({ courseId: '114052', courseName: 'פיסיקה 2', type: 'הרצאה 10', room: 'אולמן 506', lecturer: 'מרצה', startTime, endTime, ...more });
@@ -13,21 +13,17 @@ const timetable = { days: [{ dayIndex: 2, classes: [lesson('10:30', '12:30'), le
 Object.assign(page, {
     gameState: { notificationPreferences: prefs, courses: {} }, getActiveTimetableSchedule: () => timetable, isCoursePerpetualDitch: (id, type) => type === 'לימוד עצמי',
     parseTaskDueDateParts: text => ({ timeStr: text.split(' ')[1] || '' }), getUpcomingPriorityTasks: () => ({ tasks: [
-        { id: 't1', courseCode: '114052', courseShortName: 'פיסיקה 2', title: 'גיליון 3', dueDate: '2026-12-31 23:59', dueDateIso: '2026-12-31', diffDays: 2 }, { id: 't2', courseCode: '114052', title: 'ללא תאריך', dueDateIso: '', diffDays: 999 }] }),
-    AttendanceHub: { getAcademicWeekForDateStr: date => Math.floor((new Date(date) - new Date('2026-10-25')) / 604800000) + 1, getCanonicalDateForSemesterWeekDay: (week, day) => new Date(Date.UTC(2026, 9, 25 + (week - 1) * 7 + day)).toISOString().slice(0, 10), getRecord: (id, day, start, date, week) => marked.has(week + start) ? {} : null }
+        { id: 't1', courseCode: '114052', courseShortName: 'פיסיקה 2', title: 'גיליון 3', dueDate: '2026-12-31 23:59', dueDateIso: '2026-12-31', diffDays: 2 }, { id: 't2', courseCode: '114052', title: 'ללא תאריך', dueDateIso: '', diffDays: 999 }] })
 });
 const tuesday = new Date(2026, 11, 29, 9), collect = () => JSON.parse(JSON.stringify(page.PhoneReminders.collect(tuesday))), of = kind => collect().filter(i => i.kind === kind);
 const first = of('class')[0];
 assert.equal(first.title, 'פיסיקה 2 · אולמן 506'); assert.deepEqual([first.at, first.until], [new Date(2026, 11, 29, 10, 20).getTime(), new Date(2026, 11, 29, 10, 30).getTime()], '10 minutes before, and gone when it starts');
 assert.equal(of('class')[1].title, 'פיסיקה 2', 'an unknown room is not shown'); assert(of('class').length > 8, 'weeks ahead, so the app need not be opened every day');
-assert.equal(new Set(collect().map(i => i.id)).size, collect().length); assert.equal(of('attend').length, 0, 'the question about attendance is off until the student turns it on');
-prefs.classAttendance = true; let ask = of('attend')[0];
-assert.equal(ask.at, new Date(2026, 11, 29, 12, 30).getTime()); assert.deepEqual(ask.buttons.map(b => b.mark), ['attended', 'missed']);
-marked.add('1010:30'); assert.equal(of('attend')[0].data.start, '14:30', 'a class that is already marked is not asked about'); marked.clear();
+assert.equal(new Set(collect().map(i => i.id)).size, collect().length); assert(collect().every(i => ['class', 'task'].includes(i.kind)));
 const homework = of('task'); assert.equal(homework.length, 1); assert.deepEqual([homework[0].at, homework[0].until], [new Date(2026, 11, 30, 18).getTime(), new Date(2026, 11, 31, 23, 59).getTime()]);
 assert(homework[0].text.includes('חמישי, 31.12, עד 23:59')); assert(homework[0].buttons.length === 2 && homework[0].buttons[1].later);
-prefs.taskButtons = false; assert.equal(of('task')[0].buttons.length, 0); prefs.taskDeadlines = false; assert.equal(of('task').length, 0); prefs.class10Min = false; assert.equal(of('class').length, 0); assert(of('attend').length > 0);
-timetable.days[0].classes[0].type = 'לימוד עצמי'; assert.equal(of('attend').filter(i => i.data.start === '10:30').length, 0); page.gameState.isFinalsMode = true; assert.equal(collect().length, 0);
+prefs.taskButtons = false; assert.equal(of('task')[0].buttons.length, 0); prefs.taskDeadlines = false; assert.equal(of('task').length, 0); prefs.class10Min = false; assert.equal(of('class').length, 0);
+prefs.class10Min = true; timetable.days[0].classes[0].type = 'לימוד עצמי'; assert.equal(of('class')[0].text.includes('14:30'), true, 'a class the student never goes to is left out'); page.gameState.isFinalsMode = true; assert.equal(collect().length, 0);
 console.log('ok: the list of reminders');
 
 // 2. The times, in the real Java file
@@ -104,28 +100,26 @@ const phone = `var plan = null, savedKeys = [], tested = null, phoneMarks = JSON
 
     // The answers were given while the app was closed: they are saved at the next start, with the time of the tap
     const tapped = Date.now() - 3600000, answer = (key, value, data, uid = 'guest') => ({ key, id: key, at: tapped, value, uid, data });
-    const lessonData = { courseId: '114052', courseName: 'פיסיקה 2', type: 'הרצאה 10', day: 2, start: '10:30', end: '12:30', room: 'אולמן 506', date: '2026-12-29' };
-    const marks = [answer('a', 'done', { task: 'rem1', course: course.code }), answer('b', 'missed', lessonData), answer('c', 'done', { task: 'rem2', course: course.code }, 'someone_else')];
+    const marks = [answer('a', 'done', { task: 'rem1', course: course.code }), answer('b', 'done', { task: 'gone', course: course.code }), answer('c', 'done', { task: 'rem2', course: course.code }, 'someone_else')];
     await ev(`sessionStorage.setItem('phoneMarks', ${JSON.stringify(JSON.stringify(marks))})`); await open();
     await until('the answers are saved', `savedKeys.length > 0`); assert.deepEqual(await ev('savedKeys'), ['a', 'b'], 'only the answers of this student');
     assert.deepEqual(await ev(`(t => [t.status, t.completed, t.statusUpdatedAt])(${task('rem1')})`), ['done', true, tapped]); assert.equal(await ev(`${task('rem2')}.status`), 'not_started');
-    const record = `AttendanceHub.getRecord('114052', 2, '10:30', null, 10)`; assert.deepEqual(await ev(`(r => [r.status, r.date])(${record})`), ['missed', '2026-12-29']);
     await until('the list follows', `!${listed('rem1')} && ${listed('rem2')}`);
 
     // The phone still holds them. They are not saved a second time, also when the student changed the mark in the app since.
-    await ev(`(() => { AttendanceHub.toggleAttendance('114052', 'פיסיקה 2', 'הרצאה 10', 2, '10:30', '12:30', '', 'missed', 10); toggleTaskStatusInState('${course.code}', 'rem1', 'not_started'); })()`); await wait(500);
-    await open(); await wait(2500); assert.deepEqual(await ev('savedKeys'), []); assert.equal(await ev(record), null); assert.equal(await ev(`${task('rem1')}.status`), 'not_started');
+    await ev(`(() => { toggleTaskStatusInState('${course.code}', 'rem1', 'not_started'); })()`); await wait(500);
+    await open(); await wait(2500); assert.deepEqual(await ev('savedKeys'), []); assert.equal(await ev(`${task('rem1')}.status`), 'not_started');
 
     // Settings: each kind can be turned off, and the list follows
     await ev(`openSettingsGroup('alerts')`); await wait(500);
     const click = async box => { await ev(`document.getElementById('${box}').click()`); await wait(2200); };
-    assert.deepEqual(await ev(`['class-10m', 'class-attendance', 'task-deadlines', 'task-buttons'].map(n => document.getElementById('pref-notif-' + n).checked)`), [true, false, true, true]);
+    assert.deepEqual(await ev(`['class-10m', 'task-deadlines', 'task-buttons'].map(n => document.getElementById('pref-notif-' + n).checked)`), [true, true, true]);
     await ev(`document.getElementById('pref-notif-class-10m').scrollIntoView({ block: 'start', behavior: 'instant' })`); await wait(300); await picture('settings');
     assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth`), true);
     const buttons = `plan.items.find(i => i.data && i.data.task === 'rem2').buttons.length`; assert.equal(await ev(buttons), 2);
-    await click('pref-notif-task-buttons'); assert.equal(await ev(buttons), 0); await click('pref-notif-class-attendance'); assert.equal(await ev('gameState.notificationPreferences.classAttendance'), true);
-    await ev(`document.getElementById('btn-test-10min-alert').click()`); assert.deepEqual(await ev('tested.map(i => i.id)'), ['test|class', 'test|attend', 'test|task']);
+    await click('pref-notif-task-buttons'); assert.equal(await ev(buttons), 0);
+    await ev(`document.getElementById('btn-test-10min-alert').click()`); assert.deepEqual(await ev('tested.map(i => i.id)'), ['test|class', 'test|task']);
     await click('pref-notif-task-deadlines'); assert.equal(await ev(listed('rem2')), false);
-    await open(); assert.deepEqual(await ev(`(p => [p.classAttendance, p.taskButtons, p.taskDeadlines])(gameState.notificationPreferences)`), [true, false, false]);
+    await open(); assert.deepEqual(await ev(`(p => [p.taskButtons, p.taskDeadlines])(gameState.notificationPreferences)`), [false, false]);
     console.log('Phone reminder tests passed'); await stop(0);
 })().catch(e => { console.error('✗', e.stack); stop(1); });
