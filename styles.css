@@ -1915,6 +1915,114 @@ body.a11y-light-mode :is(.notion-status-pill.not_started, .quest-status-select.n
     border-bottom-color: var(--accent-blue);
 }
 
+/* Order and time of the task list */
+.notion-task-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.notion-task-controls label { font-size: 0.8rem; color: var(--text-muted); }
+.notion-task-controls select { min-height: 34px; padding: 4px 10px; margin-inline-end: 8px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-dark); color: var(--text-light); font-family: var(--font-body); font-size: 0.85rem; cursor: pointer; }
+.notion-task-controls select.is-set { border-color: var(--accent-blue); background-color: color-mix(in srgb, var(--accent-blue) 18%, var(--bg-dark)); }
+.notion-empty-time { padding: 40px 20px !important; text-align: center; color: var(--text-light); }
+.notion-empty-time button { margin-top: 14px; min-height: 40px; }
+@media (pointer: coarse) { .notion-task-controls select { min-height: 44px; } }
+
+/* Last-changed timestamp label (shown only in "last_change" sort) */
+.notion-tasks-table .notion-last-changed-label {
+    display: table;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #7dd3fc;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 6px;
+    padding: 2px 6px;
+    margin-bottom: 4px;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+.notion-tasks-table.is-sorted-last-change .notion-task-time-td .time-remaining {
+    display: inline-block;
+    white-space: nowrap;
+}
+.notion-last-changed-label.is-no-time {
+    color: #94a3b8;
+    background: rgba(148, 163, 184, 0.1);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+html.a11y-light-mode .notion-last-changed-label,
+body.a11y-light-mode .notion-last-changed-label {
+    color: #0369a1;
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+}
+html.a11y-light-mode .notion-last-changed-label.is-no-time,
+body.a11y-light-mode .notion-last-changed-label.is-no-time {
+    color: #64748b;
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+}
+.phone-due-cell.is-last-change-cell strong {
+    color: #7dd3fc;
+}
+.phone-due-cell.is-last-change-cell.is-no-time strong {
+    color: var(--row-muted, #94a3b8);
+    font-weight: 500;
+}
+html.a11y-light-mode .phone-due-cell.is-last-change-cell strong,
+body.a11y-light-mode .phone-due-cell.is-last-change-cell strong {
+    color: #0369a1;
+}
+html.a11y-light-mode .phone-due-cell.is-last-change-cell.is-no-time strong,
+body.a11y-light-mode .phone-due-cell.is-last-change-cell.is-no-time strong {
+    color: #64748b;
+}
+
+/* Computer-only floating label for icon-only buttons (.v339-icon-btn) */
+.v339-icon-tooltip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2147483645;
+    pointer-events: none !important;
+    padding: 5px 10px;
+    border-radius: 7px;
+    background: rgba(15, 23, 42, 0.96);
+    color: #f8fafc;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    font-family: var(--font-body, inherit);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.25;
+    direction: rtl;
+    white-space: nowrap;
+    max-width: calc(100vw - 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-sizing: border-box;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.12s ease;
+}
+.v339-icon-tooltip.is-open {
+    opacity: 1;
+    visibility: visible;
+}
+html.a11y-light-mode .v339-icon-tooltip,
+body.a11y-light-mode .v339-icon-tooltip {
+    background: #0f172a;
+    color: #f8fafc;
+    border-color: #334155;
+}
+body.a11y-high-contrast .v339-icon-tooltip {
+    background: #000000;
+    color: #ffffff;
+    border-color: #ffffff;
+}
+@media (prefers-reduced-motion: reduce) {
+    .v339-icon-tooltip { transition: none !important; }
+}
+html.a11y-stop-animations .v339-icon-tooltip,
+body.a11y-stop-animations .v339-icon-tooltip { transition: none !important; }
+
 /* Notion Filter Popover */
 .notion-filter-pill-wrapper {
     position: relative;

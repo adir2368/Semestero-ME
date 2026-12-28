@@ -2101,6 +2101,23 @@
                             </div>
                         </div>
 
+                        <!-- Order and time: always visible, also when the other filters are closed -->
+                        <div class="notion-task-controls">
+                            <label for="notion-task-sort">מיון</label>
+                            <select id="notion-task-sort">
+                                <option value="default">תאריך הגשה</option>
+                                <option value="course">קורס</option>
+                                <option value="last_change">שינוי אחרון</option>
+                            </select>
+                            <label for="notion-task-time">זמן</label>
+                            <select id="notion-task-time">
+                                <option value="all">הכל</option>
+                                <option value="late">באיחור</option>
+                                <option value="this_week">השבוע</option>
+                                <option value="next_week">שבוע הבא</option>
+                            </select>
+                        </div>
+
                         <!-- Filters Toolbar (Semester first -> Course cascading -> Status -> Type) -->
                         <div class="notion-filters-toolbar" id="notion-filters-toolbar">
                             <!-- Semester Filter Multi-Select Popover (Chronological Order) -->
@@ -2370,7 +2387,7 @@
                                     <th>משימה (Task)</th>
                                     <th>קורס (Course)</th>
                                     <th class="notion-th-date-cell" style="width: 140px;">תאריך הגשה (DD/MM/YYYY)</th>
-                                    <th style="width: 175px;">זמן נותר וציון</th>
+                                    <th id="notion-th-time-col" style="width: 175px;">זמן נותר וציון</th>
                                     <th style="width: 145px;">סטטוס (Status)</th>
                                 </tr>
                             </thead>
