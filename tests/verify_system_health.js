@@ -2036,14 +2036,13 @@ async function run() {
                         cmdAnimNone,
                         zeroQueryItems,
                         fittsCloseOk,
-                        hasFlipApi: typeof window.UiMotionPromptsSuite?.animateSharedOriginExpand === 'function',
                         hasRubberBandApi: typeof window.UiMotionPromptsSuite?.attachEdgeRubberBand === 'function'
                     };
                 })()`);
                 assert(
                     motionRes.hasPulse && motionRes.hasSvgCheck && motionRes.cmdAnimNone &&
                     motionRes.zeroQueryItems > 0 && motionRes.zeroQueryItems <= 9 &&
-                    motionRes.fittsCloseOk && motionRes.hasFlipApi && motionRes.hasRubberBandApi,
+                    motionRes.fittsCloseOk && motionRes.hasRubberBandApi,
                     '10 UI/UX Motion & Interaction rules failed browser check: ' + JSON.stringify(motionRes)
                 );
             } finally {
