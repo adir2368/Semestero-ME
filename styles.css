@@ -22075,7 +22075,7 @@ header.hud-header {
     display: block !important;
     direction: ltr !important;
     overflow: auto !important;
-    max-height: clamp(280px, 56dvh, 520px);
+    max-height: clamp(280px, 56dvh, 760px); /* the whole map is 642px high and fits on an upright tablet */
     background: #0c0f17 !important;
     cursor: grab;
     user-select: none;
@@ -22103,14 +22103,10 @@ header.hud-header {
     }
 }
 @media (min-width: 961px) {
-    #study-workspace.v343-kmap-mode:not(.v337-fs-mode) {
-        overflow: hidden !important;
-    }
     #study-workspace.v343-kmap-mode:not(.v337-fs-mode) > .v331-study-container {
-        flex: 1 1 0%;
-        min-height: 0;
+        flex: 1 0 auto;
         height: 100%;
-        overflow: hidden;
+        min-height: 370px; /* in a very low window the page scrolls instead of squeezing the map to a strip */
         padding: 10px 16px 12px;
     }
     #study-workspace.v343-kmap-mode:not(.v337-fs-mode) .v340-kmap-layout {

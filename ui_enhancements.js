@@ -4391,6 +4391,16 @@ ${closeTag}`;
                     };
                     applyClampedScroll();
                     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyClampedScroll);
+                    // A plain mouse wheel moves the map sideways, but only when neither the map nor the page can move up or down.
+                    // Listens on the map itself: on the whole document it would slow down scrolling on every screen.
+                    if (nextKmapCanvas) nextKmapCanvas.addEventListener('wheel', (e) => {
+                        if (e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+                        const movesUpDown = el => Boolean(el) && el.scrollHeight > el.clientHeight + 1;
+                        if (movesUpDown(nextKmapCanvas) || movesUpDown(studyWs)) return;
+                        const before = nextKmapCanvas.scrollLeft;
+                        nextKmapCanvas.scrollLeft += e.deltaY;
+                        if (nextKmapCanvas.scrollLeft !== before) e.preventDefault();
+                    }, { passive: false });
                     return;
                 }
 
@@ -5094,22 +5104,6 @@ ${closeTag}`;
                         window._v343KmapScroll = { left: el.scrollLeft, top: el.scrollTop };
                     }
                 }, true);
-                document.addEventListener('wheel', (e) => {
-                    if (!e || e.ctrlKey || e.metaKey || e.shiftKey) return;
-                    const canvas = e.target && e.target.closest ? e.target.closest('.v340-kmap-canvas') : null;
-                    if (!canvas) return;
-                    if (e.deltaY === 0 || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-                    const canScrollX = canvas.scrollWidth > canvas.clientWidth + 1;
-                    const canScrollY = canvas.scrollHeight > canvas.clientHeight + 1;
-                    if (canScrollX && !canScrollY) {
-                        const prev = canvas.scrollLeft;
-                        canvas.scrollLeft += e.deltaY;
-                        if (canvas.scrollLeft !== prev) {
-                            e.preventDefault();
-                            window._v343KmapScroll = { left: canvas.scrollLeft, top: canvas.scrollTop };
-                        }
-                    }
-                }, { passive: false });
             }
             document.addEventListener('change', (e) => {
                 const t = e.target;
