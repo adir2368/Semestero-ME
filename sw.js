@@ -35,6 +35,7 @@ const STATIC_ASSETS = [
     './version_window.js',
     './wifi_sync.js',
     './phone_calendar.js',
+    './phone_reminders.js',
     './icons.js',
     './whats_new_picture.webp',
     './ai_render.js',

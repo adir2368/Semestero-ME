@@ -168,7 +168,7 @@
     }
 
     const isOn = () => Boolean(status && status.on && !status.problem);
-    window.PhoneCalendar = { collect, changed, nativeDone, render, isOn, updatedAt: () => (status && status.at) || 0 };
+    window.PhoneCalendar = { termOf, collect, changed, nativeDone, render, isOn, updatedAt: () => (status && status.at) || 0 };
 
     async function start() {
         render();

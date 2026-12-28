@@ -12300,6 +12300,7 @@ function renderTasksReminderBanner() {
 
 // System/Desktop notification for impending tasks
 function triggerDueTasksDesktopNotification() {
+    if (window.PhoneReminders && window.PhoneReminders.active()) return; // the Android app reminds by itself
     if (!("Notification" in window)) return;
     
     const sendNotice = () => {
@@ -23959,7 +23960,10 @@ function ensureNotificationPreferencesDefaults() {
         gameState.notificationPreferences = {
             class10Min: true,
             dailyBrief: true,
+            dailyBriefWhen: 'time',
+            dailyBriefTime: '07:30',
             taskDeadlines: true,
+            taskButtons: true,
             academicGrades: false,
             channelPush: true,
             channelPhone: true
@@ -23990,6 +23994,7 @@ function renderPhoneAndNotificationPreferences() {
     const prefGrades = document.getElementById("pref-notif-academic-grades");
     const chanPush = document.getElementById("pref-channel-push");
     const chanPhone = document.getElementById("pref-channel-phone");
+    const prefTaskButtons = document.getElementById("pref-notif-task-buttons");
 
     if (phoneInput && document.activeElement !== phoneInput) phoneInput.value = phone;
     const phoneDesc = document.getElementById("phone-status-desc");
@@ -24013,8 +24018,17 @@ function renderPhoneAndNotificationPreferences() {
 
     if (prefClass) prefClass.checked = prefs.class10Min !== false;
     if (prefBrief) prefBrief.checked = prefs.dailyBrief !== false;
+    const briefWhen = document.getElementById("pref-notif-daily-when"), briefTime = document.getElementById("pref-notif-daily-time");
+    if (briefWhen && briefTime) {
+        briefWhen.value = prefs.dailyBriefWhen === 'before_class' ? 'before_class' : 'time';
+        if (document.activeElement !== briefTime) briefTime.value = prefs.dailyBriefTime || '07:30';
+        briefTime.hidden = briefWhen.value !== 'time';
+        document.getElementById("daily-when-row").hidden = prefs.dailyBrief === false;
+    }
     if (prefTasks) prefTasks.checked = prefs.taskDeadlines !== false;
     if (prefGrades) prefGrades.checked = prefs.academicGrades === true;
+    if (prefTaskButtons) prefTaskButtons.checked = prefs.taskButtons !== false;
+    if (window.PhoneReminders) window.PhoneReminders.render();
     if (chanPush) chanPush.checked = prefs.channelPush !== false;
     if (chanPhone) chanPhone.checked = prefs.channelPhone !== false;
 
@@ -24105,9 +24119,14 @@ function savePhoneAndNotificationPreferences(source = 'settings') {
         const prefGrades = document.getElementById("pref-notif-academic-grades");
         const chanPush = document.getElementById("pref-channel-push");
         const chanPhone = document.getElementById("pref-channel-phone");
+        const prefTaskButtons = document.getElementById("pref-notif-task-buttons");
 
+        if (prefTaskButtons) gameState.notificationPreferences.taskButtons = prefTaskButtons.checked;
         if (prefClass) gameState.notificationPreferences.class10Min = prefClass.checked;
         if (prefBrief) gameState.notificationPreferences.dailyBrief = prefBrief.checked;
+        const briefWhen = document.getElementById("pref-notif-daily-when"), briefTime = document.getElementById("pref-notif-daily-time");
+        if (briefWhen) gameState.notificationPreferences.dailyBriefWhen = briefWhen.value;
+        if (briefTime && briefTime.value) gameState.notificationPreferences.dailyBriefTime = briefTime.value;
         if (prefTasks) gameState.notificationPreferences.taskDeadlines = prefTasks.checked;
         if (prefGrades) gameState.notificationPreferences.academicGrades = prefGrades.checked;
         if (chanPush) gameState.notificationPreferences.channelPush = chanPush.checked;
@@ -24480,7 +24499,7 @@ function setupSettingsPageButtons() {
     if (phoneInput) {
         phoneInput.addEventListener("change", () => savePhoneAndNotificationPreferences('settings'));
     }
-    ["pref-notif-class-10m", "pref-notif-daily-brief", "pref-notif-task-deadlines", "pref-notif-academic-grades", "pref-channel-push", "pref-channel-phone"].forEach(id => {
+    ["pref-notif-class-10m", "pref-notif-daily-brief", "pref-notif-daily-when", "pref-notif-daily-time", "pref-notif-task-deadlines", "pref-notif-task-buttons", "pref-notif-academic-grades", "pref-channel-push", "pref-channel-phone"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener("change", () => savePhoneAndNotificationPreferences('settings'));
     });
@@ -27561,6 +27580,7 @@ window.collectWatchData = collectWatchData;
 function syncNativeAndroidWidgets(classData, tasksData, bridge = window.SemesteroWidgetBridge) {
     if (!bridge) return;
     if (bridge === window.SemesteroWidgetBridge && window.PhoneCalendar) window.PhoneCalendar.changed();
+    if (bridge === window.SemesteroWidgetBridge && window.PhoneReminders) window.PhoneReminders.changed();
 
     try {
         // Whose data this is and when it last changed, so the watch can tell which of the phone and the computer has the newer data
@@ -28682,7 +28702,7 @@ function checkAndTrigger10MinReminders() {
     const isTeachingToday = !(typeof gameState !== 'undefined' && gameState && gameState.isFinalsMode) &&
         !(window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.isTeachingDay === 'function' && !window.TechnionAcademicCalendar.isTeachingDay(now));
 
-    const schedule = isTeachingToday ? getActiveTimetableSchedule() : null;
+    const schedule = isTeachingToday && !(window.PhoneReminders && window.PhoneReminders.active()) ? getActiveTimetableSchedule() : null;
     const dayConfig = (schedule && schedule.days)
         ? schedule.days.find(d => d.dayIndex === dayOfWeek)
         : null;
@@ -28745,6 +28765,7 @@ function checkAndTrigger10MinReminders() {
 
 // 10. Schedule exact timeouts & native alarms for today's classes
 function scheduleTodayClassTimeouts() {
+    if (window.PhoneReminders && window.PhoneReminders.active()) return; // the Android app reminds by itself, for weeks ahead
     ensureNotificationPreferencesDefaults();
     if (gameState.notificationPreferences && gameState.notificationPreferences.class10Min === false) {
         return;
@@ -29000,6 +29021,7 @@ async function triggerMorning730BriefingAlert(isTest = false) {
 }
 
 function scheduleDaily730MorningBriefing() {
+    if (window.PhoneReminders && window.PhoneReminders.active()) return; // the Android app sends the daily message by itself
     ensureNotificationPreferencesDefaults();
     if (gameState.notificationPreferences && gameState.notificationPreferences.dailyBrief === false) {
         return;
@@ -29359,6 +29381,10 @@ function setupMobileNotifications() {
     const test10MinBtn = document.getElementById('btn-test-10min-alert');
     if (test10MinBtn) {
         test10MinBtn.addEventListener('click', async () => {
+            if (window.PhoneReminders && window.PhoneReminders.active()) {
+                if (!window.PhoneReminders.test()) showToastNotification('התזכורות כבויות בהגדרות ההתראות', 'info');
+                return;
+            }
             const remaining = getRemainingClassesToday();
             let targetClass = remaining.nextClass;
             
@@ -29388,6 +29414,10 @@ function setupMobileNotifications() {
     const test730Btn = document.getElementById('btn-test-730-briefing');
     if (test730Btn) {
         test730Btn.addEventListener('click', async () => {
+            if (window.PhoneReminders && window.PhoneReminders.active()) {
+                if (!window.PhoneReminders.testDay()) showToastNotification('אין שיעורים או הגשות בארבעת השבועות הקרובים', 'info');
+                return;
+            }
             await triggerMorning730BriefingAlert(true);
         });
     }
