@@ -108,13 +108,13 @@
         try {
             const kept = await safeCopy('readonly', (store) => store.get(AI_CONFIG_KEY));
             const here = readStored();
-            if (!kept || (here.at || 0) > kept.at || (here.apiKey && !here.at)) {
-                if (here.apiKey) await writeSafeCopy({ ...here, at: here.at || Date.now() });
+            const hereAt = here.at || (here.apiKey ? 1 : 0); // 1: a key from an older version, its age is unknown
+            if (!kept || hereAt > kept.at) {
+                if (hereAt) await writeSafeCopy({ ...here, at: hereAt });
                 return;
             }
-            if ((here.at || 0) === kept.at && here.apiKey === kept.apiKey) return;
-            if (kept.apiKey) localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(kept));
-            else localStorage.removeItem(AI_CONFIG_KEY);
+            if (hereAt === kept.at) return;
+            localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(kept));
             syncConnectedClass();
             refreshAllSetupWidgets();
             hydrateLiveModelsInDom();
@@ -131,14 +131,13 @@
             apiKey: String(cfg.apiKey || '').trim(),
             model: String(cfg.model || '').trim()
         };
-        const sameKey = before.at && before.apiKey === clean.apiKey && before.provider === clean.provider;
-        clean.at = sameKey ? before.at : Date.now(); // another model is not another key
+        const sameKey = before.apiKey === clean.apiKey && before.provider === clean.provider; // another model is not another key
+        const value = { ...(clean.apiKey ? clean : {}), at: sameKey ? before.at || 1 : Math.max(Date.now(), (before.at || 0) + 1) };
         let stored = true;
         try {
-            if (!clean.apiKey) localStorage.removeItem(AI_CONFIG_KEY);
-            else localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean));
+            localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(value));
         } catch (_) { stored = false; }
-        if (stored) writeSafeCopy(clean.apiKey ? clean : { at: clean.at });
+        if (stored) writeSafeCopy(value);
         syncConnectedClass();
         refreshAllSetupWidgets();
         try {
