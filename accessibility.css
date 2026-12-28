@@ -1119,3 +1119,12 @@ body.a11y-light-mode .settings-group > summary > .settings-group-arrow { color: 
 body.a11y-light-mode .settings-group > summary > .ico:first-child { color: #0369a1; }
 body.a11y-high-contrast .settings-group { background: #000; border: 2px solid #fff; }
 body.a11y-high-contrast .settings-group-text small { color: #fff; }
+
+/* Campus map */
+html.a11y-light-mode .campus-window {
+    --map-ground: #eef2f7; --map-garden: #cfe8d5; --map-road: #ffffff; --map-path: #dbe3ee; --map-other: #dde4ee; --map-other-line: #c3cedd; --map-text: #0f172a;
+    --line: rgba(51, 65, 85, 0.25); --soft: rgba(51, 65, 85, 0.07); --quiet: #475569;
+}
+html.a11y-light-mode .campus-color-gray { --campus: #475569; } html.a11y-light-mode .campus-color-orange { --campus: #b45309; } html.a11y-light-mode .campus-color-purple { --campus: #6d28d9; } html.a11y-light-mode .campus-color-sky { --campus: #0369a1; }
+html.a11y-light-mode .campus-color-pink { --campus: #be185d; } html.a11y-light-mode .campus-color-green { --campus: #047857; } html.a11y-light-mode .campus-color-red { --campus: #c2410c; } html.a11y-light-mode .campus-color-yellow { --campus: #a16207; }
+html.a11y-light-mode body.a11y-light-mode .campus-search input { border: 0 !important; background: none !important; }
