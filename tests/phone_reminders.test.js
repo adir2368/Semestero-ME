@@ -6,7 +6,7 @@ const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r/
 
 // 1. The list
 const prefs = {};
-const page = { console, setTimeout, clearTimeout, crypto: globalThis.crypto, addEventListener() {}, localStorage: { getItem: () => null, setItem() {} }, document: { readyState: 'loading', addEventListener() {}, getElementById: () => null } };
+const page = { console, parseDateToIso: text => text, setTimeout, clearTimeout, crypto: globalThis.crypto, addEventListener() {}, localStorage: { getItem: () => null, setItem() {} }, document: { readyState: 'loading', addEventListener() {}, getElementById: () => null } };
 page.window = page; vm.createContext(page); vm.runInContext(read('technion_academic_calendar.js') + read('phone_calendar.js') + read('phone_reminders.js'), page);
 const lesson = (startTime, endTime, more) => ({ courseId: '114052', courseName: 'פיסיקה 2', type: 'הרצאה 10', room: 'אולמן 506', lecturer: 'מרצה', startTime, endTime, ...more });
 const timetable = { days: [{ dayIndex: 2, classes: [lesson('10:30', '12:30'), lesson('14:30', '15:30', { room: 'טכניון', type: 'תרגול 11' })] }, { dayIndex: 4, classes: [lesson('08:30', '10:30')] }] };
@@ -19,9 +19,16 @@ const tuesday = new Date(2026, 11, 29, 9), collect = () => JSON.parse(JSON.strin
 const first = of('class')[0];
 assert.equal(first.title, 'פיסיקה 2 · אולמן 506'); assert.deepEqual([first.at, first.until], [new Date(2026, 11, 29, 10, 20).getTime(), new Date(2026, 11, 29, 10, 30).getTime()], '10 minutes before, and gone when it starts');
 assert.equal(of('class')[1].title, 'פיסיקה 2', 'an unknown room is not shown'); assert(of('class').length > 8, 'weeks ahead, so the app need not be opened every day');
-assert.equal(new Set(collect().map(i => i.id)).size, collect().length); assert(collect().every(i => ['class', 'task'].includes(i.kind)));
+assert.equal(new Set(collect().map(i => i.id)).size, collect().length); assert(collect().every(i => ['day', 'class', 'task'].includes(i.kind)));
 const homework = of('task'); assert.equal(homework.length, 1); assert.deepEqual([homework[0].at, homework[0].until], [new Date(2026, 11, 30, 18).getTime(), new Date(2026, 11, 31, 23, 59).getTime()]);
 assert(homework[0].text.includes('חמישי, 31.12, עד 23:59')); assert(homework[0].buttons.length === 2 && homework[0].buttons[1].later);
+let today = of('day')[0]; const at = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
+assert.equal(today.title, 'היום: 2 שיעורים, 10:30 עד 15:30'); assert.equal(today.text, '10:30 פיסיקה 2 · אולמן 506\n14:30 פיסיקה 2'); assert.deepEqual([today.at, today.until], [at(29, 7, 30), at(29, 15, 30)]);
+assert(of('day')[1].text.endsWith('להגשה היום: גיליון 3 · פיסיקה 2')); assert(!of('day').some(i => i.at < at(31, 0) && i.at > at(30, 0)), 'nothing on a day with nothing in it');
+prefs.dailyBriefTime = '08:15'; assert.equal(of('day')[0].at, at(29, 8, 15)); prefs.dailyBriefWhen = 'before_class'; assert.deepEqual(of('day').slice(0, 2).map(i => i.at), [at(29, 8, 30), at(31, 6, 30)]);
+page.gameState.courses.x = { name: 'חדו״א', status: 'active', tasks: [{ type: 'exam', dueDate: '2027-01-01' }] }; assert(of('day')[1].text.endsWith('מבחן בחדו״א מחר')); assert.equal(of('day').some(i => i.id.endsWith('2027-01-01')), false, 'no first class, no message');
+prefs.dailyBriefWhen = 'time'; today = of('day').find(i => i.id.endsWith('2027-01-01')); assert.deepEqual([today.title, today.text], ['היום אין שיעורים', 'מבחן היום: חדו״א']); page.gameState.courses = {};
+prefs.dailyBrief = false; assert.equal(of('day').length, 0);
 prefs.taskButtons = false; assert.equal(of('task')[0].buttons.length, 0); prefs.taskDeadlines = false; assert.equal(of('task').length, 0); prefs.class10Min = false; assert.equal(of('class').length, 0);
 prefs.class10Min = true; timetable.days[0].classes[0].type = 'לימוד עצמי'; assert.equal(of('class')[0].text.includes('14:30'), true, 'a class the student never goes to is left out'); page.gameState.isFinalsMode = true; assert.equal(collect().length, 0);
 console.log('ok: the list of reminders');
@@ -119,7 +126,13 @@ const phone = `var plan = null, savedKeys = [], tested = null, phoneMarks = JSON
     const buttons = `plan.items.find(i => i.data && i.data.task === 'rem2').buttons.length`; assert.equal(await ev(buttons), 2);
     await click('pref-notif-task-buttons'); assert.equal(await ev(buttons), 0);
     await ev(`document.getElementById('btn-test-10min-alert').click()`); assert.deepEqual(await ev('tested.map(i => i.id)'), ['test|class', 'test|task']);
+    const when = value => ev(`(s => { s.value = '${value}'; s.dispatchEvent(new Event('change', { bubbles: true })); })(document.getElementById('pref-notif-daily-when'))`), hidden = name => ev(`document.getElementById('${name}').offsetParent === null`);
+    assert.equal(await hidden('pref-notif-daily-time'), false); await when('before_class'); assert.equal(await hidden('pref-notif-daily-time'), true); await picture('settings_before_class');
+    await when('time'); await ev(`(t => { t.value = '08:15'; t.dispatchEvent(new Event('change', { bubbles: true })); })(document.getElementById('pref-notif-daily-time'))`); await wait(2200);
+    assert.deepEqual(await ev(`plan.items.filter(i => i.kind === 'day').map(i => new Date(i.at).toTimeString().slice(0, 5)).filter(t => t !== '08:15')`), []); assert(await ev(`plan.items.some(i => i.kind === 'day')`));
+    await ev(`document.getElementById('btn-test-730-briefing').click()`); assert.deepEqual(await ev('tested.map(i => i.id)'), ['test|day']);
+    await click('pref-notif-daily-brief'); assert.equal(await ev(`plan.items.some(i => i.kind === 'day')`), false); assert.equal(await hidden('daily-when-row'), true);
     await click('pref-notif-task-deadlines'); assert.equal(await ev(listed('rem2')), false);
-    await open(); assert.deepEqual(await ev(`(p => [p.taskButtons, p.taskDeadlines])(gameState.notificationPreferences)`), [false, false]);
+    await open(); assert.deepEqual(await ev(`(p => [p.dailyBrief, p.dailyBriefTime, p.taskButtons, p.taskDeadlines])(gameState.notificationPreferences)`), [false, '08:15', false, false]);
     console.log('Phone reminder tests passed'); await stop(0);
 })().catch(e => { console.error('✗', e.stack); stop(1); });

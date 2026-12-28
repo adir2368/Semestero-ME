@@ -9570,6 +9570,12 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     user-select: none;
 }
 
+.notif-pref-when { flex-wrap: wrap; align-items: center; gap: 8px; cursor: default; }
+.notif-pref-when[hidden], .notif-pref-when [hidden] { display: none; }
+.notif-pref-when .notif-pref-title { flex: 1 0 100%; }
+.settings-card .notif-pref-when .modal-input { flex: 1; width: auto !important; min-width: 110px; }
+.settings-card .notif-pref-when select { flex: 2; direction: rtl !important; text-align: right !important; }
+
 .notif-pref-card:hover {
     background: rgba(30, 41, 59, 0.85);
     border-color: rgba(56, 189, 248, 0.45);

@@ -23960,6 +23960,8 @@ function ensureNotificationPreferencesDefaults() {
         gameState.notificationPreferences = {
             class10Min: true,
             dailyBrief: true,
+            dailyBriefWhen: 'time',
+            dailyBriefTime: '07:30',
             taskDeadlines: true,
             taskButtons: true,
             academicGrades: false,
@@ -24016,6 +24018,13 @@ function renderPhoneAndNotificationPreferences() {
 
     if (prefClass) prefClass.checked = prefs.class10Min !== false;
     if (prefBrief) prefBrief.checked = prefs.dailyBrief !== false;
+    const briefWhen = document.getElementById("pref-notif-daily-when"), briefTime = document.getElementById("pref-notif-daily-time");
+    if (briefWhen && briefTime) {
+        briefWhen.value = prefs.dailyBriefWhen === 'before_class' ? 'before_class' : 'time';
+        if (document.activeElement !== briefTime) briefTime.value = prefs.dailyBriefTime || '07:30';
+        briefTime.hidden = briefWhen.value !== 'time';
+        document.getElementById("daily-when-row").hidden = prefs.dailyBrief === false;
+    }
     if (prefTasks) prefTasks.checked = prefs.taskDeadlines !== false;
     if (prefGrades) prefGrades.checked = prefs.academicGrades === true;
     if (prefTaskButtons) prefTaskButtons.checked = prefs.taskButtons !== false;
@@ -24115,6 +24124,9 @@ function savePhoneAndNotificationPreferences(source = 'settings') {
         if (prefTaskButtons) gameState.notificationPreferences.taskButtons = prefTaskButtons.checked;
         if (prefClass) gameState.notificationPreferences.class10Min = prefClass.checked;
         if (prefBrief) gameState.notificationPreferences.dailyBrief = prefBrief.checked;
+        const briefWhen = document.getElementById("pref-notif-daily-when"), briefTime = document.getElementById("pref-notif-daily-time");
+        if (briefWhen) gameState.notificationPreferences.dailyBriefWhen = briefWhen.value;
+        if (briefTime && briefTime.value) gameState.notificationPreferences.dailyBriefTime = briefTime.value;
         if (prefTasks) gameState.notificationPreferences.taskDeadlines = prefTasks.checked;
         if (prefGrades) gameState.notificationPreferences.academicGrades = prefGrades.checked;
         if (chanPush) gameState.notificationPreferences.channelPush = chanPush.checked;
@@ -24487,7 +24499,7 @@ function setupSettingsPageButtons() {
     if (phoneInput) {
         phoneInput.addEventListener("change", () => savePhoneAndNotificationPreferences('settings'));
     }
-    ["pref-notif-class-10m", "pref-notif-daily-brief", "pref-notif-task-deadlines", "pref-notif-task-buttons", "pref-notif-academic-grades", "pref-channel-push", "pref-channel-phone"].forEach(id => {
+    ["pref-notif-class-10m", "pref-notif-daily-brief", "pref-notif-daily-when", "pref-notif-daily-time", "pref-notif-task-deadlines", "pref-notif-task-buttons", "pref-notif-academic-grades", "pref-channel-push", "pref-channel-phone"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener("change", () => savePhoneAndNotificationPreferences('settings'));
     });
@@ -29008,6 +29020,7 @@ async function triggerMorning730BriefingAlert(isTest = false) {
 }
 
 function scheduleDaily730MorningBriefing() {
+    if (window.PhoneReminders && window.PhoneReminders.active()) return; // the Android app sends the daily message by itself
     ensureNotificationPreferencesDefaults();
     if (gameState.notificationPreferences && gameState.notificationPreferences.dailyBrief === false) {
         return;
@@ -29400,6 +29413,10 @@ function setupMobileNotifications() {
     const test730Btn = document.getElementById('btn-test-730-briefing');
     if (test730Btn) {
         test730Btn.addEventListener('click', async () => {
+            if (window.PhoneReminders && window.PhoneReminders.active()) {
+                if (!window.PhoneReminders.testDay()) showToastNotification('אין שיעורים או הגשות בארבעת השבועות הקרובים', 'info');
+                return;
+            }
             await triggerMorning730BriefingAlert(true);
         });
     }

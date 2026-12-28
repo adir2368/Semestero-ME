@@ -1239,10 +1239,18 @@
                                                 <span class="notif-pref-custom-check"></span>
                                             </div>
                                             <div class="notif-pref-info">
-                                                <div class="notif-pref-title">🌅 סקירת בוקר יומית (לו״ז ומשימות)</div>
-                                                <div class="notif-pref-desc">תקציר מרוכז של שיעורי היום ומשימות שפתוחות לביצוע</div>
+                                                <div class="notif-pref-title">🌅 מה יש לי היום</div>
+                                                <div class="notif-pref-desc">הודעה אחת עם השיעורים, הכיתות וההגשות של היום</div>
                                             </div>
                                         </label>
+                                        <div class="notif-pref-card notif-pref-when" id="daily-when-row">
+                                            <label class="notif-pref-title" for="pref-notif-daily-when">מתי לשלוח (בטלפון ובטאבלט)</label>
+                                            <select id="pref-notif-daily-when" class="modal-input">
+                                                <option value="time">בשעה קבועה</option>
+                                                <option value="before_class">שעתיים לפני השיעור הראשון</option>
+                                            </select>
+                                            <input type="time" id="pref-notif-daily-time" class="modal-input" value="07:30" aria-label="שעת ההודעה היומית">
+                                        </div>
 
                                         <label class="notif-pref-card" for="pref-notif-task-deadlines">
                                             <div class="notif-pref-checkbox-wrap">
@@ -4021,7 +4029,7 @@
                         <span class="notif-drawer-icon">🔔</span>
                         <div>
                             <div class="notif-drawer-title">עדכונים והתראות יומיות</div>
-                            <div class="notif-drawer-subtitle" id="notif-drawer-subtitle">⏰ תזכורות: 10 דק׳ לפני שיעור + 07:30 תוכנית בוקר</div>
+                            <div class="notif-drawer-subtitle" id="notif-drawer-subtitle">⏰ תזכורות: 10 דק׳ לפני שיעור, ומה יש לי היום</div>
                         </div>
                     </div>
                     <div class="notif-drawer-top-controls">
@@ -4032,8 +4040,8 @@
                     <button type="button" class="btn btn-xs btn-outline notif-test-btn" id="btn-test-10min-alert" title="בדוק כיצד נראית התראת 10 הדקות במכשיר זה">
                         <span id="btn-test-10min-text">⏰ בדיקת 10 דק׳</span>
                     </button>
-                    <button type="button" class="btn btn-xs btn-outline notif-test-btn" id="btn-test-730-briefing" title="בדוק כיצד נראית תוכנית הבוקר של 07:30 (הרצאות / תוכנית למידה למבחנים)">
-                        <span id="btn-test-730-text">🌅 בדיקת 07:30</span>
+                    <button type="button" class="btn btn-xs btn-outline notif-test-btn" id="btn-test-730-briefing" title="בדוק כיצד נראית ההודעה היומית במכשיר זה">
+                        <span id="btn-test-730-text">🌅 בדיקת ״מה יש לי היום״</span>
                     </button>
                     <button type="button" class="btn btn-xs btn-outline notif-test-btn" id="btn-test-watch-alert" title="שלח התראת בדיקה ייעודית לשעון Galaxy Watch 8 (עם רטט)">
                         <span id="btn-test-watch-text">⌚ בדיקה לשעון</span>
