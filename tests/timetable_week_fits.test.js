@@ -97,16 +97,20 @@ const LOOK = `(() => {
         c.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + 20, clientY: r.top + r.height * 0.56 })); openCalendarDayModal = real; return got; })()`);
     assert.strictEqual(opened, '13:00', 'A click at 13:06 opens 13:00');
 
-    // The top of the app is slim in all of לו״ז ויומן, and only there
+    // לו״ז ויומן has no top bar, only the row of screens. Every other screen keeps the bar
     const top = async tab => { await app.ev(`setActiveMainTab('${tab}')`); await wait(700); return app.ev(`(() => { const box = e => e.getBoundingClientRect(), pill = box(document.querySelector('.nav-sliding-pill')), tab = box(document.querySelector('.nav-tab.active'));
-        const parts = [...document.querySelectorAll('.hud-logo, #hud-auth-controls, .character-card, .hud-stats')].map(box).filter(b => b.width).sort((a, b) => a.left - b.left);
-        const level = document.getElementById('char-level'); return { squeezed: level.offsetWidth > 0 && level.scrollWidth > level.clientWidth + 1, height: Math.round(box(document.querySelector('.hud-nav-tabs')).bottom), tabs: [...document.querySelectorAll('.nav-tab')].filter(e => e.offsetWidth).length, pill: Math.abs(pill.top - tab.top) < 2 && Math.abs(pill.height - tab.height) < 2, overlap: parts.some((b, i) => i && b.left < parts[i - 1].right - 1) || parts[0].left < 0 || parts[parts.length - 1].right > innerWidth }; })()`); };
-    for (const width of [1030, 1200, 1345, 1396]) {
+        return { bar: document.querySelector('.hud-header').offsetHeight, end: Math.round(box(document.querySelector('.hud-nav-tabs')).bottom), tabs: [...document.querySelectorAll('.nav-tab')].filter(e => e.offsetWidth).length, pill: Math.abs(pill.top - tab.top) < 2 && Math.abs(pill.height - tab.height) < 2 }; })()`); };
+    for (const width of [1030, 1396]) {
         await app.size(width, 710); const tasks = await top('tasks'), calendar = await top('calendar'), timetable = await top('timetable');
-        assert(timetable.height < 90 && calendar.height === timetable.height && tasks.height > 140, 'The slim top: ' + JSON.stringify({ width, tasks, calendar, timetable }));
-        assert(timetable.pill && !timetable.overlap && !timetable.squeezed && timetable.tabs === tasks.tabs, 'Nothing in the slim top is covered or added: ' + JSON.stringify({ width, tasks, timetable })); await app.picture('slim-' + width);
+        assert(timetable.bar === 0 && timetable.end < 60 && calendar.end === timetable.end && tasks.bar > 40, 'No top bar, only here: ' + JSON.stringify({ width, tasks, calendar, timetable }));
+        assert(timetable.pill && timetable.tabs === tasks.tabs, 'All the screens are in the row: ' + JSON.stringify({ width, tasks, timetable })); await app.picture('no-bar-' + width);
     }
-    whole(await app.look(), 'With the slim top', 12);
+    whole(await app.look(), 'Without the top bar', 12);
+
+    // The line of the current hour is behind the text: over the color of the lesson that is on now, at the same height as the line of the column
+    const line = await app.ev(`(() => { const top = e => e.getBoundingClientRect().top, inside = [...document.querySelectorAll('.cal-now-in-event')], column = document.querySelector('.cal-now-indicator-line'), z = e => Number(getComputedStyle(e).zIndex);
+        return { lessons: inside.map(e => e.parentElement.dataset.courseCode), apart: Math.abs(top(inside[0]) - top(column)), behind: z(inside[0]) < 0 && z(column) < z(inside[0].parentElement) }; })()`);
+    assert(line.lessons.join() === '114052' && line.apart < 2.5 && line.behind, 'The line of the current hour: ' + JSON.stringify(line));
 
     // One day, the cards and the attendance screen are as before
     await app.day('1'); seen = await app.look(); assert(!seen.fits && seen.banner && seen.hour === 104, 'One day keeps the card of today and the tall hours'); assert.deepStrictEqual(seen.wrong, [], 'One day');

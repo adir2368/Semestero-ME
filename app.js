@@ -21605,8 +21605,13 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
                 ? `<div class="cal-event-resize-handle" data-pe-id="${escapeHtml(ev.peId || '')}" title="גרור לשינוי אורך"></div>`
                 : '';
 
+            const nowInEvent = (col.isToday && showNowLineGlobal && nowMin > shownStart && nowMin < ev.endMin)
+                ? `<div class="cal-now-in-event" style="top: ${fit ? `${((nowMin - shownStart) / (Math.min(ev.endMin, endHour * 60) - shownStart) * 100).toFixed(2)}%` : length(nowMin - shownStart)};"></div>`
+                : '';
+
             eventsHtml += `
                 <div class="${clsList}" ${attrStr}${onclickStr} style="top: ${top}; height: ${height}; ${widthStyle} --ev-accent: ${accent}; --course-accent: ${accent};" title="${escapeHtml(ev.tooltip || ev.title || '')}">
+                    ${nowInEvent}
                     ${ev.innerHtml || `
                         <div class="cal-timegrid-event-title">${ev.titleHtml || escapeHtml(ev.title || '')}</div>
                         ${ev.metaHtml || (ev.timeText ? `<div class="cal-timegrid-event-meta ui-time-ltr" dir="ltr">${escapeHtml(ev.timeText)}</div>` : '')}
@@ -26402,7 +26407,7 @@ function renderTimetableWeekendTasks() {
 // On a computer the whole week fits in the window without scrolling (owner's choice, 2026-12-28). Phones, tablets, a single day and the cards view stay as they were.
 const timetableFitScreen = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)') : null;
 if (timetableFitScreen && timetableFitScreen.addEventListener) {
-    const markComputerWindow = () => document.documentElement.classList.toggle('is-computer-window', timetableFitScreen.matches); // the slim top of לו״ז ויומן in styles.css
+    const markComputerWindow = () => document.documentElement.classList.toggle('is-computer-window', timetableFitScreen.matches); // לו״ז ויומן has no top bar there, see styles.css
     markComputerWindow();
     timetableFitScreen.addEventListener('change', () => { markComputerWindow(); renderTimetableGrid(); });
 }
