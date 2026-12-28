@@ -19128,57 +19128,37 @@ function setupFinalsMode() {
         renderFinalsCalendar();
     };
 
+    // One month, week or day forward (1) or back (-1), whichever view is open. A swipe goes on where the finger was going:
+    // the next week opens at its first day, the previous one at its last.
+    window.moveCalendar = function(step, bySwipe = false) {
+        if (currentCalendarViewMode === 'day') {
+            currentCalendarDayDate = new Date(currentCalendarDayDate || new Date());
+            currentCalendarDayDate.setDate(currentCalendarDayDate.getDate() + step);
+            currentCalendarMonth = currentCalendarDayDate.getMonth();
+            currentCalendarYear = currentCalendarDayDate.getFullYear();
+            currentCalendarWeekStart = getSundayOfWeek(currentCalendarDayDate);
+        } else if (currentCalendarViewMode === 'week' || currentCalendarViewMode === 'workweek') {
+            if (!currentCalendarWeekStart) currentCalendarWeekStart = getSundayOfWeek(new Date(currentCalendarYear, currentCalendarMonth, 1));
+            currentCalendarWeekStart.setDate(currentCalendarWeekStart.getDate() + 7 * step);
+            currentCalendarMonth = currentCalendarWeekStart.getMonth();
+            currentCalendarYear = currentCalendarWeekStart.getFullYear();
+        } else {
+            const month = new Date(currentCalendarYear, currentCalendarMonth + step, 1);
+            currentCalendarMonth = month.getMonth();
+            currentCalendarYear = month.getFullYear();
+        }
+        renderFinalsCalendar();
+        const grid = document.getElementById("finals-calendar-grid");
+        const days = bySwipe && grid && grid.querySelector('.cal-timegrid-scroll-x');
+        if (days) days.scrollLeft = step > 0 ? 0 : -days.scrollWidth; // right to left: 0 is the first day
+        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, step);
+    };
+
     const prevBtn = document.getElementById("cal-nav-prev");
     const nextBtn = document.getElementById("cal-nav-next");
     const todayBtn = document.getElementById("cal-nav-today");
-    if (prevBtn) {
-        prevBtn.addEventListener("click", () => {
-            if (currentCalendarViewMode === 'day') {
-                if (!currentCalendarDayDate) currentCalendarDayDate = new Date();
-                currentCalendarDayDate = new Date(currentCalendarDayDate);
-                currentCalendarDayDate.setDate(currentCalendarDayDate.getDate() - 1);
-                currentCalendarMonth = currentCalendarDayDate.getMonth();
-                currentCalendarYear = currentCalendarDayDate.getFullYear();
-                currentCalendarWeekStart = getSundayOfWeek(currentCalendarDayDate);
-            } else if (currentCalendarViewMode === 'week' || currentCalendarViewMode === 'workweek') {
-                if (!currentCalendarWeekStart) currentCalendarWeekStart = getSundayOfWeek(new Date(currentCalendarYear, currentCalendarMonth, 1));
-                currentCalendarWeekStart.setDate(currentCalendarWeekStart.getDate() - 7);
-                currentCalendarMonth = currentCalendarWeekStart.getMonth();
-                currentCalendarYear = currentCalendarWeekStart.getFullYear();
-            } else {
-                currentCalendarMonth--;
-                if (currentCalendarMonth < 0) {
-                    currentCalendarMonth = 11;
-                    currentCalendarYear--;
-                }
-            }
-            renderFinalsCalendar();
-        });
-    }
-    if (nextBtn) {
-        nextBtn.addEventListener("click", () => {
-            if (currentCalendarViewMode === 'day') {
-                if (!currentCalendarDayDate) currentCalendarDayDate = new Date();
-                currentCalendarDayDate = new Date(currentCalendarDayDate);
-                currentCalendarDayDate.setDate(currentCalendarDayDate.getDate() + 1);
-                currentCalendarMonth = currentCalendarDayDate.getMonth();
-                currentCalendarYear = currentCalendarDayDate.getFullYear();
-                currentCalendarWeekStart = getSundayOfWeek(currentCalendarDayDate);
-            } else if (currentCalendarViewMode === 'week' || currentCalendarViewMode === 'workweek') {
-                if (!currentCalendarWeekStart) currentCalendarWeekStart = getSundayOfWeek(new Date(currentCalendarYear, currentCalendarMonth, 1));
-                currentCalendarWeekStart.setDate(currentCalendarWeekStart.getDate() + 7);
-                currentCalendarMonth = currentCalendarWeekStart.getMonth();
-                currentCalendarYear = currentCalendarWeekStart.getFullYear();
-            } else {
-                currentCalendarMonth++;
-                if (currentCalendarMonth > 11) {
-                    currentCalendarMonth = 0;
-                    currentCalendarYear++;
-                }
-            }
-            renderFinalsCalendar();
-        });
-    }
+    if (prevBtn) prevBtn.addEventListener("click", () => window.moveCalendar(-1));
+    if (nextBtn) nextBtn.addEventListener("click", () => window.moveCalendar(1));
     if (todayBtn) {
         todayBtn.addEventListener("click", () => {
             const now = new Date();
