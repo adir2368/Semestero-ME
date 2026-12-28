@@ -18,9 +18,9 @@
     const PROVIDER_PRESET_MODELS = {
         gemini: [
             { id: 'gemini-3.8-flash', label: '✨ Gemini 3.8 Flash (פעיל — מהיר וחינמי)' },
-            { id: 'gemini-4-carbon', label: '🧠 Gemini 4 Carbon (חשיבה מתקדמת)' },
-            { id: 'gemini-helium', label: '⚡ Gemini Helium' },
-            { id: 'gemini-4-hydrogen', label: '🔬 Gemini 4 Hydrogen' }
+            { id: 'gemini-helium', label: '⚡ Gemini Helium (חינמי)' },
+            { id: 'gemini-4-hydrogen', label: '🔬 Gemini 4 Hydrogen (חינמי)' },
+            { id: 'gemini-4-carbon', label: '🧠 Gemini 4 Carbon (חשיבה מתקדמת, בתשלום)' }
         ],
         openai: [
             { id: 'gpt-6.2-sol', label: '✨ GPT-6.2 Sol (מומלץ — מאוזן ומהיר)' },
@@ -36,9 +36,9 @@
         ]
     };
 
-    const RETIRED_GEMINI_RX = /^(?:gemini-1\.|gemini-2\.0|gemini-2\.5-(?:flash|pro)|gemini-3\.0-flash|gemini-3\.8-pro)/i;
+// Models that Google shut down, or that it now answers with another model (checked 2026-12-28, https://ai.google.dev/gemini-api/docs/deprecations)
+    const RETIRED_GEMINI_RX = /^gemini-(?:1\.|2\.|3\.0\b|3-|3\.[57]-flash$|3\.8-pro|4-argon|4-helium)/i;
 
-    let _geminiModelsCache = null;
     const _providerModelsCache = new Map();
 
     const esc = (s) => String(s == null ? '' : s)
@@ -125,58 +125,90 @@
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     const NON_TEXT_MODEL_RX = /image|imagen|banana|veo|video|genie|sora|tts|speech|audio|voice|realtime|live|omni|lyria|music|embedding|embed|rerank|aqa|bison|gecko|vision|robotics|computer-use|learnlm|med-|gemma|shield/i;
-    const OUTDATED_GEMINI_RX = /^gemini-(?:1\.|2\.|3\.0\b)|-exp\b|-experimental\b|-\d{4}-\d{2}-\d{2}|-\d{3}$|-8b\b|-preview\b/i;
+    const TEST_VERSION_RX = /-exp\b|-experimental\b|-\d{4}-\d{2}-\d{2}|-\d{3}$|-8b\b|-preview\b/i;
+    // Only paid keys can use these, so the app never moves to them by itself. The student can still choose them.
+    const PAID_GEMINI_RX = /^gemini-.*(?:carbon|neon|pro\b)/i;
+    const KNOWN_GEMINI = ['gemini-3.8-flash', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+    const HOUR = 3600000;
 
-    function buildDiverseGeminiFallbackOrder(discoveredIds, triedSet) {
-        const safeDefaults = ['gemini-3.7-flash', 'gemini-helium', 'gemini-4-helium', 'gemini-3.5-flash', 'gemini-flash-lite-latest'];
-        const combined = [...new Set([...(Array.isArray(discoveredIds) ? discoveredIds : []), ...safeDefaults])]
-            .map(id => String(id || '').trim())
-            .filter(id => id && (!triedSet || !triedSet.has(id)) && !NON_TEXT_MODEL_RX.test(id) && !OUTDATED_GEMINI_RX.test(id));
-        const fastHighAvail = combined.filter(id => /flash|helium|lite/i.test(id));
-        const reasoningOther = combined.filter(id => !/flash|helium|lite/i.test(id));
-        return [...fastHighAvail, ...reasoningOther];
+    // ---------------- Which Gemini models work with this key ----------------
+    // Kept on the device: the list Google gives for the key (for a day), and the models that failed (until they may work again).
+    const GEMINI_MODELS_KEY = 'semestero_ai_gemini_models_v1';
+    const keyMark = (key) => { let h = 5381; for (const c of String(key)) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+    function geminiMemory(apiKey) {
+        const mark = keyMark(apiKey);
+        try {
+            const m = JSON.parse(localStorage.getItem(GEMINI_MODELS_KEY) || 'null');
+            if (m && m.mark === mark) return { mark, at: Number(m.at) || 0, models: Array.isArray(m.models) ? m.models : [], off: m.off && typeof m.off === 'object' ? m.off : {} };
+        } catch (_) {}
+        return { mark, at: 0, models: [], off: {} };
+    }
+    function keepGeminiMemory(memory) {
+        try { localStorage.setItem(GEMINI_MODELS_KEY, JSON.stringify(memory)); } catch (_) {}
+    }
+    function setGeminiOff(apiKey, model, off) {
+        const memory = geminiMemory(apiKey);
+        if (off) memory.off[model] = off;
+        else if (memory.off[model]) delete memory.off[model];
+        else return;
+        keepGeminiMemory(memory);
+    }
+    // The free daily quota starts again at midnight in California
+    function nextQuotaDay() {
+        const now = {};
+        new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+            .formatToParts(new Date()).forEach((p) => { now[p.type] = Number(p.value); });
+        return Date.now() + 24 * HOUR - (now.hour * 3600 + now.minute * 60 + now.second) * 1000;
+    }
+    /** How long a model that failed is left alone: { until, why }, or null when the failure is not about the model. */
+    function geminiFailure(status, body) {
+        const why = String(body || '');
+        if (status === 404) return { until: Date.now() + 7 * 24 * HOUR, why: 'gone' };
+        if (status === 403 && !/api[_ ]?key|has not been used|SERVICE_DISABLED|location/i.test(why)) return { until: Date.now() + 7 * 24 * HOUR, why: 'gone' };
+        if (status === 429) {
+            if (/limit:\s*0\b|"quotaValue":\s*"0"/i.test(why)) return { until: Date.now() + 7 * 24 * HOUR, why: 'gone' }; // not part of this key's plan
+            if (/PerDay/i.test(why)) return { until: nextQuotaDay(), why: 'day' };
+            const wait = Number((/"retryDelay":\s*"(\d+)/.exec(why) || [])[1]) || 60;
+            return { until: Date.now() + Math.min(wait, 3600) * 1000, why: 'busy' };
+        }
+        if (status >= 500) return { until: Date.now() + 2 * 60000, why: 'busy' };
+        return null;
     }
 
+    function readGeminiList(data) {
+        const rank = (id) => { const i = KNOWN_GEMINI.indexOf(id); return PAID_GEMINI_RX.test(id) ? 200 : i >= 0 ? i : /flash|lite/i.test(id) ? 50 : 100; };
+        return (Array.isArray(data && data.models) ? data.models : [])
+            .filter((m) => m && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent') && !m.deprecationDate)
+            .map((m) => ({ id: String(m.name || '').replace(/^models\//, '').trim(), disp: String(m.displayName || '').trim(), desc: String(m.description || '') }))
+            .filter((m) => m.id && !/deprecated|discontinued|legacy/i.test(m.desc) && !NON_TEXT_MODEL_RX.test(`${m.id} ${m.disp}`) && !RETIRED_GEMINI_RX.test(m.id) && !TEST_VERSION_RX.test(m.id))
+            .sort((a, b) => rank(a.id) - rank(b.id) || b.id.localeCompare(a.id))
+            .map(({ id, disp }) => ({ id, label: `${id === DEFAULT_MODELS.gemini ? '✨ ' : ''}${disp && disp !== id ? `${disp} (${id})` : id}` }));
+    }
+    function keepGeminiList(apiKey, list) {
+        if (!list.length) return;
+        const memory = geminiMemory(apiKey);
+        memory.models = list;
+        memory.at = Date.now();
+        keepGeminiMemory(memory);
+    }
     async function discoverGeminiModels(apiKey) {
-        if (_geminiModelsCache && _geminiModelsCache.key === apiKey && _geminiModelsCache.version === 'v346' && _geminiModelsCache.models.length) {
-            return _geminiModelsCache.models;
-        }
+        const memory = geminiMemory(apiKey);
+        if (memory.models.length && Date.now() - memory.at < 24 * HOUR) return memory.models;
         try {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-            if (!res.ok) return [];
-            const data = await res.json();
-            const list = (Array.isArray(data.models) ? data.models : [])
-                .filter(m => {
-                    if (!m || !Array.isArray(m.supportedGenerationMethods) || !m.supportedGenerationMethods.includes('generateContent')) return false;
-                    if (m.deprecationDate) return false;
-                    const id = String(m.name || '').replace(/^models\//, '').trim();
-                    const disp = String(m.displayName || '').trim();
-                    const desc = String(m.description || '').trim();
-                    if (!id) return false;
-                    if (/deprecated|discontinued|legacy/i.test(desc)) return false;
-                    if (NON_TEXT_MODEL_RX.test(`${id} ${disp}`)) return false;
-                    if (OUTDATED_GEMINI_RX.test(id)) return false;
-                    return true;
-                })
-                .map(m => {
-                    const id = String(m.name || '').replace(/^models\//, '').trim();
-                    const disp = String(m.displayName || '').trim();
-                    return { id, label: disp && disp !== id ? `${id === 'gemini-3.8-flash' ? '✨ ' : ''}${disp} (${id})` : `${id === 'gemini-3.8-flash' ? '✨ ' : ''}${id}` };
-                });
-            const score = (n) => {
-                if (n === 'gemini-3.8-flash') return 1;
-                if (/^(?:gemini-3\.7-flash|gemini-helium|gemini-4-helium|gemini-flash-latest)$/i.test(n)) return 2;
-                if (/^gemini-4-(?:carbon|neon|hydrogen|argon)/i.test(n)) return 3;
-                if (/flash-lite|gemini-3\.[56]-flash/i.test(n)) return 4;
-                if (/flash/i.test(n)) return 5;
-                return 6;
-            };
-            list.sort((a, b) => score(a.id) - score(b.id) || b.id.localeCompare(a.id));
-            _geminiModelsCache = { key: apiKey, version: 'v346', models: list };
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(apiKey)}`);
+            if (!res.ok) return memory.models;
+            const list = readGeminiList(await res.json());
+            keepGeminiList(apiKey, list);
             return list;
         } catch (_) {
-            return [];
+            return memory.models;
         }
+    }
+    /** The models to move to when the chosen one can't answer: only ones on the key's own list, and none that failed lately. */
+    async function otherGeminiModels(apiKey, tried) {
+        const live = (await discoverGeminiModels(apiKey)).map((m) => m.id);
+        const { off } = geminiMemory(apiKey);
+        return (live.length ? live : KNOWN_GEMINI).filter((id) => !tried.has(id) && !PAID_GEMINI_RX.test(id) && !(off[id] && off[id].until > Date.now()));
     }
 
     const refusedKey = (text) => Object.assign(new Error(text), { refused: true });
@@ -186,39 +218,14 @@
         const key = String(apiKey || '').trim();
         if (!key) throw new Error('לא הוזן מפתח API.');
         if (prov === 'gemini') {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(key)}`);
             if (res.status === 400 || res.status === 401 || res.status === 403) {
                 throw refusedKey('מפתח ה-API של Google Gemini אינו תקין — ודא שהעתקת את המפתח המלא מ-Google AI Studio.');
             }
             if (!res.ok) return { keyValid: false, status: res.status, models: [] };
             const data = await res.json();
-            const list = (Array.isArray(data.models) ? data.models : [])
-                .filter(m => {
-                    if (!m || !Array.isArray(m.supportedGenerationMethods) || !m.supportedGenerationMethods.includes('generateContent')) return false;
-                    if (m.deprecationDate) return false;
-                    const id = String(m.name || '').replace(/^models\//, '').trim();
-                    const disp = String(m.displayName || '').trim();
-                    const desc = String(m.description || '').trim();
-                    if (!id || /deprecated|discontinued|legacy/i.test(desc)) return false;
-                    if (NON_TEXT_MODEL_RX.test(`${id} ${disp}`)) return false;
-                    if (OUTDATED_GEMINI_RX.test(id)) return false;
-                    return true;
-                })
-                .map(m => {
-                    const id = String(m.name || '').replace(/^models\//, '').trim();
-                    const disp = String(m.displayName || '').trim();
-                    return { id, label: disp && disp !== id ? `${id === 'gemini-3.8-flash' ? '✨ ' : ''}${disp} (${id})` : `${id === 'gemini-3.8-flash' ? '✨ ' : ''}${id}` };
-                });
-            const score = (n) => {
-                if (n === 'gemini-3.8-flash') return 1;
-                if (/^(?:gemini-3\.7-flash|gemini-helium|gemini-4-helium|gemini-flash-latest)$/i.test(n)) return 2;
-                if (/^gemini-4-(?:carbon|neon|hydrogen|argon)/i.test(n)) return 3;
-                if (/flash-lite|gemini-3\.[56]-flash/i.test(n)) return 4;
-                if (/flash/i.test(n)) return 5;
-                return 6;
-            };
-            list.sort((a, b) => score(a.id) - score(b.id) || b.id.localeCompare(a.id));
-            _geminiModelsCache = { key, version: 'v346', models: list };
+            const list = readGeminiList(data);
+            keepGeminiList(key, list);
             if (list.length) _providerModelsCache.set(`v346:gemini:${key.slice(0, 12)}:${key.length}`, list);
             return { keyValid: true, status: 200, models: list };
         }
@@ -433,10 +440,21 @@
                 });
             };
 
+            // A model that failed lately is skipped at once. A check of the settings form tries again.
             const tried = new Set();
-            const queue = [preferredModel];
-            let retriedOverloadOnPrimary = false;
+            const resting = geminiMemory(cfg.apiKey).off[preferredModel];
+            const skip = !fastProbe && resting && resting.until > Date.now();
+            const queue = skip ? [] : [preferredModel];
             let lastStatus = 0;
+            let dayQuota = false;
+            if (skip) tried.add(preferredModel);
+            const addOthers = async () => (await otherGeminiModels(cfg.apiKey, tried)).forEach(m => { if (!queue.includes(m)) queue.push(m); });
+            if (skip) {
+                dayQuota = resting.why === 'day';
+                await addOthers();
+                if (!queue.length) { tried.delete(preferredModel); queue.push(preferredModel); }
+            }
+            let secondChance = !fastProbe;
 
             for (let step = 0; step < 8 && queue.length > 0; step++) {
                 if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -461,39 +479,32 @@
                         : '';
                     if (!txt.trim()) throw new Error('Gemini החזיר תשובה ריקה.');
                     callAI.lastUsedModel = curModel;
-                    if (!configOverride && curModel !== preferredModel && !cfg.model) {
-                        saveConfig({ ...cfg, model: curModel });
-                    }
+                    setGeminiOff(cfg.apiKey, curModel, null);
                     return txt.trim();
                 }
 
-                if (res.status === 404) {
-                    if (onStatus) onStatus('⏳ מאתר מודל Gemini פעיל למפתח שלך...');
-                    const disc = (await discoverGeminiModels(cfg.apiKey)).map(x => typeof x === 'string' ? x : x.id);
-                    buildDiverseGeminiFallbackOrder(disc, tried).forEach(m => { if (!queue.includes(m)) queue.push(m); });
-                    continue;
-                }
-
-                if (res.status === 503 || res.status === 429 || res.status === 500 || res.status === 502 || res.status === 504) {
-                    if (!fastProbe && !retriedOverloadOnPrimary) {
-                        retriedOverloadOnPrimary = true;
-                        if (onStatus) onStatus('⏳ עומס זמני במודל — מנסה שוב אוטומטית...');
-                        await sleep(800);
-                        tried.delete(curModel);
-                        queue.unshift(curModel);
-                        continue;
-                    }
-                    if (onStatus) onStatus('⏳ עובר אוטומטית למודל Gemini חלופי פנוי...');
-                    const disc = (await discoverGeminiModels(cfg.apiKey)).map(x => typeof x === 'string' ? x : x.id);
-                    buildDiverseGeminiFallbackOrder(disc, tried).forEach(m => { if (!queue.includes(m)) queue.push(m); });
-                    continue;
-                }
-
                 const errTxt = await res.text().catch(() => '');
-                throw new Error(`שגיאת Gemini (HTTP ${res.status}): ${errTxt.slice(0, 140)}`);
+                const off = geminiFailure(res.status, errTxt);
+                if (!off) throw new Error(`שגיאת Gemini (HTTP ${res.status}): ${errTxt.slice(0, 140)}`);
+                if (res.status >= 500 && secondChance) { // a short overload often passes
+                    secondChance = false;
+                    if (onStatus) onStatus('⏳ עומס זמני במודל, מנסה שוב...');
+                    await sleep(800);
+                    tried.delete(curModel);
+                    queue.unshift(curModel);
+                    continue;
+                }
+                setGeminiOff(cfg.apiKey, curModel, off);
+                if (off.why === 'day') dayQuota = true;
+                if (onStatus) onStatus(`⏳ ${off.why === 'gone' ? 'המודל לא זמין למפתח' : off.why === 'day' ? 'המכסה היומית של המודל נגמרה' : 'המודל עמוס'}, עובר למודל אחר...`);
+                await addOthers();
             }
 
-            if (lastStatus === 503 || lastStatus === 429 || lastStatus === 500 || lastStatus === 502 || lastStatus === 504) {
+            if (dayQuota) {
+                const at = new Date(nextQuotaDay()).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+                throw new Error(`המכסה היומית של Gemini למפתח נגמרה. היא מתחדשת בשעה ${at}.`);
+            }
+            if (lastStatus === 429 || lastStatus >= 500) {
                 throw new Error(`שרתי Google Gemini בעומס גבוה כרגע (HTTP ${lastStatus}). המתן כחצי דקה ונסה שוב, או בחר מודל חלופי בהגדרות.`);
             }
             throw new Error(`לא נמצא מודל Gemini זמין עבור המפתח (HTTP ${lastStatus || 404}).`);

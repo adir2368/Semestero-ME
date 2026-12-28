@@ -240,6 +240,43 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await ev(`window.__parts = null; delete window.CapacitorWebFetch; window.SemesteroStudyPanel.quietSeconds = 90; document.getElementById('sm-ai-q').value = '';`);
         });
 
+        await test('only Gemini models that work with the key are used, and failed ones are remembered', async () => {
+            const day = JSON.stringify({ error: { code: 429, details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', quotaValue: '20' }] }, { retryDelay: '30s' }] } });
+            const run = (status) => ev(async (st) => {
+                const real = window.fetch;
+                const asked = [];
+                let lists = 0;
+                window.fetch = async (u, o) => {
+                    const m = (/models\/([^:?]+):/.exec(u) || [])[1];
+                    if (!m) { lists++; return new Response(JSON.stringify({ models: ['gemini-3.7-flash', 'gemini-4-argon', 'gemini-2.5-flash', 'gemini-4-carbon', 'gemini-3.5-flash-lite', 'gemini-helium', 'gemini-nano-banana-3', 'gemini-3.8-flash', 'gemini-old'].map((id) => ({ name: 'models/' + id, displayName: id, supportedGenerationMethods: ['generateContent'], description: id === 'gemini-old' ? 'Deprecated' : '' })) }), { status: 200 }); }
+                    asked.push(m);
+                    const [code, body] = st[m] || [200, ''];
+                    return new Response(code === 200 ? JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }) : body, { status: code });
+                };
+                const text = await window.SemesteroAI.callAI({ userPrompt: 'q', configOverride: { provider: 'gemini', apiKey: 'models-key', model: 'gemini-3.8-flash' } }).catch((e) => e.message).finally(() => { window.fetch = real; });
+                return { asked, lists, text };
+            }, status);
+            await ev(`localStorage.removeItem('semestero_ai_gemini_models_v1')`);
+            // The daily quota is used up, and the next model is not there: both are tried once, and not again
+            const used = { 'gemini-3.8-flash': [429, day], 'gemini-helium': [404, ''] };
+            assert.deepStrictEqual(await run(used), { asked: ['gemini-3.8-flash', 'gemini-helium', 'gemini-3.5-flash-lite'], lists: 1, text: 'ok' });
+            assert.deepStrictEqual(await run(used), { asked: ['gemini-3.5-flash-lite'], lists: 0, text: 'ok' });
+            // Nothing is left: the message says when it starts again, and a paid model is never used by itself
+            const none = await run({ ...used, 'gemini-3.5-flash-lite': [429, day] });
+            assert(/המכסה היומית.*\d\d:\d\d/.test(none.text) && !none.asked.includes('gemini-4-carbon'), JSON.stringify(none));
+            // The next day the chosen model is used again
+            await ev(`(() => { const m = JSON.parse(localStorage.getItem('semestero_ai_gemini_models_v1')); m.off['gemini-3.8-flash'].until = Date.now() - 1; localStorage.setItem('semestero_ai_gemini_models_v1', JSON.stringify(m)); })()`);
+            assert.deepStrictEqual(await run({}), { asked: ['gemini-3.8-flash'], lists: 0, text: 'ok' });
+            // A short overload gets one more try
+            const busy = await run({ 'gemini-3.8-flash': [503, ''] });
+            assert.deepStrictEqual(busy.asked.slice(0, 2), ['gemini-3.8-flash', 'gemini-3.8-flash']);
+            // A wrong key is not a matter of models
+            const wrong = await run({ 'gemini-3.8-flash': [400, 'API key not valid'], 'gemini-3.5-flash-lite': [400, 'API key not valid'] });
+            assert(/API key not valid/.test(wrong.text) && wrong.asked.length === 1, JSON.stringify(wrong));
+            assert(!(await ev(`localStorage.getItem('semestero_ai_gemini_models_v1')`)).includes('models-key'), 'the key itself was stored');
+            await ev(`localStorage.removeItem('semestero_ai_gemini_models_v1')`);
+        });
+
         await test('OpenAI and Claude answers are read in parts', async () => {
             const data = (list) => list.map((d) => `data: ${typeof d === 'string' ? d : JSON.stringify(d)}\n\n`).join('');
             const got = await ev(async (openai, claude) => {
