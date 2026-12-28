@@ -2059,11 +2059,21 @@
                             </div>
                         </div>
 
-                        <!-- Task Sort Switcher (Visible on computer, tablet, and phone) -->
-                        <div class="notion-task-sort-bar" id="notion-task-sort-bar" role="group" aria-label="מיון משימות">
-                            <span class="notion-task-sort-label">מיון:</span>
-                            <button type="button" class="notion-task-sort-btn active" id="btn-sort-tasks-default" data-task-sort="default" aria-pressed="true">תאריך הגשה</button>
-                            <button type="button" class="notion-task-sort-btn" id="btn-sort-tasks-last-change" data-task-sort="last_change" aria-pressed="false">שינוי אחרון</button>
+                        <!-- Order and time: always visible, also when the other filters are closed -->
+                        <div class="notion-task-controls">
+                            <label for="notion-task-sort">מיון</label>
+                            <select id="notion-task-sort">
+                                <option value="default">תאריך הגשה</option>
+                                <option value="course">קורס</option>
+                                <option value="last_change">שינוי אחרון</option>
+                            </select>
+                            <label for="notion-task-time">זמן</label>
+                            <select id="notion-task-time">
+                                <option value="all">הכל</option>
+                                <option value="late">באיחור</option>
+                                <option value="this_week">השבוע</option>
+                                <option value="next_week">שבוע הבא</option>
+                            </select>
                         </div>
 
                         <!-- Filters Toolbar (Semester first -> Course cascading -> Status -> Type) -->

@@ -1915,64 +1915,14 @@ body.a11y-light-mode :is(.notion-status-pill.not_started, .quest-status-select.n
     border-bottom-color: var(--accent-blue);
 }
 
-/* Task Sort Switcher (visible across computer, tablet, and phone) */
-.notion-task-sort-bar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
-}
-.notion-task-sort-label {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    font-family: var(--font-body);
-    margin-inline-end: 2px;
-}
-.notion-task-sort-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 5px 12px;
-    border-radius: 999px;
-    border: 1px solid rgba(148, 163, 184, 0.28);
-    background: rgba(15, 23, 42, 0.55);
-    color: #cbd5e1;
-    font-family: var(--font-body);
-    font-size: 0.8rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-    white-space: nowrap;
-}
-.notion-task-sort-btn:hover {
-    border-color: rgba(56, 189, 248, 0.6);
-    color: #f8fafc;
-}
-.notion-task-sort-btn.active {
-    background: rgba(14, 165, 233, 0.2);
-    border-color: #38bdf8;
-    color: #e0f2fe;
-}
-html.a11y-light-mode .notion-task-sort-btn,
-body.a11y-light-mode .notion-task-sort-btn {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #334155;
-}
-html.a11y-light-mode .notion-task-sort-btn.active,
-body.a11y-light-mode .notion-task-sort-btn.active {
-    background: #0284c7;
-    border-color: #0369a1;
-    color: #ffffff;
-}
-@media (pointer: coarse) {
-    .notion-task-sort-btn {
-        min-height: 44px;
-        padding: 0 14px;
-        font-size: 0.84rem;
-    }
-}
+/* Order and time of the task list */
+.notion-task-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.notion-task-controls label { font-size: 0.8rem; color: var(--text-muted); }
+.notion-task-controls select { min-height: 34px; padding: 4px 10px; margin-inline-end: 8px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-dark); color: var(--text-light); font-family: var(--font-body); font-size: 0.85rem; cursor: pointer; }
+.notion-task-controls select.is-set { border-color: var(--accent-blue); background-color: color-mix(in srgb, var(--accent-blue) 18%, var(--bg-dark)); }
+.notion-empty-time { padding: 40px 20px !important; text-align: center; color: var(--text-light); }
+.notion-empty-time button { margin-top: 14px; min-height: 40px; }
+@media (pointer: coarse) { .notion-task-controls select { min-height: 44px; } }
 
 /* Last-changed timestamp label (shown only in "last_change" sort) */
 .notion-tasks-table .notion-last-changed-label {
@@ -2068,19 +2018,10 @@ body.a11y-high-contrast .v339-icon-tooltip {
     border-color: #ffffff;
 }
 @media (prefers-reduced-motion: reduce) {
-    .v339-icon-tooltip,
-    .notion-task-sort-btn {
-        transition: none !important;
-        animation: none !important;
-    }
+    .v339-icon-tooltip { transition: none !important; }
 }
 html.a11y-stop-animations .v339-icon-tooltip,
-body.a11y-stop-animations .v339-icon-tooltip,
-html.a11y-stop-animations .notion-task-sort-btn,
-body.a11y-stop-animations .notion-task-sort-btn {
-    transition: none !important;
-    animation: none !important;
-}
+body.a11y-stop-animations .v339-icon-tooltip { transition: none !important; }
 
 /* Notion Filter Popover */
 .notion-filter-pill-wrapper {
@@ -19875,6 +19816,7 @@ a.btn:focus-visible {
     #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button::after { content: ""; position: absolute; inset: -8px 0; }
     .semester-col-header { padding-block: 6px; }
     .semester-col-header button { min-width: 56px; min-height: 28px; }
+    #planner-workspace .semester-col-header button::after { inset: -9px 0; } /* 44 px high: the border is not part of the box this is measured from */
     #planner-workspace .planner-course-card .btn-course-workload::after { inset: -13px 0 -15px; }
     #planner-workspace .planner-course-card .btn-card-move::after { inset: -12px -18px -14px -2px; }
     #planner-workspace .planner-course-card .btn-card-remove::after { inset: -14px -2px -16px -20px; }

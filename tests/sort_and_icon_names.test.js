@@ -241,6 +241,8 @@ async function createSession(site, port, label, opts) {
     await send('Network.setBypassServiceWorker', { bypass: true });
     await send('Page.enable');
 
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.pick = (id, value) => { const s = document.getElementById(id); s.value = value; s.dispatchEvent(new Event('change', { bubbles: true })); }; window.shown = () => [...document.querySelectorAll('#notion-tasks-table-body tr[data-task-id]')].map(r => r.dataset.taskId);` });
+
     const loadApp = async (seedState) => {
         if (!opts.touch) {
             // Simulate a standard desktop mouse/fine-pointer environment even on touchscreen Windows hosts
@@ -329,7 +331,7 @@ async function createSession(site, port, label, opts) {
                     ids: rows.map(r => r.dataset.taskId),
                     doneFlags: rows.map(r => r.classList.contains('is-task-done')),
                     hasChangeLabels: document.querySelectorAll('.notion-last-changed-label').length,
-                    sortActive: document.getElementById('btn-sort-tasks-default').classList.contains('active'),
+                    sortActive: document.getElementById('notion-task-sort').value === 'default',
                     thText: document.getElementById('notion-th-time-col').textContent.trim()
                 };
             })()`);
@@ -340,7 +342,7 @@ async function createSession(site, port, label, opts) {
             assert(firstDoneIdx > 0 && defaultInfo.doneFlags.slice(firstDoneIdx).every(Boolean), `Default sort must keep finished tasks at the bottom: ${JSON.stringify(defaultInfo)}`);
 
             // 2. Switch to "שינוי אחרון" sort
-            await pc.ev(`document.getElementById('btn-sort-tasks-last-change').click()`);
+            await pc.ev(`pick('notion-task-sort', 'last_change')`);
             await wait(300);
             const sortedInfo = await pc.ev(`(() => {
                 const rows = [...document.querySelectorAll('#notion-tasks-table-body tr[data-task-id]')];
@@ -375,17 +377,17 @@ async function createSession(site, port, label, opts) {
             });
 
             // Capture screenshot for Task 1 (computer) scrolled directly to the sort bar and task table
-            await pc.ev(`document.getElementById('notion-task-sort-bar').scrollIntoView({ block: 'start', behavior: 'instant' });`);
+            await pc.ev(`document.querySelector('.notion-task-controls').scrollIntoView({ block: 'start', behavior: 'instant' });`);
             await wait(250);
             await pc.shot('task1_computer.png');
 
             // 3. Switch back to default: labels disappear immediately
-            await pc.ev(`document.getElementById('btn-sort-tasks-default').click()`);
+            await pc.ev(`pick('notion-task-sort', 'default')`);
             await wait(200);
             assert.strictEqual(await pc.ev(`document.querySelectorAll('.notion-last-changed-label').length`), 0, 'Labels must disappear when switching back to default');
 
             // Switch back to last_change for edit checks
-            await pc.ev(`document.getElementById('btn-sort-tasks-last-change').click()`);
+            await pc.ev(`pick('notion-task-sort', 'last_change')`);
             await wait(200);
 
             // 4. Editing title inline saves titleUpdatedAt and moves task to #1
@@ -670,6 +672,79 @@ async function createSession(site, port, label, opts) {
             const td = await pc.ev(`getComputedStyle(document.getElementById('v339-icon-tooltip')).transitionDuration`);
             assert.strictEqual(td, '0s', `Reduced motion must disable tooltip transition, got ${td}`);
             await pc.ev(`document.getElementById('qa-edge-btns').remove()`);
+            // ============================================================
+            // Order by course, the time filter, focus mode and moving a task between devices
+            // ============================================================
+            const week = await pc.ev(`(() => {
+                const now = new Date(2026, 11, 28, 15, 0), on = (d, status) => ({ task: { status: status || 'not_started' }, dueTime: Date.parse(d) }); // a Monday
+                const which = (d, status) => ['late', 'this_week', 'next_week'].filter(r => isTaskInTimeRange(on(d, status), r, now)).join();
+                return { sat: which('2026-12-26'), satDone: which('2026-12-26', 'done'), sun: which('2026-12-27'), sunSubmitted: which('2026-12-27', 'submitted'), today: which('2026-12-28 10:00'), thisSat: which('2027-01-02 23:59'), nextSun: which('2027-01-03'), nextSat: which('2027-01-09 23:59'), after: which('2027-01-10'), none: ['late', 'this_week', 'next_week', 'all'].filter(r => isTaskInTimeRange({ task: {}, dueTime: Infinity }, r, now)).join() };
+            })()`);
+            assert.deepStrictEqual(week, { sat: 'late', satDone: '', sun: 'late,this_week', sunSubmitted: 'this_week', today: 'this_week', thisSat: 'this_week', nextSun: 'next_week', nextSat: 'next_week', after: '', none: 'all' }, 'Weeks run Sunday to Saturday, and only open tasks are late');
+
+            const pair = await pc.ev(`(() => {
+                const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+                const make = (id, title, due, more) => Object.assign({ id, title, type: 'hw', source: 'moodle', status: 'not_started', completed: false, dueDate: day(due) }, more);
+                const other = Object.values(gameState.courses).find(c => c.code !== '034035' && c.name);
+                const thermo = gameState.courses['034035']; thermo.name = 'תרמודינמיקה 1'; other.name = 'אלגברה לבדיקה'; Object.assign(other, { status: 'active', semester: 3, grade: null, isBinaryPass: false, isExempt: false });
+                thermo.tasks = [make('x_late', 'משימה ראשונה', -20), make('x_late_done', 'משימה שנייה', -21, { status: 'done', completed: true }), make('x_far', 'משימה שלישית', 40)];
+                other.tasks = [make('y_soon', 'עבודה א', 30), make('y_pinned', 'עבודה ב', 50, { pinned: true })];
+                gameState.userTaskOverrides = {}; saveState(); setActiveMainTab('tasks'); pick('notion-task-sort', 'default');
+                return other.code;
+            })()`);
+            assert.deepStrictEqual(await pc.ev(`shown()`), ['y_pinned', 'x_late', 'y_soon', 'x_far', 'x_late_done'], 'The usual order changed');
+            await pc.ev(`pick('notion-task-sort', 'course')`);
+            const byCourse = ['y_pinned', 'y_soon', 'x_late', 'x_far', 'x_late_done'];
+            assert.deepStrictEqual(await pc.ev(`shown()`), byCourse, 'By course: names in order, and inside each course pinned, open by date, finished');
+            await pc.ev(`document.querySelector('.notion-task-controls').scrollIntoView({ block: 'start', behavior: 'instant' })`);
+            await pc.shot('by_course_computer.png');
+
+            // Focus mode still shows only the next task of each kind, whatever the order
+            for (const order of ['course', 'last_change']) {
+                await pc.ev(`pick('notion-task-sort', '${order}'); document.getElementById('notion-focus-toggle-btn').classList.add('active'); renderNotionTasksTable()`);
+                assert.strictEqual(await pc.ev(`shown().includes('x_far')`), false, `Focus mode is on but does nothing in the order ${order}`);
+                await pc.ev(`document.getElementById('notion-focus-toggle-btn').classList.remove('active'); renderNotionTasksTable()`);
+            }
+
+            // The time filter works together with the order, and says so when nothing is left
+            await pc.ev(`pick('notion-task-sort', 'course'); pick('notion-task-time', 'late')`);
+            assert.deepStrictEqual(await pc.ev(`shown()`), ['x_late'], 'Late shows only open tasks from the past');
+            await pc.ev(`toggleTaskStatusInState('034035', 'x_late', 'done'); renderNotionTasksTable()`);
+            assert(await pc.ev(`document.getElementById('notion-tasks-table-body').innerText.includes('אין משימות באיחור')`), 'An empty time filter must say what is empty');
+            await pc.ev(`document.querySelector('.notion-empty-time button').click()`);
+            assert.strictEqual(await pc.ev(`shown().length + document.getElementById('notion-task-time').value`), '5all', 'The button must bring every time back');
+
+            // The order is remembered; the time filter is not, so no task seems lost the next day
+            await pc.ev(`pick('notion-task-time', 'late'); saveState()`);
+            await pc.loadApp(null);
+            await pc.ev(`setActiveMainTab('tasks')`);
+            assert.strictEqual(await pc.ev(`document.getElementById('notion-task-sort').value + ' ' + document.getElementById('notion-task-time').value`), 'course all', 'After reopening');
+
+            // A task moved here must not come back in its old course from a device that did not hear of it, in both directions
+            const homes = await pc.ev(`(() => {
+                const out = [], where = () => [...new Set(Object.values(gameState.courses))].flatMap(c => (c.tasks || []).filter(t => t.id === 'x_far').map(() => c.code));
+                for (const [from, to] of [['034035', '${pair}'], ['${pair}', '034035']]) {
+                    const older = JSON.parse(JSON.stringify(gameState));
+                    window.selectedTasksMap = new Map([['m', { courseCode: from, taskId: 'x_far' }]]); executeMoveTasksToCourse(to);
+                    window.AuthSync.mergeCopyFromDevice(older, null); out.push(where());
+                }
+                return out;
+            })()`);
+            assert.deepStrictEqual(homes, [[pair], ['034035']], 'A moved task must be in one course only');
+
+            // Renaming a task on one device must not wipe the date that another device set for it
+            const joined = await pc.ev(`(() => {
+                const other = JSON.parse(JSON.stringify(gameState));
+                other.userTaskOverrides.x_far = { dueDate: '2027-02-05', dueDateLocked: true, dueDateUpdatedAt: 1000, updatedAt: 1000 };
+                gameState.userTaskOverrides.x_far = { title: 'שם חדש', titleUpdatedAt: 2000, updatedAt: 2000 }; saveState();
+                window.AuthSync.mergeCopyFromDevice(other, null); const o = gameState.userTaskOverrides.x_far; return [o.title, o.dueDate, o.dueDateUpdatedAt];
+            })()`);
+            assert.deepStrictEqual(joined, ['שם חדש', '2027-02-05', 1000], 'Both changes must stay after a sync');
+
+            // An old backup keeps the time a task was finished, even when this device has none
+            const kept = await pc.ev(`(() => { const c = JSON.parse(JSON.stringify(gameState)), find = s => s.courses['034035'].tasks.find(t => t.id === 'x_late_done'); find(c).completedAt = 5000; delete find(gameState).completedAt; delete find(gameState).statusUpdatedAt; window.setGlobalGameState(c); return find(gameState).completedAt; })()`);
+            assert.strictEqual(kept, 5000, 'A real completion time was removed');
+
             console.log('✓ computer: Task 1 + Task 2 checks passed');
         } finally {
             await pc.cleanup();
@@ -683,9 +758,9 @@ async function createSession(site, port, label, opts) {
             await tab.loadApp(seed);
             await tab.ev(`setActiveMainTab('tasks')`);
             await wait(400);
-            const visible = await tab.ev(`document.getElementById('btn-sort-tasks-last-change').getBoundingClientRect().height >= 44`);
+            const visible = await tab.ev(`document.getElementById('notion-task-sort').getBoundingClientRect().height >= 44`);
             assert.strictEqual(visible, true, 'Tablet sort button must be visible and touch-sized (>= 44px)');
-            await tab.ev(`document.getElementById('btn-sort-tasks-last-change').click()`);
+            await tab.ev(`pick('notion-task-sort', 'last_change')`);
             await wait(250);
             const tabletIds = await tab.ev(`[...document.querySelectorAll('#notion-tasks-table-body tr[data-task-id]')].map(r => r.dataset.taskId)`);
             assert.deepStrictEqual(tabletIds, ['t_done_newest', 't_open_title', 't_done_grade', 't_open_note', 't_open_due', 't_no_time_open', 't_no_time_done'], 'Tablet last_change order mismatch');
@@ -708,7 +783,7 @@ async function createSession(site, port, label, opts) {
             assert.strictEqual(await ph.ev(`document.querySelectorAll('.phone-due-cell.is-last-change-cell').length`), 0, 'Phone default sort must not show last-change labels');
 
             // Switch to "שינוי אחרון"
-            await ph.ev(`document.getElementById('btn-sort-tasks-last-change').click()`);
+            await ph.ev(`pick('notion-task-sort', 'last_change')`);
             await wait(300);
             const phInfo = await ph.ev(`(() => {
                 const rows = [...document.querySelectorAll('#notion-tasks-table-body tr[data-task-id]')];
@@ -725,9 +800,17 @@ async function createSession(site, port, label, opts) {
             assert(phInfo.lastCellText[5].includes('לא שונה'), `Phone untimestamped row must show לא שונה, got: ${phInfo.lastCellText[5]}`);
 
             // Capture screenshot for Task 1 (phone) scrolled directly to the sort bar and task cards
-            await ph.ev(`document.getElementById('notion-task-sort-bar').scrollIntoView({ block: 'start', behavior: 'instant' });`);
+            await ph.ev(`document.querySelector('.notion-task-controls').scrollIntoView({ block: 'start', behavior: 'instant' });`);
             await wait(250);
             await ph.shot('task1_phone.png');
+
+            // By course: one group with the course's name, and both controls in one line that a finger can hit
+            const phCourse = await ph.ev(`(() => { pick('notion-task-sort', 'course'); const boxes = [...document.querySelectorAll('.notion-task-controls select')].map(s => s.getBoundingClientRect());
+                return { groups: [...document.querySelectorAll('.phone-group-row h3')].map(h => h.innerText.trim()), rows: shown().length, line: Math.abs(boxes[0].top - boxes[1].top) < 2, high: boxes.every(b => b.height >= 44 && b.left >= 0 && b.right <= innerWidth) }; })()`);
+            assert(phCourse.groups.length === 1 && /7$/.test(phCourse.groups[0]) && phCourse.rows === 7, `Phone groups by course: ${JSON.stringify(phCourse)}`);
+            assert(phCourse.line && phCourse.high, 'The two controls must share one line and be 44 px high');
+            await wait(250);
+            await ph.shot('by_course_phone.png');
 
             // Verify Task 2 does NOTHING on touch screens (check before and after tapping a .v339-icon-btn)
             await ph.ev(`setActiveMainTab('study')`);

@@ -787,7 +787,7 @@
                         if (isAnyDone) {
                             rt.completed = true;
                             rt.status = (rt.status === 'submitted' || matchedLocal.status === 'submitted') ? 'submitted' : 'done';
-                            rt.completedAt = rt.completedAt || matchedLocal.completedAt || Date.now();
+                            // Neither copy knows when it was finished, so no time is written: "now" would beat real changes and sort as the newest
                         } else if (rt.status === 'in_progress' || matchedLocal.status === 'in_progress') {
                             rt.status = 'in_progress';
                             rt.completed = false;
@@ -1141,28 +1141,30 @@
             if (ob && !oa) { merged[taskId] = JSON.parse(JSON.stringify(ob)); return; }
             if (!oa || typeof oa !== 'object' || !ob || typeof ob !== 'object') return;
             const out = JSON.parse(JSON.stringify(ob));
-            const aTypeTs = Number(oa.typeUpdatedAt || oa.updatedAt || 0);
-            const bTypeTs = Number(ob.typeUpdatedAt || ob.updatedAt || 0);
+            // updatedAt belongs to whichever field changed last. It may stand in for a field's own time only in old records that have none
+            const timeOf = (o, field) => Number(o[field] || (o.typeUpdatedAt || o.dueDateUpdatedAt || o.titleUpdatedAt || o.courseUpdatedAt ? 0 : o.updatedAt) || 0);
+            const aTypeTs = timeOf(oa, 'typeUpdatedAt');
+            const bTypeTs = timeOf(ob, 'typeUpdatedAt');
             if (aTypeTs > bTypeTs || (aTypeTs === bTypeTs && oa.type && !ob.type)) {
                 if (oa.type !== undefined) out.type = oa.type;
                 if (oa.quizExplicitNonMidterm !== undefined) out.quizExplicitNonMidterm = oa.quizExplicitNonMidterm;
                 if (aTypeTs > 0) out.typeUpdatedAt = aTypeTs;
             }
-            const aDueTs = Number(oa.dueDateUpdatedAt || oa.updatedAt || 0);
-            const bDueTs = Number(ob.dueDateUpdatedAt || ob.updatedAt || 0);
+            const aDueTs = timeOf(oa, 'dueDateUpdatedAt');
+            const bDueTs = timeOf(ob, 'dueDateUpdatedAt');
             if (aDueTs > bDueTs) {
                 if (oa.dueDate !== undefined) out.dueDate = oa.dueDate; else delete out.dueDate;
                 if (oa.dueDateLocked !== undefined) out.dueDateLocked = !!oa.dueDateLocked; else delete out.dueDateLocked;
                 out.dueDateUpdatedAt = aDueTs;
             }
-            const aTitleTs = Number(oa.titleUpdatedAt || oa.updatedAt || 0);
-            const bTitleTs = Number(ob.titleUpdatedAt || ob.updatedAt || 0);
+            const aTitleTs = timeOf(oa, 'titleUpdatedAt');
+            const bTitleTs = timeOf(ob, 'titleUpdatedAt');
             if (aTitleTs > bTitleTs && oa.title !== undefined) {
                 out.title = oa.title;
                 out.titleUpdatedAt = aTitleTs;
             }
-            const aCourseTs = Number(oa.courseUpdatedAt || oa.updatedAt || 0);
-            const bCourseTs = Number(ob.courseUpdatedAt || ob.updatedAt || 0);
+            const aCourseTs = timeOf(oa, 'courseUpdatedAt');
+            const bCourseTs = timeOf(ob, 'courseUpdatedAt');
             if (aCourseTs > bCourseTs && oa.courseCode !== undefined) {
                 out.courseCode = oa.courseCode;
                 out.courseUpdatedAt = aCourseTs;

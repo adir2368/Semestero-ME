@@ -2092,57 +2092,25 @@ function applySavedUserTaskOverrides(st) {
             foundTask.title = ov.title;
             foundTask.titleUpdatedAt = ov.titleUpdatedAt;
         }
-        if (ov.courseCode && ov.courseCode !== foundCourse.code && st.courses[ov.courseCode]) {
-            const targetCourse = st.courses[ov.courseCode];
-            foundCourse.tasks.splice(foundIdx, 1);
+        // A sync with a device where the task was still in its old course brings that copy back, so only the newest copy stays
+        const targetCourse = ov.courseCode && st.courses[ov.courseCode];
+        if (targetCourse) {
+            const homes = [...new Set([targetCourse, ...Object.values(st.courses)])].filter(c => c && Array.isArray(c.tasks) && c.tasks.some(t => t && t.id === taskId));
+            if (homes.length === 1 && homes[0] === targetCourse) return;
+            const newest = homes.map(c => c.tasks.find(t => t && t.id === taskId)).reduce((best, t) => getTaskLastChangedAt(t) > getTaskLastChangedAt(best) ? t : best);
+            homes.forEach(c => { c.tasks = c.tasks.filter(t => !t || t.id !== taskId); });
+            newest.courseCode = ov.courseCode;
             targetCourse.tasks = Array.isArray(targetCourse.tasks) ? targetCourse.tasks : [];
-            foundTask.courseCode = ov.courseCode;
-            targetCourse.tasks.push(foundTask);
+            targetCourse.tasks.push(newest);
         }
     });
 }
 window.applySavedUserTaskOverrides = applySavedUserTaskOverrides;
 
-// auth_sync.js stamps completedAt=Date.now() (without statusUpdatedAt) when merging legacy finished tasks that had no timestamp.
-// Strip that synthetic timestamp when the task had neither statusUpdatedAt nor completedAt before the merge.
-function stripSyncInventedCompletedAt(prevState, nextState) {
-    if (!prevState || !prevState.courses || !nextState || !nextState.courses) return false;
-    const prevUntimestamped = new Set();
-    Object.values(prevState.courses).forEach(c => {
-        (c && Array.isArray(c.tasks) ? c.tasks : []).forEach(t => {
-            if (!t || t.statusUpdatedAt || t.completedAt) return;
-            if (t.id) prevUntimestamped.add('id:' + String(t.id));
-            if (t.moodleUid) prevUntimestamped.add('uid:' + String(t.moodleUid));
-        });
-    });
-    if (prevUntimestamped.size === 0) return false;
-    let stripped = false;
-    Object.values(nextState.courses).forEach(c => {
-        (c && Array.isArray(c.tasks) ? c.tasks : []).forEach(t => {
-            if (!t || t.statusUpdatedAt || !t.completedAt) return;
-            const matched = (t.id && prevUntimestamped.has('id:' + String(t.id))) ||
-                            (t.moodleUid && prevUntimestamped.has('uid:' + String(t.moodleUid)));
-            if (matched) {
-                delete t.completedAt;
-                stripped = true;
-            }
-        });
-    });
-    return stripped;
-}
-
 window.setGlobalGameState = function(newState) {
-    const strippedSyntheticTs = stripSyncInventedCompletedAt(gameState, newState);
     gameState = newState;
     window.gameState = gameState;
     applySavedUserTaskOverrides(gameState);
-    if (strippedSyntheticTs && window.AuthSync && typeof window.AuthSync.getActiveUser === 'function' && typeof window.AuthSync.getUserStorageKey === 'function') {
-        try {
-            const uid = window.AuthSync.getActiveUser().id;
-            const key = window.AuthSync.getUserStorageKey(uid);
-            if (key) localStorage.setItem(key, JSON.stringify(gameState));
-        } catch (e) {}
-    }
     if (window.AttendanceHub && newState && newState.attendance) {
         window.AttendanceHub.loadFromGameState(newState.attendance);
     }
@@ -12715,20 +12683,11 @@ window.switchTab = function(tabNameOrNumber) {
     setupNotionCourseFilterPopover();
     setupNotionFocusToggle();
     setupFlowchartViewMode();
-    const taskSortBar = document.getElementById("notion-task-sort-bar");
-    if (taskSortBar && !taskSortBar.dataset.sortBound) {
-        taskSortBar.dataset.sortBound = "true";
-        taskSortBar.addEventListener("click", (e) => {
-            const btn = e.target && e.target.closest ? e.target.closest("[data-task-sort]") : null;
-            if (!btn) return;
-            if (typeof window.setNotionTaskSort === 'function') {
-                window.setNotionTaskSort(btn.dataset.taskSort);
-            }
-        });
-    }
-    if (typeof syncNotionTaskSortButtons === 'function') {
-        syncNotionTaskSortButtons();
-    }
+    const taskSortSelect = document.getElementById("notion-task-sort");
+    const taskTimeSelect = document.getElementById("notion-task-time");
+    if (taskSortSelect) taskSortSelect.addEventListener("change", () => window.setNotionTaskSort(taskSortSelect.value));
+    if (taskTimeSelect) taskTimeSelect.addEventListener("change", () => window.setNotionTaskTime(taskTimeSelect.value));
+    syncNotionTaskControls();
     initComputerIconButtonNames();
     if (typeof restoreNotionFilterPreferences === 'function') {
         restoreNotionFilterPreferences(true);
@@ -14275,9 +14234,23 @@ function getHiddenTaskListReason(course, task, opts) {
     return opts.hasExplicitActive ? 'unregistered' : '';
 }
 
-// Last-change sorting helpers (read only existing synced fields; never invent timestamps)
+// The order of the task list, and which due dates it shows. The order is remembered; the time filter starts at "all" on every opening
+const NOTION_TASK_SORTS = ['default', 'course', 'last_change'];
+const NOTION_TASK_TIMES = { all: '', late: 'אין משימות באיחור', this_week: 'אין משימות להגשה השבוע', next_week: 'אין משימות להגשה בשבוע הבא' };
 window._notionTaskSort = window._notionTaskSort || 'default';
+window._notionTaskTime = window._notionTaskTime || 'all';
 
+// Weeks run from Sunday to Saturday. Late means open and due before today, as in the list itself
+function isTaskInTimeRange({ task, dueTime }, range, now = new Date()) {
+    if (range === 'all') return true;
+    if (!Number.isFinite(dueTime)) return false;
+    const day = offset => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getTime();
+    if (range === 'late') return dueTime < day(0) && task.status !== 'done' && task.status !== 'submitted';
+    const sunday = (range === 'next_week' ? 7 : 0) - now.getDay();
+    return dueTime >= day(sunday) && dueTime < day(sunday + 7);
+}
+
+// Last change: read only from fields that are already saved and synced; never invent a time
 function getTaskLastChangedAt(task) {
     if (!task || typeof task !== 'object') return 0;
     let maxTs = 0;
@@ -14347,22 +14320,28 @@ function formatTaskLastChanged(ts, nowMs = Date.now()) {
 }
 window.formatTaskLastChanged = formatTaskLastChanged;
 
-function syncNotionTaskSortButtons() {
-    const mode = window._notionTaskSort === 'last_change' ? 'last_change' : 'default';
-    document.querySelectorAll('#notion-task-sort-bar [data-task-sort]').forEach(btn => {
-        const isActive = btn.dataset.taskSort === mode;
-        btn.classList.toggle('active', isActive);
-        btn.setAttribute('aria-pressed', String(isActive));
+function syncNotionTaskControls() {
+    [['notion-task-sort', window._notionTaskSort, 'default'], ['notion-task-time', window._notionTaskTime, 'all']].forEach(([id, value, usual]) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        select.value = value;
+        select.classList.toggle('is-set', value !== usual);
     });
+    const isLastChange = window._notionTaskSort === 'last_change';
     const thTime = document.getElementById('notion-th-time-col');
-    if (thTime) thTime.textContent = mode === 'last_change' ? 'שינוי אחרון וציון' : 'זמן נותר וציון';
+    if (thTime) thTime.textContent = isLastChange ? 'שינוי אחרון וציון' : 'זמן נותר וציון';
     const tableEl = document.querySelector('.notion-tasks-table');
-    if (tableEl) tableEl.classList.toggle('is-sorted-last-change', mode === 'last_change');
+    if (tableEl) tableEl.classList.toggle('is-sorted-last-change', isLastChange);
 }
 
 window.setNotionTaskSort = function(mode) {
-    window._notionTaskSort = mode === 'last_change' ? 'last_change' : 'default';
-    syncNotionTaskSortButtons();
+    window._notionTaskSort = NOTION_TASK_SORTS.includes(mode) ? mode : 'default';
+    renderNotionTasksTable();
+    saveNotionFilterPreferences();
+};
+
+window.setNotionTaskTime = function(range) {
+    window._notionTaskTime = range in NOTION_TASK_TIMES ? range : 'all';
     renderNotionTasksTable();
 };
 
@@ -14630,7 +14609,8 @@ function renderNotionTasksTable() {
         restoreNotionFilterPreferences();
     }
     const isLastChangeSort = window._notionTaskSort === 'last_change';
-    syncNotionTaskSortButtons();
+    const isCourseSort = window._notionTaskSort === 'course';
+    syncNotionTaskControls();
     
     tableBody.innerHTML = "";
     
@@ -14752,7 +14732,8 @@ function renderNotionTasksTable() {
             if (!matchesTitle && !matchesCourse) return false;
         }
         
-        return true;
+        // 4. Time
+        return isTaskInTimeRange(item, window._notionTaskTime);
     });
     
     // Sequential Task Gating ("Next-Action Focus" / משימה רלוונטית בלבד)
@@ -14775,7 +14756,7 @@ function renderNotionTasksTable() {
             };
         }
     }
-    if (isFocusMode && !searchQuery && !isLastChangeSort) {
+    if (isFocusMode && !searchQuery) {
         const uncompletedSeqSeen = new Set();
         allTasks.sort((a, b) => a.dueTime - b.dueTime);
         allTasks = allTasks.filter(item => {
@@ -14835,7 +14816,7 @@ function renderNotionTasksTable() {
         }
     }
 
-    // Sort tasks: default keeps pinned -> incomplete -> due date; last_change mixes open and finished newest-first, untimestamped last
+    // Sort tasks: default keeps pinned -> incomplete -> due date, and course does the same inside each course; last_change mixes open and finished newest-first, untimestamped last
     if (isLastChangeSort) {
         allTasks.sort((a, b) => {
             const aHas = a.lastChangedAt > 0 ? 1 : 0;
@@ -14847,6 +14828,9 @@ function renderNotionTasksTable() {
         });
     } else {
         allTasks.sort((a, b) => {
+            if (isCourseSort && a.course !== b.course) {
+                return String(a.course.name || '').localeCompare(String(b.course.name || ''), 'he') || String(a.course.code).localeCompare(String(b.course.code));
+            }
             const aPinned = a.task.pinned ? 1 : 0;
             const bPinned = b.task.pinned ? 1 : 0;
             if (aPinned !== bPinned) {
@@ -14863,7 +14847,15 @@ function renderNotionTasksTable() {
     
     // Render rows
     if (allTasks.length === 0) {
-        tableBody.innerHTML = `
+        const emptyTime = NOTION_TASK_TIMES[window._notionTaskTime];
+        tableBody.innerHTML = emptyTime ? `
+            <tr>
+                <td colspan="6" class="notion-empty-time">
+                    <div>${emptyTime}</div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="window.setNotionTaskTime('all')">הצג את כל הזמנים</button>
+                </td>
+            </tr>
+        ` : `
             <tr>
                 <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
                     <div style="font-size: 1.15rem; font-weight: 700; color: #cbd5e1; margin-bottom: 8px;">${uiIcon('empty')} לא נמצאו משימות לפי הסינון הנוכחי</div>
@@ -14907,7 +14899,11 @@ function renderNotionTasksTable() {
     const phoneGroupSizes = {};
     const nowMsForChange = Date.now();
     if (!isLastChangeSort) {
-        allTasks.forEach(item => { item.phoneDue = phoneTaskDue(item); phoneGroupSizes[item.phoneDue.group] = (phoneGroupSizes[item.phoneDue.group] || 0) + 1; });
+        allTasks.forEach(item => {
+            item.phoneDue = phoneTaskDue(item);
+            if (isCourseSort) item.phoneDue.group = 'course-' + String(item.course.code).replace(/\W/g, '');
+            phoneGroupSizes[item.phoneDue.group] = (phoneGroupSizes[item.phoneDue.group] || 0) + 1;
+        });
     }
     allTasks.forEach((item, i) => {
         const due = isLastChangeSort ? null : item.phoneDue;
@@ -14915,7 +14911,7 @@ function renderNotionTasksTable() {
         const endsGroup = isLastChangeSort ? (i === allTasks.length - 1) : (!allTasks[i + 1] || allTasks[i + 1].phoneDue.group !== due.group);
         if (!isLastChangeSort && startsGroup) {
             phoneGroup = due.group;
-            rowsHtml += `<tr class="phone-group-row is-${due.group}"><td colspan="7"><h3>${PHONE_TASK_GROUPS[due.group]} <span>${phoneGroupSizes[due.group]}</span></h3></td></tr>`;
+            rowsHtml += `<tr class="phone-group-row is-${due.group}"><td colspan="7"><h3>${isCourseSort ? escapeHtml(item.course.name || item.course.code) : PHONE_TASK_GROUPS[due.group]} <span>${phoneGroupSizes[due.group]}</span></h3></td></tr>`;
         }
         const changeInfo = isLastChangeSort ? formatTaskLastChanged(item.lastChangedAt, nowMsForChange) : null;
         const c = item.course;
@@ -16955,6 +16951,7 @@ function saveNotionFilterPreferences() {
             hasMidtermTypeV346: true,
             semesters: semFilterObj ? Array.from(semFilterObj) : null,
             courses: courseFilterObj ? Array.from(courseFilterObj) : null,
+            sort: window._notionTaskSort,
             focusMode: focusBtn ? focusBtn.classList.contains("active") : (localStorage.getItem("semestero_notion_focus_mode") === "true"),
             searchQuery: searchInput ? String(searchInput.value || '') : '',
             toolbarOpen: toolbarEl ? toolbarEl.classList.contains("is-open") : false,
@@ -17028,6 +17025,10 @@ function restoreNotionFilterPreferences(forceReapply = false) {
                 });
             }
             if (typeof updateCourseFilterSummary === 'function') updateCourseFilterSummary();
+        }
+        if (NOTION_TASK_SORTS.includes(prefs.sort)) {
+            window._notionTaskSort = prefs.sort;
+            syncNotionTaskControls();
         }
         if (typeof prefs.focusMode === 'boolean') {
             const focusBtn = document.getElementById("notion-focus-toggle-btn");
@@ -31928,12 +31929,12 @@ window.resetAllNotionFilters = function() {
     const hiddenCourseSelect = document.getElementById("filter-course");
     if (hiddenCourseSelect) hiddenCourseSelect.value = "all";
 
-    // Disable Focus Mode and reset sort to default
+    // Disable Focus Mode, and show every time in the usual order
     const focusBtn = document.getElementById("notion-focus-toggle-btn");
     if (focusBtn) focusBtn.classList.remove("active");
     localStorage.removeItem("semestero_notion_focus_mode");
     window._notionTaskSort = 'default';
-    if (typeof syncNotionTaskSortButtons === 'function') syncNotionTaskSortButtons();
+    window._notionTaskTime = 'all';
 
     try {
         localStorage.removeItem('semestero_tasks_filters_v1');
