@@ -5501,7 +5501,10 @@ function updateHud() {
     }
 
     const charLevel = document.getElementById("char-level");
-    if (charLevel) charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
+    if (charLevel) {
+        charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
+        if (window.ScreenMotion) window.ScreenMotion.percent(charLevel, progressPercent);
+    }
 
     const xpFill = document.getElementById("xp-bar-fill");
     if (xpFill) {
@@ -18732,6 +18735,8 @@ function renderFlowchartTree() {
         }
     }
 
+    if (window.ScreenMotion) window.ScreenMotion.map(svgEl); // a course that was just passed lights up
+
     if (!window.flowchartInitialZoomDone) {
         window.flowchartInitialZoomDone = true;
         setTimeout(() => {
@@ -24452,6 +24457,7 @@ if (typeof window !== "undefined") {
 // Settings are closed groups. This opens the settings screen with one group open, for links from other screens.
 function openSettingsGroup(name) {
     setActiveMainTab('settings');
+    if (window.ScreenMotion) window.ScreenMotion.still(); // it scrolls to the group, so nothing may be on its way
     const group = document.getElementById('settings-group-' + name);
     if (!group) return;
     group.open = true;
@@ -27110,6 +27116,7 @@ function updateDailyTimetableFocus() {
 function applyTimetableMobileFilter(filter, skipRender = false) {
     currentMobileDayFilter = filter || getDefaultTimetableDayFilter();
     const grid = document.getElementById('timetable-grid-container');
+    const slideDay = grid && !skipRender && window.ScreenMotion && window.ScreenMotion.day(grid);
     if (grid) {
         if (currentMobileDayFilter === 'today') {
             grid.setAttribute('data-mobile-filter', String(getTimetableTodayFocus(getActiveTimetableSchedule()).dayIndex));
@@ -27128,6 +27135,7 @@ function applyTimetableMobileFilter(filter, skipRender = false) {
 
     if (!skipRender && typeof renderTimetableGrid === 'function' && grid) {
         renderTimetableGrid();
+        if (slideDay) slideDay();
     }
 }
 

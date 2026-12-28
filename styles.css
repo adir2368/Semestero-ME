@@ -23915,3 +23915,14 @@ html.a11y-light-mode .notion-hidden-unregistered-line .notion-hidden-show-action
 #course-modal.is-returning { display: flex !important; z-index: 100050 !important; }
 #task-side-peek.is-returning { transform: none; visibility: visible; }
 .is-returning, .is-returning * { pointer-events: none !important; }
+
+/* The other movements of screen_motion.js */
+.motion-spark { position: fixed; z-index: 100000; width: 6px; height: 6px; border-radius: 3px; pointer-events: none; }
+.is-leaving { pointer-events: none; }
+.is-single-day-grid .cal-timegrid-allday-row { position: relative; }
+.slides-day { overflow: clip; } /* or the grid gets wider for a moment and the hours move */
+.fc-light { fill: none; stroke: #6ee7b7; stroke-width: 4; stroke-linecap: round; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+body.a11y-light-mode .fc-light { stroke: #059669; }
+.settings-group { interpolate-size: allow-keywords; }
+.settings-group:not([open])::details-content { height: 0; }
+.settings-group.unfolds::details-content { overflow: clip; transition: height 0.34s cubic-bezier(.22, 1, .36, 1), content-visibility 0.34s allow-discrete; }
