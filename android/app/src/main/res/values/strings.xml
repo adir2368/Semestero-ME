@@ -11,4 +11,10 @@
     <string name="widget_schedule_desc">מבט שבועי מרוכז: חלוקת שעות הרצאות ותרגולים, ימים חופשיים וחלונות</string>
     <string name="widget_finals_gpa_desc">מד מרחק לבחינות מועד א\', ממוצע ציונים נוכחי מול יעד מצטיין, וקצב למידה</string>
     <string name="widget_pomodoro_desc">טיימר פוקוס ומרתון למידה למבחנים ותרגילים, הפעלה והשהיה ישירות ממסך הבית</string>
+    <string name="pen_single">החלפה בין כתיבה לשאלת AI</string>
+    <string name="pen_double">פתיחה או סגירה של ה-AI</string>
+    <string name="pen_left">הפרק הבא</string>
+    <string name="pen_right">הפרק הקודם</string>
+    <string name="pen_up">סימנייה לעמוד</string>
+    <string name="pen_circle">סימון הפרק כהושלם</string>
 </resources>
