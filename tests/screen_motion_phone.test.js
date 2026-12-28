@@ -1,4 +1,4 @@
-// Real taps on a phone: a screen glides in from the side you go to, a course or task window grows out of the tapped card and returns to it, task rows glide to their new places. Taps are never held up, and nothing moves when the device asks for less movement.
+// Real taps on a phone: a screen glides in from the side you go to and its cards arrive one by one, a course or task window grows out of the tapped card and returns to it, task rows glide to their new places, a finished task gets its check mark first, the days of the timetable slide, a settings group unfolds and a passed course lights up the map. Taps are never held up, and nothing moves when the device asks for less movement.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -96,10 +96,52 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '�
     const between = slide.filter(f => Math.abs(f.top - old) > 3 && Math.abs(f.top - end) > 3);
     check(Math.abs(end - old) > 30 && between.length > 2, 'the row jumped instead of gliding: ' + JSON.stringify([old, end, between.length])); check(await left() === 0, 'something of the movement was left behind after sorting');
 
-    // 5. Nothing moves for those who ask for less movement
+    // 5. A finished task stays for a moment, with sparks around its circle, and then goes. The same through a second drawing of the list
+    const marked = `gameState.courses['034035'].tasks.find(t => t.id === 'c1')`; await ev(`${marked}.dueDate = '2026-12-31'; renderNotionTasksTable(); 0`); await wait(600);
+    await press('#tab-tasks'); await wait(900); const stood = (await at(row('c1'))).top;
+    const went = await watch(row('c1'), () => ev(`toggleTaskStatusInState('034035', 'c1', 'done'); renderNotionTasksTable(); window.sparks = document.querySelectorAll('.motion-spark').length; setTimeout(() => { sparks = Math.max(sparks, document.querySelectorAll('.motion-spark').length); renderNotionTasksTable(); }, 100); 0`), 1100);
+    check(await ev(`sparks`) === 10, 'no sparks around the finished task: ' + await ev(`sparks`));
+    const early = went.filter(f => f.at < 220), later = went[went.length - 1].top; check(early.length && early.every(f => Math.abs(f.top - stood) < 3) && Math.abs(later - stood) > 30, 'the finished task did not wait for its check mark: ' + JSON.stringify([stood, early.map(f => Math.round(f.top)), later]));
+    check(await left() === 0 && await ev(`document.querySelectorAll('.motion-spark').length`) === 0, 'sparks were left behind');
+
+    // 6. Cards arrive after each other
+    await ev(`window.waves = []; const real = Element.prototype.animate; Element.prototype.animate = function (f, o) { if (this.matches && this.matches('.settings-group')) waves.push(o.delay); return real.call(this, f, o); }; 0`);
+    await press('#tab-settings'); await wait(1100); const waves = await ev(`waves`); check(waves.length > 4 && waves.every((d, i) => !i || d > waves[i - 1]) && await left() === 0, 'the settings groups did not arrive one by one: ' + waves);
+
+    // 7. A settings group unfolds: open at once for the app, while the group below it still moves
+    const below = await watch('#settings-group-alerts', () => press('#settings-group-studies > summary')), tops = [...new Set(below.map(f => Math.round(f.top)))];
+    check(await ev(`document.getElementById('settings-group-studies').open`) && tops.length > 4 && tops.every((t, i) => !i || t >= tops[i - 1]), 'the settings group did not unfold: ' + tops);
+    const up = [...new Set((await watch('#settings-group-alerts', () => press('#settings-group-studies > summary'))).map(f => Math.round(f.top)))]; check(up.length > 4 && up[up.length - 1] === tops[0], 'the settings group did not fold back: ' + up);
+
+    // 8. The days of the timetable slide, and only one day is left
+    await press('#tab-timetable'); await wait(1300); await ev(`document.querySelector('#timetable-day-selector [data-day="1"]').click()`); await wait(700);
+    const dayCol = '#timetable-grid-container .cal-timegrid-col:not(.is-leaving):not(.is-hidden-day-col)', hours = (await at('#timetable-grid-container .cal-timegrid-axis')).x;
+    for (const [to, side] of [[3, -1], [0, 1]]) {
+        const slid = await watch(dayCol, () => press(`#timetable-day-selector [data-day="${to}"]`)), home = slid[slid.length - 1].left, moving = slid.filter(f => f.moving);
+        check(moving.length > 3 && moving.some(f => (f.left - home) * side > 20) && moving.every(f => (f.left - home) * side > -1), `day ${to} did not slide in from the ${side < 0 ? 'left' : 'right'}: ` + JSON.stringify(moving.map(f => Math.round(f.left - home))));
+    }
+    const axis = await watch('#timetable-grid-container .cal-timegrid-axis', () => press('#timetable-day-selector [data-day="3"]')); check(axis.every(f => Math.abs(f.left - axis[0].left) < 1), 'the hours moved with the day: ' + [...new Set(axis.map(f => Math.round(f.left)))]);
+    for (const to of [1, 2, 4]) { await press(`#timetable-day-selector [data-day="${to}"]`); await wait(50); } await wait(700);
+    check(await ev(`document.querySelectorAll('#timetable-grid-container .is-leaving').length === 0 && document.querySelector('${dayCol}').dataset.dayCol === '4'`) && (await at('#timetable-grid-container .cal-timegrid-axis')).x === hours, 'quick taps on the days left something behind');
+
+    // 9. A course that is passed in its window lights up the map once the window is closed
+    await press('#tab-curriculum'); await wait(1300);
+    const next = await ev(`(() => { const from = [...document.querySelectorAll('.fc-node-group.active')].find(n => document.querySelector('.fc-beam[data-from="' + n.dataset.code + '"]')); if (!from) return ''; from.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); return from.dataset.code; })()`); check(!!next, 'no course with a following one');
+    await ev(`window.lights = 0; new MutationObserver(m => m.forEach(r => r.addedNodes.forEach(n => { if (n.classList && n.classList.contains('fc-light')) lights++; }))).observe(document.getElementById('flowchart-nodes'), { childList: true }); openCourseDetails('${next}'); 0`); await wait(500);
+    await press('#course-modal .modal-close'); await ev(`openCourseDetails('${next}'); 0`); await wait(300);
+    await ev(`gameState.courses['${next}'].status = 'mastered'; gameState.courses['${next}'].grade = 90; renderFlowchartTree(); window.counted = []; const level = document.getElementById('char-level'); level.textContent = '30.0% הושלמו'; ScreenMotion.percent(level, 20); ScreenMotion.percent(level, 30); new MutationObserver(() => counted.push(parseFloat(level.textContent))).observe(level, { childList: true, characterData: true, subtree: true }); 0`); await wait(500);
+    check(await ev(`lights`) === 0, 'the map lit up behind the window'); await press('#course-modal .modal-close');
+    check(await until(`lights >= 4`), 'the passed course did not light up the map: ' + await ev(`lights`)); await wait(100); await picture('passed'); await wait(1800);
+    check(await ev(`document.querySelectorAll('.fc-light').length`) === 0, 'the lights stayed on');
+    const counted = await ev(`counted`); check(counted.length > 4 && counted[0] < 22 && counted[counted.length - 1] === 30 && counted.every((v, i) => !i || v >= counted[i - 1]), 'the percentage did not count up: ' + counted);
+
+    // 10. Nothing moves for those who ask for less movement
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     const still = [...await watch('#planner-workspace', () => press('#tab-planner')), ...await watch('#notion-tasks-workspace', () => press('#tab-tasks')), ...await watch('#task-side-peek', () => press(title('c1')))];
     check(!still.some(f => f.moving) && await ev(`document.getElementById('task-side-peek').classList.contains('active')`), 'something moved although less movement was asked for');
+
+    await ev(`closeTaskSidePeek()`); await press('#tab-timetable'); await wait(700); await press('#timetable-day-selector [data-day="2"]'); await press('#tab-settings'); await wait(300); await press('#settings-group-studies > summary');
+    check(await ev(`!document.querySelector('.is-leaving, .unfolds') && document.getElementById('settings-group-studies').open`) && await left() === 0, 'a day or a settings group moved although less movement was asked for');
 
     if (problems.length) { console.log('FAILED:\n' + problems.join('\n')); return stop(1); }
     console.log('PASS: screens, windows and task rows move, and no tap waits for them'); stop(0);

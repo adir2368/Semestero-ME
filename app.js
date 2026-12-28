@@ -5501,7 +5501,10 @@ function updateHud() {
     }
 
     const charLevel = document.getElementById("char-level");
-    if (charLevel) charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
+    if (charLevel) {
+        charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
+        if (window.ScreenMotion) window.ScreenMotion.percent(charLevel, progressPercent);
+    }
 
     const xpFill = document.getElementById("xp-bar-fill");
     if (xpFill) {
@@ -18732,6 +18735,8 @@ function renderFlowchartTree() {
         }
     }
 
+    if (window.ScreenMotion) window.ScreenMotion.map(svgEl); // a course that was just passed lights up
+
     if (!window.flowchartInitialZoomDone) {
         window.flowchartInitialZoomDone = true;
         setTimeout(() => {
@@ -23477,11 +23482,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.26-v3.9.1",
-    version: "3.9.1",
-    build: "20261226_01",
-    date: "2026-12-26 12:15",
-    description: "v3.9.1: מתכנן התואר בטלפון: הסמסטרים מתחילים גבוה יותר"
+    code: "REV-2026.12.29-v3.10.0",
+    version: "3.10.0",
+    build: "20261229_01",
+    date: "2026-12-29 00:30",
+    description: "v3.10.0: סנכרון תוך כמה שניות ב-Wi-Fi הביתי, ושינויים שלא הולכים לאיבוד"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -24432,6 +24437,7 @@ if (typeof window !== "undefined") {
 // Settings are closed groups. This opens the settings screen with one group open, for links from other screens.
 function openSettingsGroup(name) {
     setActiveMainTab('settings');
+    if (window.ScreenMotion) window.ScreenMotion.still(); // it scrolls to the group, so nothing may be on its way
     const group = document.getElementById('settings-group-' + name);
     if (!group) return;
     group.open = true;
@@ -27090,6 +27096,7 @@ function updateDailyTimetableFocus() {
 function applyTimetableMobileFilter(filter, skipRender = false) {
     currentMobileDayFilter = filter || getDefaultTimetableDayFilter();
     const grid = document.getElementById('timetable-grid-container');
+    const slideDay = grid && !skipRender && window.ScreenMotion && window.ScreenMotion.day(grid);
     if (grid) {
         if (currentMobileDayFilter === 'today') {
             grid.setAttribute('data-mobile-filter', String(getTimetableTodayFocus(getActiveTimetableSchedule()).dayIndex));
@@ -27108,6 +27115,7 @@ function applyTimetableMobileFilter(filter, skipRender = false) {
 
     if (!skipRender && typeof renderTimetableGrid === 'function' && grid) {
         renderTimetableGrid();
+        if (slideDay) slideDay();
     }
 }
 
@@ -27928,7 +27936,8 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
             const targetGpaText = (typeof gameState !== 'undefined' && gameState && gameState.targetGpa)
                 ? `יעד סמסטר: ${Number(gameState.targetGpa).toFixed(1)}`
                 : "יעד סמסטר: --";
-            const gpaBadge = rawAvg > 0 ? "📈 במעקב אקדמי" : "✨ מצב התחלתי";
+            // Never empty: older watch apps then make up an honors label from the average
+            const gpaBadge = rawAvg > 0 ? "📊 ממוצע מצטבר" : "✨ מצב התחלתי";
             bridge.updateFinalsGpaWidget(
                 currentGpa,
                 targetGpaText,

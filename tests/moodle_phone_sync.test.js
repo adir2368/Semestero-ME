@@ -72,7 +72,7 @@ const moodleCfg = { url: LINK_1, autoSync: true, lastSyncTimestamp: null, lastSy
         pending[++id] = r;
         ws.send(JSON.stringify({ id, method, params, sessionId }));
     });
-    closeBrowser = () => command('Browser.close');
+    closeBrowser = () => Promise.race([command('Browser.close'), new Promise(r => setTimeout(r, 3000))]); // a browser that is already gone never answers
     const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
     const send = (method, params) => command(method, params, sessionId);

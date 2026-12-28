@@ -314,19 +314,8 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
         if (gpaCurrent == null || gpaCurrent.trim().isEmpty() || gpaCurrent.equals("0.0") || isCorruptedText(gpaCurrent)) {
             gpaCurrent = "--";
         }
-        String gpaBadge = prefs.getString("gpa_badge", "סמסטרו ME");
-        if (gpaBadge == null || gpaBadge.trim().isEmpty() || gpaBadge.equals("סמסטרו ME") || isCorruptedText(gpaBadge)) {
-            gpaBadge = "סמסטרו ME";
-            try {
-                double gpaVal = Double.parseDouble(gpaCurrent.trim());
-                if (gpaVal > 0.0) {
-                    gpaBadge = (gpaVal >= 91.0) ? "הצטיינות נשיא" : (gpaVal >= 85.0 ? "הצטיינות דיקן" : "במעקב אקדמי");
-                }
-            } catch (Exception ignored) {}
-        }
-        adapter.gpaSummaryText = gpaCurrent.equals("--")
-            ? ""
-            : ("ממוצע " + gpaCurrent + " • " + gpaBadge);
+        // Only the average: the label that the phone sends with it reads like academic probation
+        adapter.gpaSummaryText = gpaCurrent.equals("--") ? "" : "ממוצע " + gpaCurrent;
 
         String schedHours = prefs.getString("sched_total_hours", "");
         long lastSyncMs = prefs.getLong("last_sync_timestamp", 0L);
@@ -371,16 +360,31 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
             : computerAt == 0 ? "המחשב מחובר" : "עודכן מהמחשב ב-" + new SimpleDateFormat("dd/MM HH:mm", Locale.US).format(new Date(computerAt));
 
         // Screen 2: Tasks & Exams (recalculate live days against today's date so countdowns never go stale overnight)
-        String examTitle = prefs.getString("exam_title", "");
-        String examSub = prefs.getString("exam_sub", "");
-        Integer liveExamDays = computeLiveDaysDiff(examSub);
-        adapter.examTitle = "";
-        adapter.examSub = "";
-        if (liveExamDays != null && liveExamDays >= 0 && !examTitle.trim().isEmpty() && !isCorruptedText(examTitle)) {
-            adapter.examTitle = shortenCourseForWatch(examTitle) + (liveExamDays == 0 ? " היום" : (liveExamDays == 1 ? " מחר" : " בעוד " + liveExamDays + " ימים"));
-            adapter.examSub = examSub;
-        }
+        adapter.examTitle = examLine(this);
+        adapter.examSub = adapter.examTitle.isEmpty() ? "" : prefs.getString("exam_sub", "");
 
+        adapter.hasSyncedWithPhone = hasSynced(this);
+        adapter.tasks = openTasks(this);
+
+        adapter.refresh();
+    }
+
+    static boolean hasSynced(Context context) {
+        return context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getLong("last_sync_timestamp", 0L) > 0L;
+    }
+
+    /** The next exam and the days until today's date, for example "תרמו 1 בעוד 35 ימים". Empty when there is none. */
+    static String examLine(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String title = prefs.getString("exam_title", "");
+        Integer days = computeLiveDaysDiff(prefs.getString("exam_sub", ""));
+        if (days == null || days < 0 || title.trim().isEmpty() || isCorruptedText(title)) return "";
+        return shortenCourseForWatch(title) + (days == 0 ? " היום" : (days == 1 ? " מחר" : " בעוד " + days + " ימים"));
+    }
+
+    /** The open tasks, for the app and for the tile. */
+    static List<WearCarouselAdapter.TaskItem> openTasks(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         List<WearCarouselAdapter.TaskItem> tasks = new ArrayList<>();
         java.util.Set<String> seenTaskKeys = new java.util.HashSet<>();
         long lastSyncTs = prefs.getLong("last_sync_timestamp", 0L);
@@ -453,11 +457,7 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
                 }
             }
         }
-
-        adapter.hasSyncedWithPhone = (prefs.getLong("last_sync_timestamp", 0L) > 0L);
-        adapter.tasks = tasks;
-
-        adapter.refresh();
+        return tasks;
     }
 
     public static String buildTaskDedupKey(String shortCourse, String title) {
