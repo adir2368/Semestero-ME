@@ -18,7 +18,11 @@ const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
         assert.equal((await report(1, { p_text: 'something else' })).ok, true); const list = await all(); assert.equal(list.length, 3); assert.equal(list.find(r => r.id === id(1)).body, 'the save button does nothing');
     });
     await ok('empty, oversized and malformed reports are refused', async () => {
-        for (const bad of [{ p_text: '  hi ' }, { p_text: 'x'.repeat(4001) }, { p_area: '<b>' }, { p_area: null }, { p_id: null }, { p_details: [] }, { p_details: { x: 'y'.repeat(8000) } }]) assert.equal((await report(9, bad)).error, 'invalid', JSON.stringify(bad).slice(0, 60));
+        for (const bad of [{ p_text: '  hi ' }, { p_text: 'x'.repeat(4001) }, { p_area: '<b>' }, { p_area: null }, { p_kind: 'praise' }, { p_kind: null }, { p_id: null }, { p_details: [] }, { p_details: { x: 'y'.repeat(8000) } }]) assert.equal((await report(9, bad)).error, 'invalid', JSON.stringify(bad).slice(0, 60));
+    });
+    await ok('the owner sees which one is a bug and which one is a missing improvement', async () => {
+        assert.equal((await report(5, { p_kind: 'idea' })).ok, true); const list = await all(); assert.equal(list.find(r => r.id === id(5)).kind, 'idea'); assert.equal(list.find(r => r.id === id(1)).kind, 'bug');
+        assert.equal((await call('sem_admin_update_report', { p_token: own.token, p_id: id(5), p_status: 'deleted' })).ok, true);
     });
     await ok('nobody but the owner reads or changes reports', async () => {
         for (const t of [null, 'x', a.token]) { assert.equal((await call('sem_admin_reports', { p_token: t })).error, 'forbidden'); assert.equal((await call('sem_admin_update_report', { p_token: t, p_id: id(1), p_status: 'closed' })).error, 'forbidden'); }

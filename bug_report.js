@@ -1,5 +1,5 @@
-// Semestero ME - Bug reports sent from inside the app.
-// A student writes what went wrong and the report goes to a private table. If it can't be sent, it waits on the device and is sent later.
+// Semestero ME - Bug reports and improvement requests sent from inside the app.
+// A student writes what went wrong or what is missing, and the report goes to a private table. If it can't be sent, it waits on the device and is sent later.
 // The student sees the status of their reports here, and the owner handles all reports in the same window.
 
 (function (window) {
@@ -7,7 +7,7 @@
 
     const SUPABASE_URL = 'https://asxpbepuvhbafsjlogag.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_BdrsUJFsNOGssCY7Gv7eNQ_UXkm2zFy';
-    const STORE_KEY = 'semestero_bug_reports'; // [{ id, uid, area, text, details, withName, createdAt, status, fixedIn }]
+    const STORE_KEY = 'semestero_bug_reports'; // [{ id, uid, kind, area, text, details, withName, createdAt, status, fixedIn }]
     const MAX_KEPT = 20;
     const MIN_TEXT = 5;
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,6 +21,24 @@
         exams: 'calendar', events: 'calendar', study: 'study', pangea: 'study', attendance: 'study'
     };
     const STATUS = { waiting: '⏳ ממתין לשליחה', refused: '⚠️ לא התקבל', new: '📤 נשלח', working: '🔧 בטיפול', fixed: '✅ תוקן', closed: '📁 נסגר' };
+
+    // Reports kept from before there was a choice have no kind, and are bugs.
+    const KINDS = {
+        bug: {
+            label: '🐛 תקלה', areaLabel: 'איפה זה קרה?', textLabel: 'מה ניסית לעשות, ומה קרה במקום?',
+            example: 'לדוגמה: סימנתי קורס כהושלם ולחצתי על שמור, אבל החלון לא נסגר והקורס נשאר בתהליך.',
+            noArea: 'בחר איפה זה קרה.', noText: 'כתוב בכמה מילים מה קרה.', done: '✅ תוקן',
+            notice: (inVersion) => `✅ תקלה שדיווחת עליה תוקנה${inVersion}. תודה!`
+        },
+        idea: {
+            label: '💡 שיפור חסר', areaLabel: 'לאיזה חלק באפליקציה זה שייך?', textLabel: 'מה חסר לך, ואיך זה יעזור?',
+            example: 'לדוגמה: חסר לי סינון של משימות לפי קורס, כדי לראות רק את מה שקשור לבחינה הקרובה.',
+            noArea: 'בחר לאיזה חלק זה שייך.', noText: 'כתוב בכמה מילים מה חסר.', done: '✅ נוסף',
+            notice: (inVersion) => `✅ שיפור שביקשת נוסף${inVersion}. תודה!`
+        }
+    };
+    const kindOf = (report) => KINDS[report.kind] || KINDS.bug;
+    const statusOf = (report) => (report.status === 'fixed' ? kindOf(report).done : STATUS[report.status] || '');
 
     let lastWorkTab = '';
     let flushing = null;
@@ -120,7 +138,8 @@
     async function sendOne(report) {
         const mayName = report.withName && report.uid === activeUid();
         const res = await callCloud('sem_report_bug', {
-            p_token: mayName ? token() : null, p_id: report.id, p_area: report.area, p_text: report.text, p_details: report.details
+            p_token: mayName ? token() : null, p_id: report.id, p_area: report.area, p_text: report.text, p_details: report.details,
+            p_kind: report.kind || 'bug'
         });
         if (res.ok) updateStored(report.id, { status: 'new', details: null });
         else if (res.error === 'invalid') updateStored(report.id, { status: 'refused' });
@@ -136,7 +155,7 @@
         return flushing;
     }
 
-    // Tells the student when a report they sent was fixed.
+    // Tells the student when a bug they reported was fixed, or an improvement they asked for was added.
     async function refreshStatuses() {
         // Only the active user's reports, so that on a shared device nobody else uses up the notice.
         const uid = activeUid();
@@ -149,7 +168,7 @@
             if (!before || !STATUS[now.status] || before.status === now.status) return;
             updateStored(now.id, { status: now.status, fixedIn: now.fixed_in || '' });
             if (now.status === 'fixed') {
-                toast(`✅ תקלה שדיווחת עליה תוקנה${now.fixed_in ? ` בגרסה ${now.fixed_in}` : ''}. תודה!`, 'success');
+                toast(kindOf(before).notice(now.fixed_in ? ` בגרסה ${now.fixed_in}` : ''), 'success');
             }
         });
     }
@@ -160,6 +179,18 @@
         $('bug-report-message').classList.toggle('is-problem', !!isProblem);
         $('bug-report-fallback').hidden = !isProblem;
         if (text) $('bug-report-message').scrollIntoView({ block: 'center' }); // on a phone it can be below the visible part
+    }
+
+    const chosenKind = () => ($('bug-report-kind-idea').checked ? 'idea' : 'bug');
+
+    // An improvement request has no error to look into, so nothing technical is attached to it.
+    function renderKind() {
+        const kind = KINDS[chosenKind()];
+        $('bug-report-area-label').textContent = kind.areaLabel;
+        $('bug-report-text-label').textContent = kind.textLabel;
+        $('bug-report-text').placeholder = kind.example;
+        $('bug-report-technical').hidden = chosenKind() === 'idea';
+        setMessage('');
     }
 
     function renderDetails() {
@@ -187,7 +218,10 @@
         $('bug-report-mine-list').replaceChildren(...mine.map(r => {
             const row = el('li', 'bug-report-row');
             const fixed = r.status === 'fixed' && r.fixedIn ? ` (גרסה ${r.fixedIn})` : '';
-            row.append(asWritten('span', 'bug-report-row-text', r.text), el('span', 'bug-report-row-status', (STATUS[r.status] || '') + fixed));
+            row.append(
+                el('span', 'bug-report-row-kind', kindOf(r).label), asWritten('span', 'bug-report-row-text', r.text),
+                el('span', 'bug-report-row-status', statusOf(r) + fixed)
+            );
             return row;
         }));
     }
@@ -195,15 +229,17 @@
     async function submitReport() {
         const text = $('bug-report-text').value.trim();
         const area = $('bug-report-area').value;
+        const kind = chosenKind();
         if (text.length < MIN_TEXT || !area) {
-            setMessage(area ? 'כתוב בכמה מילים מה קרה.' : 'בחר איפה זה קרה.', true);
+            setMessage(area ? KINDS[kind].noText : KINDS[kind].noArea, true);
             $('bug-report-fallback').hidden = true;
             $(area ? 'bug-report-text' : 'bug-report-area').focus();
             return;
         }
         const report = {
-            id: newId(), uid: activeUid(), area, text, withName: $('bug-report-with-name').checked,
-            details: $('bug-report-attach').checked ? collectDetails() : {}, createdAt: new Date().toISOString(), status: 'waiting', fixedIn: ''
+            id: newId(), uid: activeUid(), kind, area, text, withName: $('bug-report-with-name').checked,
+            details: kind === 'bug' && $('bug-report-attach').checked ? collectDetails() : {},
+            createdAt: new Date().toISOString(), status: 'waiting', fixedIn: ''
         };
         const button = $('btn-send-bug-report');
         button.disabled = true;
@@ -230,15 +266,17 @@
 
     // Leaves out who sent it, so the text can be pasted into the public GitHub repository.
     function reportAsText(r) {
-        return `Bug report (${AREAS[r.area] || r.area}), ${r.created_at.slice(0, 10)}\n\n${r.body}\n\n${JSON.stringify(r.details, null, 2)}`;
+        return `${r.kind === 'idea' ? 'Improvement request' : 'Bug report'} (${AREAS[r.area] || r.area}), ${r.created_at.slice(0, 10)}\n\n${r.body}${r.kind === 'idea' ? '' : `\n\n${JSON.stringify(r.details, null, 2)}`}`;
     }
 
     async function setStatus(report, status) {
+        const isIdea = report.kind === 'idea';
         let fixedIn = '';
         if (status === 'fixed') {
             const answer = await window.SemesteroDialog.prompt({
-                title: 'סימון כתוקן', message: 'באיזו גרסה זה תוקן? הסטודנט יקבל הודעה באפליקציה.',
-                fields: [{ key: 'version', label: 'גרסה', defaultValue: appVersion() }], confirmText: 'סמן כתוקן'
+                title: isIdea ? 'סימון כנוסף' : 'סימון כתוקן',
+                message: `באיזו גרסה זה ${isIdea ? 'נוסף' : 'תוקן'}? הסטודנט יקבל הודעה באפליקציה.`,
+                fields: [{ key: 'version', label: 'גרסה', defaultValue: appVersion() }], confirmText: isIdea ? 'סמן כנוסף' : 'סמן כתוקן'
             });
             if (!answer) return;
             fixedIn = String(answer.version || '').trim().replace(/^v/i, '');
@@ -264,7 +302,7 @@
         };
         if (r.status === 'new') action('🔧 בטיפול', () => setStatus(r, 'working'));
         if (r.status === 'new' || r.status === 'working') {
-            action('✅ תוקן', () => setStatus(r, 'fixed'));
+            action(kindOf(r).done, () => setStatus(r, 'fixed'));
             action('📁 סגור', () => setStatus(r, 'closed'));
         } else {
             action('↩️ פתח מחדש', () => setStatus(r, 'new'));
@@ -280,9 +318,11 @@
         action('🗑️ מחק', () => setStatus(r, 'deleted'));
         const when = new Date(r.created_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' });
         card.append(
-            el('div', 'bug-report-card-head', `${STATUS[r.status].replace('נשלח', 'חדש')} · ${AREAS[r.area] || r.area}`),
-            el('div', 'bug-report-card-meta', `${who} · ${when}`), asWritten('p', 'bug-report-card-body', r.body), details, actions
+            el('div', 'bug-report-card-head', `${kindOf(r).label} · ${AREAS[r.area] || r.area}`),
+            el('div', 'bug-report-card-meta', `${statusOf(r).replace('נשלח', 'חדש')} · ${who} · ${when}`), asWritten('p', 'bug-report-card-body', r.body)
         );
+        if (r.kind !== 'idea') card.append(details);
+        card.append(actions);
         return card;
     }
 
@@ -302,7 +342,7 @@
     window.openBugReportModal = async function () {
         const modal = $('bug-report-modal');
         if (!modal) return;
-        setMessage('');
+        renderKind();
         $('bug-report-area').value = TAB_TO_AREA[lastWorkTab] || '';
         $('bug-report-name-row').hidden = activeUid() === 'guest';
         renderDetails();
@@ -340,6 +380,8 @@
         area.append(new Option('בחר...', ''), ...Object.entries(AREAS).map(([key, label]) => new Option(label, key)));
         $('btn-send-bug-report').onclick = submitReport;
         $('bug-report-attach').onchange = renderDetails;
+        $('bug-report-kind-bug').onchange = renderKind;
+        $('bug-report-kind-idea').onchange = renderKind;
         $('btn-bug-report-handled').onclick = () => { showHandled = !showHandled; renderInbox(); };
         rememberTab();
         new MutationObserver(rememberTab).observe(document.body, { attributes: true, attributeFilter: ['data-active-tab'] });
@@ -350,7 +392,7 @@
             await refreshStatuses();
             if (!isOwner() || !token()) return;
             const count = await loadInbox();
-            if (count) toast(`🐛 דיווחי תקלות חדשים: ${count}`, 'info', { action: { text: 'פתח', run: () => window.openBugReportModal() } });
+            if (count) toast(`📥 דיווחים חדשים מסטודנטים: ${count}`, 'info', { action: { text: 'פתח', run: () => window.openBugReportModal() } });
         }, 8000);
     });
 })(window);

@@ -1845,7 +1845,7 @@
                 <details class="settings-group" id="settings-group-help">
                     <summary>
                         <svg class="ico" aria-hidden="true"><use href="#i-question"/></svg>
-                        <span class="settings-group-text"><strong>עזרה ומידע</strong><small>סיור מודרך, שאלות נפוצות, דיווח על תקלה, פרטיות</small></span>
+                        <span class="settings-group-text"><strong>עזרה ומידע</strong><small>סיור מודרך, שאלות נפוצות, דיווח על תקלה או שיפור, פרטיות</small></span>
                         <svg class="ico settings-group-arrow" aria-hidden="true"><use href="#i-down"/></svg>
                     </summary>
                     <div class="settings-group-body">
@@ -1869,15 +1869,15 @@
                             </div>
                             <div class="bug-report-card-btn" id="card-btn-bug-report">
                                 <div class="btn-title">
-                                    <span>🐛 דיווח על תקלה</span>
+                                    <span>🐛 דיווח על תקלה או שיפור</span>
                                     <span class="analytics-badge-v2" id="bug-report-new-count" style="font-size: 0.6rem; padding: 2px 6px;" hidden></span>
                                 </div>
                                 <div class="btn-desc">
-                                    משהו לא עובד? כתוב מה קרה, והדיווח יגיע ישירות למפתח. בלי חשבון GitHub ובלי מייל.
+                                    משהו לא עובד, או שחסר לך משהו באפליקציה? כתוב, וזה יגיע ישירות למפתח. בלי חשבון GitHub ובלי מייל.
                                 </div>
                                 <div style="margin-top: 8px;">
                                     <button type="button" class="btn btn-xs btn-outline" id="btn-open-bug-report" style="border-color: #f59e0b; color: #fbbf24; font-weight: 600;">
-                                        🐛 פתח דיווח על תקלה
+                                        🐛 פתח דיווח
                                     </button>
                                 </div>
                             </div>
@@ -2529,7 +2529,7 @@
             </div>
             <div class="footer-left-version" style="display: inline-flex; align-items: center; gap: 8px;">
                 <button type="button" class="app-version-badge" onclick="window.openPrivacyPolicyModal()" title="מדיניות פרטיות והגנת מידע" style="cursor: pointer;">🔒 פרטיות</button>
-                <button type="button" class="app-version-badge" onclick="window.openBugReportModal()" title="דיווח על תקלה" style="cursor: pointer;">🐛 דיווח</button>
+                <button type="button" class="app-version-badge" onclick="window.openBugReportModal()" title="דיווח על תקלה או שיפור חסר" style="cursor: pointer;">🐛 דיווח</button>
                 <button type="button" class="app-version-badge" id="btn-accessibility-trigger" onclick="window.openAccessibilityModal()" title="הצהרת נגישות והתאמות" aria-label="פתח תפריט נגישות והתאמות" style="cursor: pointer;">♿ נגישות</button>
                 <button type="button" class="app-version-badge" id="footer-version-badge" title="לחץ לבדיקת עדכונים ורענון המערכת (v3.9.1)" aria-label="בדיקת עדכוני גרסה ורענון המערכת" style="cursor: pointer;">v3.9.1</button>
             </div>
@@ -4832,7 +4832,7 @@
         <div class="modal-content" style="max-width: 600px; background: #0f172a; border: 1px solid rgba(245, 158, 11, 0.35);">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 12px;">
                 <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.22rem; color: #f8fafc;">
-                    <span>🐛</span> <span>דיווח על תקלה</span>
+                    <span>🐛</span> <span>דיווח על תקלה או שיפור</span>
                 </h2>
                 <button type="button" class="modal-close" id="btn-close-bug-report-modal">&times;</button>
             </div>
@@ -4843,18 +4843,25 @@
                     <button type="button" class="btn btn-xs btn-ghost" id="btn-bug-report-handled">הצג גם דיווחים שטופלו</button>
                 </section>
 
-                <label class="bug-report-label" for="bug-report-area">איפה זה קרה?</label>
+                <div class="bug-report-kinds" role="radiogroup" aria-label="על מה הדיווח?">
+                    <label><input type="radio" name="bug-report-kind" id="bug-report-kind-bug" checked> <span>🐛 משהו לא עובד</span></label>
+                    <label><input type="radio" name="bug-report-kind" id="bug-report-kind-idea"> <span>💡 חסר לי משהו</span></label>
+                </div>
+
+                <label class="bug-report-label" id="bug-report-area-label" for="bug-report-area">איפה זה קרה?</label>
                 <select id="bug-report-area" class="bug-report-field"></select>
 
-                <label class="bug-report-label" for="bug-report-text">מה ניסית לעשות, ומה קרה במקום?</label>
+                <label class="bug-report-label" id="bug-report-text-label" for="bug-report-text">מה ניסית לעשות, ומה קרה במקום?</label>
                 <textarea id="bug-report-text" class="bug-report-field" rows="5" maxlength="4000" placeholder="לדוגמה: סימנתי קורס כהושלם ולחצתי על שמור, אבל החלון לא נסגר והקורס נשאר בתהליך."></textarea>
 
                 <label class="bug-report-check" id="bug-report-name-row"><input type="checkbox" id="bug-report-with-name" checked> <span>צרף את השם והאימייל שלי, כדי שהמפתח יוכל לחזור אליי</span></label>
-                <label class="bug-report-check"><input type="checkbox" id="bug-report-attach" checked> <span>צרף מידע טכני (גרסה, סוג מכשיר ושגיאות אחרונות, בלי ציונים וקורסים)</span></label>
-                <details>
-                    <summary>מה בדיוק יצורף?</summary>
-                    <pre class="diagnostics-code-box" id="diagnostics-preview-box"></pre>
-                </details>
+                <div id="bug-report-technical">
+                    <label class="bug-report-check"><input type="checkbox" id="bug-report-attach" checked> <span>צרף מידע טכני (גרסה, סוג מכשיר ושגיאות אחרונות, בלי ציונים וקורסים)</span></label>
+                    <details>
+                        <summary>מה בדיוק יצורף?</summary>
+                        <pre class="diagnostics-code-box" id="diagnostics-preview-box"></pre>
+                    </details>
+                </div>
 
                 <button type="button" class="btn btn-primary bug-report-send" id="btn-send-bug-report">שלח דיווח</button>
                 <p id="bug-report-message" class="bug-report-message" role="status"></p>
@@ -4873,7 +4880,7 @@
         </div>
     </div>
     <!-- Loads before app.js, which binds its buttons -->
-    <script defer src="bug_report.js?v=3.5.22"></script>
+    <script defer src="bug_report.js?v=3.9.1"></script>
 
     <!-- "New update" window: the text and picture come from whats_new.js -->
     <div class="modal-overlay" id="whats-new-modal" role="dialog" aria-modal="true" aria-labelledby="whats-new-title">
@@ -5067,12 +5074,12 @@
                 <div class="privacy-section-block">
                     <h3>💻 1. עקרון השמירה המקומית (Local-First)</h3>
                     <p>
-                        כל הנתונים האישיים והאקדמיים שאתה מזין — תוכנית התואר, ציונים, דירוגי עומס אישיים, מערכת שעות ומשימות — נשמרים ישירות בזיכרון המקומי של הדפדפן שלך (<code>localStorage</code>) במכשירך בלבד. כל עוד אינך מחובר לחשבון, שום מידע אישי אינו נשלח לשום שרת חיצוני, מלבד דיווח על תקלה שבחרת לשלוח בעצמך.
+                        כל הנתונים האישיים והאקדמיים שאתה מזין — תוכנית התואר, ציונים, דירוגי עומס אישיים, מערכת שעות ומשימות — נשמרים ישירות בזיכרון המקומי של הדפדפן שלך (<code>localStorage</code>) במכשירך בלבד. כל עוד אינך מחובר לחשבון, שום מידע אישי אינו נשלח לשום שרת חיצוני, מלבד דיווח על תקלה או שיפור שבחרת לשלוח בעצמך.
                     </p>
                 </div>
 
                 <div class="privacy-section-block">
-                    <h3>🐛 דיווח על תקלה</h3>
+                    <h3>🐛 דיווח על תקלה או שיפור</h3>
                     <p>
                         דיווח נשלח רק כשלוחצים על "שלח דיווח". נשמרים הטקסט שכתבת, ואם בחרת בכך גם השם והאימייל שלך ומידע טכני שמוצג לפני השליחה. רק המפתח רואה אותם. דיווח שטופל נמחק אחרי שנה, ומחיקת החשבון מוחקת את הדיווחים ששמך מצורף אליהם.
                     </p>

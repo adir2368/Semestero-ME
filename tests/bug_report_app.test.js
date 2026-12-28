@@ -73,5 +73,15 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
         assert.equal(await ev(`document.querySelector('#bug-report-modal .modal-content').scrollWidth <= innerWidth`), true); await shot('student_fixed'); await ev(`document.body.classList.add('a11y-light-mode');document.documentElement.classList.add('a11y-light-mode')`); await shot('light');
         await ev('window.closeBugReportModal()'); assert.equal(await shown('bug-report-text'), false);
     });
+    await ok('a student asks for a missing improvement, the owner sees it as one, and the student hears when it is added', async () => {
+        await ev(`document.body.classList.remove('a11y-light-mode');document.documentElement.classList.remove('a11y-light-mode')`); await open(); await ev(`document.getElementById('bug-report-kind-idea').click()`);
+        assert.equal(await shown('bug-report-technical'), false); assert.match(await text('bug-report-text-label'), /מה חסר/); await shot('idea_form');
+        await write('tasks', 'Filter tasks by course'); await until(`/Filter/.test(document.getElementById('bug-report-mine-list').textContent)`, 'listed'); await wait(300); await shot('idea_sent');
+        const r = (await rows()).find(x => /^Filter/.test(x.body)); assert.equal(r.kind, 'idea'); assert.deepEqual(r.details, {}); assert.equal((await rows()).filter(x => x.kind === 'bug').length, 4);
+        const card = `[...document.querySelectorAll('.bug-report-card')].find(x=>/Filter/.test(x.textContent))`;
+        await ev('AuthSync.logout(true)'); await login('adir_moshe', OWNER_PASSWORD); await open(); await until(`!!${card}`, 'inbox'); assert.match(await ev(`${card}.textContent`), /שיפור חסר/); assert.equal(await ev(`${card}.querySelector('details')`), null); await shot('owner_inbox_idea');
+        await ev(`${card}.querySelectorAll('.bug-report-actions button')[1].click()`); await until(`!!document.getElementById('sem-dlg-input-0')`, 'version question'); await ev(`document.getElementById('sem-dlg-input-0').value='4.0.0';document.querySelector('.sem-dialog-ok').click()`); await until(`!${card}`, 'handled');
+        await ev('AuthSync.logout(true)'); await login('noa@example.com', 'long-enough-1'); await open(); await until(`/שיפור שביקשת נוסף בגרסה 4\\.0\\.0/.test([...document.querySelectorAll('.ast-toast')].map(x=>x.textContent).join())`, 'toast'); assert.match(await text('bug-report-mine-list'), /נוסף \(גרסה 4\.0\.0\)/);
+    });
     assert.deepEqual(errors, []); console.log('Bug report app tests passed'); stop(0);
 })().catch(e => { console.error('✗', e); stop(1); });

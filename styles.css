@@ -10355,6 +10355,10 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 /* Bug report window: the student's form and the owner's inbox */
 #bug-report-modal [hidden] { display: none !important; }
 #bug-report-modal h3 { margin: 18px 0 8px; font-size: 0.95rem; }
+.bug-report-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.bug-report-kinds label { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 8px; border: 1px solid #475569; border-radius: 8px; font-weight: 700; cursor: pointer; }
+.bug-report-kinds label:has(input:checked) { border-color: #f59e0b; background: rgba(245, 158, 11, 0.14); }
+.bug-report-kinds input { flex: none; width: 18px; height: 18px; margin: 0; }
 .bug-report-label { display: block; margin: 12px 0 6px; font-weight: 700; }
 .bug-report-field { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #475569; border-radius: 8px; background: #0b1220; color: #f8fafc; font: inherit; font-size: 16px; }
 textarea.bug-report-field { resize: vertical; min-height: 110px; }
@@ -10366,7 +10370,8 @@ textarea.bug-report-field { resize: vertical; min-height: 110px; }
 .bug-report-message.is-problem { color: #fbbf24; }
 .bug-report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .bug-report-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 8px; }
-.bug-report-row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bug-report-row-kind { flex: none; }
+.bug-report-row-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bug-report-row-status { flex: none; }
 .bug-report-inbox { padding-bottom: 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.3); }
 .bug-report-card { padding: 12px; border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 10px; }
