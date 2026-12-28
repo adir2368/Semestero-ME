@@ -84,60 +84,17 @@
         return { provider: 'gemini', apiKey: '', model: '' };
     }
 
-    // The browser writes localStorage to disk late, sometimes after a minute. An app that is swiped away before that loses the key.
-    // So a second copy goes to IndexedDB, which confirms only after writing to disk, and the start of the app takes the newer of the two.
-    // `at` says when the key was last changed. A removed key leaves only its time, so the older copy can't bring it back.
-    const readStored = () => { try { return JSON.parse(localStorage.getItem(AI_CONFIG_KEY)) || {}; } catch (_) { return {}; } };
-    function safeCopy(mode, work) {
-        return new Promise((done, fail) => {
-            const open = indexedDB.open('semestero_ai', 1);
-            open.onupgradeneeded = () => open.result.createObjectStore('config');
-            open.onerror = () => fail(open.error);
-            open.onsuccess = () => {
-                const db = open.result;
-                const tx = db.transaction('config', mode, { durability: 'strict' });
-                const request = work(tx.objectStore('config'));
-                tx.oncomplete = () => { db.close(); done(request.result); };
-                tx.onabort = () => { db.close(); fail(tx.error); };
-            };
-        });
-    }
-    const writeSafeCopy = (value) => safeCopy('readwrite', (store) => store.put(value, AI_CONFIG_KEY)).catch((e) => console.warn('[AI] The second copy of the settings was not saved:', e && e.name));
-
-    async function restoreFromSafeCopy() {
-        try {
-            const kept = await safeCopy('readonly', (store) => store.get(AI_CONFIG_KEY));
-            const here = readStored();
-            const hereAt = here.at || (here.apiKey ? 1 : 0); // 1: a key from an older version, its age is unknown
-            if (!kept || hereAt > kept.at) {
-                if (hereAt) await writeSafeCopy({ ...here, at: hereAt });
-                return;
-            }
-            if (hereAt === kept.at) return;
-            localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(kept));
-            syncConnectedClass();
-            refreshAllSetupWidgets();
-            hydrateLiveModelsInDom();
-        } catch (e) { console.warn('[AI] The second copy of the settings was not read:', e && e.name); }
-    }
-
-    // For erasing everything on the device
-    const forgetConfig = () => safeCopy('readwrite', (store) => store.delete(AI_CONFIG_KEY)).catch(() => {});
-
     function saveConfig(cfg) {
-        const before = readStored();
         const clean = {
             provider: ['gemini', 'openai', 'anthropic'].includes(cfg.provider) ? cfg.provider : 'gemini',
             apiKey: String(cfg.apiKey || '').trim(),
             model: String(cfg.model || '').trim()
         };
-        const sameKey = before.apiKey === clean.apiKey && before.provider === clean.provider; // another model is not another key
-        const value = { ...(clean.apiKey ? clean : {}), at: sameKey ? before.at || 1 : Math.max(Date.now(), (before.at || 0) + 1) };
         let stored = true;
         try {
-            localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(value));
+            if (!clean.apiKey) localStorage.removeItem(AI_CONFIG_KEY);
+            else localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean));
         } catch (_) { stored = false; }
-        if (stored) writeSafeCopy(value);
         syncConnectedClass();
         refreshAllSetupWidgets();
         try {
@@ -2271,7 +2228,6 @@ Return JSON strictly in this schema:
         hasKey,
         loadConfig,
         saveConfig,
-        forgetConfig,
         callAI,
         discoverGeminiModels,
         discoverProviderModels,
@@ -2288,7 +2244,6 @@ Return JSON strictly in this schema:
         mountHooks
     };
 
-    restoreFromSafeCopy();
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => { mountHooks(); hydrateLiveModelsInDom(); });
     } else {
