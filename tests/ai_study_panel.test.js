@@ -83,7 +83,7 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
                         } }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
                     }
                     if (window.__aiFail) return new Response(window.__aiFail, { status: window.__aiStatus || 500 });
-                    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: ${JSON.stringify(ANSWER)} }] } }] }), { status: 200 });
+                    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: window.__answer || ${JSON.stringify(ANSWER)} }] } }] }), { status: 200 });
                 }
                 if (/supabase\\.co/.test(url)) throw new TypeError('offline test');
                 if (/idofangbentov\\.uk/.test(url) && !live) {
@@ -144,7 +144,7 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
 
         await test('thinking state is animated and the answer is formatted', async () => {
             await ev(`window.__aiDelay = 1600; document.getElementById('sm-ai-q').value = 'מה זה מאמץ גזירה?'; document.getElementById('sm-ai-send').click();`);
-            await until('thinking', `!document.getElementById('sm-ai-thinking').hidden && Boolean(document.querySelector('#sm-ai-orb canvas')) && getComputedStyle(document.querySelector('.sm-ai-dots i')).animationName !== 'none'`);
+            await until('thinking', `!document.getElementById('sm-ai-thinking').hidden && Boolean(document.querySelector('#sm-ai-orb canvas')) && document.querySelector('.sm-ai-flow .is-now').textContent === 'חושב' && document.querySelectorAll('.sm-ai-flow .is-done').length === 2`);
             await delay(1150);
             assert(await ev(`/[1-9]/.test(document.getElementById('sm-ai-elapsed').textContent)`), 'timer does not move');
             await shot('02_tablet_thinking');
@@ -465,6 +465,7 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await ev(`window.__offline = true`);
             await draw(circle(await placeOf(formula)));
             await failedOnce();
+            assert(/אין חיבור לאינטרנט/.test(await ev(`document.getElementById('sm-ai-notice').textContent`)), 'the message is not clear');
             await shot('13_offline');
             await ev(`window.__offline = false`);
             await draw(circle(await placeOf(picture)));
@@ -501,7 +502,7 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             assert(got.text.includes('Formula: $$') && got.text.includes('הסבר לי את מה שסימנתי') && !got.text.includes('שאלה אחרת'), got.text);
             assert(await ev(`document.getElementById('sm-ai-notice').hidden && document.getElementById('sm-ai-q').value`) === 'שאלה אחרת', 'the new question was lost');
             // A diagram that did not load is loaded again
-            await ev(`document.getElementById('sm-ai-q').value = ''; window.__noPictures = true;`);
+            await ev(`document.getElementById('sm-ai-q').value = ''; window.__noPictures = true; (${picture})(${FRAME}.contentDocument).src = 'https://idofangbentov.uk/Technion/SLD2/e.excalidraw.svg';`);
             await draw(circle(await placeOf(picture)));
             await failedOnce();
             assert(await ev(`window.__ai.length`) === 10, 'sent without the diagram');
@@ -509,6 +510,85 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await retry();
             await answered(11);
             assert((await lastPrompt()).images === 1, 'the diagram was not sent');
+        });
+
+        if (!LIVE) await test('pen: a circle left open closes itself, and a tick asks nothing', async () => {
+            const n = await ev(`window.__ai.length`);
+            const at = await placeOf(formula);
+            // Three quarters of a circle: far from closed
+            await draw(circle(at).slice(0, Math.ceil(circle(at).length * 0.72)));
+            await answered(n + 1);
+            assert((await lastPrompt()).text.includes('Formula: $$'));
+            await draw([[at.x - 30, at.y], [at.x - 20, at.y + 8], [at.x - 10, at.y + 20], [at.x + 5, at.y], [at.x + 25, at.y - 25], [at.x + 50, at.y - 55]]);
+            await delay(300);
+            assert(await ev(`window.__ai.length`) === n + 1, 'a tick was sent');
+        });
+
+        if (!LIVE) await test('an explanation gets its own title, and shows what was marked', async () => {
+            const n = await ev(`window.__ai.length`);
+            await ev(`window.__answer = 'TITLE: מאמצי גזירה, רש"י\\n\\nהסבר על הנוסחה.\\n\\nNEED: התרשים של הקורה'`);
+            await draw(circle(await placeOf(picture)));
+            await answered(n + 1);
+            const card = () => ev(`(() => { const c = document.querySelector('.sm-ai-entry.is-open'); return { title: c.querySelector('.sm-ai-q span').textContent, asked: c.querySelectorAll('.sm-ai-asked').length, answer: [...c.querySelectorAll('.sm-ai-answer')].map((a) => a.textContent.trim()), pictures: [...c.querySelectorAll('.sm-ai-ref img')].map((i) => i.naturalWidth > 0), need: (c.querySelector('.sm-ai-need span') || {}).textContent || '', turns: c.querySelectorAll('.sm-ai-turn').length }; })()`);
+            let c = await card();
+            assert.deepStrictEqual(c, { title: 'מאמצי גזירה, רש"י', asked: 0, answer: ['הסבר על הנוסחה.'], pictures: [], need: 'חסר ל-AI: התרשים של הקורה', turns: 1 });
+            await ev(`document.querySelector('.sm-ai-entry.is-open [data-marks]').click()`);
+            await delay(300);
+            c = await card();
+            assert.deepStrictEqual(c.pictures, [true], 'the marked diagram is not shown');
+            await shot('15_title_and_marks');
+            await ev(`document.querySelector('.sm-ai-entry.is-open [data-marks]').click()`);
+            assert.strictEqual((await card()).pictures.length, 0, 'the second tap does not close it');
+        });
+
+        if (!LIVE) await test('a conversation goes on in the same card, with more marked for it', async () => {
+            const n = await ev(`window.__ai.length`);
+            const cards = await ev(`document.querySelectorAll('.sm-ai-entry').length`);
+            await ev(`window.__answer = 'המשך ההסבר.'; document.querySelector('.sm-ai-entry.is-open .sm-ai-entry-foot > [data-continue]').click()`);
+            assert(await ev(`!document.getElementById('sm-ai-talk').hidden && document.getElementById('sm-ai-talk').textContent.includes('מאמצי גזירה')`), 'the composer does not say what it continues');
+            await draw(circle(await placeOf(formula)));
+            await until('added', `document.querySelectorAll('.sm-ai-att').length === 1`);
+            await delay(200);
+            assert(await ev(`window.__ai.length`) === n, 'sent before its time');
+            await ev(`document.getElementById('sm-ai-q').value = 'ומה עם הנוסחה?'; document.getElementById('sm-ai-send').click()`);
+            await answered(n + 1);
+            const sent = await ev(`(() => { const b = window.__ai[window.__ai.length - 1]; return { roles: b.contents.map((c) => c.role), first: b.contents[0].parts[0].text, last: b.contents[2].parts.map((p) => p.text || 'picture'), sys: b.systemInstruction.parts[0].text }; })()`);
+            assert.deepStrictEqual(sent.roles, ['user', 'model', 'user']);
+            assert(sent.last[0] === 'picture' && sent.last.length === 2 && sent.last[1].includes('Formula: $$') && sent.last[1].includes('ומה עם הנוסחה?') && !sent.sys.includes('TITLE'), JSON.stringify(sent.last));
+            const c = await ev(`(() => { const c = document.querySelector('.sm-ai-entry.is-open'); return { cards: document.querySelectorAll('.sm-ai-entry').length, turns: c.querySelectorAll('.sm-ai-turn').length, asked: c.querySelector('.sm-ai-asked').textContent, need: Boolean(c.querySelector('.sm-ai-need')), talk: !document.getElementById('sm-ai-talk').hidden }; })()`);
+            assert.deepStrictEqual(c, { cards, turns: 2, asked: 'ומה עם הנוסחה?', need: false, talk: true });
+            await shot('16_conversation');
+            // After the conversation is ended, a circle is a new question again
+            await ev(`document.querySelector('[data-act=talk-end]').click()`);
+            await draw(circle(await placeOf(formula)));
+            await answered(n + 2);
+            assert.strictEqual(await ev(`document.querySelectorAll('.sm-ai-entry').length`), cards + 1);
+            await ev(`window.__answer = ''`);
+        });
+
+        if (!LIVE) await test('the answer is shown while it is written, and the steps follow it', async () => {
+            const part = (text, end) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, ...(end ? { finishReason: 'STOP' } : {}) }] })}\n\n`;
+            await ev((parts) => { window.__parts = parts; }, [{ wait: 700, raw: part('TITLE: שיווי משקל\n\nשורה ראשונה.\n\n$$x =') }, { wait: 1500, raw: part(' 1$$\n\nסוף.', true) }]);
+            await ev(`document.getElementById('sm-ai-q').value = 'שאלה'; document.getElementById('sm-ai-send').click()`);
+            const now = `(document.querySelector('.sm-ai-flow .is-now') || {}).textContent`;
+            await until('thinking', `${now} === 'חושב'`, 2000);
+            await until('first line', `${now} === 'כותב תשובה' && document.getElementById('sm-ai-live').textContent.trim() === 'שורה ראשונה.'`, 4000);
+            assert(await ev(`document.getElementById('sm-ai-pending-q').textContent`) === 'שיווי משקל', 'the title did not appear');
+            await shot('17_writing');
+            await until('done', `document.getElementById('sm-ai-thinking').hidden`);
+            const c = await ev(`(() => { const c = document.querySelector('.sm-ai-entry.is-open'); return [c.querySelector('.sm-ai-q span').textContent, c.querySelector('.sm-ai-asked').textContent, c.querySelectorAll('.katex-display').length, document.getElementById('sm-ai-live').childNodes.length]; })()`);
+            assert.deepStrictEqual(c, ['שיווי משקל', 'שאלה', 1, 0]);
+            await ev(`window.__parts = null`);
+        });
+
+        if (!LIVE) await test('the gear opens the AI settings and nothing written is lost', async () => {
+            await ev(`document.getElementById('sm-ai-q').value = 'חצי שאלה'; document.querySelector('.sm-ai-head [data-act=settings]').click()`);
+            assert(await ev(`Boolean(document.querySelector('#sm-ai-setup [data-ai-setup-widget] input')) && document.getElementById('sm-ai-list').getClientRects().length === 0`), 'the settings did not open');
+            await delay(200);
+            await shot('18_settings');
+            await ev(`document.getElementById('sm-ai-back').click()`);
+            assert(await ev(`!document.querySelector('#sm-ai-setup [data-ai-setup-widget]') && document.getElementById('sm-ai-list').getClientRects().length === 1 && document.getElementById('sm-ai-q').value`) === 'חצי שאלה', 'the question was lost');
+            await ev(`document.getElementById('sm-ai-q').value = ''`);
         });
 
         if (!LIVE) await test('pen: the page stays still under a moving pen, and scrolls under a finger', async () => {

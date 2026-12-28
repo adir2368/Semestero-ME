@@ -1,6 +1,6 @@
 /**
  * Semestero ME - circling with a pen.
- * Draws the pen's line over a page and reports what is inside a closed circle.
+ * Draws the pen's line over a page and reports what is inside it.
  * Taps, long presses and the finger keep working as before.
  */
 (function (global) {
@@ -17,18 +17,15 @@
         const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
         return { left, right, top, bottom, width: right - left, height: bottom - top };
     };
-    // A circle drawn by hand rarely closes exactly, so a gap of a third of its size is fine
+    // A circle that was left open is closed with a straight line from its end to its start, the area shown while drawing
     function isClosed(pts) {
         const b = boundsOf(pts);
         if (b.width < MIN_SIZE || b.height < MIN_SIZE) return false;
-        const first = pts[0];
-        const last = pts[pts.length - 1];
         const size = Math.hypot(b.width, b.height);
         const length = pts.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
-        // Along the line and back is not a circle: the area inside must be real
+        // A line, a tick or going back along the line is not a circle: it must go around something
         const area = Math.abs(pts.reduce((sum, p, i) => { const q = pts[(i + 1) % pts.length]; return sum + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
-        const gap = Math.min(Math.hypot(first[0] - last[0], first[1] - last[1]), ...pts.slice(Math.floor(pts.length * 0.7)).map((p) => Math.hypot(first[0] - p[0], first[1] - p[1])));
-        return gap < size * 0.35 && length > size * 1.5 && area > b.width * b.height * 0.35;
+        return length > size * 1.35 && area > b.width * b.height * 0.35;
     }
     function isInside(x, y, pts) {
         let inside = false;
@@ -160,6 +157,7 @@
             line = null;
             if (!done.svg) return;
             const closed = isClosed(done.pts);
+            if (closed) done.path.setAttribute('d', `${done.path.getAttribute('d')}Z`);
             fade(done.svg, closed ? 300 : 0);
             onStroke(done.pts, closed);
         });
