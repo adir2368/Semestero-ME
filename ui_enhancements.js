@@ -3841,6 +3841,12 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
   };
 
   window.addEventListener('click', (e) => {
+    // A pen line that was drawn over a link (pen_notes.js)
+    if (Date.now() - (document.semesteroPenDrewAt || 0) < 60 && e.target.closest && e.target.closest('article')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const target = e.target;
     const a = target && target.closest ? target.closest('a[href]') : null;

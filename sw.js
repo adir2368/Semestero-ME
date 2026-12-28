@@ -45,6 +45,7 @@ const STATIC_ASSETS = [
     './ai_render.js',
     './ai_assistant.js',
     './pen_circle.js',
+    './pen_notes.js',
     './screen_motion.js',
     './ai_study_panel.js',
     './manifest.json',

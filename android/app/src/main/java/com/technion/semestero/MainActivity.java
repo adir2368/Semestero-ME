@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     private static MainActivity instance;
     private long lastRootBackPressMs = 0L;
     private boolean webViewConfigured = false;
+    private final PenButton penButton = new PenButton();
     private Runnable afterCalendarQuestion;
     private final androidx.activity.result.ActivityResultLauncher<String[]> calendarQuestion = registerForActivityResult(
         new androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(), answer -> {
@@ -111,6 +112,24 @@ public class MainActivity extends BridgeActivity {
                 handleAppBackNavigation();
             }
         });
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        android.view.MotionEvent plain = penButton.read(event);
+        boolean used = super.dispatchTouchEvent(plain);
+        if (plain != event) plain.recycle();
+        return used;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        String movement = PenButton.movementOf(event);
+        if (movement == null || getBridge() == null || getBridge().getWebView() == null) return super.dispatchKeyEvent(event);
+        if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            getBridge().getWebView().evaluateJavascript("window.SemesteroPenNotes && window.SemesteroPenNotes.movement('" + movement + "')", null);
+        }
+        return true;
     }
 
     private void handleAppBackNavigation() {
@@ -232,6 +251,7 @@ public class MainActivity extends BridgeActivity {
             if (webViewConfigured) return;
             webViewConfigured = true;
             webView.addJavascriptInterface(new SemesteroWidgetBridge(this), "SemesteroWidgetBridge");
+            webView.addJavascriptInterface(penButton, "SemesteroPenButton");
 
             webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
                 if (!isAllowedExternalUrl(url)) {
