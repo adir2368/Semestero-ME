@@ -59,7 +59,13 @@ console.log('  ✓ Test 3 passed: Watch Day Detection engine and ViewPager2 head
 // 4. Wear OS Tile Service Hebrew Day Detection
 console.log('▶ Test 4: Verifying Wear OS Tile Service Day Detection...');
 const tileServiceSrc = fs.readFileSync(path.join(ROOT, 'android', 'wear', 'src', 'main', 'java', 'com', 'technion', 'semestero', 'wear', 'SemesteroClassTileService.java'), 'utf8');
-assert(tileServiceSrc.includes('dayHeader'), 'TileService must calculate and display dayHeader');
+assert(tileServiceSrc.includes('tileHeadline'), 'The class tile must say when the class is: in X minutes, now, tomorrow or on which day');
+assert(tileServiceSrc.includes('setValidity') && tileServiceSrc.includes('minute.add(Calendar.MINUTE, 1)'), 'The class tile must carry its next minutes, so the countdown stays right between refreshes');
+for (const name of ['SemesteroClassTileService', 'SemesteroTasksTileService', 'TileParts']) {
+    const source = fs.readFileSync(path.join(ROOT, 'android/wear/src/main/java/com/technion/semestero/wear', name + '.java'), 'utf8');
+    assert(!/\p{Extended_Pictographic}/u.test(source) && !/statusText|lecturerText/.test(source), name + ' must use the line icons and the texts without emoji');
+    assert(!source.includes('LayoutElementBuilders.Row'), name + ' must not use rows: the watch turns them around by its own language');
+}
 assert(tileServiceSrc.includes('WearScheduleHelper.resolve'), 'TileService must delegate schedule resolution to WearScheduleHelper');
 console.log('  ✓ Test 4 passed: Wear OS Tile Service Day Detection verified.');
 

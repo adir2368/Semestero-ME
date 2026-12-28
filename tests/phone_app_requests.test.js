@@ -21,7 +21,7 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
     const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pending = {};
     ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) pending[d.id](d.result || d.error); };
     const ev = async e => { const r = await new Promise(r => { pending[++id] = r; ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: e, awaitPromise: true, returnByValue: true } })); }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception)); return r.result.value; };
-    for (let i = 0; i < 100 && !(await ev(`document.readyState === 'complete' && !!navigator.serviceWorker`).catch(() => false)); i++) await wait(100);
+    for (let i = 0; i < 600 && !(await ev(`document.readyState === 'complete' && !!navigator.serviceWorker`).catch(() => false)); i++) await wait(100); // up to a minute: a busy computer can need more than ten seconds
     await ev(`navigator.serviceWorker.register('/sw.js')`); let active = false;
     for (let i = 0; i < 100 && !active; i++) { await wait(200); active = await ev('!!navigator.serviceWorker.controller'); } assert(active, 'sw.js did not start');
     const ask = u => ev(`fetch('/_capacitor_http_interceptor_?u=' + encodeURIComponent(${JSON.stringify(u)})).then(r => r.text())`);
