@@ -377,13 +377,13 @@ async function runTouchProfile(site, port, label, opts, fullDragChecks) {
                     };
                 })()`);
                 const pt = await scrollAndGetNodeCenter(cand.code);
+                // Down and up go out together, in both taps: waiting in between turned a tap into a long press (420 ms) on a busy computer
                 // First tap pins
-                await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 1 }] });
-                await wait(40);
+                send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 1 }] });
                 await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                for (let i = 0; i < 50 && !(await ev(`String(window._pinnedFlowchartCode || '') === ${JSON.stringify(String(cand.code))}`)); i++) await wait(100);
                 await wait(120);
                 // Second tap opens modal (do not await touchEnd ack before sending the third touch)
-                // Down and up go out together: waiting in between turned the tap into a long press (420 ms) on a busy computer
                 send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y, id: 1 }] });
                 const pEnd = send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 if (delayMs > 0) await wait(delayMs);
