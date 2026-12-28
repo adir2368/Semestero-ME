@@ -19816,7 +19816,6 @@ a.btn:focus-visible {
     #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button::after { content: ""; position: absolute; inset: -8px 0; }
     .semester-col-header { padding-block: 6px; }
     .semester-col-header button { min-width: 56px; min-height: 28px; }
-    #planner-workspace .semester-col-header button::after { inset: -9px 0; } /* 44 px high: the border is not part of the box this is measured from */
     #planner-workspace .planner-course-card .btn-course-workload::after { inset: -13px 0 -15px; }
     #planner-workspace .planner-course-card .btn-card-move::after { inset: -12px -18px -14px -2px; }
     #planner-workspace .planner-course-card .btn-card-remove::after { inset: -14px -2px -16px -20px; }
