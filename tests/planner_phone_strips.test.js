@@ -66,7 +66,7 @@ if (SHOTS_DIR) fs.mkdirSync(SHOTS_DIR, { recursive: true });
         pending[++id] = r;
         ws.send(JSON.stringify({ id, method, params, sessionId }));
     });
-    closeBrowser = () => command('Browser.close');
+    closeBrowser = () => Promise.race([command('Browser.close'), new Promise(r => setTimeout(r, 3000))]); // a browser that is already gone never answers
 
     async function openPage({ width, height, ua, capacitorPlatform = 'android', deviceScaleFactor = 2, touch = true }) {
         const { targetId } = await command('Target.createTarget', { url: 'about:blank' });

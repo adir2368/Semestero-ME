@@ -31,7 +31,7 @@ async function openPage() {
     const pending = {}; let last = 0;
     ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { pending[d.id](d.result || { failed: d.error }); delete pending[d.id]; } };
     const command = (method, params = {}, sessionId) => new Promise(r => { pending[++last] = r; ws.send(JSON.stringify({ id: last, method, params, sessionId })); });
-    closing.push(() => command('Browser.close'));
+    closing.push(() => Promise.race([command('Browser.close'), wait(3000)])); // a browser that is already gone never answers
     const { targetId } = await command('Target.createTarget', { url: 'about:blank' }), { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
     const run = async expression => {
         const r = await command('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
