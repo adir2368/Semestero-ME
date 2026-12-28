@@ -1061,7 +1061,8 @@ html.a11y-light-mode body.a11y-light-mode #timetable-workspace .timetable-office
 html.a11y-light-mode body.a11y-light-mode :is(#timetable-grid-container, #finals-calendar-grid) :is(.timetable-card-title, .oh-staff, .timetable-day-title, .day-num) { color: #0f172a !important; }
 html.a11y-light-mode body.a11y-light-mode :is(#timetable-grid-container, #finals-calendar-grid) :is(.timetable-card-time, .timetable-card-room-bar, .timetable-lecturer, .oh-meta, .course-code-dim, .day-name, .cal-timegrid-corner, .cal-timegrid-allday-label, .cal-timegrid-event-meta),
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.timetable-card-time, .timetable-card-room-bar, .timetable-lecturer, .oh-meta) *,
-html.a11y-light-mode body.a11y-light-mode .cal-timegrid-hour-label { color: #334155 !important; }
+html.a11y-light-mode body.a11y-light-mode .cal-timegrid-hour-label,
+html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.timetable-fit-type, .timetable-fit-place) { color: #334155 !important; }
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.oh-badge, .oh-time) { color: #92400e !important; }
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container .oh-badge { background: #fde68a !important; }
 

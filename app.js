@@ -21521,21 +21521,24 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
         });
     });
 
-    const startHour = Math.max(0, Math.min(8, Math.floor(minMin / 60)));
-    const endHour = Math.min(24, Math.max(20, Math.ceil(maxMin / 60)));
+    // The fitted week goes exactly from its first lesson to its last one. Then every place is a share of the height, so the height can change without drawing again.
+    const fit = options.fitRange || null;
+    const startHour = fit ? fit.startMin / 60 : Math.max(0, Math.min(8, Math.floor(minMin / 60)));
+    const endHour = fit ? fit.endMin / 60 : Math.min(24, Math.max(20, Math.ceil(maxMin / 60)));
     const hourHeight = options.hourHeight || 56;
     const pxPerMin = hourHeight / 60;
     const totalHeight = Math.max(320, (endHour - startHour) * hourHeight);
+    const gridHeight = fit ? `var(--tt-fit-height, ${totalHeight}px)` : `${totalHeight}px`;
+    const length = minutes => fit ? `${(minutes / (fit.endMin - fit.startMin) * 100).toFixed(3)}%` : `${Math.round(minutes * pxPerMin)}px`;
     const gridTemplateCols = `56px repeat(${colCount}, minmax(0, 1fr))`;
 
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const showNowLineGlobal = nowMin >= startHour * 60 && nowMin <= endHour * 60;
-    const nowTopPx = Math.round((nowMin - startHour * 60) * pxPerMin);
 
     const hasAnyAllday = visibleColumns.some(c => c.alldayHtml && c.alldayHtml.trim().length > 0);
     const axisHours = [];
-    for (let h = startHour; h <= endHour; h++) {
+    for (let h = Math.ceil(startHour); h <= endHour; h++) {
         axisHours.push(h);
     }
 
@@ -21572,16 +21575,14 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
     let axisLabelsHtml = '';
     axisHours.forEach(h => {
         if (h === endHour) return;
-        const top = (h - startHour) * hourHeight;
         const label = `${String(h).padStart(2, '0')}:00`;
-        axisLabelsHtml += `<div class="cal-timegrid-hour-label" style="top: ${Math.max(8, top)}px;" dir="ltr">${label}</div>`;
+        axisLabelsHtml += `<div class="cal-timegrid-hour-label" style="top: max(8px, ${length((h - startHour) * 60)});" dir="ltr">${label}</div>`;
     });
 
     let hourLinesHtml = '';
     axisHours.forEach(h => {
         if (h === startHour || h === endHour) return;
-        const top = (h - startHour) * hourHeight;
-        hourLinesHtml += `<div class="cal-timegrid-hour-line" style="top: ${top}px;"></div>`;
+        hourLinesHtml += `<div class="cal-timegrid-hour-line" style="top: ${length((h - startHour) * 60)};"></div>`;
     });
 
     let bodyColsHtml = '';
@@ -21589,9 +21590,12 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
         const positioned = computeOverlapLayout(col.timedItems || []);
         let eventsHtml = '';
         positioned.forEach(ev => {
-            const topPx = Math.max(0, Math.round((ev.startMin - startHour * 60) * pxPerMin));
+            const shownStart = Math.max(ev.startMin, startHour * 60); // an event of several days can begin before the fitted week
+            const top = length(shownStart - startHour * 60);
             const minEvHeight = options.isTimetable ? 98 : 32;
-            const heightPx = Math.max(minEvHeight, Math.round((ev.endMin - ev.startMin) * pxPerMin) - 2);
+            const height = fit
+                ? `max(18px, calc(${length(Math.max(0, Math.min(ev.endMin, endHour * 60) - shownStart))} - 2px))`
+                : `${Math.max(minEvHeight, Math.round((ev.endMin - ev.startMin) * pxPerMin) - 2)}px`;
             const widthStyle = `right: calc(${ev.rightPct.toFixed(2)}% + 2px); width: calc(${ev.widthPct.toFixed(2)}% - 4px);`;
             const accent = ev.accentColor || '#38bdf8';
             const clsList = `cal-timegrid-event ${ev.extraClasses || ''}`.trim();
@@ -21602,8 +21606,13 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
                 ? `<div class="cal-event-resize-handle" data-pe-id="${escapeHtml(ev.peId || '')}" title="גרור לשינוי אורך"></div>`
                 : '';
 
+            const nowInEvent = (col.isToday && showNowLineGlobal && nowMin > shownStart && nowMin < ev.endMin)
+                ? `<div class="cal-now-in-event" style="top: ${fit ? `${((nowMin - shownStart) / (Math.min(ev.endMin, endHour * 60) - shownStart) * 100).toFixed(2)}%` : length(nowMin - shownStart)};"></div>`
+                : '';
+
             eventsHtml += `
-                <div class="${clsList}" ${attrStr}${onclickStr} style="top: ${topPx}px; height: ${heightPx}px; ${widthStyle} --ev-accent: ${accent}; --course-accent: ${accent};" title="${escapeHtml(ev.tooltip || ev.title || '')}">
+                <div class="${clsList}" ${attrStr}${onclickStr} style="top: ${top}; height: ${height}; ${widthStyle} --ev-accent: ${accent}; --course-accent: ${accent};" title="${escapeHtml(ev.tooltip || ev.title || '')}">
+                    ${nowInEvent}
                     ${ev.innerHtml || `
                         <div class="cal-timegrid-event-title">${ev.titleHtml || escapeHtml(ev.title || '')}</div>
                         ${ev.metaHtml || (ev.timeText ? `<div class="cal-timegrid-event-meta ui-time-ltr" dir="ltr">${escapeHtml(ev.timeText)}</div>` : '')}
@@ -21618,7 +21627,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
             : '';
 
         const nowLineHtml = (col.isToday && showNowLineGlobal)
-            ? `<div class="cal-now-indicator-line" style="top: ${nowTopPx}px;" title="השעה כעת"><span class="cal-now-indicator-dot"></span></div>`
+            ? `<div class="cal-now-indicator-line" style="top: ${length(nowMin - startHour * 60)};" title="השעה כעת"><span class="cal-now-indicator-dot"></span></div>`
             : '';
 
         const colExtraClass = (options.isTimetable ? ' timetable-day-col' : '') + (col.hidden ? ' is-hidden-day-col' : '');
@@ -21626,7 +21635,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
         const colDateAttr = col.dateStr ? ` data-date="${escapeHtml(col.dateStr)}"` : '';
 
         bodyColsHtml += `
-            <div class="cal-timegrid-col${colExtraClass}${col.isToday ? ' is-today' : ''}${positioned.length === 0 ? ' is-free' : ''}"${colDayAttr}${colDateAttr} style="height: ${totalHeight}px;">
+            <div class="cal-timegrid-col${colExtraClass}${col.isToday ? ' is-today' : ''}${positioned.length === 0 ? ' is-free' : ''}"${colDayAttr}${colDateAttr} style="height: ${gridHeight};">
                 ${hourLinesHtml}
                 ${nowLineHtml}
                 ${emptyFreeBadge}
@@ -21644,8 +21653,8 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
                     </div>
                     ${alldayRowHtml}
                     <div class="cal-timegrid-scroll-y">
-                        <div class="cal-timegrid-body" style="grid-template-columns: ${gridTemplateCols}; min-height: ${totalHeight}px;">
-                            <div class="cal-timegrid-axis" style="height: ${totalHeight}px;">
+                        <div class="cal-timegrid-body" style="grid-template-columns: ${gridTemplateCols}; min-height: ${gridHeight};">
+                            <div class="cal-timegrid-axis" style="height: ${gridHeight};">
                                 ${axisLabelsHtml}
                             </div>
                             ${bodyColsHtml}
@@ -26414,6 +26423,47 @@ function renderTimetableWeekendTasks() {
     });
 }
 
+// On a computer the whole week fits in the window without scrolling (owner's choice, 2026-12-28). Phones, tablets, a single day and the cards view stay as they were.
+const timetableFitScreen = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)') : null;
+if (timetableFitScreen && timetableFitScreen.addEventListener) {
+    const markComputerWindow = () => document.documentElement.classList.toggle('is-computer-window', timetableFitScreen.matches); // לו״ז ויומן has no top bar there, see styles.css
+    markComputerWindow();
+    timetableFitScreen.addEventListener('change', () => { markComputerWindow(); renderTimetableGrid(); });
+}
+
+function isTimetableWeekFitted() {
+    return !!(timetableFitScreen && timetableFitScreen.matches) && timetableViewMode === 'timegrid' && currentMobileDayFilter === 'all';
+}
+
+// From the first lesson of the week to the end of the last one. An event of several days does not stretch it.
+function getTimetableWeekRange(columns) {
+    const items = columns.flatMap(col => col.timedItems).filter(it => !String(it.extraClasses).includes('is-multiday-slice'));
+    if (items.length === 0) return { startMin: 8 * 60, endMin: 20 * 60 };
+    return { startMin: Math.min(...items.map(it => it.startMin)), endMin: Math.max(...items.map(it => Math.max(it.endMin, it.startMin + 30))) };
+}
+
+let timetableFitObserver = null;
+function setTimetableWeekFitted(isFitted) {
+    const workspace = document.getElementById('timetable-workspace');
+    if (!workspace) return;
+    workspace.classList.toggle('fits-week', isFitted);
+    if (!isFitted || timetableFitObserver || typeof ResizeObserver === 'undefined') return;
+    timetableFitObserver = new ResizeObserver(() => fitTimetableWeekHeight());
+    [workspace, ...['timetable-sync-bar', 'timetable-day-selector'].map(id => document.getElementById(id))].forEach(el => el && timetableFitObserver.observe(el));
+}
+
+// Gives the hours all the height that is left in the window: at least 24 px for an hour, which is one line of text, and at most the usual 104 px
+function fitTimetableWeekHeight() {
+    const workspace = document.getElementById('timetable-workspace');
+    const inner = workspace && workspace.querySelector('.cal-timegrid-inner');
+    const body = inner && inner.querySelector('.cal-timegrid-body');
+    if (!body || !workspace.classList.contains('fits-week') || !body.offsetWidth) return;
+    const hours = Number(inner.dataset.endHour) - Number(inner.dataset.startHour);
+    const above = body.getBoundingClientRect().top - workspace.getBoundingClientRect().top + workspace.scrollTop;
+    const height = Math.min(hours * 104, Math.max(hours * 24, Math.floor(workspace.clientHeight - above - 8)));
+    workspace.style.setProperty('--tt-fit-height', `${height}px`);
+}
+
 function renderTimetableGrid() {
     const container = document.getElementById('timetable-grid-container');
     if (!container) return;
@@ -26453,6 +26503,7 @@ function renderTimetableGrid() {
         });
     }
 
+    setTimetableWeekFitted(false); // until there is a week to draw
     const hasAnyOh = Object.keys(officeHoursByDay).length > 0;
     if (!schedule || !schedule.days || schedule.days.length === 0) {
         if (!hasAnyOh) {
@@ -26525,6 +26576,7 @@ function renderTimetableGrid() {
         return null;
     })();
 
+    const isFitted = isTimetableWeekFitted();
     const timeGridCols = schedule.days.map(day => {
         const dayOhList = officeHoursByDay[day.dayIndex] || [];
         const dObj = new Date(activeWeekSun);
@@ -26572,7 +26624,25 @@ function renderTimetableGrid() {
             const resUrls = getCourseResourceUrls(c.courseId);
             const ttCardAccent = getCourseAccentColor(c.courseId);
 
-            const innerHtml = `
+            const room = (c.room && c.room.trim() && c.room !== 'כיתת טכניון') ? c.room : '';
+
+            // In the fitted week a card is as tall as its lesson, so styles.css hides the last lines of short ones. The tooltip has everything.
+            const fittedHtml = () => {
+                const place = room ? `<span class="timetable-card-room-bar"><span class="room-text">${escapeHtml(room)}</span></span>` : '';
+                const mark = (status, sign, label) => `<button type="button" class="btn-attendance-action ${attStatus === status ? (status === 'attended' ? 'is-attended' : 'is-missed') : ''}" onclick="window.handleTimetableAttendance(this, ${day.dayIndex}, ${origIdx}, '${status}')" title="${label} (שבוע ${selectedWeek})" aria-label="${label}" aria-pressed="${attStatus === status}">${sign}</button>`;
+                return `
+                    <div class="timetable-card-title">${escapeHtml(c.courseName)}<span class="timetable-fit-place"> ${room ? '• ' : ''}${place}</span></div>
+                    <div class="timetable-card-time"><span class="timetable-fit-time"><span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span>${room ? ' • ' : ''}</span>${place}</div>
+                    <div class="timetable-fit-type">${escapeHtml(c.type || '')}${isPerpetual ? ' 🚀' : ''}</div>
+                    ${c.lecturer ? `<div class="timetable-lecturer ${instructorClass}"><span>${instructorRole}:</span> <strong>${escapeHtml(c.lecturer)}</strong></div>` : ''}
+                    <div class="attendance-card-actions">${isPerpetual ? `
+                        <a href="${escapeHtml(resUrls.panoptoUrl)}" target="_blank" rel="noopener noreferrer" class="btn-attendance-action btn-perpetual-panopto" title="פנאופטו" aria-label="פנאופטו">📺</a>
+                        <a href="${escapeHtml(resUrls.pangeaUrl)}" data-tt-action="open-pangea" data-pangea-url="${escapeHtml(resUrls.pangeaUrl)}" data-course-name="${escapeHtml(c.courseName || '')}" target="_blank" rel="noopener noreferrer" class="btn-attendance-action btn-perpetual-pangea" title="פנגיאה" aria-label="פנגיאה">📖</a>`
+                        : mark('attended', '✓', 'הייתי') + mark('missed', '✗', 'החסרתי')}</div>
+                `;
+            };
+
+            const innerHtml = isFitted ? fittedHtml() : `
                 <div class="timetable-card-top">
                     <span class="timetable-tag">${escapeHtml(c.type || '')}</span>
                     ${isPerpetual ? `<span class="timetable-perpetual-badge" title="למידה עצמית">🚀</span>` : ''}
@@ -26580,7 +26650,7 @@ function renderTimetableGrid() {
                 </div>
                 <div class="timetable-card-title">${escapeHtml(c.courseName)} <span class="course-code-dim">(${escapeHtml(c.courseId)})</span></div>
                 <div class="timetable-card-time"><span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span></div>
-                ${(c.room && c.room.trim() && c.room !== 'כיתת טכניון') ? `<div class="timetable-card-room-bar"><span class="room-icon">📍</span><span class="room-text">${escapeHtml(c.room)}</span></div>` : ''}
+                ${room ? `<div class="timetable-card-room-bar"><span class="room-icon">📍</span><span class="room-text">${escapeHtml(room)}</span></div>` : ''}
                 ${c.lecturer ? `<div class="timetable-lecturer ${instructorClass}"><span>${instructorRole}:</span> <strong>${escapeHtml(c.lecturer)}</strong></div>` : ''}
                 ${isPerpetual ? `
                     <div class="attendance-card-actions is-perpetual-actions">
@@ -26599,6 +26669,7 @@ function renderTimetableGrid() {
                 startMin: sMin,
                 endMin: eMin,
                 title: c.courseName,
+                tooltip: isFitted ? [`${c.courseName} (${c.courseId})`, c.type, `${c.startTime} - ${c.endTime}`, room, c.lecturer && `${instructorRole}: ${c.lecturer}`].filter(Boolean).join('\n') : '',
                 timeText: `${c.startTime} - ${c.endTime}`,
                 accentColor: ttCardAccent,
                 extraClasses: `timetable-card ${c.cardClass || ''} ${durMeta.blockClass} ${attBorderClass} ${perpetualClass} has-course-accent`,
@@ -26664,6 +26735,7 @@ function renderTimetableGrid() {
         };
     });
 
+    setTimetableWeekFitted(isFitted);
     if (timetableViewMode === 'cards') {
         container.classList.remove('timetable-timegrid');
         container.classList.add('timetable-cards-mode');
@@ -26723,11 +26795,13 @@ function renderTimetableGrid() {
             hourHeight: 104,
             isTimetable: true,
             isSingleDay: isSingleDayNow,
+            fitRange: isFitted ? getTimetableWeekRange(timeGridCols) : null,
             alldayLabel: 'כל היום'
         });
 
         const nextScrollEl = container.querySelector ? container.querySelector('.cal-timegrid-scroll-x') : null;
         bindAndRestoreTimeGridScroll(nextScrollEl, window.__ttTimeGridScrollState, 'singleDay', isSingleDayNow);
+        if (isFitted) fitTimetableWeekHeight();
     }
     if (!container.dataset.ttDelegatedBound) {
         container.dataset.ttDelegatedBound = 'true';
@@ -26769,8 +26843,9 @@ function renderTimetableGrid() {
                 if (dStr && typeof openCalendarDayModal === 'function') {
                     const innerEl = container.querySelector('.cal-timegrid-inner');
                     const sHour = Number((innerEl && innerEl.dataset && innerEl.dataset.startHour) || 8);
-                    const hHeight = Number((innerEl && innerEl.dataset && innerEl.dataset.hourHeight) || 104);
+                    const eHour = Number((innerEl && innerEl.dataset && innerEl.dataset.endHour) || 20);
                     const rect = emptyCol.getBoundingClientRect();
+                    const hHeight = rect.height / Math.max(1, eHour - sHour);
                     const relY = Math.max(0, Math.min(rect.height - 1, (e.clientY || rect.top) - rect.top));
                     const clickedHour = Math.max(0, Math.min(23, Math.floor(sHour + relY / Math.max(1, hHeight))));
                     const startTime = `${String(clickedHour).padStart(2, '0')}:00`;
