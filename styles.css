@@ -19630,7 +19630,10 @@ a.btn:focus-visible {
     /* About three semesters, and the edge of the next one shows that there are more */
     .planner-semester-col { flex-basis: max(236px, calc((100% - 36px) / 3.25)); min-width: 0; }
     /* A long name, or the active semester with its badge, puts the buttons on a second line instead of over the badge */
-    .semester-col-header { flex-wrap: wrap; gap: 4px; padding-block: 6px; }
+    .semester-col-header { flex-wrap: wrap; gap: 4px; padding-block: 3px; }
+    /* "מבחנים" also reacts to a finger around it, mostly under it, because the column cuts off everything above the header */
+    #planner-workspace .semester-col-header button { position: relative; min-width: 56px; min-height: 26px; font-family: inherit; }
+    #planner-workspace .semester-col-header button::after { content: ""; position: absolute; inset: -4px 0 -18px; }
     .semester-col-title { white-space: nowrap; }
     /* Lower cards, so about five courses are visible at once */
     .planner-semester-col .cheesefork-workload-widget { flex-direction: row; justify-content: center; gap: 10px; margin-block: 4px 0; padding-block: 3px; }
