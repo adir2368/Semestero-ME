@@ -58,7 +58,7 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     const plain = await colour(row), plainMissed = await colour(missedButton);
 
     // Everything the app keeps, apart from attendance itself and save times: study tracking, tasks, grades
-    const others = () => ev(`(() => { const skip = /attendance|catchup|quota|lastModified|updatedAt|timestamp/i, clean = v => { try { return JSON.stringify(JSON.parse(v, (k, x) => skip.test(k) ? undefined : x)); } catch { return v; } }; return JSON.stringify([clean(JSON.stringify(gameState)), ...Object.keys(localStorage).filter(k => !skip.test(k)).sort().map(k => k + '=' + clean(localStorage.getItem(k)))]); })()`);
+    const others = () => ev(`(() => { const skip = /attendance|catchup|quota|last_change|lastModified|updatedAt|timestamp/i, clean = v => { try { return JSON.stringify(JSON.parse(v, (k, x) => skip.test(k) ? undefined : x)); } catch { return v; } }; return JSON.stringify([clean(JSON.stringify(gameState)), ...Object.keys(localStorage).filter(k => !skip.test(k)).sort().map(k => k + '=' + clean(localStorage.getItem(k)))]); })()`);
     await ev(`gameState.studyTracking = { progress: { '034035': { 'chapter-1': true } }, notes: { '034035': 'note' }, bookmarks: ['chapter-1'] }; saveState(true)`); await wait(600);
     const rest = await others(); assert.match(rest, /chapter-1/);
 

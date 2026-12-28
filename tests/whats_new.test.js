@@ -36,7 +36,8 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     await size(390, 844); await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*'] }); await send('Network.setBypassServiceWorker', { bypass: true });
     const visit = async (stored, dismissedLogin = true) => {
         await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
-        if (stored) await ev(`(() => { localStorage.clear(); sessionStorage.clear(); const s = ${JSON.stringify(stored)}; Object.keys(s).forEach(k => localStorage.setItem(k, s[k])); })()`);
+        // The blank page is outside the app, so it also deletes the second copy of the storage (safe_storage.js)
+        if (stored) await ev(`(async () => { await new Promise(r => { const all = indexedDB.deleteDatabase('semestero_storage'); all.onsuccess = all.onerror = r; }); localStorage.clear(); sessionStorage.clear(); const s = ${JSON.stringify(stored)}; Object.keys(s).forEach(k => localStorage.setItem(k, s[k])); })()`);
         await ev(dismissedLogin ? `sessionStorage.setItem('ast_auth_prompt_dismissed', 'true')` : `sessionStorage.removeItem('ast_auth_prompt_dismissed')`);
         await send('Page.navigate', { url: site + '/index.html' }); let ready = false;
         for (let i = 0; i < 200 && !ready; i++) { await wait(200); ready = await ev(`location.pathname === '/index.html' && document.readyState === 'complete' && !!window.WhatsNew && !!getGlobalGameState().courses`).catch(() => false); }
