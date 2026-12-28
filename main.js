@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, shell, powerMonitor, safeStorage } = require('electron');
+const { app, BrowserWindow, Menu, Tray, Notification, ipcMain, shell, powerMonitor, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { createWifiServer } = require('./wifi_server');
@@ -21,11 +21,13 @@ let idleCloseMinutes = DEFAULT_IDLE_CLOSE_MINUTES;
 let lastAppActivityAt = Date.now();
 let isPomodoroActive = false;
 let isQuittingOnIdle = false;
+let trayExplained = false;
 let idleWatchdogInterval = null;
 let heartbeatWatchdogInterval = null;
 let unresponsiveTimer = null;
 let consecutiveHeartbeatFailures = 0;
 let recoveryTimestamps = [];
+let tray = null; // the icon by the clock. It is there only while the window is hidden
 
 function normalizeIdleMinutes(val) {
     if (val === 0 || val === '0') return 0;
@@ -52,6 +54,7 @@ function loadElectronSettings() {
         if (raw && raw.idleCloseMinutes !== undefined) {
             idleCloseMinutes = normalizeIdleMinutes(raw.idleCloseMinutes);
         }
+        trayExplained = Boolean(raw && raw.trayExplained);
     } catch (_) {}
 }
 
@@ -59,7 +62,7 @@ function saveElectronSettings() {
     const cfgPath = getElectronSettingsPath();
     if (!cfgPath) return;
     try {
-        fs.writeFileSync(cfgPath, JSON.stringify({ idleCloseMinutes }, null, 2), 'utf8');
+        fs.writeFileSync(cfgPath, JSON.stringify({ idleCloseMinutes, trayExplained }, null, 2), 'utf8');
     } catch (_) {}
 }
 
@@ -106,6 +109,48 @@ async function gracefulIdleQuit(reason) {
             app.quit();
         }
     }
+}
+
+// While a phone or a tablet syncs with this computer, a long pause hides the window instead of closing the app, and the sync goes on.
+// Without one, the app closes as before: a window left open for long could turn black, and it holds memory.
+function restAfterIdle(reason) {
+    if (isQuittingOnIdle || tray) return;
+    if (!mainWindow || mainWindow.isDestroyed() || !wifiServer || !wifiServer.status().devices.some((d) => d.kind !== 'watch')) { gracefulIdleQuit(reason); return; }
+    try {
+        tray = new Tray(path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon_small.png'));
+    } catch (_) { tray = null; gracefulIdleQuit(reason); return; }
+    tray.setToolTip('Semestero ME ממשיך לסנכרן');
+    tray.setContextMenu(Menu.buildFromTemplate([
+        { label: 'פתח את Semestero', click: showFromTray },
+        { label: 'סנכרן את כל המכשירים', click: () => { wifiServer.syncAll().then(tellSyncResult); } },
+        { type: 'separator' },
+        { label: 'סגור לגמרי (הסנכרון ייעצר)', click: () => gracefulIdleQuit('tray') }
+    ]));
+    tray.on('click', showFromTray);
+    askPage('(window.__flushBeforeElectronIdleQuit && window.__flushBeforeElectronIdleQuit(), true)');
+    mainWindow.hide();
+    if (!trayExplained) {
+        trayExplained = true; saveElectronSettings();
+        notifyOutside('Semestero ממשיך לסנכרן', 'החלון נסגר, והסמל נשאר ליד השעון. לחיצה עליו פותחת את Semestero.');
+    }
+}
+
+function showFromTray() {
+    if (tray) { tray.destroy(); tray = null; }
+    if (!mainWindow || mainWindow.isDestroyed()) { createWindow(); return; }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+    verifyAndHealWindowSurface('shown-again');
+}
+
+function notifyOutside(title, body) {
+    try { if (Notification && Notification.isSupported()) new Notification({ title, body, icon: path.join(__dirname, 'icon.ico') }).show(); } catch (_) {}
+}
+
+function tellSyncResult(devices) {
+    const names = (synced) => devices.filter((d) => d.kind !== 'watch' && d.synced === synced).map((d) => d.name).join(', ');
+    notifyOutside(names(true) ? 'סונכרנו: ' + names(true) : 'אף מכשיר לא סונכרן', names(false) ? 'לא מחוברים עכשיו: ' + names(false) + '. הם יסתנכרנו כשתפתח בהם את Semestero.' : '');
 }
 
 function recoverFrozenOrCrashedWindow(reason) {
@@ -168,6 +213,7 @@ function createWindow() {
         height: 900,
         minWidth: 1024,
         minHeight: 700,
+        show: !tray,
         backgroundColor: '#0b0f19',
         icon: path.join(__dirname, 'icon.ico'),
         title: "Semestero ME",
@@ -255,9 +301,9 @@ function createWindow() {
         }
     });
 
-    // Inactivity auto-close watchdog (default 30 min) to prevent long-idle freezes
+    // Inactivity watchdog (default 30 min) to prevent long-idle freezes
     idleWatchdogInterval = setInterval(() => {
-        if (isQuittingOnIdle || !mainWindow || mainWindow.isDestroyed() || idleCloseMinutes <= 0 || isPomodoroActive) {
+        if (isQuittingOnIdle || !mainWindow || mainWindow.isDestroyed() || tray || idleCloseMinutes <= 0 || isPomodoroActive) {
             return;
         }
         const limitMs = idleCloseMinutes * 60 * 1000;
@@ -267,17 +313,17 @@ function createWindow() {
             : appIdleMs;
         if ((!mainWindow.isFocused() && appIdleMs >= limitMs) ||
             (appIdleMs >= limitMs && osIdleMs >= Math.min(limitMs, 5 * 60 * 1000))) {
-            gracefulIdleQuit('inactivity-timeout');
+            restAfterIdle('inactivity-timeout');
         }
     }, 30000);
     if (idleWatchdogInterval && typeof idleWatchdogInterval.unref === 'function') {
         idleWatchdogInterval.unref();
     }
 
-    // Active JS renderer heartbeat while visible so silent deadlocks self-heal
+    // Active JS renderer heartbeat while visible, or while it syncs from the icon by the clock, so silent deadlocks self-heal
     heartbeatWatchdogInterval = setInterval(() => {
         if (isQuittingOnIdle || !mainWindow || mainWindow.isDestroyed()) return;
-        if (!mainWindow.isVisible() || mainWindow.isMinimized()) return;
+        if (!tray && (!mainWindow.isVisible() || mainWindow.isMinimized())) return;
         const wc = mainWindow.webContents;
         if (!wc || wc.isDestroyed()) return;
         Promise.race([
@@ -378,10 +424,17 @@ ipcMain.handle('wifi-status', () => wifiServer.status());
 ipcMain.handle('wifi-pair', () => wifiServer.startPairing());
 ipcMain.handle('wifi-pair-stop', () => wifiServer.stopPairing());
 ipcMain.handle('wifi-answer', (_event, id, yes) => wifiServer.answerRequest(String(id), yes === true));
+ipcMain.handle('wifi-changed', () => wifiServer.tellDevices());
+ipcMain.handle('wifi-sync-all', () => wifiServer.syncAll());
 ipcMain.handle('wifi-forget', (_event, id) => wifiServer.forget(String(id)));
+
+// Opening Semestero again while it is running shows the running one: two at once would fight over the same data and the same port
+const isOnlyInstance = typeof app.requestSingleInstanceLock !== 'function' || app.requestSingleInstanceLock();
+if (isOnlyInstance) app.on('second-instance', showFromTray); else app.quit();
 
 // App lifecycle listeners
 app.whenReady().then(() => {
+    if (!isOnlyInstance) return;
     loadElectronSettings();
     startWifiServer();
     createWindow();
@@ -395,7 +448,7 @@ app.whenReady().then(() => {
     if (powerMonitor && typeof powerMonitor.on === 'function') {
         powerMonitor.on('suspend', () => {
             if (idleCloseMinutes > 0) {
-                gracefulIdleQuit('system-suspend');
+                restAfterIdle('system-suspend');
             }
         });
         powerMonitor.on('resume', () => {
