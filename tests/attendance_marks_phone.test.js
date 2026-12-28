@@ -21,7 +21,7 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     const ws = new WebSocket(version.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pending = {};
     ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { pending[d.id](d.result || { failed: d.error }); delete pending[d.id]; } };
     const command = (method, params = {}, sessionId) => new Promise(r => { pending[++id] = r; ws.send(JSON.stringify({ id, method, params, sessionId })); });
-    closeBrowser = () => command('Browser.close');
+    closeBrowser = () => Promise.race([command('Browser.close'), new Promise(r => setTimeout(r, 3000))]); // a browser that is already gone never answers
     const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }); const send = (method, params) => command(method, params, sessionId);
     const ev = async e => {
@@ -58,7 +58,7 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     const plain = await colour(row), plainMissed = await colour(missedButton);
 
     // Everything the app keeps, apart from attendance itself and save times: study tracking, tasks, grades
-    const others = () => ev(`(() => { const skip = /attendance|catchup|quota|lastModified|updatedAt|timestamp/i, clean = v => { try { return JSON.stringify(JSON.parse(v, (k, x) => skip.test(k) ? undefined : x)); } catch { return v; } }; return JSON.stringify([clean(JSON.stringify(gameState)), ...Object.keys(localStorage).filter(k => !skip.test(k)).sort().map(k => k + '=' + clean(localStorage.getItem(k)))]); })()`);
+    const others = () => ev(`(() => { const skip = /attendance|catchup|quota|last_change|lastModified|updatedAt|timestamp/i, clean = v => { try { return JSON.stringify(JSON.parse(v, (k, x) => skip.test(k) ? undefined : x)); } catch { return v; } }; return JSON.stringify([clean(JSON.stringify(gameState)), ...Object.keys(localStorage).filter(k => !skip.test(k)).sort().map(k => k + '=' + clean(localStorage.getItem(k)))]); })()`);
     await ev(`gameState.studyTracking = { progress: { '034035': { 'chapter-1': true } }, notes: { '034035': 'note' }, bookmarks: ['chapter-1'] }; saveState(true)`); await wait(600);
     const rest = await others(); assert.match(rest, /chapter-1/);
 

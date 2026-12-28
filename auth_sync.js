@@ -1977,6 +1977,7 @@
                 if (!skipCloud && this.isLoggedIn()) {
                     this.triggerDebouncedCloudSync(state);
                 }
+                if (window.WifiSync) window.WifiSync.changed();
             } catch (e) {
                 console.error('[AuthSync] Failed to save state locally:', e);
                 if (!this.goBackAfterFailedTap(key, user.id)) this.warnSaveFailed();

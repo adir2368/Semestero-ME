@@ -170,13 +170,13 @@ async function run() {
     await cdp.connect();
     await cdp.send('Runtime.enable');
 
-    // Wait until app.js finishes evaluating and gameState is populated
+    // Wait until every script has run and the courses are there. app.js alone is not enough: the scripts after it start the app
     console.log('[App] Waiting for scripts and state initialization...');
     let ready = false;
     for (let i = 0; i < 60; i++) {
         await delay(300);
         try {
-            const isReady = await cdp.eval(`Boolean(typeof window.forceUpdateApp === 'function' && window.gameState && window.gameState.courses)`);
+            const isReady = await cdp.eval(`Boolean(document.readyState === 'complete' && typeof window.forceUpdateApp === 'function' && window.gameState && window.gameState.courses && Object.keys(window.gameState.courses).length)`);
             if (isReady) {
                 ready = true;
                 break;

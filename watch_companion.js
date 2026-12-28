@@ -5,7 +5,7 @@
 // 1. Circular smartwatch rotary bezel & touch swipe navigation
 // 2. Real-time class radar & countdown updates with authentic Hebrew day detection
 // 3. Moodle urgent tasks with 1-tap haptic checkoff & lock
-// 4. Academic stats ring & Dean's honors badge
+// 4. Academic stats ring
 // 5. Ambient Always-On Display (AOD) power-saving mode
 // ==============================================================================
 
@@ -579,7 +579,6 @@
         // D. Academic Stats (Dynamic from live state)
         const gpaValEl = document.getElementById('w-gpa-val');
         const creditsEl = document.getElementById('w-credits-text');
-        const honorsEl = document.getElementById('w-honors-pill');
         const ringBar = document.getElementById('w-gpa-ring-bar');
 
         const gpaNumVal = (state && state.gpa !== undefined && Number(state.gpa) > 0) ? Number(state.gpa) : 0;
@@ -603,17 +602,6 @@
         const targetCr = (state && state.userSettings && state.userSettings.isReservist) ? 155.5 : 157.5;
         if (gpaValEl) gpaValEl.innerText = gpa;
         if (creditsEl) creditsEl.innerText = `${totalCr.toFixed(1)} / ${targetCr.toFixed(1)} נק״ז`;
-        if (honorsEl) {
-            if (gpaNumVal >= 91.0) {
-                honorsEl.innerText = "👑 הצטיינות נשיא";
-            } else if (gpaNumVal >= 85.0) {
-                honorsEl.innerText = "🎖️ הצטיינות דיקן";
-            } else if (gpaNumVal >= 65.0) {
-                honorsEl.innerText = "✅ מצב אקדמי תקין";
-            } else {
-                honorsEl.innerText = "⚠️ מעקב אקדמי";
-            }
-        }
 
         // SVG Ring calculation (Circumference = 2 * PI * 42 = ~264)
         if (ringBar) {
