@@ -17955,12 +17955,12 @@ input[type="number"] {
     padding: 3px 9px;
 }
 
-/* The whole task is in the color of its course. Finished tasks are calmer than open ones. */
-#notion-tasks-table-body { --tint: 11%; --tint-done: 5%; }
+/* The whole task is in the color of its course. Finished tasks are calmer than open ones. The strength is set only in the next two lines. */
+#notion-tasks-table-body { --tint: 7%; --tint-done: 3%; }
 #notion-tasks-table-body tr[data-task-id] { --tile: color-mix(in srgb, var(--course-accent) var(--tint), var(--tile-base, #0b1020)); background: var(--tile) !important; }
 #notion-tasks-table-body tr.is-task-done { --tint: var(--tint-done); }
 #notion-tasks-table-body tr[data-task-id]:hover { --tile-base: #1e293b; }
-html.a11y-light-mode #notion-tasks-table-body { --tint: 9%; }
+html.a11y-light-mode #notion-tasks-table-body { --tint: 6%; }
 html.a11y-light-mode #notion-tasks-table-body tr[data-task-id] { --tile-base: #ffffff; }
 html.a11y-light-mode #notion-tasks-table-body tr[data-task-id]:hover { --tile-base: #f1f5f9; }
 #notion-tasks-table-body tr[data-task-id] .time-remaining.normal { color: #cbd5e1; }
