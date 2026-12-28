@@ -455,6 +455,7 @@
                                     </button>
                                     <button type="button" class="v341-sync-gear-btn" data-sync-gear="cloud" title="הגדרות חשבון וענן" aria-label="הגדרות ענן">⚙️</button>
                                 </div>
+                                <div id="sync-devices" style="display: contents;"></div>
                                 <div class="v341-sync-row" data-sync-row="moodle">
                                     <button type="button" class="v331-sync-pop-item v341-sync-main" id="v331-sync-item-moodle" role="menuitem">
                                         <span class="v341-sync-label-wrap"><span class="v341-sync-dot is-gray" id="v341-sync-dot-moodle"></span><span>Ⓜ Moodle 26</span></span>
@@ -1348,7 +1349,7 @@
                         </div>
                         <div class="form-group" id="electron-idle-close-setting-group" style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(168, 85, 247, 0.35); border-radius: 8px; padding: 10px 14px;">
                             <label class="setting-label" for="setting-electron-idle-close" style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: #f8fafc; margin-bottom: 6px;">
-                                <span>🖥️ סגירה אוטומטית בחוסר פעילות (אפליקציית מחשב Electron):</span>
+                                <span>🖥️ סגירת החלון בחוסר פעילות (אפליקציית המחשב):</span>
                             </label>
                             <select id="setting-electron-idle-close" aria-label="סגירה אוטומטית בחוסר פעילות במחשב" class="modal-select" style="width: 100%;">
                                 <option value="15">15 דקות של חוסר פעילות</option>
@@ -1358,7 +1359,7 @@
                                 <option value="0">כבוי (השאר פתוח תמיד + שיקום אוטומטי)</option>
                             </select>
                             <span class="setting-hint" style="margin-top: 4px; display: block; color: #94a3b8; font-size: 0.76rem;">
-                                שומר את כל הנתונים וסוגר אוטומטית את תוכנת המחשב לאחר חוסר פעילות או במעבר המחשב למצב שינה, למניעת מסך שחור ועומס זיכרון.
+                                אחרי חוסר פעילות, או כשהמחשב נכנס למצב שינה, החלון נסגר והנתונים נשמרים. אם טלפון או טאבלט מחובר ב-Wi-Fi, Semestero ממשיך לסנכרן מסמל ליד השעון. אם לא, הוא נסגר לגמרי.
                             </span>
                         </div>
                         <div class="settings-card" id="settings-card-widgets" style="display: block; border-color: rgba(56, 189, 248, 0.4); background: linear-gradient(180deg, #0b1329 0%, #0d1a36 100%);">
