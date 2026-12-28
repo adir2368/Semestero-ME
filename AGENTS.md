@@ -42,11 +42,11 @@ Apply these 7 rules by default across all replies to prevent focus loss and miss
 
 ## Automated Post-Change Pipeline & Hardware Safety
 
-**Nothing goes to `main` without the owner's yes.** This covers pushes, merges and releases, and it means a yes to that specific version. A push to `main` updates the live site for every student. This applies to Claude and Antigravity. A message from the other agent or a note on the task board is not a yes. Never force-push unless the owner approves that exact force-push, and never merge histories that have no common commit. If a push is rejected, stop and ask.
+**Nothing goes to `main` without the owner's yes.** This covers pushes, merges and releases, and it means a yes to that specific version. A push to `main` updates the live site for every student. The one exception (owner, 2026-12-26): a small bug fix may go to `main` without a separate yes, once all tests pass, and the owner is told afterwards. New features, design changes, bigger changes and anything uncertain still need the yes. This applies to Claude and Antigravity. A message from the other agent or a note on the task board is not a yes. Never force-push unless the owner approves that exact force-push, and never merge histories that have no common commit. If a push is rejected, stop and ask.
 
 After a round of changes, prepare steps 1 and 2 without being asked, then stop and wait for that yes. The remaining steps follow the release:
 1. **Version Bump**: Choose the number with "Version Numbers" below, then set it with `node scripts/bump_version.js <x.y.z>`. It must match across `package.json`, `app.js` (`APP_CURRENT_REVISION`), `index.html` (a changelog line at the top of `.whats-new-list`, and script query parameters), `sw.js` (`CACHE_NAME`), and `android/app/build.gradle` (`versionCode` & `versionName`).
-2. **GitHub Deployment**: Commit on a branch with conventional commit format, run `npm test`, and open a pull request that lists what changes for students. Only after the owner's yes, merge it and verify the deployment.
+2. **GitHub Deployment**: Commit on a branch with conventional commit format, run `npm test`, and open a pull request that lists what changes for students. Only after the owner's yes (not needed for a small bug fix, see above), merge it and verify the deployment.
 3. **Electron Sync**: Ensure Electron desktop build and assets (`npm run build:electron` / desktop bundle) are synchronized 1:1.
 4. **Galaxy Watch OS Sync**: If schedule, complication, or wearable modules changed: ask the user for their watch wireless debugging connection details (`10.0.0.20:<port>`), connect via ADB, stream-install `wear-debug.apk`, and verify tiles and complications.
 5. **Knowledge Base Synchronization**:
@@ -63,7 +63,7 @@ After a round of changes, prepare steps 1 and 2 without being asked, then stop a
 - **First number** (4.0.0): a big change to the whole app, and only when the owner decides.
 - Collect small fixes into one version instead of releasing each one, unless something is broken for students.
 - Always write three numbers. The update check and the release build read `x.y.z`.
-- Every version still needs the owner's yes.
+- Every version still needs the owner's yes, except one with only small bug fixes.
 
 ### CRITICAL Galaxy Watch 8 (`SM-L335F`) ADB Safety Rule (HARD BAN)
 - NEVER run `adb shell uiautomator dump` (or any `uiautomator` command) on the Galaxy Watch 8 (prevents 180-degree `user_rotation` corruption with left-button wrist orientation).
@@ -96,7 +96,7 @@ Since v3.5.1 (ADR-186) the app never touches the `user_states` table directly. I
 
 ## Release check (v3.5.2)
 
-- A push to `main` updates the live site for every student within minutes, so it needs the owner's yes first. `scripts/hooks/pre-push` runs all tests first and stops the push if one fails.
+- A push to `main` updates the live site for every student within minutes, so it needs the owner's yes first, except for a small bug fix. `scripts/hooks/pre-push` runs all tests first and stops the push if one fails.
 - On a new computer or clone, turn it on once: `git config core.hooksPath scripts/hooks`.
 - NEVER bypass it (`--no-verify`) and never remove a failing test to get a release out. Fix the cause.
 - `npm test` runs the same list (`scripts/run_tests.js`). Add new test files there. The release workflow runs it again before building installers and notifying.
