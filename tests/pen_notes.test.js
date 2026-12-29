@@ -123,7 +123,7 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             return { l: r.left + o.left, t: r.top + o.top, r: r.right + o.left, b: r.bottom + o.top, x: (r.left + r.right) / 2 + o.left, y: (r.top + r.bottom) / 2 + o.top };
         }, id, word === undefined ? null : word);
         // The lines that are seen, each as a box on the screen
-        const ink = () => ev(`(() => { const f = ${FRAME}.getBoundingClientRect(); return Array.from(${DOC}.querySelectorAll('[data-semestero-ui="ink"] path.ink')).map((p) => p.getBoundingClientRect()).filter((r) => r.width || r.height).map((r) => ({ x: f.left + (r.left + r.right) / 2, y: f.top + (r.top + r.bottom) / 2, w: r.width, h: r.height })); })()`);
+        const ink = () => ev(`(() => { const f = ${FRAME}.getBoundingClientRect(); return Array.from(${DOC}.querySelectorAll('[data-semestero-ui="ink"] path')).map((p) => p.getBoundingClientRect()).filter((r) => r.width || r.height).map((r) => ({ x: f.left + (r.left + r.right) / 2, y: f.top + (r.top + r.bottom) / 2, w: r.width, h: r.height })); })()`);
         const count = async (n, what) => { const got = (await ink()).length; assert.strictEqual(got, n, `${what}: ${got} lines instead of ${n}`); };
         const loop = (x, y, r = 12) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i / 2.6) * r, y + Math.sin(i / 2.6) * r]);
         const scribble = (l, t, r, b, turns = 9) => Array.from({ length: turns * 6 + 1 }, (_, i) => { const k = i / 6, side = Math.floor(k) % 2 ? 1 - (k % 1) : k % 1; return [l + (r - l) * side, t + ((b - t) * i) / (turns * 6)]; });
@@ -181,6 +181,15 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             await press('undo');
             await count(1, 'undo after a scribble');
             await press('undo'); // the large one
+        });
+
+        await test('crossing lines are one shape without an edge between them', async () => {
+            const w = await rect('#one', 4);
+            await draw([[w.x - 20, w.y + 70], [w.x, w.y + 90], [w.x + 20, w.y + 110]]);
+            await draw([[w.x + 20, w.y + 70], [w.x, w.y + 90], [w.x - 20, w.y + 110]]);
+            const looks = await ev(`Array.from(${DOC}.querySelectorAll('[data-semestero-ui="ink"] path')).map((p) => { const s = getComputedStyle(p); return [s.stroke, s.opacity, s.filter, getComputedStyle(p.parentNode).filter].join(); })`);
+            assert(looks.length === 2 && looks.every((l) => l === 'rgb(255, 255, 255),1,none,none'), JSON.stringify(looks));
+            await shot('pen_crossing');
         });
 
         await test('notes stay by their word when the width, the text above and the page change', async () => {
@@ -304,7 +313,14 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             await move('right'); await until('back', `${title} === ${JSON.stringify(seventh)}`); await until('loaded', article); await delay(700);
             await ev(`(() => { const d = document.createElement('div'); d.id = 'cover'; d.style.cssText = 'position:fixed;inset:0;z-index:2147483647'; document.body.append(d); })()`);
             await move('single'); assert.strictEqual(await mode(), 'write', 'a window is open over the page');
+            await move('down'); assert(await ev(`Boolean(${FRAME})`), 'left the page under a window');
             await ev(`document.getElementById('cover').remove()`);
+            const view = async () => (await store()).viewMode;
+            await move('down'); await delay(300); assert.strictEqual(await view(), 'chapters', 'down: the list of pages');
+            await move('down'); await delay(300); assert.strictEqual(await view(), 'courses', 'down again: the list of courses');
+            await move('down'); await delay(300); assert.strictEqual(await view(), 'courses', 'nothing further back');
+            await ev(() => { const key = window.getSemesteroStudyStoreKey(), st = JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify({ ...st, viewMode: 'chapters' })); window.renderV331StudyWorkspace(); });
+            await openChapter(seven); await delay(700);
         });
 
         await test('circled handwriting goes to the AI as a picture with what is under it', async () => {
