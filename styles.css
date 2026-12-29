@@ -19818,6 +19818,10 @@ a.btn:focus-visible {
     z-index: 100060 !important;
 }
 
+.notion-icon-picker-card { /* on a low screen the whole window scrolls, or its save button is cut off */
+    overflow: hidden auto;
+}
+
 .notion-color-palette {
     padding-bottom: 6px;
 }
@@ -20556,12 +20560,38 @@ html:is(.is-mobile-device, .is-iphone) body.sem-bulk-open.sem-bulk-open #tasks-t
 #privacy-policy-modal .privacy-modal-body,
 #version-update-modal .modal-body,
 #site-analytics-modal #site-analytics-content,
+#past-exams-modal .modal-body,
 #accessibility-modal .a11y-body {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow-y: auto !important;
     overscroll-behavior: contain;
 }
+
+/* The title and body of the account window sit in a box of their own, which must shrink with the window, or the last buttons are cut off */
+#auth-modal-content-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+#auth-modal .modal-body > *,
+#past-exams-modal .modal-body > * { /* its tabs and table scroll by themselves, and would shrink to nothing */
+    flex-shrink: 0;
+}
+
+/* Small windows that had no height limit: on a low screen they scroll inside instead of running past its edge */
+#planner-sem-picker-modal .modal-card,
+#planner-placement-guard-modal .modal-card,
+.notion-confirm-modal-card,
+.planner-action-sheet {
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.command-palette-container { max-height: calc(90dvh - 16px); }
+.command-palette-body { min-height: 0; }
 
 /* Non-Blocking SemesteroDialog Styles */
 .sem-dialog-card {
