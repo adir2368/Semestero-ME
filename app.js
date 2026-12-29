@@ -24085,11 +24085,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.29-v4.0.0",
-    version: "4.0.0",
-    build: "20261229_01",
-    date: "2026-12-29 00:30",
-    description: "v4.0.0: מפת קמפוס, צבע לכל קורס, סדר חדש למשימות ומסכים חיים יותר"
+    code: "REV-2026.12.29-v4.0.1",
+    version: "4.0.1",
+    build: "20261229_02",
+    date: "2026-12-29 08:00",
+    description: "v4.0.1: שמות הפקולטות במפת הקמפוס, מתכנן תואר שעובד ברקע ומחשב שממשיך לסנכרן"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
