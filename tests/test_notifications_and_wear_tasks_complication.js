@@ -53,10 +53,9 @@ assert.strictEqual(
     true,
     'SemesteroTasksComplicationService must calculate open tasks from prefs'
 );
-// Small spots get two short lines, wide spots one whole line (owner, 2026-12-29)
-for (const type of ['shortText', 'longText']) {
-    assert(tasksServiceContent.includes(`SemesteroComplicationService.${type}(`), `SemesteroTasksComplicationService must build ${type}`);
-}
+// One whole line in every spot, without a title: a watch face can show it curved along its edge (owner, 2026-12-29)
+assert(tasksServiceContent.includes('SemesteroComplicationService.oneLine('), 'SemesteroTasksComplicationService must show one line');
+assert(!tasksServiceContent.includes('setTitle'), 'SemesteroTasksComplicationService must NOT include extra title lines to prevent dial clutter');
 assert.strictEqual(
     tasksServiceContent.includes('MainActivity.ACTION_SET_PAGE'),
     true,
@@ -85,6 +84,8 @@ assert.strictEqual(
     false,
     'SemesteroComplicationService must NOT include icons/symbols to prevent dial clutter'
 );
+assert(!scheduleCodeWithoutComments.includes('setTitle'), 'SemesteroComplicationService must NOT include extra title lines to prevent dial clutter');
+assert(scheduleCodeWithoutComments.includes('ShortTextComplicationData.Builder') && scheduleCodeWithoutComments.includes('LongTextComplicationData.Builder'), 'SemesteroComplicationService must build both types');
 assert(scheduleCodeWithoutComments.includes('res.otherDay + " " + timeStart'), 'A class that is not today must be shown with its day');
 assert(scheduleCodeWithoutComments.includes('"אין נתונים"'), 'Without data the class complication must not say that there are no classes');
 assert.strictEqual(

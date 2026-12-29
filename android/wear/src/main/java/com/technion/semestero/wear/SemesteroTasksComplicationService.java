@@ -16,7 +16,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * The number of open tasks on the watch face: "3 משימות פתוחות" in a wide spot, "3" and "משימות" in a small one.
+ * The number of open tasks on the watch face: "3 משימות פתוחות".
  * A tap opens the tasks screen.
  */
 public class SemesteroTasksComplicationService extends ComplicationDataSourceService {
@@ -27,9 +27,7 @@ public class SemesteroTasksComplicationService extends ComplicationDataSourceSer
     @Override
     public ComplicationData getPreviewData(@NonNull ComplicationType type) {
         PendingIntent tapIntent = getLaunchIntent();
-        if (type == ComplicationType.SHORT_TEXT) return SemesteroComplicationService.shortText("3", "משימות", "3 משימות פתוחות", tapIntent);
-        if (type == ComplicationType.LONG_TEXT) return SemesteroComplicationService.longText("3 משימות פתוחות", tapIntent);
-        return null;
+        return SemesteroComplicationService.oneLine(type, "3 משימות פתוחות", tapIntent);
     }
 
     @Override
@@ -40,22 +38,15 @@ public class SemesteroTasksComplicationService extends ComplicationDataSourceSer
         PendingIntent tapIntent = getLaunchIntent();
 
         String exactText;
-        String small = String.valueOf(openTasksCount);
-        String smallTitle = openTasksCount == 1 ? "משימה" : "משימות";
         if (openTasksCount <= 0 && !MainActivity.hasSynced(this)) {
             exactText = "אין נתונים";
-            small = "אין";
-            smallTitle = "נתונים";
         } else if (openTasksCount <= 0) {
             exactText = "אין משימות פתוחות";
         } else {
             exactText = openTasksCount == 1 ? "משימה פתוחה אחת" : openTasksCount + " משימות פתוחות";
         }
 
-        ComplicationData data = null;
-        ComplicationType type = request.getComplicationType();
-        if (type == ComplicationType.SHORT_TEXT) data = SemesteroComplicationService.shortText(small, smallTitle, exactText, tapIntent);
-        else if (type == ComplicationType.LONG_TEXT) data = SemesteroComplicationService.longText(exactText, tapIntent);
+        ComplicationData data = SemesteroComplicationService.oneLine(request.getComplicationType(), exactText, tapIntent);
 
         try {
             listener.onComplicationData(data);
