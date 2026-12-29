@@ -24246,10 +24246,10 @@ header.hud-header { --hud-unit: 36px; }
 @media (max-width: 359px) { .hud-header .hud-card-actions { gap: 4px; } .hud-header .xp-text { font-size: 0.6rem !important; } }
 html.a11y-light-mode .hud-header .char-level { color: #b45309 !important; }
 
-/* The student's own photo (own_photo.js): a rounded square everywhere */
+/* The student's own photo (own_photo.js). It is saved as a square and takes the shape of its place: round here, and in the top bar the shape of .char-avatar */
 .own-photo { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .hud-header .char-avatar { overflow: hidden; }
-.user-avatar-pill .own-photo { width: 22px; height: 22px; border-radius: 6px; }
-.account-photo { display: block; width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0; }
-.account-photo.is-large { width: 48px; height: 48px; border-radius: 12px; }
+.user-avatar-pill .own-photo { width: 22px; height: 22px; border-radius: 50%; }
+.account-photo { display: block; width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
+.account-photo.is-large { width: 48px; height: 48px; }
 .own-photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 6px; }
