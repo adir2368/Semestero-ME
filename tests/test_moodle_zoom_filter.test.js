@@ -52,6 +52,7 @@ global.window = {
 
 // Load moodle_sync.js
 const moodleSyncCode = fs.readFileSync(path.join(__dirname, '..', 'moodle_sync.js'), 'utf8');
+window.isMidtermTask = require('../utils.js').isMidtermTask; // the page loads utils.js first
 eval(moodleSyncCode);
 
 const MoodleSync = global.MoodleSync || window.MoodleSync;

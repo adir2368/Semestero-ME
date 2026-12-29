@@ -616,7 +616,7 @@
         if (dismissedRegistry && typeof dismissedRegistry === 'object') {
             const checkReg = (k) => {
                 const entry = dismissedRegistry[k];
-                if (!entry) return false;
+                if (!entry || (window.MoodleSync && window.MoodleSync.isMarkOfOtherExam && window.MoodleSync.isMarkOfOtherExam(entry, task))) return false;
                 if (revTs > Number(entry.dismissedAt || 0)) return false;
                 return true;
             };
@@ -635,13 +635,14 @@
 
     function isTaskInCompletedRegistry(courseCode, task, completedRegistry) {
         if (!task || !completedRegistry || typeof completedRegistry !== 'object') return false;
-        if (task.id && completedRegistry['task_id:' + String(task.id)]) return true;
+        const isMarked = key => { const entry = completedRegistry[key]; return !!entry && !(typeof window !== 'undefined' && window.MoodleSync && window.MoodleSync.isMarkOfOtherExam && window.MoodleSync.isMarkOfOtherExam(entry, task)); };
+        if (task.id && isMarked('task_id:' + String(task.id))) return true;
         if (task.moodleUid && completedRegistry['moodle_uid:' + String(task.moodleUid)]) return true;
         if (task.moodleEventId && completedRegistry['moodle_event:' + String(task.moodleEventId)]) return true;
         if (typeof window !== 'undefined' && window.MoodleSync && typeof window.MoodleSync.getTaskCompletionKeys === 'function') {
             const keys = window.MoodleSync.getTaskCompletionKeys(courseCode, task);
             for (let i = 0; i < keys.length; i++) {
-                if (completedRegistry[keys[i]]) return true;
+                if (isMarked(keys[i])) return true;
             }
         }
         return false;
