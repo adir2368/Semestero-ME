@@ -1399,15 +1399,15 @@
                         <td class="compare-val">
                             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                                 <button type="button" class="btn btn-xs btn-primary" onclick="window.quickScheduleFromComparator('${c1.code}')">➕ שבץ בתכנון תואר</button>
-                                <button type="button" class="btn btn-xs btn-outline" onclick="CourseWishlist.toggle({code: '${c1.code}', name: '${safeName1}', credits: ${c1.credits}})">⭐ מועדפים</button>
-                                <button type="button" class="btn btn-xs btn-outline" onclick="window.copyToClipboard('${c1.altCode || c1.code}', 'קוד קורס ${c1.altCode || c1.code} הועתק!')">⧉ העתק קוד</button>
+                                <button type="button" class="btn btn-xs btn-outline icon-only" title="מועדפים" onclick="CourseWishlist.toggle({code: '${c1.code}', name: '${safeName1}', credits: ${c1.credits}})">⭐<span class="sr-only">מועדפים</span></button>
+                                <button type="button" class="btn btn-xs btn-outline icon-only" title="העתק קוד קורס" onclick="window.copyToClipboard('${c1.altCode || c1.code}', 'קוד קורס ${c1.altCode || c1.code} הועתק!')">⧉<span class="sr-only">העתק קוד קורס</span></button>
                             </div>
                         </td>
                         <td class="compare-val">
                             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                                 <button type="button" class="btn btn-xs btn-primary" onclick="window.quickScheduleFromComparator('${c2.code}')">➕ שבץ בתכנון תואר</button>
-                                <button type="button" class="btn btn-xs btn-outline" onclick="CourseWishlist.toggle({code: '${c2.code}', name: '${safeName2}', credits: ${c2.credits}})">⭐ מועדפים</button>
-                                <button type="button" class="btn btn-xs btn-outline" onclick="window.copyToClipboard('${c2.altCode || c2.code}', 'קוד קורס ${c2.altCode || c2.code} הועתק!')">⧉ העתק קוד</button>
+                                <button type="button" class="btn btn-xs btn-outline icon-only" title="מועדפים" onclick="CourseWishlist.toggle({code: '${c2.code}', name: '${safeName2}', credits: ${c2.credits}})">⭐<span class="sr-only">מועדפים</span></button>
+                                <button type="button" class="btn btn-xs btn-outline icon-only" title="העתק קוד קורס" onclick="window.copyToClipboard('${c2.altCode || c2.code}', 'קוד קורס ${c2.altCode || c2.code} הועתק!')">⧉<span class="sr-only">העתק קוד קורס</span></button>
                             </div>
                         </td>
                     </tr>
@@ -1572,7 +1572,7 @@
                 <div class="faq-content">
                     ${escHtml(item.content).replace(/\n/g, '<br>')}
                     <div style="margin-top: 8px; text-align: left;">
-                        <button type="button" class="btn btn-xs btn-outline btn-faq-copy" data-faq-idx="${idx}">⧉ העתק תשובה</button>
+                        <button type="button" class="btn btn-xs btn-outline btn-faq-copy icon-only" title="העתק תשובה" data-faq-idx="${idx}">⧉<span class="sr-only">העתק תשובה</span></button>
                     </div>
                 </div>
             </details>

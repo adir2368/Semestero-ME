@@ -691,7 +691,7 @@
                             </button>
                         </div>
                         <!-- Only on an upright phone: shows and hides the program choice and the action buttons -->
-                        <button type="button" class="btn-planner-more" id="btn-planner-more" aria-expanded="false" aria-controls="planner-header-actions" onclick="if(window.setPlannerPhoneMenu) window.setPlannerPhoneMenu();" title="כל הפעולות והגדרות התוכנית">⋯ עוד</button>
+                        <button type="button" class="btn-planner-more icon-only" id="btn-planner-more" aria-expanded="false" aria-controls="planner-header-actions" onclick="if(window.setPlannerPhoneMenu) window.setPlannerPhoneMenu();" title="עוד: כל הפעולות והגדרות התוכנית" aria-label="עוד פעולות">⋯</button>
                         <!-- Cohort & Program Track Selector -->
                         <div class="planner-track-select-wrap" style="display: flex; align-items: center; gap: 6px; margin-right: 8px;">
                             <label for="planner-track-select" style="font-size: 0.76rem; color: #94a3b8; font-weight: 600;">תוכנית/שנתון:</label>
@@ -740,9 +740,9 @@
                             <span>שמור שינויים</span>
                         </button>
                         <span class="v331-autosave-pill" id="v331-planner-autosave" title="כל שינוי נשמר אוטומטית בדפדפן ובענן">✓ נשמר אוטומטית</span>
-                        <button type="button" class="btn btn-sm btn-outline btn-toggle-planner-collapse" id="btn-toggle-planner-collapse-main" onclick="if(window.togglePlannerHeaderCollapse) window.togglePlannerHeaderCollapse();" title="מזער סרגל עליון לצמצום ויזואלי">
+                        <button type="button" class="btn btn-sm btn-outline btn-toggle-planner-collapse icon-only" id="btn-toggle-planner-collapse-main" onclick="if(window.togglePlannerHeaderCollapse) window.togglePlannerHeaderCollapse();" title="מזער סרגל עליון לצמצום ויזואלי">
                             <span class="collapse-icon">▲</span>
-                            <span class="collapse-text">מזער</span>
+                            <span class="collapse-text sr-only">מזער</span>
                         </button>
                     </div>
                 </div>
@@ -2086,14 +2086,13 @@
                                     <span><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></span>
                                     <span>רענן משימות</span>
                                 </button>
-                                <button type="button" class="btn btn-primary btn-sm" id="btn-add-custom-task" aria-label="משימה חדשה" style="font-size: 0.8rem; padding: 6px 12px;"><svg class="ico" aria-hidden="true"><use href="#i-add"/></svg> משימה חדשה</button>
+                                <button type="button" class="btn btn-primary btn-sm icon-only" id="btn-add-custom-task" title="משימה חדשה" style="font-size: 0.8rem; padding: 6px 12px;"><svg class="ico" aria-hidden="true"><use href="#i-add"/></svg><span class="sr-only">משימה חדשה</span></button>
                                 <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-tasks-select-mode" title="הפעל / כבה מצב בחירה מרובה של משימות" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 6px 10px; border-color: rgba(255, 255, 255, 0.15);">
                                     <span><svg class="ico" aria-hidden="true"><use href="#i-select"/></svg></span>
                                     <span>בחירה</span>
                                 </button>
-                                <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-task-filters" aria-label="סינון וחיפוש" title="הצג / הסתר מסננים וחיפוש" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 6px 10px; border-color: rgba(255, 255, 255, 0.15);">
-                                    <span><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg> סינון וחיפוש</span>
-                                    <span id="task-filter-arrow">▾</span>
+                                <button type="button" class="btn btn-outline btn-sm icon-only" id="btn-toggle-task-filters" aria-controls="notion-filters-toolbar" title="סינון וחיפוש" style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 6px 10px; border-color: rgba(255, 255, 255, 0.15);">
+                                    <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only">סינון וחיפוש</span>
                                 </button>
                                 <!-- Phones only: everything that isn't needed all the time -->
                                 <button type="button" class="btn btn-outline btn-sm phone-only" id="btn-tasks-more" aria-label="עוד פעולות" aria-haspopup="true" aria-expanded="false" aria-controls="tasks-more-menu"><svg class="ico" aria-hidden="true"><use href="#i-menu-h"/></svg></button>
@@ -2437,7 +2436,7 @@
                                 <span class="cal-current-month" id="cal-current-month-title"><bdi dir="ltr">August 2026</bdi></span>
                             </div>
                             <div class="timetable-sync-actions">
-                                <button type="button" class="btn-sync-action is-main" id="btn-add-cal-event">➕ אירוע חדש</button>
+                                <button type="button" class="btn-sync-action is-main icon-only" id="btn-add-cal-event" title="אירוע חדש">➕<span class="sr-only">אירוע חדש</span></button>
                                 <button type="button" class="btn-sync-action" id="btn-open-past-exams-mgr">✍ שיבוץ מבחנים</button>
                                 <button type="button" class="btn-sync-action" id="btn-export-google-tasks">📤 ייצוא ליומן</button>
                                 <button type="button" class="btn-sync-action" id="btn-toggle-cal-legend" title="הצג / הסתר מקרא צבעים">
@@ -2507,7 +2506,7 @@
                         </button>
                     </div>
                     <div class="timetable-sync-actions">
-                        <button type="button" class="btn-sync-action" id="btn-add-timetable-event" title="אירוע חדש" aria-label="אירוע חדש" style="background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.5); color: #38bdf8;">➕ הוסף אירוע</button>
+                        <button type="button" class="btn-sync-action icon-only" id="btn-add-timetable-event" title="אירוע חדש" style="background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.5); color: #38bdf8;">➕<span class="sr-only">אירוע חדש</span></button>
                         <button type="button" class="btn-sync-action btn-calendar-action v331-dup-hidden" id="btn-export-timetable-ics" onclick="if(window.CalendarSyncEngine) window.CalendarSyncEngine.openCalendarSyncModal(); else exportTimetableToICS();" title="סנכרן ליומן הטלפון" aria-label="סנכרן ליומן הטלפון">📲</button>
                         <button type="button" class="btn-sync-action v331-dup-hidden" id="btn-open-gcal-manager" onclick="openGoogleCalendarManagerModal()" title="ניהול לו״ז ביומן Google" aria-label="ניהול לו״ז ביומן Google">🗓️</button>
                         <button type="button" class="btn-sync-action btn-generator-action" id="btn-open-timetable-generator" title="מחולל מערכות שעות" aria-label="מחולל מערכות שעות">🎛 מחולל מערכת</button>
@@ -2519,7 +2518,7 @@
                         <button type="button" class="btn-sync-action v331-dup-hidden" id="btn-open-campus-map" onclick="if(window.CampusMap) window.CampusMap.open();">מפת הקמפוס</button>
                         <button type="button" class="btn-sync-action v331-dup-hidden" id="btn-manage-integrations-timetable" onclick="window.openConnectModal('cheesefork')" title="חיבורים" aria-label="חיבורים">⚙️</button>
                         <div class="v331-overflow-wrap">
-                            <button type="button" class="btn-sync-action" id="btn-tt-overflow-toggle" aria-expanded="false" aria-haspopup="true" title="כלים, ייצוא וחיבורים" aria-label="עוד פעולות">⋯ עוד</button>
+                            <button type="button" class="btn-sync-action icon-only" id="btn-tt-overflow-toggle" aria-expanded="false" aria-haspopup="true" title="עוד: כלים, ייצוא וחיבורים" aria-label="עוד פעולות">⋯</button>
                             <div class="v331-overflow-menu" id="v331-tt-overflow-menu" hidden role="menu">
                                 <button type="button" class="v331-overflow-item" data-delegate-click="btn-open-campus-map" role="menuitem"><span>🗺️ מפת הקמפוס</span><small>כל הבניינים, הפקולטות והוראות הליכה</small></button>
                                 <button type="button" class="v331-overflow-item" data-delegate-click="btn-toggle-office-hours-timetable" role="menuitemcheckbox" aria-checked="false"><span>🗣️ שעות קבלה</span><small>מציג או מסתיר אותן בתוך המערכת</small></button>
@@ -2892,7 +2891,7 @@
                         </div>
                         <div class="cf-input-wrapper" style="display: flex; gap: 8px;">
                             <input type="text" id="course-code" required placeholder="הזן מספר קורס (למשל: 034028 או 234128) או חפש לפי שם" autocomplete="off" style="flex: 1;">
-                            <button type="button" id="btn-cheesefork-search" class="btn btn-secondary" style="padding: 0 14px; font-size: 0.85rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8; white-space: nowrap; font-weight: 600;">🔍 מצא</button>
+                            <button type="button" id="btn-cheesefork-search" title="מצא קורס" class="btn btn-secondary icon-only" style="padding: 0 14px; font-size: 0.85rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8; white-space: nowrap; font-weight: 600;">🔍<span class="sr-only">מצא קורס</span></button>
                         </div>
                         <div id="cheesefork-suggestions" class="cf-autocomplete-dropdown" style="display: none;"></div>
                         <div id="cheesefork-match-banner" class="cf-match-banner" style="display: none;"></div>
@@ -3508,9 +3507,9 @@
                     </div>
                     <!-- Navigation / Paging controls -->
                     <div style="display: flex; align-items: center; gap: 8px;">
-                        <button type="button" class="btn btn-sm btn-outline" id="ttg-btn-prev" title="מערכת קודמת (או חץ ימינה במקלדת)">▶ הקודמת</button>
+                        <button type="button" class="btn btn-sm btn-outline icon-only" id="ttg-btn-prev" title="מערכת קודמת (או חץ ימינה במקלדת)">▶<span class="sr-only">הקודמת</span></button>
                         <span id="ttg-paging-info" style="font-size: 0.82rem; font-weight: 800; color: #f8fafc; min-width: 110px; text-align: center;">--</span>
-                        <button type="button" class="btn btn-sm btn-outline" id="ttg-btn-next" title="מערכת הבאה (או חץ שמאלה במקלדת)">הבאה ◀</button>
+                        <button type="button" class="btn btn-sm btn-outline icon-only" id="ttg-btn-next" title="מערכת הבאה (או חץ שמאלה במקלדת)">◀<span class="sr-only">הבאה</span></button>
                     </div>
                 </div>
 
@@ -4106,8 +4105,8 @@
                         <span class="drawer-phone-badge" id="drawer-phone-badge">⚠️ לא הוגדר</span>
                         <span class="drawer-desktop-badge" id="drawer-desktop-badge" style="display: none;">💻 התראות שולחן עבודה פעילות</span>
                     </div>
-                    <button type="button" class="drawer-toggle-prefs-btn" id="btn-toggle-drawer-prefs" title="פתח/סגור עריכת הגדרות טלפון והעדפות">
-                        <span>⚙️ הגדרות</span>
+                    <button type="button" class="drawer-toggle-prefs-btn icon-only" id="btn-toggle-drawer-prefs" title="פתח/סגור עריכת הגדרות טלפון והעדפות">
+                        ⚙️<span class="sr-only">הגדרות</span>
                     </button>
                 </div>
                 <div class="drawer-prefs-collapsible" id="drawer-prefs-collapsible" style="display: none;">
@@ -4931,8 +4930,8 @@
                 <div style="margin-top: 12px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                         <span style="font-size: 0.8rem; font-weight: 700; color: #94a3b8;">ℹ️ מידע דיאגנוסטי למפתח (להעתקה וצירוף לדיווח):</span>
-                        <button type="button" class="btn btn-xs btn-outline" id="btn-copy-diagnostics" style="font-size: 0.72rem; padding: 2px 8px; border-color: #38bdf8; color: #38bdf8;">
-                            ⧉ העתק לוח
+                        <button type="button" class="btn btn-xs btn-outline icon-only" id="btn-copy-diagnostics" title="העתק ללוח" style="font-size: 0.72rem; padding: 2px 8px; border-color: #38bdf8; color: #38bdf8;">
+                            ⧉<span class="sr-only">העתק ללוח</span>
                         </button>
                     </div>
                     <pre class="diagnostics-code-box" id="diagnostics-preview-box">טוען נתוני דיאגנוסטיקה...</pre>
@@ -5318,13 +5317,13 @@
             <!-- Modal Header / Controls (hidden on print) -->
             <div class="grade-sheet-toolbar no-print">
                 <div class="grade-sheet-toolbar-left">
-                    <button type="button" class="grade-sheet-tool-btn analytics-back-btn" id="btn-back-grade-sheet" onclick="if(window.GradeSheet && window.GradeSheet.goBack) window.GradeSheet.goBack(); else window.closeGradeSheetModal();" title="חזרה למסך הקודם" style="display: none;">
+                    <button type="button" class="grade-sheet-tool-btn analytics-back-btn icon-only" id="btn-back-grade-sheet" onclick="if(window.GradeSheet && window.GradeSheet.goBack) window.GradeSheet.goBack(); else window.closeGradeSheetModal();" title="חזרה למסך הקודם" style="display: none;">
                         <span class="btn-icon">→</span>
-                        <span id="btn-back-grade-sheet-label">חזרה למרכז ביצועים</span>
+                        <span class="sr-only" id="btn-back-grade-sheet-label">חזרה למרכז ביצועים</span>
                     </button>
-                    <button type="button" class="grade-sheet-tool-btn primary" id="btn-print-grade-sheet" onclick="window.printGradeSheet()" title="הדפסה ושמירה כ-PDF (A4)">
+                    <button type="button" class="grade-sheet-tool-btn primary icon-only" id="btn-print-grade-sheet" onclick="window.printGradeSheet()" title="הדפסה ושמירה כ-PDF (A4)">
                         <span class="btn-icon">🖨️</span>
-                        <span>הדפסה / PDF (A4)</span>
+                        <span class="sr-only">הדפסה / PDF (A4)</span>
                     </button>
                     <button type="button" class="grade-sheet-tool-btn" id="btn-export-csv-grade-sheet" onclick="window.exportGradeSheetCSV()" title="ייצוא לגיליון אקסל (CSV עם תמיכה בעברית)">
                         <span class="btn-icon">📥</span>
