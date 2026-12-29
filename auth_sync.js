@@ -3426,7 +3426,7 @@
                         סנכרון שירותים אקדמיים (CheeseFork, Moodle, יומן גוגל)
                     </p>
                 </div>
-                <div class="modal-body" style="padding-top: 14px; max-height: 75vh; overflow-y: auto;">
+                <div class="modal-body" style="padding-top: 14px;">
                     <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                         <div style="font-size: 0.80rem; color: #cbd5e1;">
                             💡 <strong>התחבר לחשבון</strong> כדי שהשירותים יסונכרנו אוטומטית בין המחשב לאפליקציה בטלפון.
@@ -3673,7 +3673,7 @@
                         </h2>
                         <div class="cloud-status-pill is-${syncStatus.state}" id="account-sync-status" role="status" style="margin-top: 6px;">${syncStatus.text}</div>
                     </div>
-                    <div class="modal-body" style="padding-top: 14px; max-height: 75vh; overflow-y: auto;">
+                    <div class="modal-body" style="padding-top: 14px;">
 
 
                         <!-- Overview Card -->
