@@ -123,7 +123,7 @@ console.log('=== Running Pass 4 (tab-calendar + Unified Calendar Sync) Hardening
     const getExamsFn = extractFn(appJs, 'getDegreeExamDates');
 
     const sandbox = {
-        window: { AuthSync: { isAdirActive: () => false }, CHEESEFORK_DB: [{ rawNum: '01040041', code6: '104041', name: 'אלגברה א', moedA: '2027-02-20', moedB: '2027-03-22' }] },
+        window: { isMidtermTask: require('../utils.js').isMidtermTask, AuthSync: { isAdirActive: () => false }, CHEESEFORK_DB: [{ rawNum: '01040041', code6: '104041', name: 'אלגברה א', moedA: '2027-02-20', moedB: '2027-03-22' }] },
         CHEESEFORK_EXAM_DATES: {
             '114052': { moedA: '2027-02-01', moedB: '2027-03-02', name: 'פיסיקה 2' }
         },

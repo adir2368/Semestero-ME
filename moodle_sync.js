@@ -645,9 +645,10 @@
             t = t.replace(/^הגשת\s+/i, '');
 
             // 6. Detect exam moed tokens
-            if (/מועד\s*[אa]|moed\s*a/i.test(t)) return 'exam_a';
-            if (/מועד\s*[בb]|moed\s*b/i.test(t)) return 'exam_b';
-            if (/מועד\s*[גc]|moed\s*c|מועד מיוחד/i.test(t)) return 'exam_c';
+            const exam = window.isMidtermTask({ title: t }) ? 'midterm' : 'exam'; // "בוחן מועד א" is not the final
+            if (/מועד\s*[אa]|moed\s*a/i.test(t)) return exam + '_a';
+            if (/מועד\s*[בb]|moed\s*b/i.test(t)) return exam + '_b';
+            if (/מועד\s*[גc]|moed\s*c|מועד מיוחד/i.test(t)) return exam + '_c';
 
             // 7. Extract task category
             let category = 'hw';
@@ -769,6 +770,12 @@
             });
         },
 
+        // Older versions gave a midterm and the final exam the same mark, so a mark that was made for the other one does not count
+        isMarkOfOtherExam(entry, task) {
+            if (!entry || !entry.title || !/מועד\s*[אבג]/.test(entry.title)) return false;
+            return window.isMidtermTask({ title: entry.title }) !== window.isMidtermTask(task);
+        },
+
         isTaskCompletedInRegistry(courseCode, task) {
             if (!task) return false;
             if (task.completed === true || task.status === 'done' || task.status === 'submitted') {
@@ -777,7 +784,8 @@
             if (!window.gameState || !window.gameState.completedTaskRegistry) return false;
             const keys = this.getTaskCompletionKeys(courseCode, task);
             for (let i = 0; i < keys.length; i++) {
-                if (window.gameState.completedTaskRegistry[keys[i]]) {
+                const entry = window.gameState.completedTaskRegistry[keys[i]];
+                if (entry && !this.isMarkOfOtherExam(entry, task)) {
                     return true;
                 }
             }
@@ -846,7 +854,7 @@
                 const keys = this.getTaskCompletionKeys(courseCode, task);
                 for (let i = 0; i < keys.length; i++) {
                     const entry = window.gameState.dismissedTaskRegistry[keys[i]];
-                    if (entry) {
+                    if (entry && !this.isMarkOfOtherExam(entry, task)) {
                         const disTs = Number(entry.dismissedAt || 0);
                         if (revivedTs > disTs) continue;
                         return true;
@@ -939,7 +947,8 @@
 
         detectTaskType(title) {
             const t = (title || '').toLowerCase();
-            if (/מועד\s*[אב]|מבחן|בחינה|exam|midterm/i.test(t)) return 'exam';
+            if (/midterm|(?:מבחן|בחינת)\s+ה?אמצע|בוחן\s+מועד/i.test(t)) return 'midterm';
+            if (/מועד\s*[אב]|מבחן|בחינה|exam/i.test(t)) return 'exam';
             if (/פרויקט|דוח מעבדה|מעבדה|lab|project/i.test(t)) return 'project';
             if (/בוחן|quiz/i.test(t)) return 'quiz';
             return 'hw';
@@ -1009,6 +1018,10 @@
                 }
             }
 
+            // A midterm and a final exam are never the same task, although both can be called "מועד א"
+            const isExamLike = (t, title) => t.type === 'exam' || t.type === 'midterm' || /מועד\s*[אבג]/.test(title);
+            if (isExamLike(t1, title1) && isExamLike(t2, title2) && window.isMidtermTask(t1) !== window.isMidtermTask(t2)) return false;
+
             // Check Exam Moed match within same course
             const isExam1 = t1.type === 'exam' || /מועד\s*[אב]/i.test(title1);
             const isExam2 = t2.type === 'exam' || /מועד\s*[אב]/i.test(title2);
@@ -1072,8 +1085,10 @@
                               /034053|34053/.test(String(primary.id || '')) ||
                               /034053|34053/.test(String(secondary.id || ''));
             let chosenTitle = t1;
-            const isManual1 = primary.source === 'manual' || (primary.id && String(primary.id).startsWith('task-'));
-            const isManual2 = secondary.source === 'manual' || (secondary.id && String(secondary.id).startsWith('task-'));
+            // The official midterm row is made by the app, so it does not take the place of a name such as "בוחן אמצע מגן (20%)"
+            const isOwnRow = (t, other) => t.source === 'manual' || (String(t.id || '').startsWith('task-') && (this.isLiveMoodleTask(other) || !/-midterm-a$/.test(t.id)));
+            const isManual1 = isOwnRow(primary, secondary);
+            const isManual2 = isOwnRow(secondary, primary);
             const isGenericSub1 = /^(שאלון\s*hw|הגשת\s*פתרון|פתרון\s*בכתב)/i.test(t1.trim());
             const isGenericSub2 = /^(שאלון\s*hw|הגשת\s*פתרון|פתרון\s*בכתב)/i.test(t2.trim());
             if (isManual2 && !isManual1) {
@@ -1405,11 +1420,52 @@
             return false;
         },
 
+        // Up to 4.2.0 "בוחן מועד א" was taken for the final's "מועד א": the two became one row, or the midterm got the final's date.
+        // The row keeps its name and everything the student entered, as the midterm. The final gets a row of its own again, not completed.
+        separateMidtermFromFinal(course, state) {
+            if (course.status !== 'active') return;
+            const day = value => String(value || '').trim().slice(0, 10);
+            const finalDay = window.isMidtermTask && /^\d{4}-\d{2}-\d{2}$/.test(day(course.moedA)) ? day(course.moedA) : '';
+            if (!finalDay) return;
+            const at = course.tasks.findIndex(t => t && /^(?:task-.+-exam-a|\d+_ex)$/.test(String(t.id || '')) && /בוחן/.test(t.title || '') && !/מבחן|בחינה/.test(t.title));
+            if (at >= 0) {
+                const mixed = course.tasks[at], finalId = mixed.id, midtermId = `task-${course.code}-midterm-a`;
+                // One step newer than the mixed row, so that its copy in the cloud does not win, and any later change by the student does
+                const after = field => Number(mixed[field] || 0) + 1;
+                const final = { id: finalId, title: 'מועד א', type: 'exam', xp: 500, completed: false, status: 'not_started', dueDate: finalDay,
+                    ...(course.moedAStartTime ? { dueTime: course.moedAStartTime } : {}), ...(course.moedAEndTime ? { examEndTime: course.moedAEndTime } : {}),
+                    sourceTier: 1, sapOfficialDueDate: finalDay, statusUpdatedAt: Math.max(after('statusUpdatedAt'), after('completedAt')),
+                    titleUpdatedAt: after('titleUpdatedAt'), typeUpdatedAt: after('typeUpdatedAt'), dueDateUpdatedAt: after('dueDateUpdatedAt'),
+                    grade: null, gradeUpdatedAt: after('gradeUpdatedAt') };
+                const midterm = { ...mixed, id: midtermId, type: mixed.typeUserOverridden ? mixed.type : 'midterm' };
+                if (day(midterm.dueDate) === finalDay && !midterm.manualDateLocked) ['dueDate', 'dueTimestamp', 'dueTime', 'examEndTime', 'sapOfficialDueDate', 'sapOfficialTime', 'sapNotes'].forEach(k => delete midterm[k]); // the official date comes with the next check
+                const twin = course.tasks.findIndex(t => t && t.id === midtermId);
+                course.tasks[at] = final;
+                if (twin >= 0) course.tasks[twin] = this.mergeTaskPair(course.tasks[twin], midterm, course.name, course.code);
+                else course.tasks.splice(at + 1, 0, midterm);
+                const overrides = state && state.userTaskOverrides, own = overrides && overrides[finalId];
+                if (own) {
+                    overrides[midtermId] = { ...own, ...(overrides[midtermId] || {}) };
+                    const next = field => Number(own[field] || own.updatedAt || 0) + 1;
+                    overrides[finalId] = { title: 'מועד א', titleUpdatedAt: next('titleUpdatedAt'), type: 'exam', typeUpdatedAt: next('typeUpdatedAt'),
+                        dueDateLocked: false, dueDateUpdatedAt: next('dueDateUpdatedAt'), updatedAt: next('updatedAt') };
+                }
+            }
+            // A midterm on the day of the final has the wrong date. The official row knows the right one, and the two then become one task.
+            const official = course.tasks.find(t => t && /-midterm-a$/.test(String(t.id || '')) && day(t.dueDate) && day(t.dueDate) !== finalDay);
+            if (official) course.tasks.forEach(t => {
+                if (t && t !== official && /^(exam|midterm)$/.test(t.type) && window.isMidtermTask(t) && day(t.dueDate) === finalDay && !t.manualDateLocked && !this.isLiveMoodleTask(t)) {
+                    t.dueDate = official.dueDate; delete t.dueTimestamp; delete t.dueTime; delete t.examEndTime;
+                }
+            });
+        },
+
         deduplicateCourseTasks(course, state = window.gameState) {
             if (!course || !Array.isArray(course.tasks) || course.tasks.length === 0) {
                 return { tasks: course ? (course.tasks || []) : [], removedCount: 0 };
             }
 
+            this.separateMidtermFromFinal(course, state);
             this.rememberPollTasks(state, course); // while the app starts, window.gameState is still the empty state
             const deduped = [];
             let removedCount = 0;

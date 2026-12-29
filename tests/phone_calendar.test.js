@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r/
 const app = read('app.js'), grab = name => { const from = app.indexOf(`function ${name}(`); return app.slice(from, app.indexOf('\n}\n', from) + 2); };
 const page = { console, setTimeout, clearTimeout, crypto: globalThis.crypto, addEventListener() {}, localStorage: { getItem: () => null, setItem() {} }, document: { readyState: 'loading', addEventListener() {}, getElementById: () => null } };
 page.window = page; vm.createContext(page);
-vm.runInContext(read('technion_academic_calendar.js') + ['parseDateToIso', 'parseTaskDueDateParts', 'getDeduplicatedCoursesList'].map(grab).join('\n') + read('phone_calendar.js'), page);
+vm.runInContext(read('utils.js') + read('technion_academic_calendar.js') + ['parseDateToIso', 'parseTaskDueDateParts', 'getDeduplicatedCoursesList'].map(grab).join('\n') + read('phone_calendar.js'), page);
 const lesson = { courseId: '114052', courseName: 'פיסיקה 2', type: 'הרצאה 10', room: 'אולם 1', lecturer: 'מרצה', startTime: '08:30', endTime: '10:30' };
 const timetable = { semester: '202601', source: 'CheeseFork Live', days: [{ dayIndex: 1, classes: [lesson, { ...lesson, type: 'תרגול 11' }] }, { dayIndex: 4, classes: [lesson] }] };
 page.getActiveTimetableSchedule = () => timetable;

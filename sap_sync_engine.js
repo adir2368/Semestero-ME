@@ -734,7 +734,7 @@
                     matcher: t => t && (
                         t.id === `task-${safeCode}-exam-a` ||
                         t.id === `${safeCode}_ex` ||
-                        ((t.type === 'exam' || /מועד\s*א/i.test(t.title || '')) && !/מועד\s*[בג]|בוחן|midterm/i.test(t.title || ''))
+                        ((t.type === 'exam' || /מועד\s*א/i.test(t.title || '')) && !/מועד\s*[בג]/i.test(t.title || '') && !global.isMidtermTask(t))
                     )
                 });
                 if (updated) diff.examsUpdated++;
@@ -757,7 +757,7 @@
                     matcher: t => t && (
                         t.id === `task-${safeCode}-exam-b` ||
                         t.id === `${safeCode}_ex_b` ||
-                        ((t.type === 'exam' || /מועד\s*ב/i.test(t.title || '')) && /מועד\s*ב/i.test(t.title || '') && !/בוחן|midterm/i.test(t.title || ''))
+                        ((t.type === 'exam' || /מועד\s*ב/i.test(t.title || '')) && /מועד\s*ב/i.test(t.title || '') && !global.isMidtermTask(t))
                     )
                 });
                 if (updated) diff.examsUpdated++;
@@ -782,7 +782,8 @@
                         t.id === `task-${safeCode}-midterm-a` ||
                         ((t.type === 'midterm' || /בוחן\s*(אמצע|מועד\s*א)|midterm/i.test(t.title || '')) &&
                             !/מועד\s*[בג]/i.test(t.title || '') &&
-                            (String(t.dueDate || '').slice(0, 10) === midA.isoDate || /בוחן\s*מועד\s*א/i.test(t.title || '')))
+                            (String(t.dueDate || '').slice(0, 10) === midA.isoDate || /בוחן\s*מועד\s*א/i.test(t.title || '') ||
+                                (exA && String(t.dueDate || '').slice(0, 10) === exA.isoDate))) // an older version wrote the final's date on the midterm
                     )
                 });
                 if (updated) diff.examsUpdated++;

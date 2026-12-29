@@ -148,7 +148,16 @@
         return query ? `${PANOPTO_LIST_URL}#query=${encodeURIComponent(query)}` : PANOPTO_LIST_URL;
     }
 
+    // A midterm's official name is "בוחן מועד א", so "מועד א" in a title does not yet mean the final exam. Every search for a final exam asks this first.
+    function isMidtermTask(task) {
+        if (!task) return false;
+        const title = String(task.title || '');
+        if (task.type === 'midterm' || /אמצע|midterm/i.test(title)) return true;
+        return /בוחן|quiz/i.test(title) && !/מבחן|בחינה/.test(title);
+    }
+
     if (root) {
+        root.isMidtermTask = isMidtermTask;
         root.__semesteroUtils = { escapeHtml, normalizeTechnionCourseCode, getTechnionCourseCodeVariants, setButtonLoading, getPanoptoCourseUrl };
         if (typeof root.getPanoptoCourseUrl !== 'function') root.getPanoptoCourseUrl = getPanoptoCourseUrl;
         if (typeof root.escapeHtml !== 'function') root.escapeHtml = escapeHtml;
@@ -164,6 +173,6 @@
     }
 
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { escapeHtml, normalizeTechnionCourseCode, getTechnionCourseCodeVariants, setButtonLoading, getPanoptoCourseUrl };
+        module.exports = { isMidtermTask, escapeHtml, normalizeTechnionCourseCode, getTechnionCourseCodeVariants, setButtonLoading, getPanoptoCourseUrl };
     }
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null));

@@ -4222,9 +4222,9 @@ function _loadSavedStateImpl() {
                 const c = gameState.courses['114052'];
                 if (!c.tasks) c.tasks = [];
                 ensureSem3Active(c);
-                let exA = c.tasks.find(t => t.id === '114052_ex' || t.title.includes('מועד א'));
+                let exA = c.tasks.find(t => t.id === '114052_ex' || (t.title.includes('מועד א') && !window.isMidtermTask(t)));
                 if (exA) { exA.dueDate = '2027-02-01'; exA.title = "פיסיקה 2 - מועד א'"; }
-                let exB = c.tasks.find(t => t.id === '114052_ex_b' || t.title.includes("מועד ב"));
+                let exB = c.tasks.find(t => t.id === '114052_ex_b' || (t.title.includes("מועד ב") && !window.isMidtermTask(t)));
                 if (exB) { exB.dueDate = '2027-03-02'; exB.title = "פיסיקה 2 - מועד ב'"; }
                 else { c.tasks.push({ id: '114052_ex_b', title: "פיסיקה 2 - מועד ב'", type: 'exam', xp: 500, completed: false, status: 'not_started', dueDate: '2027-03-02' }); }
             }
@@ -4232,9 +4232,9 @@ function _loadSavedStateImpl() {
                 const c = gameState.courses['034035'];
                 if (!c.tasks) c.tasks = [];
                 ensureSem3Active(c);
-                let exA = c.tasks.find(t => t.id === '034035_ex' || t.title.includes('מועד א'));
+                let exA = c.tasks.find(t => t.id === '034035_ex' || (t.title.includes('מועד א') && !window.isMidtermTask(t)));
                 if (exA) { exA.dueDate = '2027-02-07'; exA.title = "תרמודינמיקה 1 - מועד א'"; }
-                let exB = c.tasks.find(t => t.id === '034035_ex_b' || t.title.includes("מועד ב"));
+                let exB = c.tasks.find(t => t.id === '034035_ex_b' || (t.title.includes("מועד ב") && !window.isMidtermTask(t)));
                 if (exB) { exB.dueDate = '2027-03-05'; exB.title = "תרמודינמיקה 1 - מועד ב'"; }
                 else { c.tasks.push({ id: '034035_ex_b', title: "תרמודינמיקה 1 - מועד ב'", type: 'exam', xp: 500, completed: false, status: 'not_started', dueDate: '2027-03-05' }); }
             }
@@ -4298,10 +4298,10 @@ function _loadSavedStateImpl() {
                     gameState.migrationsApplied.unblock_034056_hw_sheets_v3113 = true;
                 }
 
-                let exA = c.tasks.find(t => t.id === '034056_ex' || t.title.includes('מועד א'));
+                let exA = c.tasks.find(t => t.id === '034056_ex' || (t.title.includes('מועד א') && !window.isMidtermTask(t)));
                 if (exA) { exA.dueDate = '2027-02-11'; exA.title = "חישוב מדעי והנדסי - מועד א'"; }
                 else { c.tasks.push({ id: '034056_ex', title: "חישוב מדעי והנדסי - מועד א'", type: 'exam', xp: 550, completed: false, status: 'not_started', dueDate: '2027-02-11' }); }
-                let exB = c.tasks.find(t => t.id === '034056_ex_b' || t.title.includes("מועד ב"));
+                let exB = c.tasks.find(t => t.id === '034056_ex_b' || (t.title.includes("מועד ב") && !window.isMidtermTask(t)));
                 if (exB) { exB.dueDate = '2027-03-10'; exB.title = "חישוב מדעי והנדסי - מועד ב'"; }
                 else { c.tasks.push({ id: '034056_ex_b', title: "חישוב מדעי והנדסי - מועד ב'", type: 'exam', xp: 550, completed: false, status: 'not_started', dueDate: '2027-03-10' }); }
 
@@ -4380,9 +4380,9 @@ function _loadSavedStateImpl() {
                 const c = gameState.courses['034053'];
                 if (!c.tasks) c.tasks = [];
                 ensureSem3Active(c);
-                let exA = c.tasks.find(t => t.id === '034053_ex' || t.title.includes('מועד א'));
+                let exA = c.tasks.find(t => t.id === '034053_ex' || (t.title.includes('מועד א') && !window.isMidtermTask(t)));
                 if (exA) { exA.dueDate = '2027-02-18'; exA.title = "מוצקים 2 - מועד א'"; }
-                let exB = c.tasks.find(t => t.id === '034053_ex_b' || t.title.includes("מועד ב"));
+                let exB = c.tasks.find(t => t.id === '034053_ex_b' || (t.title.includes("מועד ב") && !window.isMidtermTask(t)));
                 if (exB) { exB.dueDate = '2027-03-18'; exB.title = "מוצקים 2 - מועד ב'"; }
                 else { c.tasks.push({ id: '034053_ex_b', title: "מוצקים 2 - מועד ב'", type: 'exam', xp: 550, completed: false, status: 'not_started', dueDate: '2027-03-18' }); }
             }
@@ -4390,9 +4390,9 @@ function _loadSavedStateImpl() {
                 const c = gameState.courses['104228'];
                 if (!c.tasks) c.tasks = [];
                 ensureSem3Active(c);
-                let exA = c.tasks.find(t => t.id === '104228_ex' || t.title.includes('מועד א'));
+                let exA = c.tasks.find(t => t.id === '104228_ex' || (t.title.includes('מועד א') && !window.isMidtermTask(t)));
                 if (exA) { exA.dueDate = '2027-02-24'; exA.title = "מד\"ח - מועד א'"; }
-                let exB = c.tasks.find(t => t.id === '104228_ex_b' || t.title.includes("מועד ב"));
+                let exB = c.tasks.find(t => t.id === '104228_ex_b' || (t.title.includes("מועד ב") && !window.isMidtermTask(t)));
                 if (exB) { exB.dueDate = '2027-03-26'; exB.title = "מד\"ח - מועד ב'"; }
                 else { c.tasks.push({ id: '104228_ex_b', title: "מד\"ח - מועד ב'", type: 'exam', xp: 500, completed: false, status: 'not_started', dueDate: '2027-03-26' }); }
 
@@ -11566,7 +11566,7 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
                 if (!Array.isArray(course.tasks)) course.tasks = [];
 
                 if (moedA) {
-                    let taskA = course.tasks.find(t => t.type === 'exam' && !t.title.includes('מועד ב') && !t.title.includes('מועד ג'));
+                    let taskA = course.tasks.find(t => t.type === 'exam' && !window.isMidtermTask(t) && !t.title.includes('מועד ב') && !t.title.includes('מועד ג'));
                     if (!taskA) {
                         course.tasks.push({
                             id: `task-${cleanCode}-exam-a`,
@@ -11585,7 +11585,7 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
                 }
 
                 if (moedB) {
-                    let taskB = course.tasks.find(t => t.type === 'exam' && t.title.includes('מועד ב'));
+                    let taskB = course.tasks.find(t => t.type === 'exam' && !window.isMidtermTask(t) && t.title.includes('מועד ב'));
                     if (!taskB) {
                         course.tasks.push({
                             id: `task-${cleanCode}-exam-b`,
@@ -16130,7 +16130,7 @@ function getDegreeExamDates(filterPast = true) {
         const root = normalizeExamCourseRoot(course.altCode || course.code);
 
         course.tasks.forEach(examTask => {
-            if (!examTask || examTask.type !== 'exam' || !examTask.dueDate) return;
+            if (!examTask || examTask.type !== 'exam' || window.isMidtermTask(examTask) || !examTask.dueDate) return;
             const parsed = parseExamDateLocal(examTask.dueDate);
             if (!parsed) return;
 
@@ -18101,7 +18101,7 @@ function syncCheeseforkExamDates(forceNotify = true) {
             
             if (validDateA) {
                 // Moed A Exam Task
-                let examA = course.tasks.find(t => t.type === 'exam' && !t.title.includes("מועד ב") && !t.title.includes("מועד ג"));
+                let examA = course.tasks.find(t => t.type === 'exam' && !window.isMidtermTask(t) && !t.title.includes("מועד ב") && !t.title.includes("מועד ג"));
                 if (!examA) {
                     examA = {
                         id: `task-${code}-exam-a`,
@@ -18125,7 +18125,7 @@ function syncCheeseforkExamDates(forceNotify = true) {
 
             if (validDateB) {
                 // Moed B Exam Task
-                let examB = course.tasks.find(t => t.type === 'exam' && t.title.includes("מועד ב"));
+                let examB = course.tasks.find(t => t.type === 'exam' && !window.isMidtermTask(t) && t.title.includes("מועד ב"));
                 if (!examB) {
                     course.tasks.push({
                         id: `task-${code}-exam-b`,

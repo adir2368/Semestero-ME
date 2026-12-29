@@ -67,7 +67,7 @@
                 const due = window.parseTaskDueDateParts(task.dueDate), date = due.dateOnly || window.parseDateToIso(String(task.dueDate)); if (!date || date < since) return;
                 const title = String(task.title || '').trim(), time = due.timeStr || task.dueTime || '';
                 if (isExam(task)) {
-                    const moed = moeds.find(([letter]) => new RegExp('מועד\\s*' + letter).test(title)), field = moed && moed[1];
+                    const moed = !window.isMidtermTask(task) && moeds.find(([letter]) => new RegExp('מועד\\s*' + letter).test(title)), field = moed && moed[1];
                     const sameDate = field && window.parseDateToIso(String(course[field] || '')) === date;
                     return addExam(course, moed ? `${course.code}|${field}` : `${course.code}|${task.id}`, title.replace(course.name, '').trim(), date, sameDate && course[field + 'StartTime'] || time, sameDate ? course[field + 'EndTime'] : '');
                 }
@@ -78,7 +78,7 @@
             });
             // Exam dates that have no exam task
             moeds.forEach(([letter, field]) => {
-                if ((course.tasks || []).some(t => isExam(t) && t.dueDate && new RegExp('מועד\\s*' + letter).test(t.title || ''))) return;
+                if ((course.tasks || []).some(t => isExam(t) && !window.isMidtermTask(t) && t.dueDate && new RegExp('מועד\\s*' + letter).test(t.title || ''))) return;
                 addExam(course, `${course.code}|${field}`, `מועד ${letter}׳`, window.parseDateToIso(String(course[field] || '')), course[field + 'StartTime'], course[field + 'EndTime']);
             });
         });
