@@ -88,7 +88,8 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
     // 3. An event of one's own is still dragged, and doesn't turn the day
     await view('day'); await ev(`document.querySelector('.cal-timegrid-personal[data-pe-id="e1"]').scrollIntoView({ block: 'center', behavior: 'instant' })`); await wait(200);
     const day = await title(), box = await ev(`(() => { const r = document.querySelector('.cal-timegrid-personal[data-pe-id="e1"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-    await swipe(box.x, box.y, 120, 10); check(await title() === day && await tab() === 'calendar', 'dragging an event turned the day');
+    // Only one try: a slow drag already moves the event, and a second one in the same place would find an empty hour and turn the day
+    await swipe(box.x, box.y, 120, 10, 8, 1); check(await title() === day && await tab() === 'calendar', 'dragging an event turned the day');
     await ev(`document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'))`);
 
     // 4. Above the calendar a swipe does the same and never leaves the screen, also when a week is scrolled halfway. Rows that scroll sideways by themselves only scroll
@@ -105,7 +106,9 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
     await ev(`setActiveMainTab('settings')`); await wait(500); await swipe(280, 160, -160); check(await tab() === 'timetable', 'a swipe on another screen no longer switches screens: ' + await tab());
 
     // 5. The new month glides in from the side it comes from, unless less movement is asked for
-    const glide = async (act, ms = 100) => { await ev(`window.seen = []; { const t = performance.now(), f = () => { for (const a of document.getElementById('finals-calendar-grid').getAnimations()) if (a.id === 'screen-motion') seen.push(a.effect.getKeyframes()[0].transform); if (performance.now() - t < ${ms} + 500) requestAnimationFrame(f); }; f(); } 0`); await act(); await wait(ms); return ev(`[...new Set(seen)].join()`); };
+    // Written down when a movement starts: on a busy computer it can be over before the next look at the screen
+    await ev(`{ const start = Element.prototype.animate; Element.prototype.animate = function (frames, options) { const a = start.call(this, frames, options); if (this.id === 'finals-calendar-grid') (window.seen = window.seen || []).push(a); return a; }; } 0`);
+    const glide = async (act, ms = 100) => { await ev('window.seen = []; 0'); await act(); await wait(ms); return ev(`[...new Set(seen.filter(a => a.id === 'screen-motion').map(a => a.effect.getKeyframes()[0].transform))].join()`); };
     await view('month'); const forward = await glide(() => swipe(120, 420, 160)), back = await glide(() => swipe(280, 420, -160));
     check(forward === 'translateX(-36px)' && back === 'translateX(36px)', `the months do not glide in from their side: ${forward} / ${back}`);
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

@@ -19,7 +19,7 @@
         if (window.InteractiveTour && window.InteractiveTour.isActive && window.InteractiveTour.isActive()) return; // the tour measures where things are
         SCREENS.forEach(s => { const el = document.getElementById(s[1]); if (el) stop(el); });
         const el = document.getElementById(SCREENS[place(to)][1]);
-        if (!el) return;
+        if (!el || el.querySelector('.v3312-true-fullscreen')) return; // a moving parent would squeeze the full-screen reader
         glide(el, place(to) - place(from));
         const cards = [...el.querySelectorAll(PARTS)].filter(card => { const r = card.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; });
         cards.slice(0, 12).forEach((card, i) => play(card, [{ opacity: 0, transform: 'translateY(34px) scale(.96)' }, { opacity: 1, transform: 'none' }], 340, 'cubic-bezier(.2, 1.1, .4, 1)', 40 + i * 45));

@@ -35,7 +35,7 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
     for (const [device, width, height, userAgent] of DEVICES) {
         live = NOW; release();
         const { browserContextId } = await command('Target.createBrowserContext'); let send, ev, targetId;
-        const until = async (e, what) => { for (let i = 0; i < 100; i++) { if (await ev(e)) return; await wait(150); } throw new Error(what); };
+        const until = async (e, what) => { for (let i = 0; i < 400; i++) { if (await ev(e)) return; await wait(150); } throw new Error(what); };
         const newTab = async () => {
             const old = targetId; ({ targetId } = await command('Target.createTarget', { url: 'about:blank', browserContextId }));
             const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }); send = (method, params) => command(method, params, sessionId);

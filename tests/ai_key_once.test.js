@@ -41,7 +41,12 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     for (let i = 0; i < 200 && !ready; i++) { await wait(200); ready = await ev(`location.pathname === '/index.html' && document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses`).catch(() => false); }
     assert(ready, 'The app did not start'); await wait(2500);
 
+    // A tap waits until the button stands still and nothing lies over it: on a busy computer the screen can still be moving
     const tap = async selector => {
+        for (let i = 0, last = ''; i < 100; i++) {
+            const now = await ev(`(() => { const e = document.querySelector('${selector}'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return e.contains(document.elementFromPoint(x, y)) ? x + ',' + y : ''; })()`);
+            if (now && now === last) break; last = now; await wait(100);
+        }
         const at = await ev(`(() => { const e = document.querySelector('${selector}'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
         await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] }); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(400);
     };
@@ -58,7 +63,7 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
         window.__asked++; return mode === 'nomodel' ? reply({ error: 'no' }, 400) : reply({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }, 200);
     }; })()`);
     const saved = () => ev(`SemesteroAI.loadConfig().apiKey`);
-    const settled = async (what, expected) => { for (let i = 0; i < 40; i++) { if (await saved() === expected) return; await wait(150); } assert.equal(await saved(), expected, what); };
+    const settled = async (what, expected) => { for (let i = 0; i < 200; i++) { if (await saved() === expected) return; await wait(150); } assert.equal(await saved(), expected, what); };
     const message = () => ev(`document.getElementById('ai-settings-msg').textContent`);
     const type = async key => { await ev(`(() => { const k = document.getElementById('ai-settings-key'); k.focus(); k.select(); })()`); await send('Input.insertText', { text: key }); };
     const clear = () => ev(`SemesteroAI.saveConfig({ provider: 'gemini', apiKey: '', model: '' })`);

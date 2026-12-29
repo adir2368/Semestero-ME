@@ -18,4 +18,5 @@
     <string name="pen_up">סימנייה לעמוד</string>
     <string name="pen_down">חזרה לרשימת הפרקים, ומשם לקורסים</string>
     <string name="pen_circle">סימון הפרק כהושלם</string>
+    <string name="pen_pick">בחר מהעמוד לשאלת AI</string>
 </resources>

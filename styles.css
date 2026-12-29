@@ -13425,6 +13425,7 @@ tr.is-task-pinned {
 }
 
 .faq-card {
+    flex-shrink: 0; /* or the list on a phone cuts the answers instead of scrolling */
     background: rgba(15, 23, 42, 0.7);
     border: 1px solid rgba(148, 163, 184, 0.15);
     border-radius: 10px;
@@ -22166,6 +22167,43 @@ body.a11y-light-mode #v335-reader-shell .v340-reader-side-checklist {
     height: 20px;
     display: block;
 }
+/* The pen's buttons in the middle of the chapter bar, only while the pen is in use (pen_notes.js) */
+.v331-study-reader-bar.has-pen-tools {
+    position: relative;
+}
+.v331-study-reader-bar.has-pen-tools:not(.pen-tools-below) {
+    flex-wrap: nowrap;
+}
+.v331-study-reader-bar.has-pen-tools:not(.pen-tools-below) > :first-child {
+    flex: 0 1 auto !important;
+}
+#sm-pen-tools {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    margin: 0 auto;
+    padding: 0 6px;
+}
+.pen-tools-below > #sm-pen-tools {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px;
+    background: #1a1e28;
+    border: 1px solid rgba(238, 240, 245, 0.14);
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+#sm-pen-tools > [aria-pressed="true"] {
+    background: #a78bfa !important;
+    border-color: #a78bfa !important;
+    color: #12091f !important;
+}
+#sm-pen-tools > :disabled {
+    opacity: 0.4;
+}
 
 /* v3.3.13 Reader Body + Toggleable Quick-Notes Drawer */
 .v3313-reader-body {
@@ -23793,7 +23831,7 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     .notion-tasks-header h2 { font-size: 1.35rem !important; text-align: start !important; }
     .notion-tasks-header h2 .ico { display: none; }
     .notion-tasks-header-actions { flex-wrap: wrap !important; justify-content: flex-end; }
-    #btn-toggle-tasks-select-mode, #btn-refresh-tasks, #task-filter-arrow { display: none !important; }
+    #btn-toggle-tasks-select-mode, #btn-refresh-tasks { display: none !important; }
     #btn-refresh-tasks:disabled { display: inline-flex !important; order: -1; min-height: 44px; border: none; } /* shows how far a refresh got */
     #btn-toggle-task-filters, #btn-tasks-more, #btn-add-custom-task { width: 44px; height: 44px; padding: 0 !important; justify-content: center; align-items: center; gap: 0 !important; border-radius: 12px; font-size: 0 !important; }
     #btn-add-custom-task { order: 3; display: inline-flex; }
@@ -24205,3 +24243,17 @@ body.a11y-light-mode .fc-light { stroke: #059669; }
 .settings-group { interpolate-size: allow-keywords; }
 .settings-group:not([open])::details-content { height: 0; }
 .settings-group.unfolds::details-content { overflow: clip; transition: height 0.34s cubic-bezier(.22, 1, .36, 1), content-visibility 0.34s allow-discrete; }
+
+/* A button with a well-known symbol and no visible text. Its name stays in an .sr-only span or aria-label, and in the title. */
+.icon-only { position: relative; flex: none !important; width: 32px; min-width: 32px !important; min-height: 28px; padding: 0 !important; gap: 0 !important; justify-content: center !important; align-items: center; text-align: center; }
+.icon-only:not(.btn-planner-more) { display: inline-flex; }
+.icon-only .ico { width: 18px; height: 18px; font-size: 1rem; }
+.icon-only .btn-icon { width: auto; height: auto; padding: 0; border: 0; background: none; box-shadow: none; }
+.grade-sheet-tool-btn.icon-only { width: 40px; min-height: 40px; }
+#btn-cheesefork-search { width: 44px; }
+@media (pointer: coarse) {
+    .icon-only { width: 40px; min-height: 32px; }
+    .btn-planner-more.icon-only { width: 48px; min-height: 46px; }
+    .icon-only::after { content: ''; position: absolute; inset: -5px 0; } /* a finger can miss a low button a little */
+}
+html.a11y-light-mode :is(#btn-back-grade-sheet, #btn-planner-more) { color: #0369a1 !important; }

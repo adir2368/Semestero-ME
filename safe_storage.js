@@ -77,6 +77,12 @@
         try { setItem.call(sessionStorage, RESTARTS, String(restarts + 1)); } catch (e) {}
         location.reload(); return true;
     }
+    // A page that starts over in the middle of a write takes the changes that were still waiting with it, for example that everything was
+    // erased. The old data would then come back after the next swipe, so the second copy is made again from what is on the device now.
+    function copyAgain() {
+        const now = everything(); waiting.clear(); changed(EVERYTHING, null, null);
+        now.forEach((value, key) => changed(key, null, value));
+    }
     const giveUp = e => { off = true; waiting.clear(); before.clear(); console.warn('[Storage] No second copy on this device:', e && e.name); };
     try {
         const open = indexedDB.open('semestero_storage', 1);
@@ -84,11 +90,14 @@
         open.onerror = () => giveUp(open.error);
         open.onsuccess = () => {
             db = open.result; db.onversionchange = () => db.close();
-            const newer = db.transaction('changes').objectStore('changes').index('number').getAll(IDBKeyRange.lowerBound(atStart, true));
+            const numbers = db.transaction('changes').objectStore('changes').index('number'); let newest = 0;
+            numbers.openKeyCursor(null, 'prev').onsuccess = e => { if (e.target.result) newest = e.target.result.key; };
+            const newer = numbers.getAll(IDBKeyRange.lowerBound(atStart, true));
             newer.onerror = () => giveUp(newer.error);
             newer.onsuccess = () => {
                 try { if (newer.result.length && putBack(newer.result)) return; } catch (e) { restoring = false; console.warn('[Storage] Lost changes were not put back:', e && e.name); }
                 checked = true; before.clear(); try { sessionStorage.removeItem(RESTARTS); } catch (e) {}
+                if (newest < atStart) copyAgain();
                 write();
             };
         };
