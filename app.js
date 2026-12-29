@@ -5563,41 +5563,14 @@ function showLevelUpSplash(level) {
 function updateHud() {
     const totalDegreeCredits = gameState.totalDegreeCredits || (gameState.academicGoals && gameState.academicGoals.degreeCredits) || 157.5;
     const earnedCredits = gameState.credits || 0;
-    const progressPercent = Math.min(100, (earnedCredits / totalDegreeCredits) * 100);
-
-    const charTitle = document.getElementById("char-title");
-    if (charTitle) {
-        let title = gameState.characterClass || "הנדסת מכונות (B.Sc.)";
-        if (title.includes("סטודנט להנדסת מכונות")) {
-            title = "הנדסת מכונות (B.Sc.)";
-        }
-        charTitle.innerText = title;
-    }
-
-    const charLevel = document.getElementById("char-level");
-    if (charLevel) {
-        charLevel.innerText = `${progressPercent.toFixed(1)}%`;
-        // On a wide screen the percentage stands in brackets after the credits instead (styles.css shows one of the two)
-        const inBrackets = document.getElementById("xp-percent");
-        if (inBrackets) inBrackets.innerText = `(${progressPercent.toFixed(1)}%)`;
-        if (window.ScreenMotion) window.ScreenMotion.percent(inBrackets && matchMedia("(min-width: 1000px)").matches ? inBrackets : charLevel, progressPercent);
-    }
-
-    const xpFill = document.getElementById("xp-bar-fill");
-    if (xpFill) {
-        xpFill.style.width = `${progressPercent}%`;
-        xpFill.style.background = 'linear-gradient(90deg, #0369a1, #0284c7, #059669)';
-    }
-
-    const xpText = document.getElementById("xp-credits");
-    if (xpText) {
-        xpText.innerHTML = `<bdi dir="ltr">${earnedCredits} / ${totalDegreeCredits}</bdi> נק״ז`;
-    }
 
     const statCredits = document.getElementById("stat-credits");
     if (statCredits) {
-        statCredits.innerHTML = `<bdi dir="ltr">${earnedCredits} / ${totalDegreeCredits}</bdi>`;
+        statCredits.textContent = String(earnedCredits);
+        if (window.ScreenMotion) window.ScreenMotion.credits(statCredits, earnedCredits);
     }
+    const statCreditsTotal = document.getElementById("stat-credits-total");
+    if (statCreditsTotal) statCreditsTotal.textContent = String(totalDegreeCredits);
 
     const statCompleted = document.getElementById("stat-completed-courses");
     if (statCompleted) statCompleted.innerText = gameState.completedCourses || 0;
@@ -12363,7 +12336,7 @@ function renderTasksReminderBanner() {
     if (openItems.length === 0) {
         container.innerHTML = `
             <div style="font-size: 0.82rem; color: #10b981; padding: 6px 0; display: flex; align-items: center; gap: 8px;">
-                <span>🎉</span> <strong>אין משימות דחופות לשבועיים הקרובים! כל המשימות מוצגות בטבלה למטה.</strong>
+                <strong>אין משימות דחופות בשבועיים הקרובים</strong>
             </div>
         `;
         return;
@@ -14955,9 +14928,9 @@ function renderNotionTasksTable() {
         ` : `
             <tr>
                 <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
-                    <div style="font-size: 1.15rem; font-weight: 700; color: #cbd5e1; margin-bottom: 8px;">${uiIcon('empty')} לא נמצאו משימות לפי הסינון הנוכחי</div>
+                    <div style="font-size: 1.15rem; font-weight: 700; color: #cbd5e1; margin-bottom: 8px;">${uiIcon('empty')} אין משימות שמתאימות לסינון</div>
                     <div style="font-size: 0.86rem; color: #64748b; margin-bottom: 16px;">מסנני סמסטר, סטטוס, סוג, קורס או חיפוש מסתירים משימות קיימות.</div>
-                    <button type="button" class="btn btn-primary btn-sm" onclick="window.resetAllNotionFilters()" style="background: #0284c7; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="window.resetAllNotionFilters()" style="background: #0369a1; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);">
                         <span>${uiIcon('refresh')}</span> <span>אפס את כל הסינונים והצג את כל המשימות</span>
                     </button>
                 </td>
@@ -15312,7 +15285,7 @@ function showTaskCompletionVerificationModal(courseCode, task, newStatus) {
                     <span>Ⓜ</span> <span>פתח מטלה במודל לבדיקת הגשה ↗</span>
                 </a>
                 ` : ''}
-                <button type="button" id="btn-confirm-task-done" style="background: linear-gradient(135deg, #0284c7, #2563eb); color: white; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.88rem;">
+                <button type="button" id="btn-confirm-task-done" style="background: #0369a1; color: white; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.88rem;">
                     <span>✅</span> <span>סיימתי והגשתי במודל</span>
                 </button>
                 <button type="button" id="btn-confirm-task-delete" style="background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.88rem;">
@@ -17688,7 +17661,7 @@ window.PanoptoTracker = {
 
                         ${hasLectures ? `
                             <div style="margin-bottom: 10px; background: rgba(255, 255, 255, 0.05); border-radius: 6px; height: 6px; overflow: hidden;">
-                                <div style="background: linear-gradient(90deg, #f43f5e, #fb7185); height: 100%; width: ${pct}%;"></div>
+                                <div style="background: #f43f5e; height: 100%; width: ${pct}%;"></div>
                             </div>
 
                             <!-- Lectures Pills Grid -->
@@ -22634,7 +22607,7 @@ function renderFinalsCalendar() {
 
     grid.innerHTML = "";
 
-    const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const monthNames = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
     const isMobile = window.innerWidth <= 768;
 
     const headerExportBtn = document.getElementById("btn-export-google-tasks");
@@ -22938,9 +22911,8 @@ function renderFinalsCalendar() {
         const dateStr = formatDateLocalYMD(dObj);
         const isToday = (dateStr === todayStr);
         const hebrewFullDays = ["יום ראשון", "יום שני", "יום שלישי", "יום רביעי", "יום חמישי", "יום שישי", "יום שבת"];
-        const hebrewMonthsFull = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
         const dayTitleName = hebrewFullDays[dObj.getDay()] || "";
-        const monthHe = hebrewMonthsFull[dMonth] || monthNames[dMonth];
+        const monthHe = monthNames[dMonth];
         if (titleEl) {
             titleEl.innerHTML = `${escapeHtml(dayTitleName)}, <bdi dir="ltr">${dDay}</bdi> ב${escapeHtml(monthHe)} <bdi dir="ltr">${dYear}</bdi>`;
         }
@@ -22992,7 +22964,7 @@ function renderFinalsCalendar() {
         const numDays = isWorkweekView ? 5 : 7;
         const shortHeDays = isMobile
             ? ["א'", "ב'", "ג'", "ד'", "ה'", "ו'", "ש'"]
-            : ["ראשון (Sun)", "שני (Mon)", "שלישי (Tue)", "רביעי (Wed)", "חמישי (Thu)", "שישי (Fri)", "שבת (Sat)"];
+            : ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 
         const weekDates = [];
         for (let i = 0; i < numDays; i++) {
@@ -23004,16 +22976,11 @@ function renderFinalsCalendar() {
         const firstDate = weekDates[0];
         const lastDate = weekDates[weekDates.length - 1];
         if (titleEl) {
-            const shortMonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-            const firstMName = monthNames[firstDate.getMonth()];
-            const lastMName = monthNames[lastDate.getMonth()];
-            if (firstMName === lastMName) {
-                titleEl.innerHTML = `<bdi dir="ltr">${firstDate.getDate()} - ${lastDate.getDate()} ${escapeHtml(firstMName)} ${lastDate.getFullYear()}</bdi>`;
-            } else {
-                const firstMShort = shortMonthNames[firstDate.getMonth()] || firstMName;
-                const lastMShort = shortMonthNames[lastDate.getMonth()] || lastMName;
-                titleEl.innerHTML = `<bdi dir="ltr">${firstDate.getDate()} ${escapeHtml(firstMShort)} - ${lastDate.getDate()} ${escapeHtml(lastMShort)} ${lastDate.getFullYear()}</bdi>`;
-            }
+            const first = `<bdi dir="ltr">${firstDate.getDate()}</bdi>`, last = `<bdi dir="ltr">${lastDate.getDate()}</bdi>`;
+            const lastMonth = `ב${escapeHtml(monthNames[lastDate.getMonth()])} <bdi dir="ltr">${lastDate.getFullYear()}</bdi>`;
+            titleEl.innerHTML = firstDate.getMonth() === lastDate.getMonth()
+                ? `${first} עד ${last} ${lastMonth}`
+                : `${first} ב${escapeHtml(monthNames[firstDate.getMonth()])} עד ${last} ${lastMonth}`;
         }
 
         const alldayNodes = [];
@@ -23044,12 +23011,12 @@ function renderFinalsCalendar() {
     } else {
         // --- MONTH VIEW MODE (7 COLUMNS, SUN-SAT) ---
         if (titleEl) {
-            titleEl.innerHTML = `<bdi dir="ltr">${escapeHtml(monthNames[currentCalendarMonth])} ${currentCalendarYear}</bdi>`;
+            titleEl.innerHTML = `${escapeHtml(monthNames[currentCalendarMonth])} <bdi dir="ltr">${currentCalendarYear}</bdi>`;
         }
 
         const daysOfWeek7 = isMobile
             ? ["א'", "ב'", "ג'", "ד'", "ה'", "ו'", "ש'"]
-            : ["ראשון (Sun)", "שני (Mon)", "שלישי (Tue)", "רביעי (Wed)", "חמישי (Thu)", "שישי (Fri)", "שבת (Sat)"];
+            : ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 
         daysOfWeek7.forEach((dName, idx) => {
             const h = document.createElement("div");
@@ -25298,8 +25265,16 @@ function setupSettingsPageButtons() {
         };
     }
 
-    const hudXpContainer = document.getElementById("hud-xp-bar-container");
-    if (hudXpContainer) hudXpContainer.onclick = () => window.openAnalyticsModal();
+    const statCreditsItem = document.getElementById("stat-item-credits");
+    if (statCreditsItem) {
+        statCreditsItem.onclick = () => window.openAnalyticsModal();
+        statCreditsItem.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                window.openAnalyticsModal();
+            }
+        };
+    }
 
     const btnSettingsAnalytics = document.getElementById("btn-settings-open-analytics");
     if (btnSettingsAnalytics) btnSettingsAnalytics.onclick = () => window.openAnalyticsModal();
@@ -31242,7 +31217,7 @@ function renderNotionHomeworkPolicyStrip() {
             </div>
         </div>
         <div class="hw-collapsed-summary">
-            <span style="font-size: 0.74rem; font-weight: 700; color: #c084fc; margin-left: 4px;">תקציר מעקב הגשות:</span>
+            <span style="font-size: 0.74rem; font-weight: 600; color: #a3a9b8; margin-left: 4px;">תקציר מעקב הגשות:</span>
             ${miniChipsHtml}
         </div>
         <div class="hw-capsules-grid">

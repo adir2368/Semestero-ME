@@ -647,7 +647,7 @@
                     display: inline-flex;
                     align-items: center;
                     gap: 6px;
-                    background: linear-gradient(135deg, #0284c7, #2563eb);
+                    background: #0369a1;
                     color: #ffffff;
                     border: none;
                     border-radius: 7px;
@@ -707,7 +707,7 @@
                     color: #ffffff;
                 }
                 .btn-tour-next {
-                    background: linear-gradient(135deg, #0284c7, #2563eb);
+                    background: #0369a1;
                     color: #ffffff;
                     border: 1px solid rgba(56, 189, 248, 0.4);
                     box-shadow: 0 2px 10px rgba(2, 132, 199, 0.3);
@@ -805,7 +805,7 @@
                     justify-content: flex-end;
                 }
                 .tipkit-action-btn {
-                    background: linear-gradient(135deg, #0284c7, #2563eb);
+                    background: #0369a1;
                     color: #ffffff;
                     border: 1px solid rgba(56, 189, 248, 0.4);
                     border-radius: 6px;
@@ -1277,7 +1277,7 @@
             let extendBtnHtml = '';
             if ((this.tourMode === 'rapid' && isLast) || (this.tourMode === 'standard' && isLast)) {
                 extendBtnHtml = `
-                    <button type="button" class="btn-tour-action btn-tour-extend" id="tour-btn-extend" style="background: linear-gradient(135deg, #059669, #10b981); color: #ffffff; border: 1px solid rgba(52, 211, 153, 0.4); box-shadow: 0 2px 10px rgba(16, 185, 129, 0.35);">
+                    <button type="button" class="btn-tour-action btn-tour-extend" id="tour-btn-extend" style="background: #047857; color: #ffffff; border: 1px solid rgba(52, 211, 153, 0.4); box-shadow: none;">
                         🌟 ${this.tourMode === 'rapid' ? 'המשך לסיור מורחב (עוד פיצ\'רים) ➔' : 'סיור מורחב (פנופטו, פנגיה, שעון) ➔'}
                     </button>
                 `;
@@ -1664,7 +1664,7 @@
                 </div>
 
                 <div class="modal-body" style="padding-top: 14px;">
-                    <div style="background: linear-gradient(135deg, rgba(2, 132, 199, 0.15), rgba(16, 185, 129, 0.15)); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
+                    <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
                         <div style="flex: 1; min-width: 250px;">
                             <div style="font-weight: 800; color: #38bdf8; font-size: 1rem; display: flex; align-items: center; gap: 6px;">
                                 <span>🧭</span> <span>סיורים מודרכים חיים (In-Situ Spotlight)</span>
@@ -1677,7 +1677,7 @@
                             <button type="button" class="btn btn-secondary" onclick="window.closeTutorialHubModal(); window.startInteractiveTour(0, 'rapid');" style="background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.15); font-weight: 700; padding: 7px 13px; border-radius: 8px; font-size: 0.8rem; color: #cbd5e1; display: inline-flex; align-items: center; gap: 5px;">
                                 <span>⚡</span> <span>סיור מהיר (3 דק׳)</span>
                             </button>
-                            <button type="button" class="btn btn-primary" onclick="window.closeTutorialHubModal(); window.startInteractiveTour(0, 'extended');" style="background: linear-gradient(135deg, #0284c7, #2563eb); border: 1px solid rgba(56, 189, 248, 0.4); font-weight: 700; padding: 7px 16px; border-radius: 8px; font-size: 0.82rem; color: #ffffff; box-shadow: 0 3px 12px rgba(2, 132, 199, 0.35); display: inline-flex; align-items: center; gap: 6px;">
+                            <button type="button" class="btn btn-primary" onclick="window.closeTutorialHubModal(); window.startInteractiveTour(0, 'extended');" style="background: #0369a1; border: 1px solid rgba(56, 189, 248, 0.4); font-weight: 700; padding: 7px 16px; border-radius: 8px; font-size: 0.82rem; color: #ffffff; box-shadow: none; display: inline-flex; align-items: center; gap: 6px;">
                                 <span>🌟</span> <span>סיור מורחב (11 מעצמות)</span>
                             </button>
                         </div>

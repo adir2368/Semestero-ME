@@ -2901,8 +2901,8 @@ async function run() {
 
                 const activeBorder = activeCol ? getComputedStyle(activeCol).borderColor : '';
                 const inactiveBorder = inactiveCol ? getComputedStyle(inactiveCol).borderColor : '';
-                const activeHdrBg = activeCol ? getComputedStyle(activeCol.querySelector('.semester-col-header')).backgroundImage : '';
-                const inactiveHdrBg = inactiveCol ? getComputedStyle(inactiveCol.querySelector('.semester-col-header')).backgroundImage : '';
+                const activeHdrBg = activeCol ? getComputedStyle(activeCol.querySelector('.semester-col-header')).background : '';
+                const inactiveHdrBg = inactiveCol ? getComputedStyle(inactiveCol.querySelector('.semester-col-header')).background : '';
 
                 return {
                     hasActiveClass: Boolean(activeCol && activeCol.classList.contains('planner-active-sem-col')),

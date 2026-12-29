@@ -2954,7 +2954,7 @@
             const photo = window.OwnPhoto ? window.OwnPhoto.html(user.id) : '';
             if (photo) return `<span class="account-photo${large ? ' is-large' : ''}">${photo}</span>`;
             if (user.id === 'adir_moshe') return large
-                ? `<div style="width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, rgba(15, 23, 42, 0.95) 100%); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); flex-shrink: 0; overflow: hidden;"><picture style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;"><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="48" height="48" style="width: 100%; height: 100%; object-fit: contain; padding: 3px;"></picture></div>`
+                ? `<div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(56, 189, 248, 0.1); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; box-shadow: none; flex-shrink: 0; overflow: hidden;"><picture style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;"><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="48" height="48" style="width: 100%; height: 100%; object-fit: contain; padding: 3px;"></picture></div>`
                 : `<picture><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="28" height="28" style="width: 28px; height: 28px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));"></picture>`;
             const symbol = escapeAuthHtml(sanitizeAvatarSymbol(user.avatar));
             return large ? `<div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(56, 189, 248, 0.15); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0;">${symbol}</div>` : `<span>${symbol}</span>`;
@@ -3431,7 +3431,7 @@
                         <div style="font-size: 0.80rem; color: #cbd5e1;">
                             💡 <strong>התחבר לחשבון</strong> כדי שהשירותים יסונכרנו אוטומטית בין המחשב לאפליקציה בטלפון.
                         </div>
-                        <button type="button" class="btn btn-xs btn-primary" onclick="AuthSync.renderAuthModal('login')" style="background: #0284c7; font-weight: 700; padding: 5px 12px; border-radius: 6px;">
+                        <button type="button" class="btn btn-xs btn-primary" onclick="AuthSync.renderAuthModal('login')" style="background: #0369a1; font-weight: 700; padding: 5px 12px; border-radius: 6px;">
                             🔑 התחבר לחשבון
                         </button>
                     </div>
@@ -3468,7 +3468,7 @@
                     </p>
                     <div style="display: flex; gap: 6px; margin-bottom: 6px;">
                         <input type="text" dir="ltr" id="integrations-cheesefork-url" class="form-input" style="flex: 1; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem; text-align: left;" placeholder="https://cheesefork.netlify.app/?semester=202601&uid=..." value="${safeCfUrl}">
-                        <button type="button" class="btn btn-sm btn-primary" onclick="AuthSync.saveCheeseForkUrl()" style="padding: 7px 12px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; background: #0284c7; border: none; border-radius: 6px; cursor: pointer;">
+                        <button type="button" class="btn btn-sm btn-primary" onclick="AuthSync.saveCheeseForkUrl()" style="padding: 7px 12px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; background: #0369a1; border: none; border-radius: 6px; cursor: pointer;">
                             💾 שמור וסנכרן
                         </button>
                     </div>
@@ -3503,7 +3503,7 @@
                     </p>
                     <div style="display: flex; gap: 6px; margin-bottom: 6px;">
                         <input type="url" id="integrations-moodle-url" class="form-input" style="flex: 1; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem;" placeholder="הדבק כתובת לוח שנה ממודל (webcal:// או https://moodle...)" value="${safeMoodleUrl}">
-                        <button type="button" class="btn btn-sm btn-primary" onclick="AuthSync.saveMoodleUrl()" style="padding: 7px 12px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; background: #0284c7; border: none; border-radius: 6px; cursor: pointer;">
+                        <button type="button" class="btn btn-sm btn-primary" onclick="AuthSync.saveMoodleUrl()" style="padding: 7px 12px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; background: #0369a1; border: none; border-radius: 6px; cursor: pointer;">
                             💾 שמור וסנכרן
                         </button>
                     </div>
@@ -3712,7 +3712,7 @@
                                     צפייה בזמן אמת בכמות משתמשי האפליקציה, כניסות אופליין ואורחים
                                 </div>
                             </div>
-                            <button type="button" class="btn btn-xs btn-primary" onclick="AuthSync.closeAuthModal(); if (window.SiteAnalytics) SiteAnalytics.openModal();" style="background: linear-gradient(135deg, #0284c7, #2563eb); font-weight: 700; padding: 6px 12px; border-radius: 6px;">
+                            <button type="button" class="btn btn-xs btn-primary" onclick="AuthSync.closeAuthModal(); if (window.SiteAnalytics) SiteAnalytics.openModal();" style="background: #0369a1; font-weight: 700; padding: 6px 12px; border-radius: 6px;">
                                 🔍 פתח לוח סטטיסטיקה
                             </button>
                         </div>
@@ -3805,14 +3805,14 @@
                                     ${passwordFieldHtml('edit-profile-pass', 'סיסמה חדשה (השאר ריק אם אין שינוי)', 'new-password', '')}
                                     ${repeatPasswordHtml('edit-profile-pass', '')}
                                 </div>
-                                <button type="submit" class="btn btn-sm btn-primary" id="btn-save-profile-details" style="width: 100%; padding: 8px; font-weight: 600; font-size: 0.86rem; background: #0284c7; border: none; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                                <button type="submit" class="btn btn-sm btn-primary" id="btn-save-profile-details" style="width: 100%; padding: 8px; font-weight: 600; font-size: 0.86rem; background: #0369a1; border: none; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
                                     💾 שמור פרטי חשבון
                                 </button>
                             </form>
                         </div>
 
                         <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
-                            <button type="button" class="btn btn-primary" id="btn-force-pull-cloud" style="padding: 10px; font-size: 0.88rem; font-weight: bold; background: linear-gradient(135deg, #0284c7, #0369a1); border: 1px solid #38bdf8; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff; transition: all 0.2s;" onclick="AuthSync.handleUserCloudRestore(this);">
+                            <button type="button" class="btn btn-primary" id="btn-force-pull-cloud" style="padding: 10px; font-size: 0.88rem; font-weight: bold; background: #0369a1; border: 1px solid #38bdf8; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff; transition: all 0.2s;" onclick="AuthSync.handleUserCloudRestore(this);">
                                 📥 שחזר ומשוך עכשיו נתונים מהענן (סנכרון מהטלפון)
                             </button>
                             <div style="display: flex; gap: 8px;">

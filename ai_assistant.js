@@ -653,7 +653,7 @@
         return `
             <div class="v340-ai-card" data-ai-setup-widget="${esc(idPrefix)}">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                    <div style="font-size:0.96rem; font-weight:800; color:#e9d5ff;">✨ חיבור AI אישי (מפתח API פרטי — BYOK)</div>
+                    <div style="font-size:0.96rem; font-weight:800; color:var(--text-light);">✨ חיבור AI אישי (מפתח API פרטי — BYOK)</div>
                     <span class="v340-ai-status-pill" style="font-size:0.74rem; font-weight:700; padding:2px 9px; border-radius:999px; ${connected ? 'background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.4);' : 'background:rgba(148,163,184,0.14); color:#94a3b8; border:1px solid rgba(148,163,184,0.3);'}">${connected ? 'מחובר ✓' : 'לא מוגדר'}</span>
                 </div>
                 <div style="font-size:0.8rem; color:#cbd5e1; line-height:1.45;">
@@ -690,11 +690,11 @@
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                     <button type="button" class="btn btn-sm btn-primary" data-ai-test-save="${idPrefix}">🔌 בדוק ושמור חיבור</button>
                     <button type="button" class="btn btn-sm btn-outline" data-ai-clear="${idPrefix}">🗑️ הסר מפתח</button>
-                    <button type="button" class="btn btn-sm btn-outline" data-ai-toggle-guide="${idPrefix}" style="border-color:rgba(167,139,250,0.45); color:#c4b5fd;">❓ מה זה API ואיך משיגים בחינם?</button>
+                    <button type="button" class="btn btn-sm btn-outline" data-ai-toggle-guide="${idPrefix}" style="border-color:rgba(148,163,184,0.4); color:var(--text-light);">❓ מה זה API ואיך משיגים בחינם?</button>
                     <span id="${idPrefix}-msg" style="font-size:0.78rem; color:#94a3b8;"></span>
                 </div>
                 <div class="v340-ai-guide" id="${idPrefix}-guide" ${connected ? 'hidden' : ''}>
-                    <div style="font-weight:800; color:#e9d5ff; margin-bottom:6px;">מדריך מהיר (ללא צורך בידע טכני — חינם תוך 60 שניות):</div>
+                    <div style="font-weight:800; color:var(--text-light); margin-bottom:6px;">מדריך מהיר (ללא צורך בידע טכני — חינם תוך 60 שניות):</div>
                     <p style="margin:0 0 8px;"><strong>מה זה מפתח API?</strong> תחשוב עליו כמו כרטיס גישה אישי שמאפשר לסמסטרו לבקש עזרה מה-AI בשמך, עם הנתונים שלך (קורסים, קדמים, סיכומים וציונים) — בלי שסמסטרו ישמור את המפתח או ישלם עליך. <strong>המידע והמפתח נשארים 100% בדפדפן שלך.</strong></p>
                     <ol style="margin:0 0 8px; padding-inline-start:20px;">
                         <li>היכנס אל <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:#38bdf8; text-decoration:underline;">Google AI Studio (Gemini)</a> עם חשבון Google רגיל (חינם, ללא כרטיס אשראי).</li>
@@ -739,7 +739,7 @@
             <div class="v340-ai-modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
                 <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
                     <div>
-                        <h3 style="margin:0; font-size:1.05rem; color:#e9d5ff;">${esc(title)}</h3>
+                        <h3 style="margin:0; font-size:1.05rem; color:var(--text-light);">${esc(title)}</h3>
                         ${subtitle ? `<div style="font-size:0.78rem; color:#94a3b8; margin-top:2px;">${esc(subtitle)}</div>` : ''}
                     </div>
                     <button type="button" class="btn btn-sm btn-outline v339-icon-btn" data-ai-close-modal="${esc(id)}" aria-label="סגור">✕</button>
@@ -1656,7 +1656,7 @@
                 <div style="font-size:0.78rem; font-weight:700; color:#ddd6fe;">💬 רוצה שה-AI יבצע שינוי בטיוטה הזו?</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                     <input type="text" id="v343-ai-refine-input" class="notion-filter-btn" placeholder="למשל: תעביר מעבדה מסמסטר 5 ל-6, ותוריד את סמסטר 4 ל-16 נק״ז..." style="flex:1; min-width:220px; padding:7px 10px; font-size:0.8rem;">
-                    <button type="button" class="btn btn-sm btn-outline" id="v343-ai-refine-btn" style="border-color:rgba(167,139,250,0.55); color:#c4b5fd;">🔄 עדכן טיוטה ב-AI</button>
+                    <button type="button" class="btn btn-sm btn-outline" id="v343-ai-refine-btn" style="border-color:rgba(148,163,184,0.4); color:var(--text-light);">🔄 עדכן טיוטה ב-AI</button>
                 </div>
             </div>
             <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
@@ -2070,7 +2070,7 @@ Return JSON strictly in this schema:
             btn.type = 'button';
             btn.id = 'v340-ai-runway-btn';
             btn.className = 'btn btn-xs btn-outline v340-ai-only-when-connected';
-            btn.style.cssText = 'border-color:rgba(167,139,250,0.55); color:#c4b5fd; margin-inline-start:8px;';
+            btn.style.cssText = 'border-color:rgba(148,163,184,0.4); color:var(--text-light); margin-inline-start:8px;';
             btn.textContent = '✨ לו״ז למידה למבחנים';
             btn.addEventListener('click', (e) => { e.stopPropagation(); openExamRunwayPlan(); });
             runwayHdr.appendChild(btn);
@@ -2096,7 +2096,7 @@ Return JSON strictly in this schema:
             btn.type = 'button';
             btn.id = 'v340-ai-roi-btn';
             btn.className = 'btn btn-xs btn-outline v340-ai-only-when-connected';
-            btn.style.cssText = 'border-color:rgba(167,139,250,0.55); color:#c4b5fd; margin-top:8px;';
+            btn.style.cssText = 'border-color:rgba(148,163,184,0.4); color:var(--text-light); margin-top:8px;';
             btn.textContent = '✨ יועץ מועד ב׳ ומגן (ROI לממוצע)';
             btn.addEventListener('click', openMoedBAdvisor);
             gradeSec.appendChild(btn);
@@ -2109,7 +2109,7 @@ Return JSON strictly in this schema:
             btn.type = 'button';
             btn.id = 'v340-ai-triage-btn';
             btn.className = 'btn btn-xs btn-outline v340-ai-only-when-connected';
-            btn.style.cssText = 'border-color:rgba(167,139,250,0.55); color:#c4b5fd; margin:4px 0 8px; align-self:flex-start;';
+            btn.style.cssText = 'border-color:rgba(148,163,184,0.4); color:var(--text-light); margin:4px 0 8px; align-self:flex-start;';
             btn.textContent = '✨ סדר עדיפויות השלמה (כולל מילואים)';
             btn.addEventListener('click', openCatchupTriage);
             attHost.parentElement.insertBefore(btn, attHost);
@@ -2122,7 +2122,7 @@ Return JSON strictly in this schema:
             btn.type = 'button';
             btn.id = 'v340-ai-syl-parse-btn';
             btn.className = 'btn btn-sm btn-outline v340-ai-only-when-connected';
-            btn.style.cssText = 'border-color:rgba(167,139,250,0.55); color:#c4b5fd; align-self:flex-start;';
+            btn.style.cssText = 'border-color:rgba(148,163,184,0.4); color:var(--text-light); align-self:flex-start;';
             btn.textContent = '✨ פענח סילבוס ומשקלי ציון ב-AI';
             btn.addEventListener('click', runSyllabusAiParse);
             sylArea.appendChild(btn);
