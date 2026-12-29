@@ -591,7 +591,7 @@
                 throw new Error(`המכסה היומית של Gemini למפתח נגמרה. היא מתחדשת בשעה ${at}.`);
             }
             if (lastStatus === 429 || lastStatus >= 500) {
-                throw new Error(`Google Gemini בעומס גבוה כרגע . המתן כחצי דקה ונסה שוב, או בחר מודל חלופי בהגדרות.`);
+                throw new Error(`Google Gemini בעומס גבוה כרגע. המתן כחצי דקה ונסה שוב, או בחר מודל חלופי בהגדרות.`);
             }
             throw new Error(`לא נמצא מודל Gemini זמין עבור המפתח.`);
         }
