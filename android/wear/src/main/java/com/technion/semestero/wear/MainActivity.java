@@ -194,6 +194,13 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
         else WatchPcSync.join(this);
     }
 
+    @Override
+    public void onCourseColorsSwitched(boolean on) {
+        if (vibrator != null) vibrator.vibrate(12);
+        CourseColors.set(this, on);
+        updateUIFromPrefsAndSchedule();
+    }
+
     /** The connection to the computer changed: joining, a number to compare, or the end of a sync. */
     private void onComputerState() {
         if (WatchPcSync.isJoining()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -363,6 +370,11 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
         adapter.examTitle = examLine(this);
         adapter.examSub = adapter.examTitle.isEmpty() ? "" : prefs.getString("exam_sub", "");
 
+        adapter.examColor = CourseColors.ofName(this, prefs.getString("exam_title", ""));
+        adapter.courseColorsOn = CourseColors.isOn(this);
+        adapter.courseColorsMissing = adapter.courseColorsOn
+            && !(prefs.getString("full_timetable_json", "") + prefs.getString("all_tasks_json", "")).contains("\"color\"");
+
         adapter.hasSyncedWithPhone = hasSynced(this);
         adapter.tasks = openTasks(this);
 
@@ -435,7 +447,7 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
                 if (obj.optBoolean("completed", false)) {
                     continue;
                 }
-                tasks.add(new WearCarouselAdapter.TaskItem(title, shortCourse, compactDue, urgency));
+                tasks.add(new WearCarouselAdapter.TaskItem(title, shortCourse, compactDue, urgency, CourseColors.of(context, obj)));
             }
         } catch (Exception ignored) {}
 
@@ -453,7 +465,7 @@ public class MainActivity extends Activity implements WearCarouselAdapter.OnCaro
                             cleaned = cleaned.substring(closeIdx + 1).trim();
                         }
                     }
-                    if (!done) tasks.add(new WearCarouselAdapter.TaskItem(cleaned, course, "", 0));
+                    if (!done) tasks.add(new WearCarouselAdapter.TaskItem(cleaned, course, "", 0, 0));
                 }
             }
         }
