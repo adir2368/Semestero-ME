@@ -716,6 +716,12 @@
 
             // 2. Global Escape: Close any open modal, context menu, Command Palette, or blur input
             if (e.key === 'Escape' || code === 'Escape') {
+                // The privacy page can lie on the sign-up window, so it closes alone
+                if (document.querySelector('#privacy-policy-modal.active')) {
+                    e.preventDefault();
+                    window.closePrivacyPolicyModal();
+                    return;
+                }
                 const ctxMenu = document.getElementById('task-context-menu');
                 if (ctxMenu && ctxMenu.style.display === 'flex') {
                     e.preventDefault();
@@ -1840,6 +1846,12 @@
             const aiWindow = document.querySelector('.v340-ai-modal-overlay [data-ai-close-modal]');
             if (aiWindow) {
                 aiWindow.click();
+                return true;
+            }
+
+            // A3. The privacy page can lie on the sign-up window
+            if (document.querySelector('#privacy-policy-modal.active')) {
+                window.closePrivacyPolicyModal();
                 return true;
             }
 

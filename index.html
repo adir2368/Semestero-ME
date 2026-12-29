@@ -4256,9 +4256,10 @@
                             <label for="onboarding-student-pass-input" id="lbl-onboarding-student-pass" style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">
                                 סיסמה אישית (אופציונלי, לפחות 8 תווים):
                             </label>
-                            <div class="auth-pw-wrap"><input type="password" id="onboarding-student-pass-input" aria-labelledby="lbl-onboarding-student-pass" class="form-input" style="width: 100%; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.85rem;" placeholder="לפחות 4 תווים" autocomplete="new-password"><button type="button" class="auth-pw-toggle" onclick="AuthSync.togglePasswordVisibility('onboarding-student-pass-input', this)" aria-label="הצג סיסמה" title="הצג סיסמה" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#i-eye"/></svg></button></div>
+                            <div class="auth-pw-wrap"><input type="password" id="onboarding-student-pass-input" aria-labelledby="lbl-onboarding-student-pass" class="form-input" style="width: 100%; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.85rem;" placeholder="לפחות 8 תווים" autocomplete="new-password"><button type="button" class="auth-pw-toggle" onclick="AuthSync.togglePasswordVisibility('onboarding-student-pass-input', this)" aria-label="הצג סיסמה" title="הצג סיסמה" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#i-eye"/></svg></button></div>
                         </div>
                     </div>
+                    <button type="button" class="auth-link" id="btn-signup-privacy" onclick="window.openPrivacyPolicyModal()">מה נשמר עליך? מדיניות הפרטיות</button>
                 </div>
 
                 <div class="onboarding-step-card" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 14px; margin-bottom: 14px;">

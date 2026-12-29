@@ -11180,7 +11180,7 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     bottom: 0;
     background: rgba(10, 15, 29, 0.78);
     backdrop-filter: blur(8px);
-    z-index: 10010;
+    z-index: 100070; /* above the sign-up window, which links to it */
     display: none;
     align-items: center;
     justify-content: center;
