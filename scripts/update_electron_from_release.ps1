@@ -12,12 +12,36 @@ $TargetDir = Join-Path $DistDir $AppName
 $OldDir = "$TargetDir.old"
 $Names = "Semestero ME", "Semestero-ME"
 
+# GitHub answers only 60 questions an hour per internet address when nobody is signed in. So the signed-in "gh" asks if it is there
+function Get-LatestRelease {
+    $Path = "repos/adir2368/Semestero-ME/releases/latest"
+    if (Get-Command gh -ErrorAction SilentlyContinue) {
+        $ErrorActionPreference = "Continue" # only in this function: otherwise Windows PowerShell stops at any message from gh
+        $Json = gh api --hostname github.com $Path --jq "{tag_name, assets: [.assets[] | {name, digest, browser_download_url}]}" 2>$null
+        if ($LASTEXITCODE -eq 0 -and $Json) { return ($Json | Out-String | ConvertFrom-Json) }
+        Write-Host "gh gives no answer (is it signed in?). Asking GitHub without it..."
+    }
+    try { return Invoke-RestMethod -Uri "https://api.github.com/$Path" -UseBasicParsing -ErrorAction Stop } catch {
+        $Response = $_.Exception.Response
+        if (-not $Response -or [int]$Response.StatusCode -notin 403, 429) { throw }
+        $Headers = @{}
+        foreach ($Name in "X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After") {
+            # Windows PowerShell and PowerShell 7 keep the headers in different kinds of lists
+            $Headers[$Name] = if ($Response.Headers -is [Net.WebHeaderCollection]) { $Response.Headers[$Name] } else { try { @($Response.Headers.GetValues($Name))[0] } catch { $null } }
+        }
+        $Again = if ($Headers["Retry-After"] -match "^\d+$") { (Get-Date).AddSeconds([int]$Headers["Retry-After"]) }
+            elseif ($Headers["X-RateLimit-Remaining"] -eq "0" -and $Headers["X-RateLimit-Reset"] -match "^\d+$") { [DateTimeOffset]::FromUnixTimeSeconds([long]$Headers["X-RateLimit-Reset"]).LocalDateTime }
+        if (-not $Again) { throw }
+        throw "GitHub's limit for this internet address is used up. Try again after $($Again.AddMinutes(1).ToString('HH:mm')), or sign in with 'gh auth login' and run this again now."
+    }
+}
+
 if (-not (Test-Path $DistDir)) { New-Item -ItemType Directory -Path $DistDir | Out-Null }
 $WorkDir = Join-Path $DistDir ("new-" + [Guid]::NewGuid().ToString("N").Substring(0, 6)) # on the same drive as the app, so the swap is only a rename. Short, because Windows limits the length of a path
 New-Item -ItemType Directory -Path $WorkDir | Out-Null
 
 try {
-    $Release = Invoke-RestMethod -Uri "https://api.github.com/repos/adir2368/Semestero-ME/releases/latest" -UseBasicParsing
+    $Release = Get-LatestRelease
     $Asset = $Release.assets | Where-Object { $_.name -eq $ZipName } | Select-Object -First 1
     if (-not $Asset) { throw "Release $($Release.tag_name) has no $ZipName." }
     if ("$($Asset.digest)" -notmatch "^sha256:[0-9a-f]{64}$") { throw "GitHub gives no SHA-256 for $ZipName." }
@@ -63,3 +87,4 @@ try {
 } finally {
     Remove-Item -Path $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
 }
+exit 0 # otherwise the last answer of gh would be the result

@@ -24088,8 +24088,7 @@ const APP_CURRENT_REVISION = {
     code: "REV-2026.12.29-v4.0.3",
     version: "4.0.3",
     build: "20261229_03",
-    date: "2026-12-29 09:30",
-    description: "v4.0.3: העמוד בפנגיה נשאר פתוח, כפתורי העט בסרגל העליון וכפתורים נקיים יותר"
+    date: "2026-12-29 09:30"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;

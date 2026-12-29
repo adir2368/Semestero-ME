@@ -24,14 +24,12 @@ NAME = f"Semestero ME v{VERSION}"
 
 
 def get_release_notes():
-    """What changed in this version, taken from the app's own changelog (index.html), then app.js."""
+    """What changed in this version, taken from the app's own changelog (index.html)."""
     with open(os.path.join(ROOT, "index.html"), "r", encoding="utf-8") as f:
         entry = re.search(r"<li><strong>v" + re.escape(VERSION) + r"\b.*?</li>", f.read(), re.S)
-    if entry:
-        return html.unescape(re.sub(r"<[^>]+>", "", entry.group(0))).strip()
-    with open(os.path.join(ROOT, "app.js"), "r", encoding="utf-8") as f:
-        desc = re.search(r'description:\s*"v' + re.escape(VERSION) + r':\s*([^"]*)"', f.read())
-    return desc.group(1).strip() if desc else "עדכון גרסה"
+    if not entry:
+        sys.exit(f"index.html has no changelog line for v{VERSION}")
+    return html.unescape(re.sub(r"<[^>]+>", "", entry.group(0))).strip()
 
 def get_github_token():
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
