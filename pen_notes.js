@@ -149,23 +149,19 @@
         return `${d}L${l[l.length - 2]} ${l[l.length - 1]}`;
     };
     function drawLine(v, line, into) {
-        const g = v.doc.createElementNS(NS, 'g');
-        // The edge keeps white ink visible on a white diagram
-        for (const kind of ['edge', 'ink']) {
-            const p = v.doc.createElementNS(NS, 'path');
-            p.setAttribute('class', kind);
-            g.appendChild(p);
-        }
-        g.line = line;
-        g.redraw = () => { const d = toPath(line); g.childNodes.forEach((p) => p.setAttribute('d', d)); };
-        g.redraw();
-        into.appendChild(g);
-        return g;
+        const p = v.doc.createElementNS(NS, 'path');
+        p.line = line;
+        p.redraw = () => p.setAttribute('d', toPath(line));
+        p.redraw();
+        into.appendChild(p);
+        return p;
     }
     function layerOf(v, note) {
         let g = v.layers.get(note);
         if (!g) {
             g = v.doc.createElementNS(NS, 'g');
+            // White ink on a white picture needs an edge: one around the whole note, so that crossing lines stay one shape
+            if (note.anchor.tag === 'img') g.setAttribute('class', 'on-picture');
             v.layers.set(note, g);
             v.svg.appendChild(g);
             note.lines.forEach((l) => drawLine(v, l, g));
@@ -307,7 +303,7 @@
 
     function start(v, e, kind) {
         const z = v.svg.getBoundingClientRect();
-        v.line = { id: e.pointerId, kind, at: Date.now(), frame: frameAt(v), zero: [z.left, z.top], pts: [], moved: false };
+        v.line = { id: e.pointerId, kind, at: Date.now(), frame: frameAt(v), zero: [z.left, z.top], pts: [], moved: false, onPicture: Boolean(e.target.closest('img')) };
         v.line.pts.push(pointOf(v, e));
         if (kind === 'erase') { v.line.targets = linesOnPage(v); v.line.gone = []; }
     }
@@ -327,7 +323,7 @@
         }
         if (line.kind !== 'write') return;
         const flat = line.pts.flatMap(([x, y]) => [Number(x.toFixed(1)), Number(y.toFixed(1))]);
-        if (!line.el) line.el = drawLine(v, flat, v.svg);
+        if (!line.el) { line.el = drawLine(v, flat, v.svg); if (line.onPicture) line.el.setAttribute('class', 'on-picture'); }
         else { line.el.line.splice(0, Infinity, ...flat); line.el.redraw(); }
     }
     function finish(v) {
@@ -457,7 +453,7 @@
     const CSS = `
         [data-semestero-ui="ink"]{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:900}
         [data-semestero-ui="ink"] path{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-        [data-semestero-ui="ink"] path.edge{stroke:var(--edge);stroke-width:4.6;opacity:.85}
+        [data-semestero-ui="ink"] .on-picture{filter:drop-shadow(0 0 1px var(--edge)) drop-shadow(0 0 1px var(--edge))}
         [data-semestero-ui="pen-bar"]{position:fixed;z-index:2147482000;bottom:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;max-width:calc(100% - 16px);direction:rtl;font:600 14px/1.45 system-ui,sans-serif;transition:opacity .2s}
         [data-semestero-ui="pen-bar"][hidden]{display:none}
         [data-semestero-ui="pen-bar"]>*{background:#141824;color:#eceef6;border:1px solid #3a4058;border-radius:14px;box-shadow:0 8px 26px rgba(0,0,0,.45)}
@@ -475,7 +471,7 @@
         @media (max-width:420px){[data-semestero-ui="pen-bar"] .tools{gap:2px}[data-semestero-ui="pen-bar"] .tools button{padding:0 9px}[data-semestero-ui="pen-bar"] .tools svg{display:none}}`;
     const HINT = `<p><strong>כפתור העט</strong></p>
         <p>החזק אותו ועבור על מה שכתבת, וזה יימחק.</p>
-        <p>בעט עם Bluetooth, לחיצה באוויר תחליף בין כתיבה לשאלת AI. לחיצה כפולה תפתח את ה-AI. תנועה עם הכפתור לחוץ: שמאלה לפרק הבא, ימינה לקודם, למעלה לסימנייה, ועיגול לסימון כהושלם.</p>
+        <p>בעט עם Bluetooth, לחיצה באוויר תחליף בין כתיבה לשאלת AI. לחיצה כפולה תפתח את ה-AI. תנועה עם הכפתור לחוץ: שמאלה לפרק הבא, ימינה לקודם, למעלה לסימנייה, למטה לחזרה לרשימת הפרקים, ועיגול לסימון כהושלם.</p>
         <p>כדי שזה יעבוד, הפעל את Semestero ME בהגדרות המכשיר:<br><bdi dir="ltr">Advanced features › S Pen › Air actions</bdi></p>
         <button type="button" data-pen="hint">הבנתי</button>`;
     const hintSeen = () => { try { return Boolean(localStorage.getItem(HINT_KEY)); } catch (_) { return true; } };
@@ -536,7 +532,14 @@
         if (next) next.click();
         else toast(i < 0 ? 'העמוד הזה לא נמצא ברשימת הפרקים' : step > 0 ? 'זה הפרק האחרון' : 'זה הפרק הראשון', 'info');
     }
+    /** From a page to the list of its course, and from there to the list of courses. */
+    function goBack() {
+        const button = ['v3310-fs-chapters', 'v333-study-back-to-courses'].map((id) => document.getElementById(id)).find((b) => b && b.getClientRects().length);
+        if (button) button.click();
+    }
     function movement(name) {
+        // The lists have no page to look at
+        if (name === 'down' && !document.getElementById('v331-study-iframe')) { if (!document.querySelector('.modal.active, .modal-overlay.active')) goBack(); return; }
         const f = document.getElementById('v331-study-iframe');
         const r = f && f.getBoundingClientRect();
         if (!r || !r.width || (view && view.line)) return;
@@ -550,6 +553,7 @@
         else if (name === 'left') openChapter(1);
         else if (name === 'right') openChapter(-1);
         else if (name === 'up') press('v335-study-bookmark-btn', 'אין כאן סימנייה', 'העמוד כבר בסימניות');
+        else if (name === 'down') goBack();
         else if (name === 'circle') press('v338-study-mark-done-btn', 'העמוד הזה לא ברשימת הפרקים', 'הפרק כבר סומן כהושלם');
     }
 

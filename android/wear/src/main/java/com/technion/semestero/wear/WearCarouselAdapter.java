@@ -1,11 +1,14 @@
 package com.technion.semestero.wear;
 
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -37,6 +40,7 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
         void onRefreshRequested();
         void onTestNotificationRequested();
         void onComputerButton();
+        void onCourseColorsSwitched(boolean on);
     }
 
     public static class ClassItem {
@@ -45,8 +49,10 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
         final String room;
         final String more;
         final boolean isActive;
+        final int color;
 
-        public ClassItem(String title, String start, String room, String more, boolean isActive) {
+        public ClassItem(String title, String start, String room, String more, boolean isActive, int color) {
+            this.color = color;
             this.title = title;
             this.start = start;
             this.room = room;
@@ -57,7 +63,7 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
         @NonNull
         @Override
         public String toString() {
-            return title + "|" + start + "|" + room + "|" + more + "|" + isActive;
+            return title + "|" + start + "|" + room + "|" + more + "|" + isActive + "|" + color;
         }
     }
 
@@ -82,8 +88,10 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
         final String course;
         final String due;
         final int urgency; // 0 = later, 1 = in 3 days or less, 2 = today or late
+        final int color;
 
-        public TaskItem(String title, String course, String due, int urgency) {
+        public TaskItem(String title, String course, String due, int urgency, int color) {
+            this.color = color;
             this.title = title;
             this.course = course != null ? course : "";
             this.due = due != null ? due : "";
@@ -93,7 +101,7 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
         @NonNull
         @Override
         public String toString() {
-            return title + "|" + course + "|" + due + "|" + urgency;
+            return title + "|" + course + "|" + due + "|" + urgency + "|" + color;
         }
     }
 
@@ -102,6 +110,9 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
     public List<TaskItem> tasks = new ArrayList<>();
     public String examTitle = "";
     public String examSub = "";
+    public int examColor = 0;
+    public boolean courseColorsOn = false;
+    public boolean courseColorsMissing = false;
     public boolean hasSyncedWithPhone = false;
     public boolean phoneConnected = false;
     public boolean isSyncing = false;
@@ -135,13 +146,13 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
         switch (page) {
             case TYPE_RADAR:
                 return nextClass.headline + "|" + nextClass.screenTitle + "|" + nextClass.screenRoom + "|" + nextClass.timeText
-                    + "|" + nextClass.screenDetail + "|" + nextClass.isActive + "|" + nextClass.isFreeDay + "|" + nextClass.minutesLeft;
+                    + "|" + nextClass.screenDetail + "|" + nextClass.isActive + "|" + nextClass.isFreeDay + "|" + nextClass.minutesLeft + "|" + nextClass.color;
             case TYPE_TIMELINE:
                 return week.toString();
             case TYPE_TASKS:
-                return tasks + examTitle + "|" + examSub + "|" + hasSyncedWithPhone;
+                return tasks + examTitle + "|" + examSub + "|" + examColor + "|" + hasSyncedWithPhone;
             default:
-                return phoneConnected + "|" + isSyncing + "|" + dataTimeText + "|" + computerLinked + "|" + computerJoining + "|" + computerNumber + "|" + computerText + "|" + gpaSummaryText + "|" + schedSummaryText;
+                return phoneConnected + "|" + isSyncing + "|" + dataTimeText + "|" + computerLinked + "|" + computerJoining + "|" + computerNumber + "|" + computerText + "|" + gpaSummaryText + "|" + schedSummaryText + "|" + courseColorsOn + "|" + courseColorsMissing;
         }
     }
 
@@ -182,12 +193,13 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
     }
 
     private void bindRadar(View page) {
-        ((CountdownRingView) page.findViewById(R.id.countdown_ring)).setMinutesLeft(nextClass.minutesLeft);
+        ((CountdownRingView) page.findViewById(R.id.countdown_ring)).show(nextClass.minutesLeft, CourseColors.text(nextClass.color, COLOR_SOON));
         TextView headline = page.findViewById(R.id.radar_status_badge);
         setText(headline, nextClass.headline);
         headline.setTextColor(nextClass.isActive ? 0xFF34D399 : (nextClass.isStartingSoon ? COLOR_SOON : 0xFF7DD3FC));
         TextView title = page.findViewById(R.id.radar_course_title);
         setText(title, nextClass.screenTitle);
+        title.setTextColor(CourseColors.text(nextClass.color, TileParts.WHITE));
         title.setTextSize(nextClass.screenTitle.length() > LONG_NAME ? 17 : 22);
         TextView room = page.findViewById(R.id.radar_room_tag);
         setText(room, nextClass.screenRoom);
@@ -204,7 +216,8 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
             addHeader(list, day.header);
             if (day.classes.isEmpty()) addNote(list, day.emptyText);
             for (ClassItem c : day.classes) {
-                addRow(list, c.title, c.room, c.more, c.start, c.isActive ? 0xFF7DD3FC : COLOR_LATER, c.isActive);
+                addRow(list, c.title, c.room, c.more, c.start,
+                    c.isActive ? (c.color != 0 ? TileParts.WHITE : 0xFF7DD3FC) : CourseColors.text(c.color, COLOR_LATER), c.isActive, c.color);
             }
         }
         if (week.isEmpty()) {
@@ -223,11 +236,11 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
         }
         for (TaskItem t : tasks) {
             int color = t.urgency >= 2 ? COLOR_LATE : (t.urgency == 1 ? COLOR_SOON : COLOR_LATER);
-            addRow(list, t.title, t.course, "", t.due, color, false);
+            addRow(list, t.title, t.course, "", t.due, color, false, t.color);
         }
         if (!examTitle.isEmpty()) {
             addHeader(list, "המבחן הקרוב");
-            addRow(list, examTitle, examSub, "", "", COLOR_SOON, false);
+            addRow(list, examTitle, examSub, "", "", COLOR_SOON, false, examColor);
         }
     }
 
@@ -253,6 +266,10 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
             if (computerLinked && !DISCONNECT_SURE.contentEquals(pcButton.getText())) pcButton.setText(DISCONNECT_SURE);
             else listener.onComputerButton();
         });
+        Switch colors = page.findViewById(R.id.switch_course_colors);
+        colors.setChecked(courseColorsOn);
+        colors.setOnClickListener(v -> listener.onCourseColorsSwitched(colors.isChecked()));
+        setText(page.findViewById(R.id.tv_course_colors_missing), courseColorsMissing ? "כדי לקבל את הצבעים, פתח את סמסטרו בטלפון" : "");
         page.findViewById(R.id.btn_test_notification).setOnClickListener(v -> listener.onTestNotificationRequested());
     }
 
@@ -271,7 +288,7 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
     }
 
     /** A tap opens the row: the whole title, and the details if there are any. */
-    private void addRow(LinearLayout list, String title, String sub, String more, String side, int sideColor, boolean highlight) {
+    private void addRow(LinearLayout list, String title, String sub, String more, String side, int sideColor, boolean highlight, int courseColor) {
         View row = inflater.inflate(R.layout.item_row, list, false);
         TextView titleView = row.findViewById(R.id.row_title);
         TextView moreView = row.findViewById(R.id.row_more);
@@ -282,6 +299,11 @@ public class WearCarouselAdapter extends RecyclerView.Adapter<WearCarouselAdapte
         setText(sideView, side);
         sideView.setTextColor(sideColor);
         if (highlight) row.setBackgroundResource(R.drawable.card_row_active);
+        if (courseColor != 0) {
+            GradientDrawable card = (GradientDrawable) ((RippleDrawable) row.getBackground().mutate()).getDrawable(0);
+            card.setColor(CourseColors.card(courseColor, highlight ? 0.28f : 0.12f, TileParts.CARD));
+            ((TextView) row.findViewById(R.id.row_sub)).setTextColor(highlight ? COLOR_LATER : CourseColors.text(courseColor, TileParts.SOFT));
+        }
         row.setOnClickListener(v -> {
             boolean open = titleView.getMaxLines() == 2;
             titleView.setMaxLines(open ? 10 : 2);

@@ -24085,11 +24085,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.29-v4.0.0",
-    version: "4.0.0",
-    build: "20261229_01",
-    date: "2026-12-29 00:30",
-    description: "v4.0.0: מפת קמפוס, צבע לכל קורס, סדר חדש למשימות ומסכים חיים יותר"
+    code: "REV-2026.12.29-v4.0.1",
+    version: "4.0.1",
+    build: "20261229_02",
+    date: "2026-12-29 08:00",
+    description: "v4.0.1: שמות הפקולטות במפת הקמפוס, מתכנן תואר שעובד ברקע ומחשב שממשיך לסנכרן"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -28148,6 +28148,7 @@ function getUpcomingPriorityTasks(limit = 15) {
                 courseName: course.name,
                 courseShortName,
                 title: task.title,
+                color: task.color,
                 type: task.type,
                 xp: task.xp || 50,
                 dueDate: task.dueDate,
@@ -28243,6 +28244,11 @@ window.collectWatchData = collectWatchData;
 
 function syncNativeAndroidWidgets(classData, tasksData, bridge = window.SemesteroWidgetBridge) {
     if (!bridge) return;
+    // The course's color for the watch, always as #rrggbb. The watch shows it when its switch for course colors is on
+    const watchColor = (code, own) => {
+        const color = isHexColor(own) ? own : (code ? getCourseAccentColor(code) : '');
+        return color.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
+    };
     if (bridge === window.SemesteroWidgetBridge && window.PhoneCalendar) window.PhoneCalendar.changed();
     if (bridge === window.SemesteroWidgetBridge && window.PhoneReminders) window.PhoneReminders.changed();
 
@@ -28365,7 +28371,9 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
             );
         }
 
-        const tData = tasksData || (typeof getUpcomingPriorityTasks === 'function' ? getUpcomingPriorityTasks(15) : null);
+        // The watch counts the tasks it gets, so it gets all of them (100 at most, to keep the transfer small)
+        const tData = (tasksData && tasksData.tasks && tasksData.tasks.length >= tasksData.totalOpen) ? tasksData
+            : (typeof getUpcomingPriorityTasks === 'function' ? getUpcomingPriorityTasks(100) : tasksData);
         let examDays = "--";
         let examTitle = "אין בחינות קרובות";
         let examSub = "סמסטר חורף תשפ״ז";
@@ -28459,6 +28467,7 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
         const allTasksJson = JSON.stringify(tList.map(t => ({
             id: t.id || "",
             course: t.courseShortName || t.courseName || "",
+            color: watchColor(t.courseCode, t.color),
             title: t.title || "",
             dueDate: t.dueDateIso || "",
             due: t.timingText || "להגשה בקרוב",
@@ -28574,6 +28583,7 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
                             : Boolean(c.isDitched);
                         return {
                             courseId: c.courseId || '',
+                            color: watchColor(c.courseId),
                             title: c.courseName || c.name || c.title || c.courseId || 'שיעור',
                             startTime: c.startTime || '08:30',
                             endTime: c.endTime || '10:30',
