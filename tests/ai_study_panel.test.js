@@ -272,7 +272,7 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             assert.deepStrictEqual(busy.asked.slice(0, 2), ['gemini-3.8-flash', 'gemini-3.8-flash']);
             // A wrong key is not a matter of models
             const wrong = await run({ 'gemini-3.8-flash': [400, 'API key not valid'], 'gemini-3.5-flash-lite': [400, 'API key not valid'] });
-            assert(/API key not valid/.test(wrong.text) && wrong.asked.length === 1, JSON.stringify(wrong));
+            assert(/לא מקבל את מפתח ה-AI/.test(wrong.text) && wrong.asked.length === 1, JSON.stringify(wrong));
             assert(!(await ev(`localStorage.getItem('semestero_ai_gemini_models_v1')`)).includes('models-key'), 'the key itself was stored');
             await ev(`localStorage.removeItem('semestero_ai_gemini_models_v1')`);
         });

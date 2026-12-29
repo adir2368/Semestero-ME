@@ -502,12 +502,14 @@
         } catch (err) {
             const cancelled = job.abort.signal.aborted && !job.silent;
             pending = null;
-            job.message = cancelled ? 'השאלה בוטלה.' : `❌ ${noConnection(err) ? 'אין חיבור לאינטרנט' : err && err.message ? err.message : 'הבקשה נכשלה'}`;
+            job.message = cancelled ? 'השאלה בוטלה.' : `❌ ${noConnection(err) ? 'אין חיבור לאינטרנט' : ai().errorText(err)}`;
             failed.set(job.url, job);
             if (page.url === job.url) giveBack(job);
             else if (!cancelled) toast(`השאלה בעמוד "${job.title}" לא נענתה. היא מחכה לך שם.`, 'error');
+            const newKey = !cancelled && err.refused && page.url === job.url;
+            if (newKey) settingsOpen = true; // only another key helps. The question waits behind the form.
             renderAll();
-            scrollToEnd();
+            if (newKey) $('#sm-ai-scroll').scrollTop = 0; else scrollToEnd();
         } finally { clearInterval(watch); }
     }
 
