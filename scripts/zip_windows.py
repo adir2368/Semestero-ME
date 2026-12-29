@@ -44,7 +44,7 @@ print(f"Zip created successfully! Size: {os.path.getsize(OUT_ZIP) / (1024*1024):
 if os.name == 'nt':
     try:
         import subprocess
-        subprocess.run(["powershell", "-Command", "Stop-Process -Name 'Semestero ME', 'electron' -Force -ErrorAction SilentlyContinue"], capture_output=True)
+        subprocess.run(["powershell", "-Command", "Stop-Process -Name 'Semestero ME' -Force -ErrorAction SilentlyContinue"], capture_output=True)
     except Exception:
         pass
 
