@@ -5577,7 +5577,7 @@ function updateHud() {
     const charLevel = document.getElementById("char-level");
     if (charLevel) {
         charLevel.innerText = `${progressPercent.toFixed(1)}%`;
-        // On a computer the percentage stands in brackets after the credits instead (styles.css shows one of the two)
+        // On a wide screen the percentage stands in brackets after the credits instead (styles.css shows one of the two)
         const inBrackets = document.getElementById("xp-percent");
         if (inBrackets) inBrackets.innerText = `(${progressPercent.toFixed(1)}%)`;
         if (window.ScreenMotion) window.ScreenMotion.percent(inBrackets && inBrackets.offsetWidth ? inBrackets : charLevel, progressPercent);
