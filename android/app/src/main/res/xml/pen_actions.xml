@@ -20,7 +20,7 @@
     <action id="circle" label="@string/pen_circle" priority="6" trigger_key="F12">
         <preference name="gesture" value="circle_cw" />
     </action>
-    <action id="circle_back" label="@string/pen_circle" priority="7" trigger_key="F6">
+    <action id="circle_back" label="@string/pen_pick" priority="7" trigger_key="F6">
         <preference name="gesture" value="circle_ccw" />
     </action>
     <action id="down" label="@string/pen_down" priority="8" trigger_key="F5">

@@ -104,7 +104,7 @@ async function withPage(site, port, opts, fn) {
         await send('Page.navigate', { url: `${site}/index.html?qa_flowchart_touch=${port}` });
         await until(
             `document.readyState === 'complete' && window.APP_VERSION === '${NOW}' && typeof window.switchTab === 'function' && typeof window.renderFlowchartTree === 'function' && window.DegreePlanner && typeof window.DegreePlanner.checkCourseMove === 'function'`,
-            'the app did not start'
+            'the app did not start', 300
         );
 
         await ev(`switchTab('curriculum');`);

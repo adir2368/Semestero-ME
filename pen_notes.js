@@ -160,8 +160,6 @@
         let g = v.layers.get(note);
         if (!g) {
             g = v.doc.createElementNS(NS, 'g');
-            // White ink on a white picture needs an edge: one around the whole note, so that crossing lines stay one shape
-            if (note.anchor.tag === 'img') g.setAttribute('class', 'on-picture');
             v.layers.set(note, g);
             v.svg.appendChild(g);
             note.lines.forEach((l) => drawLine(v, l, g));
@@ -186,12 +184,16 @@
         if (!v || !v.page) return;
         const zero = v.svg.getBoundingClientRect();
         const all = blocksOf(v.doc);
+        const pictures = Array.from(v.doc.querySelectorAll('article img')).map((img) => img.getBoundingClientRect());
         v.page.notes.forEach((note) => {
             const g = layerOf(v, note);
             const at = placeOf(all, note.anchor);
             g.style.display = at ? '' : 'none';
             g.place = at && { x: at.x - zero.left, y: at.y - zero.top, scale: at.scale };
             if (at) g.setAttribute('transform', `translate(${g.place.x.toFixed(1)} ${g.place.y.toFixed(1)}) scale(${at.scale.toFixed(4)})`);
+            // White ink on a white picture needs an edge: one around the whole note, so that crossing lines stay one shape
+            const r = g.getBoundingClientRect();
+            g.setAttribute('class', at && pictures.some((p) => meets(r, p)) ? 'on-picture' : '');
         });
     }
     const layoutSoon = (v) => { if (!v.soon) v.soon = v.doc.defaultView.requestAnimationFrame(() => { v.soon = 0; layout(v); }); };
@@ -294,6 +296,7 @@
         if (v.page.undo.length > 100) v.page.undo.shift();
         save(v.page);
         showBar(v);
+        layoutSoon(v);
     }
 
     // ---------------- The pen ----------------
@@ -449,29 +452,24 @@
     });
 
     // ---------------- The buttons and the hint ----------------
-    const BUTTONS = [['write', 'כתיבה', 'M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3'], ['ask', 'שאלת AI', 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'], ['erase', 'מחק', 'M8 20h12M5 15l9-10 6 5-9 10H8l-3-3z'], ['undo', 'ביטול', 'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-3']];
+    const BUTTONS = [['ask', 'סימון בעט לשאלת AI', () => global.uiIcon('pen-ask')], ['write', 'כתיבה', () => global.uiIcon('pen-write')], ['erase', 'מחק', () => global.uiIcon('pen-erase')], ['undo', 'ביטול הפעולה האחרונה', () => global.uiIcon('pen-undo')]]; // from the right
     const CSS = `
         [data-semestero-ui="ink"]{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:900}
         [data-semestero-ui="ink"] path{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
         [data-semestero-ui="ink"] .on-picture{filter:drop-shadow(0 0 1px var(--edge)) drop-shadow(0 0 1px var(--edge))}
-        [data-semestero-ui="pen-bar"]{position:fixed;z-index:2147482000;bottom:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;max-width:calc(100% - 16px);direction:rtl;font:600 14px/1.45 system-ui,sans-serif;transition:opacity .2s}
-        [data-semestero-ui="pen-bar"][hidden]{display:none}
-        [data-semestero-ui="pen-bar"]>*{background:#141824;color:#eceef6;border:1px solid #3a4058;border-radius:14px;box-shadow:0 8px 26px rgba(0,0,0,.45)}
-        [data-semestero-ui="pen-bar"] .tools{display:flex;gap:6px;padding:6px}
-        [data-semestero-ui="pen-bar"] button{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 13px;border-radius:10px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
-        [data-semestero-ui="pen-bar"] button:focus-visible{outline:2px solid #c4b5fd}
-        [data-semestero-ui="pen-bar"] button[aria-pressed="true"]{background:#a78bfa;color:#12091f}
-        [data-semestero-ui="pen-bar"] button:active{transform:scale(.96)}
-        [data-semestero-ui="pen-bar"] button:disabled{opacity:.4}
-        [data-semestero-ui="pen-bar"] svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-        [data-semestero-ui="pen-bar"] .hint{width:min(440px,100%);box-sizing:border-box;padding:14px 16px;font-weight:400}
-        [data-semestero-ui="pen-bar"] .hint p{margin:0 0 8px}
-        [data-semestero-ui="pen-bar"] .hint bdi{font-weight:600}
-        [data-semestero-ui="pen-bar"] .hint button{background:#a78bfa;color:#12091f;font-weight:600}
-        @media (max-width:420px){[data-semestero-ui="pen-bar"] .tools{gap:2px}[data-semestero-ui="pen-bar"] .tools button{padding:0 9px}[data-semestero-ui="pen-bar"] .tools svg{display:none}}`;
+        [data-semestero-ui="pen-hint"]{position:fixed;z-index:2147482000;bottom:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;max-width:calc(100% - 16px);direction:rtl;font:600 14px/1.45 system-ui,sans-serif;transition:opacity .2s}
+        [data-semestero-ui="pen-hint"][hidden]{display:none}
+        [data-semestero-ui="pen-hint"]>*{background:#141824;color:#eceef6;border:1px solid #3a4058;border-radius:14px;box-shadow:0 8px 26px rgba(0,0,0,.45)}
+        [data-semestero-ui="pen-hint"] button{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 13px;border-radius:10px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+        [data-semestero-ui="pen-hint"] button:focus-visible{outline:2px solid #c4b5fd}
+        [data-semestero-ui="pen-hint"] button:active{transform:scale(.96)}
+        [data-semestero-ui="pen-hint"] .hint{width:min(440px,100%);box-sizing:border-box;padding:14px 16px;font-weight:400}
+        [data-semestero-ui="pen-hint"] .hint p{margin:0 0 8px}
+        [data-semestero-ui="pen-hint"] .hint bdi{font-weight:600}
+        [data-semestero-ui="pen-hint"] .hint button{background:#a78bfa;color:#12091f;font-weight:600}`;
     const HINT = `<p><strong>כפתור העט</strong></p>
         <p>החזק אותו ועבור על מה שכתבת, וזה יימחק.</p>
-        <p>בעט עם Bluetooth, לחיצה באוויר תחליף בין כתיבה לשאלת AI. לחיצה כפולה תפתח את ה-AI. תנועה עם הכפתור לחוץ: שמאלה לפרק הבא, ימינה לקודם, למעלה לסימנייה, למטה לחזרה לרשימת הפרקים, ועיגול לסימון כהושלם.</p>
+        <p>בעט עם Bluetooth, לחיצה באוויר תחליף בין כתיבה לשאלת AI. לחיצה כפולה תפתח את ה-AI. תנועה עם הכפתור לחוץ: שמאלה לפרק הבא, ימינה לקודם, למעלה לסימנייה, למטה לחזרה לרשימת הפרקים, עיגול עם כיוון השעון לסימון כהושלם, ונגד כיוון השעון לבחירה מהעמוד לשאלת AI.</p>
         <p>כדי שזה יעבוד, הפעל את Semestero ME בהגדרות המכשיר:<br><bdi dir="ltr">Advanced features › S Pen › Air actions</bdi></p>
         <button type="button" data-pen="hint">הבנתי</button>`;
     const hintSeen = () => { try { return Boolean(localStorage.getItem(HINT_KEY)); } catch (_) { return true; } };
@@ -481,38 +479,61 @@
         const h = view && view.bar && view.bar.querySelector('.hint');
         if (h) h.remove();
     }
-    function buildBar(v) {
-        const bar = v.doc.createElement('div');
-        bar.setAttribute('data-semestero-ui', 'pen-bar');
-        bar.hidden = true;
-        bar.innerHTML = `<div class="tools" role="toolbar" aria-label="כתיבה בעט">${BUTTONS.map(([id, text, icon]) => `<button type="button" data-pen="${id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${text}</button>`).join('')}</div>`;
-        bar.addEventListener('click', (e) => {
-            const b = e.target.closest('[data-pen]');
-            if (!b) return;
-            e.preventDefault();
-            e.stopPropagation();
-            if (b.dataset.pen === 'hint') endHint();
-            else if (b.dataset.pen === 'undo') undo();
-            else pick(b.dataset.pen === 'erase' && mode === 'erase' ? 'write' : b.dataset.pen);
-        });
-        v.doc.body.appendChild(bar);
-        v.bar = bar;
+    let shownUntil = 0; // the buttons stay when the reader is drawn again
+    let leaving = 0;
+    /** The buttons, in the middle of the reader's bar. They hang below it when it has no room, so that the page does not move under the pen. */
+    function placeTools(tools) {
+        const [names, , actions] = tools.parentNode.children;
+        const room = names.querySelectorAll('button').length * 40 + 80 + tools.offsetWidth + actions.scrollWidth + 40;
+        tools.parentNode.classList.toggle('pen-tools-below', tools.parentNode.clientWidth < room);
     }
-    function showBar(v) {
-        if (!v.bar) buildBar(v);
-        v.bar.hidden = false;
-        v.bar.querySelectorAll('.tools [data-pen]').forEach((b) => {
+    function showTools(v) {
+        const bar = document.querySelector('.v331-study-reader-bar');
+        if (!bar) return;
+        let tools = document.getElementById('sm-pen-tools');
+        if (!tools) {
+            tools = document.createElement('div');
+            tools.id = 'sm-pen-tools';
+            tools.setAttribute('role', 'toolbar');
+            tools.setAttribute('aria-label', 'כתיבה בעט');
+            tools.innerHTML = BUTTONS.map(([id, name, icon]) => `<button type="button" class="btn btn-sm btn-outline v339-icon-btn" data-pen="${id}" title="${name}" aria-label="${name}">${icon()}</button>`).join('');
+            tools.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-pen]');
+                if (!b) return;
+                if (b.dataset.pen === 'undo') undo();
+                else pick(b.dataset.pen === 'erase' && mode === 'erase' ? 'write' : b.dataset.pen);
+            });
+            bar.insertBefore(tools, bar.children[1]);
+            bar.classList.add('has-pen-tools');
+            placeTools(tools);
+        }
+        tools.querySelectorAll('[data-pen]').forEach((b) => {
             if (b.dataset.pen === 'undo') b.disabled = !(v.page && v.page.undo.length);
             else b.setAttribute('aria-pressed', String(b.dataset.pen === mode));
         });
-        if (!hintSeen() && airActions() && !v.bar.querySelector('.hint')) {
-            const h = v.doc.createElement('div');
-            h.className = 'hint';
-            h.innerHTML = HINT;
-            v.bar.prepend(h);
-        }
-        clearTimeout(v.leave);
-        v.leave = setTimeout(() => { if (!v.bar.querySelector('.hint')) v.bar.hidden = true; }, BAR_SECONDS * 1000);
+    }
+    function hideTools() {
+        const tools = document.getElementById('sm-pen-tools');
+        if (!tools) return;
+        tools.parentNode.classList.remove('has-pen-tools', 'pen-tools-below');
+        tools.remove();
+    }
+    // Also when the reader comes back from behind another screen, because it has no size while it is hidden
+    for (const type of ['resize', 'semestero-reader-rendered']) global.addEventListener(type, () => { const tools = document.getElementById('sm-pen-tools'); if (tools && tools.getClientRects().length) placeTools(tools); });
+    function showHint(v) {
+        if (v.bar || hintSeen() || !airActions()) return;
+        v.bar = v.doc.createElement('div');
+        v.bar.setAttribute('data-semestero-ui', 'pen-hint');
+        v.bar.innerHTML = `<div class="hint">${HINT}</div>`;
+        v.bar.addEventListener('click', (e) => { if (e.target.closest('[data-pen]')) endHint(); });
+        v.doc.body.appendChild(v.bar);
+    }
+    function showBar(v) {
+        shownUntil = Date.now() + BAR_SECONDS * 1000;
+        showTools(v);
+        showHint(v);
+        clearTimeout(leaving);
+        leaving = setTimeout(hideTools, BAR_SECONDS * 1000);
     }
     function pick(next) {
         if (next === 'ask' && options.canAsk && !options.canAsk()) {
@@ -547,14 +568,16 @@
         const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         if (!top || !top.closest('.v3313-reader-body')) return;
         endHint();
-        const press = (id, done, already) => { const b = document.getElementById(id); if (b && b.style.display !== 'none') { if (b.classList.contains('btn-primary')) toast(already, 'info'); else b.click(); } else toast(done, 'info'); };
+        // The same movement again takes it back, like a second tap on the button
+        const press = (id, missing) => { const b = document.getElementById(id); if (b && b.style.display !== 'none') b.click(); else toast(missing, 'info'); };
         if (name === 'single') { pick(mode === 'ask' ? 'write' : 'ask'); if (view) toast(mode === 'ask' ? 'העט שואל את ה-AI' : 'העט כותב', 'info'); }
         else if (name === 'double') global.SemesteroStudyPanel.toggle();
         else if (name === 'left') openChapter(1);
         else if (name === 'right') openChapter(-1);
-        else if (name === 'up') press('v335-study-bookmark-btn', 'אין כאן סימנייה', 'העמוד כבר בסימניות');
+        else if (name === 'up') press('v335-study-bookmark-btn', 'אין כאן סימנייה');
         else if (name === 'down') goBack();
-        else if (name === 'circle') press('v338-study-mark-done-btn', 'העמוד הזה לא ברשימת הפרקים', 'הפרק כבר סומן כהושלם');
+        else if (name === 'circle') press('v338-study-mark-done-btn', 'העמוד הזה לא ברשימת הפרקים');
+        else if (name === 'pick') global.SemesteroStudyPanel.pick();
     }
 
     /** Lets the pen write on an open page. canAsk(): whether an AI is connected. busy(): whether the pen is needed for something else. */
@@ -571,8 +594,10 @@
         doc.body.appendChild(v.svg);
         pickInk(v);
         const win = doc.defaultView;
+        if (Date.now() < shownUntil) showTools(v);
         load(url, title).then((page) => {
             v.page = page;
+            if (Date.now() < shownUntil) showTools(v);
             layout(v);
             new win.ResizeObserver(() => layoutSoon(v)).observe(doc.querySelector('article'));
             for (const type of ['load', 'toggle']) doc.addEventListener(type, () => layoutSoon(v), true); // a picture that loaded, a part that opened

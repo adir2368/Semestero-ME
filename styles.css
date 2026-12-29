@@ -11180,7 +11180,7 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     bottom: 0;
     background: rgba(10, 15, 29, 0.78);
     backdrop-filter: blur(8px);
-    z-index: 10010;
+    z-index: 100070; /* above the sign-up window, which links to it */
     display: none;
     align-items: center;
     justify-content: center;
@@ -11750,9 +11750,7 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
 html.mobile-keyboard-open .nav-tabs-left,
 body.mobile-keyboard-open .nav-tabs-left,
 html.mobile-keyboard-open .app-global-footer,
-body.mobile-keyboard-open .app-global-footer,
-html.mobile-keyboard-open #btn-back-to-top,
-body.mobile-keyboard-open #btn-back-to-top {
+body.mobile-keyboard-open .app-global-footer {
     display: none !important;
     pointer-events: none !important;
 }
@@ -12947,54 +12945,15 @@ tr.is-task-pinned {
    UI ENHANCEMENTS SUITE (Inspired by Top Student Web App Features)
    ========================================================================== */
 
-/* 1. Floating Back to Top Button (Purple Semi-Transparent, Bottom-Right) */
-.btn-back-to-top {
-    position: fixed;
-    bottom: 30px;
-    right: 28px;
-    left: auto !important;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: rgba(139, 92, 246, 0.35); /* Purple semi-transparent */
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1.5px solid rgba(192, 132, 252, 0.5);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 14px rgba(168, 85, 247, 0.35);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    z-index: 10000;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(16px);
-    transition: opacity 0.25s ease, transform 0.25s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+/* 1. Back to top: the open tab shows an arrow once the screen is scrolled (initBackToTop in ui_enhancements.js) */
+.nav-tabs-left .nav-tab.leads-up .nav-tab-icon {
+    color: #c4b5fd !important;
 }
-
-.btn-back-to-top.visible {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translateY(0);
+body.a11y-light-mode .nav-tabs-left .nav-tab.leads-up .nav-tab-icon {
+    color: #6d28d9 !important;
 }
-
-.btn-back-to-top:hover {
-    background: rgba(168, 85, 247, 0.55);
-    border-color: #c084fc;
-    box-shadow: 0 6px 22px rgba(168, 85, 247, 0.65);
-    transform: translateY(-2px) scale(1.05);
-}
-
 
 @media (max-width: 768px), screen and (max-device-width: 768px) {
-    .btn-back-to-top {
-        bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
-        right: 18px !important;
-        left: auto !important;
-        width: 42px !important;
-        height: 42px !important;
-    }
-
     #notion-tasks-workspace,
     #timetable-workspace,
     #settings-workspace {
@@ -13425,6 +13384,7 @@ tr.is-task-pinned {
 }
 
 .faq-card {
+    flex-shrink: 0; /* or the list on a phone cuts the answers instead of scrolling */
     background: rgba(15, 23, 42, 0.7);
     border: 1px solid rgba(148, 163, 184, 0.15);
     border-radius: 10px;
@@ -18944,6 +18904,8 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
     box-shadow: 0 4px 12px rgba(16, 185, 129, 0.22);
 }
 
+.timetable-grid.timetable-timegrid .timetable-day-col { min-height: 0; } /* the hours decide the height */
+
 .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card {
     position: absolute !important;
     margin: 0 !important;
@@ -20025,11 +19987,6 @@ html:is(.is-mobile-device, .is-iphone) body.sem-bulk-open.sem-bulk-open #tasks-t
     }
 }
 
-body[data-active-tab="tasks"] .btn-back-to-top {
-    left: 22px !important;
-    right: auto !important;
-}
-
 /* === Pass 4 Calendar & Unified Sync Hardening (v3.1.16 wave) === */
 
 /* P4-2: Exam Gap Runway vertical stacking so conflict banners never crush the horizontal nodes track */
@@ -20742,10 +20699,6 @@ body[data-active-tab="tasks"] .btn-back-to-top {
         max-height: calc(100dvh - 96px) !important;
         width: calc(100% - 16px) !important;
         max-width: calc(100% - 16px) !important;
-    }
-
-    #btn-back-to-top {
-        bottom: 84px !important;
     }
 }
 
@@ -22165,6 +22118,43 @@ body.a11y-light-mode #v335-reader-shell .v340-reader-side-checklist {
     width: 20px;
     height: 20px;
     display: block;
+}
+/* The pen's buttons in the middle of the chapter bar, only while the pen is in use (pen_notes.js) */
+.v331-study-reader-bar.has-pen-tools {
+    position: relative;
+}
+.v331-study-reader-bar.has-pen-tools:not(.pen-tools-below) {
+    flex-wrap: nowrap;
+}
+.v331-study-reader-bar.has-pen-tools:not(.pen-tools-below) > :first-child {
+    flex: 0 1 auto !important;
+}
+#sm-pen-tools {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    margin: 0 auto;
+    padding: 0 6px;
+}
+.pen-tools-below > #sm-pen-tools {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px;
+    background: #1a1e28;
+    border: 1px solid rgba(238, 240, 245, 0.14);
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+#sm-pen-tools > [aria-pressed="true"] {
+    background: #a78bfa !important;
+    border-color: #a78bfa !important;
+    color: #12091f !important;
+}
+#sm-pen-tools > :disabled {
+    opacity: 0.4;
 }
 
 /* v3.3.13 Reader Body + Toggleable Quick-Notes Drawer */
@@ -23793,7 +23783,7 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     .notion-tasks-header h2 { font-size: 1.35rem !important; text-align: start !important; }
     .notion-tasks-header h2 .ico { display: none; }
     .notion-tasks-header-actions { flex-wrap: wrap !important; justify-content: flex-end; }
-    #btn-toggle-tasks-select-mode, #btn-refresh-tasks, #task-filter-arrow { display: none !important; }
+    #btn-toggle-tasks-select-mode, #btn-refresh-tasks { display: none !important; }
     #btn-refresh-tasks:disabled { display: inline-flex !important; order: -1; min-height: 44px; border: none; } /* shows how far a refresh got */
     #btn-toggle-task-filters, #btn-tasks-more, #btn-add-custom-task { width: 44px; height: 44px; padding: 0 !important; justify-content: center; align-items: center; gap: 0 !important; border-radius: 12px; font-size: 0 !important; }
     #btn-add-custom-task { order: 3; display: inline-flex; }
@@ -24279,3 +24269,135 @@ body.a11y-light-mode .fc-light { stroke: #059669; }
 .settings-group { interpolate-size: allow-keywords; }
 .settings-group:not([open])::details-content { height: 0; }
 .settings-group.unfolds::details-content { overflow: clip; transition: height 0.34s cubic-bezier(.22, 1, .36, 1), content-visibility 0.34s allow-discrete; }
+
+/* A button with a well-known symbol and no visible text. Its name stays in an .sr-only span or aria-label, and in the title. */
+.icon-only { position: relative; flex: none !important; width: 32px; min-width: 32px !important; min-height: 28px; padding: 0 !important; gap: 0 !important; justify-content: center !important; align-items: center; text-align: center; }
+.icon-only:not(.btn-planner-more) { display: inline-flex; }
+.icon-only .ico { width: 18px; height: 18px; font-size: 1rem; }
+.icon-only .btn-icon { width: auto; height: auto; padding: 0; border: 0; background: none; box-shadow: none; }
+.grade-sheet-tool-btn.icon-only { width: 40px; min-height: 40px; }
+#btn-cheesefork-search { width: 44px; }
+@media (pointer: coarse) {
+    .icon-only { width: 40px; min-height: 32px; }
+    .btn-planner-more.icon-only { width: 48px; min-height: 46px; }
+    .icon-only::after { content: ''; position: absolute; inset: -5px 0; } /* a finger can miss a low button a little */
+}
+html.a11y-light-mode :is(#btn-back-grade-sheet, #btn-planner-more) { color: #0369a1 !important; }
+
+/* The top bar: one row of tiles with one height (--hud-unit). From the left: Semestero, the average, the tasks, the week, the credits, the buttons and the round picture that opens the account.
+   The parts keep their places in the page; display: contents lets "order" arrange them all together. On a phone the numbers get a row of their own. */
+#top-bar { --hud-unit: 46px; --hud-tile: #10141f; --hud-edge: rgba(56, 189, 248, 0.26); flex-flow: row nowrap !important; align-items: center !important; justify-content: flex-start !important; direction: ltr; gap: 5px !important; padding: 9px 12px !important; height: auto !important; min-height: 0 !important; }
+#top-bar :is(.hud-top-right-bar, .character-card, .hud-stats) { display: contents !important; }
+#top-bar :is(.hud-top-right-bar, .character-card, .hud-stats)::before, #top-bar :is(.hud-top-right-bar, .character-card, .hud-stats)::after { content: none !important; }
+#top-bar :is(.hud-logo, .stat-item, .char-info, .hud-card-actions, .char-avatar, .hud-auth-controls) { position: relative; z-index: 1; } /* above the shine of the bar */
+#top-bar .hud-logo { order: 1; flex: none; direction: ltr; gap: 10px !important; margin: 0 5px 0 0 !important; padding: 0 !important; width: auto !important; }
+#top-bar .hud-brand-logo-img { width: 36px !important; height: 36px !important; }
+#top-bar .hud-logo .degree-title-text { white-space: nowrap; }
+#top-bar .hud-sub-faculty { display: none !important; }
+#top-bar #stat-item-gpa { order: 2; }
+#top-bar #stat-item-open-tasks { order: 3; }
+#top-bar #stat-item-completed-courses { order: 4; } /* read from the right: week, tasks, average */
+#top-bar .char-info { order: 5; }
+#top-bar .hud-card-actions { order: 6; }
+#top-bar .char-avatar { order: 7; }
+#top-bar .hud-auth-controls { order: 8; flex: none; margin: 0 0 0 5px !important; width: auto !important; }
+#top-bar :is(.stat-item, .char-info, .btn-hud-bell, .v331-global-sync-btn) { height: var(--hud-unit) !important; min-height: 0 !important; margin: 0 !important; box-sizing: border-box; border: 1px solid var(--hud-edge) !important; border-radius: 12px !important; background: var(--hud-tile) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4) !important; }
+#top-bar .stat-item { flex: 1 1 56px !important; width: auto !important; max-width: 110px; min-width: 0 !important; padding: 0 3px !important; display: flex !important; flex-direction: column-reverse !important; align-items: center !important; justify-content: center !important; gap: 3px !important; direction: rtl; overflow: hidden; }
+#top-bar .stat-label { margin: 0 !important; color: #8fb8d6 !important; font-size: 0.78rem !important; font-weight: 500 !important; line-height: 1.15 !important; white-space: nowrap; }
+#top-bar .stat-value { margin: 0 !important; font-family: 'Rubik', sans-serif !important; color: #f1f5f9 !important; font-size: 1.06rem !important; font-weight: 600 !important; line-height: 1.15 !important; text-align: center; }
+#top-bar .stat-value bdi { font-family: inherit !important; }
+#top-bar .stat-gpa-sub { display: none !important; }
+#top-bar .is-words .stat-label { display: none; }
+#top-bar .is-words .stat-value { width: 100%; font-size: 0.8rem !important; white-space: normal !important; }
+#top-bar .char-info { flex: 2 1 128px !important; position: relative; width: auto !important; max-width: 160px; min-width: 0 !important; padding: 0 9px !important; display: flex !important; flex-direction: row !important; align-items: flex-end !important; gap: 6px !important; direction: ltr; }
+#top-bar .char-name-row { order: 1; flex: none !important; width: auto !important; margin: 0 0 6px !important; display: block !important; }
+#top-bar .char-level { display: block; background: none !important; border: 0 !important; padding: 0 !important; color: #f1f5f9 !important; font-size: 0.78rem !important; font-weight: 500 !important; line-height: 15px !important; text-shadow: none; }
+#top-bar .xp-bar-container { order: 2; position: static !important; transform: none !important; filter: none !important; flex: 1 1 0 !important; width: auto !important; min-width: 0; height: 6px !important; margin: 0 0 10px !important; border: 0 !important; border-radius: 3px !important; background: rgba(148, 163, 184, 0.22) !important; direction: rtl; overflow: visible !important; cursor: pointer; }
+#top-bar .xp-bar-container::after { content: ''; position: absolute; z-index: 5; inset: 0; } /* the whole tile opens the statistics */
+#top-bar .xp-bar-fill { position: static !important; height: 100% !important; border-radius: 3px !important; }
+#top-bar .xp-text { position: absolute !important; inset: 6px 4px auto !important; direction: rtl !important; transform: none !important; display: block !important; width: auto !important; height: auto !important; text-align: center; white-space: nowrap; color: #f1f5f9 !important; font-size: 0.86rem !important; font-weight: 600 !important; line-height: 17px !important; text-shadow: none !important; }
+#top-bar .hud-card-actions { flex: none; display: flex !important; flex-direction: row !important; direction: ltr; align-items: center; gap: 5px !important; margin: 0 0 0 5px !important; padding: 0 !important; border: 0 !important; width: auto !important; }
+#top-bar #btn-open-command-palette { order: -1; }
+#top-bar .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 42px !important; min-width: 0 !important; padding: 0 !important; color: #dbe7f3 !important; }
+#top-bar .hud-card-actions :is(.bell-icon, .unslop-icon, .v331-sync-icon, svg) { width: 23px !important; height: 23px !important; }
+#top-bar .hud-card-actions #btn-global-sync { border-color: rgba(56, 189, 248, 0.5) !important; background: linear-gradient(rgba(56, 189, 248, 0.14), rgba(56, 189, 248, 0.14)), var(--hud-tile) !important; color: #38bdf8 !important; }
+#top-bar .bell-badge { top: -4px !important; left: -4px !important; right: auto !important; }
+#top-bar .char-avatar { position: relative; flex: none; width: 48px !important; height: 48px !important; min-width: 0 !important; margin: 0 0 0 9px !important; padding: 0 !important; box-sizing: border-box; border: 2px solid rgba(56, 189, 248, 0.55) !important; border-radius: 50% !important; background: #0f1a2c !important; box-shadow: none !important; font-size: 26px !important; line-height: 1; overflow: visible !important; }
+#top-bar .char-avatar .char-avatar-img { filter: none !important; border-radius: 50%; }
+#top-bar .char-avatar.has-sync-problem::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border: 2.5px solid #141a27; border-radius: 50%; background: #f59e0b; }
+/* Signed in, the picture stands for the account. Signed out, the login button takes its place; the tour is also in Settings. */
+#top-bar .btn-hud-user-chip { display: none !important; }
+#top-bar:has(#btn-hud-login-top) .char-avatar { display: none !important; }
+#top-bar .hud-auth-controls .btn-outline { display: none !important; }
+#top-bar:not(:has(#btn-hud-login-top)) .hud-auth-controls { display: none !important; }
+#top-bar #btn-hud-login-top { height: var(--hud-unit); margin: 0; border-radius: 12px; white-space: nowrap; }
+@media (min-width: 1000px) { #top-bar .hud-card-actions { margin-left: auto !important; } }
+@media (min-width: 1240px) { /* room to spare: the numbers stand in the exact middle */
+    #top-bar .hud-logo { flex: 1 1 0; }
+    #top-bar .hud-card-actions { flex: 1 1 0; justify-content: flex-end; margin: 0 !important; }
+    #top-bar:not(:has(#btn-hud-login-top)) .hud-logo { margin-right: 62px !important; } /* as wide as the picture */
+    #top-bar:has(#btn-hud-login-top) .hud-logo { margin-right: 109px !important; } /* as wide as the login button */
+    #top-bar .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 46px !important; }
+    #top-bar .stat-item { flex: 0 0 104px !important; }
+    #top-bar .char-info { flex: 0 0 150px !important; }
+}
+#top-bar .xp-percent { display: none; }
+@media (min-width: 1000px) { /* a computer and a tablet on its side: the percentage in brackets follows the credits, and the bar under them is as wide as the tile */
+    #top-bar#top-bar .char-info { flex: 0 0 212px !important; max-width: none; flex-direction: column !important; align-items: stretch !important; justify-content: flex-end !important; padding: 0 12px 10px !important; }
+    #top-bar#top-bar .char-name-row { display: none !important; }
+    #top-bar#top-bar .xp-percent { display: inline; direction: ltr; unicode-bidi: isolate; }
+    #top-bar#top-bar .xp-bar-container { flex: none !important; margin: 0 !important; }
+    #top-bar#top-bar .xp-text { inset: 8px 4px auto !important; }
+}
+@media (max-width: 799px) { #top-bar .hud-logo-text-col { display: none !important; } }
+@media (max-width: 860px) { #top-bar:has(#btn-hud-login-top) .hud-logo-text-col { display: none !important; } }
+@media (max-width: 768px) { /* a phone: the buttons have no boxes, and the numbers share one panel in a row of their own */
+    #top-bar { --hud-unit: 44px; flex-wrap: wrap !important; column-gap: 0 !important; row-gap: 5px !important; padding: 7px 10px 8px !important; }
+    #top-bar .hud-logo { order: -4; min-height: 30px; gap: 7px !important; margin: 0 auto 0 0 !important; }
+    #top-bar .hud-logo .degree-title-text { font-size: 0.98rem !important; }
+    #top-bar .hud-brand-logo-img { width: 30px !important; height: 30px !important; border-radius: 7px !important; }
+    #top-bar .hud-card-actions { order: -3; gap: 0 !important; margin: 0 !important; }
+    #top-bar .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 34px !important; border: 0 !important; box-shadow: none !important; background: none !important; }
+    #top-bar .hud-card-actions #btn-global-sync { background: none !important; }
+    #top-bar .bell-badge { top: 1px !important; left: -1px !important; transform: scale(0.8); }
+    #top-bar .char-avatar { order: -2; width: 40px !important; height: 40px !important; margin: 0 0 0 4px !important; font-size: 22px !important; }
+    #top-bar .hud-auth-controls { order: -2; margin: 0 0 0 4px !important; }
+    #top-bar #btn-hud-login-top { height: 40px; padding: 0 8px; }
+    #top-bar #btn-hud-login-top .login-icon { display: none; }
+    #top-bar::after { content: '' !important; position: static !important; display: block !important; order: -1; flex: 0 0 100%; height: 0 !important; margin-top: -5px; background: none !important; } /* the numbers start a new row */
+    #top-bar .stat-item { flex: 1 1 0 !important; max-width: none; }
+    #top-bar .char-info { flex: 0 0 124px !important; }
+    #top-bar .xp-text { inset: 5px 2px auto !important; font-size: 0.8rem !important; }
+    #top-bar :is(.stat-item, .char-info) { border-width: 1px 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+    #top-bar #stat-item-gpa { border-left-width: 1px !important; border-radius: 12px 0 0 12px !important; }
+    #top-bar .char-info { border-right-width: 1px !important; border-radius: 0 12px 12px 0 !important; }
+    #top-bar .stat-item::after { content: '' !important; position: absolute; inset: 11px 0 11px auto; width: 1px; height: auto; background: rgba(148, 163, 184, 0.22) !important; }
+}
+@media (min-width: 430px) and (max-width: 768px) { #top-bar .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 42px !important; } }
+@media (max-width: 768px) { #top-bar:not(:has(#btn-hud-login-top)) .hud-logo-text-col { display: flex !important; } }
+@media (max-width: 383px) { #top-bar:not(:has(#btn-hud-login-top)) .hud-logo picture { display: none; } } /* a narrow phone keeps the name and the wide buttons */
+@media (max-width: 359px) { #top-bar .hud-logo .degree-title-text { font-size: 0.86rem !important; } #top-bar .stat-value { font-size: 0.95rem !important; } }
+html.a11y-light-mode #top-bar { --hud-tile: #ffffff; --hud-edge: rgba(2, 132, 199, 0.35); }
+html.a11y-light-mode #top-bar :is(.stat-item, .char-info, .btn-hud-bell, .v331-global-sync-btn) { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12) !important; }
+html.a11y-light-mode #top-bar :is(.stat-value, .char-level, .xp-text, .hud-card-actions .btn-hud-bell) { color: #0f172a !important; }
+html.a11y-light-mode #top-bar .stat-label { color: #40617a !important; }
+html.a11y-light-mode #top-bar .hud-card-actions #btn-global-sync { color: #0369a1 !important; }
+html.a11y-light-mode #top-bar .char-avatar { background: #e0f2fe !important; }
+
+/* Calendar from left to right (a choice in Settings, applyCalendarDirection in app.js). Only the order of the days turns: inside a day everything stays right to left */
+.calendar-ltr :is(#finals-calendar-grid, #timetable-grid-container, #timetable-day-selector, .runway-track-nodes-row) {
+    direction: ltr;
+    & > * { direction: rtl; }
+    & .cal-timegrid-wrapper, & .cal-timegrid-scroll-x { direction: ltr; }
+    & :is(.cal-timegrid-corner, .cal-timegrid-day-head, .cal-timegrid-allday-label, .cal-timegrid-allday-cell, .cal-timegrid-axis, .cal-timegrid-col) { direction: rtl; border-left: 0; border-right: 1px solid rgba(148, 163, 184, 0.12); }
+    & :is(.cal-timegrid-corner, .cal-timegrid-allday-label, .cal-timegrid-axis) { right: auto !important; left: 0 !important; box-shadow: 4px 0 10px rgba(2, 6, 23, 0.42); }
+}
+/* The arrows change places, so each still points to where it leads */
+.calendar-ltr #cal-nav-next { order: -1; }
+.calendar-ltr :is(#cal-nav-prev, #cal-nav-next) .ico { transform: scaleX(-1); }
+/* The student's own photo (own_photo.js). It is saved as a square and takes the shape of its place: round here, and in the top bar the shape of .char-avatar */
+.own-photo { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.user-avatar-pill .own-photo { width: 22px; height: 22px; border-radius: 50%; }
+.account-photo { display: block; width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
+.account-photo.is-large { width: 48px; height: 48px; }
+.own-photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 6px; }

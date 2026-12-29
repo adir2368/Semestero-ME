@@ -1,5 +1,6 @@
 // The chapter bar of the Pangea reader stays clear of the clock and has one kind of icon, and every page opens where the student last was.
 // An Android tablet is simulated, and Pangea is replaced by long pages with a picture that loads late.
+// An open page also stays as it is while other screens or apps are used.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -51,11 +52,13 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
     await ev(`sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_whats_new_seen', '99'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(state))})`);
     await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (window.top === window) { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {} }; ${pangea} }` });
-    const open = async () => {
+    const start = async () => {
         await send('Page.navigate', { url: site + '/index.html' }); let ready = false; await wait(500);
         for (let i = 0; i < 200 && !ready; i++) { await wait(200); ready = await ev(`location.pathname === '/index.html' && document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses`).catch(() => false); }
         assert(ready, 'The app did not start'); await wait(2500);
-        await ev(`setActiveMainTab('study')`); await wait(700);
+    };
+    const open = async () => {
+        await start(); await ev(`setActiveMainTab('study')`); await wait(700);
         await ev(`[...document.querySelectorAll('.v333-study-course-card')].find(b => /114052/.test(b.textContent)).click()`); await wait(500);
     };
     const problems = [];
@@ -84,6 +87,10 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     await step('in full screen on a tablet the buttons are clear of the clock, and shrinking puts them back', async () => {
         assert(await barTop() >= 36, 'the bar starts at ' + await barTop()); await picture('full-screen');
         await click('#v335-study-fullscreen-btn'); await wait(300); assert.equal(await ev(`document.getElementById('v335-reader-shell').classList.contains('v3312-true-fullscreen')`), false);
+    });
+    await step('the page reaches the bottom of the reader, with no line of text under it', async () => {
+        const gap = await ev(`(() => { const shell = document.getElementById('v335-reader-shell'), body = shell.querySelector('.v3313-reader-body'); return shell.classList.contains('v3312-true-fullscreen') ? 'full screen' : shell.lastElementChild === body && shell.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom; })()`);
+        assert(typeof gap === 'number' && gap <= 12, 'under the page: ' + gap); await picture('small-view');
     });
     await step('a phone gets the room only when the app lies under its clock, also while the keyboard is open', async () => {
         await click('#v335-study-fullscreen-btn'); await size(390, 780, 64); assert(await barTop() < 24, 'an empty strip on a phone: ' + await barTop());
@@ -116,7 +123,38 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
         const saved = () => ev(`JSON.stringify([gameState.studyTracking.updatedAt, JSON.parse(localStorage.getItem(getSemesteroStudyStoreKey())).updatedAt])`), before = await saved();
         await scrollTo(40, 0); await wait(700); assert.equal(await saved(), before);
     });
-    await step('the place survives closing the app', async () => { await open(); await chapter('PHY2_003'); await isAt(40, 0); });
+    const shown = () => ev(`(() => { const on = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }; return currentActiveTab !== 'study' ? 'other' : on('#v331-study-iframe') ? 'page' : on('#v333-study-back-to-courses') ? 'pages' : on('.v333-study-course-card') ? 'courses' : '?'; })()`);
+    const tab = async name => { await ev(`setActiveMainTab('${name}')`); await wait(600); };
+    const isFull = () => ev(`document.getElementById('v335-reader-shell').classList.contains('v3312-true-fullscreen')`);
+    await step('other screens leave the open page as it is: the same line, full screen, a mark on the page and a question being written', async () => {
+        await click('#v335-study-fullscreen-btn'); await scrollTo(33, 21); await inPage(`w.untouched = true; d.body.append(d.createElement('mark'))`);
+        await ev(`SemesteroStudyPanel.open()`); await wait(300); const width = await inPage('return w.innerWidth'); await scrollTo(33, 21);
+        await ev(`(() => { const q = document.getElementById('sm-ai-q'); if (q) q.value = 'שאלה'; })()`);
+        for (const other of ['tasks', 'timetable', 'settings', 'planner', 'curriculum']) { await tab(other); assert.equal(await shown(), 'other'); await tab('study'); assert.equal(await shown(), 'page', 'after ' + other); await isAt(33, -21); }
+        assert.equal(await inPage(`return w.untouched === true && d.querySelectorAll('mark').length`), 1, 'the page was loaded again'); assert.equal(await isFull(), true); assert.equal(await inPage('return w.innerWidth'), width);
+        assert.equal(await ev(`SemesteroStudyPanel.isOpen() && document.getElementById('sm-ai-q').value`), 'שאלה'); await picture('came-back');
+    });
+    await step('on a phone the AI panel waits with the page, and never covers another screen', async () => {
+        await size(390, 844); await wait(300); const over = () => ev(`document.getElementById('sm-ai-panel') ? document.getElementById('sm-ai-panel').parentNode.tagName : ''`);
+        assert.equal(await over(), 'BODY'); await tab('tasks'); assert.equal(await over(), ''); await size(390, 800); assert.equal(await over(), ''); await tab('study'); assert.equal(await over(), 'BODY');
+        assert.equal(await ev(`document.getElementById('sm-ai-q').value`), 'שאלה'); await ev(`SemesteroStudyPanel.close()`); await size(876, 1370); await click('#v335-study-fullscreen-btn'); await wait(300);
+    });
+    await step('leaving while the page loads, and turning the tablet on another screen, keep the line', async () => {
+        await scrollTo(40, 0); await tab('tasks'); await size(1370, 876); await tab('study'); await isAt(40, 0); await size(876, 1370);
+        await click('#v3310-fs-chapters'); await chapter('PHY2_003', 60); await tab('tasks'); await wait(6000); await tab('study'); await wait(300); await isAt(40, 0);
+    });
+    await step('what changed meanwhile is shown, at the same line', async () => {
+        await tab('tasks'); await ev(`(() => { const k = getSemesteroStudyStoreKey(), st = JSON.parse(localStorage.getItem(k)); st.notes[st.courseCode] = 'מהמחשב'; st.updatedAt = Date.now() + 1000; localStorage.setItem(k, JSON.stringify(st)); })()`);
+        await tab('study'); await wait(1800); assert.equal(await ev(`document.getElementById('v331-study-notes').value`), 'מהמחשב'); await isAt(40, 0);
+    });
+    await step('another app does not move the page, and after Android closed Semestero the page opens at the same line', async () => {
+        await ev(`(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); })()`); await isAt(40, 0);
+        await start(); assert.equal(await shown(), 'page'); await isAt(40, 0); assert.equal(await ev(`JSON.parse(localStorage.getItem(getSemesteroStudyStoreKey())).courseCode`), '114052');
+    });
+    await step('a second tap on the tab leads to the courses, and a list that was left does not come back as a page', async () => {
+        await tab('study'); assert.equal(await shown(), 'courses'); await tab('tasks'); await tab('study'); assert.equal(await shown(), 'courses');
+        await ev(`[...document.querySelectorAll('.v333-study-course-card')].find(b => /114052/.test(b.textContent)).click()`); await wait(400); await chapter('PHY2_003'); await isAt(40, 0);
+    });
     await step('the list of pages returns to where it was scrolled', async () => {
         const list = code => ev(`(() => { const w = document.getElementById('study-workspace'); ${code} })()`);
         await size(600, 500); await click('#v3310-fs-chapters'); await wait(300); await list('w.scrollTop = 300'); assert.equal(await list('return w.scrollTop'), 300);

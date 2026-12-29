@@ -100,192 +100,64 @@
     };
 
     // =========================================================================
-    // 3. Floating Back to Top Button (Strict Main Screen Only - Purple Semi-Transparent)
+    // 3. Back to top: once the screen is scrolled down, the open tab in the menu shows an arrow and leads up.
+    //    There is no floating button, because it covered text on every screen size.
     // =========================================================================
     function initBackToTop() {
-        let btn = document.getElementById('btn-back-to-top');
-        if (!btn) {
-            btn = document.createElement('button');
-            btn.id = 'btn-back-to-top';
-            btn.type = 'button';
-            btn.className = 'btn-back-to-top';
-            btn.title = 'חזרה לראש העמוד (Top) 🔝';
-            btn.setAttribute('aria-label', 'חזרה לראש העמוד');
-            btn.innerHTML = `
-                <svg width="22" height="22" viewBox="0 0 24 24" color="#e9d5ff"><use href="#i-to-top"/></svg>
-            `;
-            document.body.appendChild(btn);
+        const WORKSPACES = { settings: 'settings-workspace', tasks: 'notion-tasks-workspace', calendar: 'notion-tasks-workspace', timetable: 'timetable-workspace', planner: 'planner-workspace' };
+
+        // The page itself, never a list inside it. The course map and study tracking have their own ways to move.
+        function scrolledPage() {
+            const tab = window.currentActiveTab || (document.body && document.body.getAttribute('data-active-tab')) || 'curriculum';
+            const ws = WORKSPACES[tab] && document.getElementById(WORKSPACES[tab]);
+            if (!ws || ws.style.display === 'none') return null;
+            const inner = tab === 'planner' && ws.querySelector('.planner-wrapper');
+            return inner && inner.scrollHeight > inner.clientHeight ? inner : ws;
         }
 
-        // Return strictly the MAIN SCREEN scrollable viewport (NEVER inner semester cards, course lists, or dropdowns)
-        function getActiveMainScrollContainer() {
-            // 1. Foreground active modal dialogs (FAQ, downloads, settings modals)
-            const activeModal = document.querySelector(
-                '.modal-overlay.active:not([style*="display: none"]), ' +
-                '.modal-backdrop.active:not([style*="display: none"]), ' +
-                '.modal.active:not([style*="display: none"]), ' +
-                '[id$="-modal"].active:not([style*="display: none"])'
-            );
-            if (activeModal) {
-                const modalBody = activeModal.querySelector('.modal-body');
-                return modalBody || activeModal;
+        function showArrow(tab, on) {
+            const icon = tab.querySelector('.nav-tab-icon svg'), label = tab.querySelector('.nav-tab-label');
+            if (!icon || !label || tab.classList.contains('leads-up') === on) return;
+            tab.classList.toggle('leads-up', on);
+            if (on) {
+                tab._ownIcon = icon.innerHTML;
+                tab._ownTitle = tab.getAttribute('title');
+                icon.innerHTML = '<use href="#i-to-top"/>';
+                tab.setAttribute('title', 'חזרה לראש העמוד');
+                tab.setAttribute('aria-label', label.textContent.trim() + ' – חזרה לראש העמוד');
+            } else {
+                icon.innerHTML = tab._ownIcon;
+                if (tab._ownTitle === null) tab.removeAttribute('title'); else tab.setAttribute('title', tab._ownTitle);
+                tab.removeAttribute('aria-label');
             }
-
-            // 2. Identify active tab
-            const activeTab = window.currentActiveTab || 
-                              (document.body && document.body.getAttribute('data-active-tab')) || 
-                              'curriculum';
-
-            // Flowchart DAG has its own interactive zoom/pan controls; never show document back-to-top
-            if (activeTab === 'curriculum') {
-                return null;
-            }
-
-            // 3. Top-level main workspaces ONLY
-            if (activeTab === 'settings') {
-                const ws = document.getElementById('settings-workspace');
-                return (ws && ws.style.display !== 'none') ? ws : null;
-            }
-
-            if (activeTab === 'tasks' || activeTab === 'calendar') {
-                const ws = document.getElementById('notion-tasks-workspace');
-                return (ws && ws.style.display !== 'none') ? ws : null;
-            }
-
-            if (activeTab === 'timetable') {
-                const ws = document.getElementById('timetable-workspace');
-                return (ws && ws.style.display !== 'none') ? ws : null;
-            }
-
-            if (activeTab === 'planner') {
-                const ws = document.getElementById('planner-workspace');
-                if (ws && ws.style.display !== 'none') {
-                    // Only check the main planner page viewport (NOT inner semester lists or course drawers)
-                    const wrapper = ws.querySelector('.planner-wrapper') || ws;
-                    return (wrapper && wrapper.scrollHeight > wrapper.clientHeight) ? wrapper : ws;
-                }
-                return null;
-            }
-
-            return null;
         }
 
         function updateVisibility() {
-            const activeTab = window.currentActiveTab || 
-                              (document.body && document.body.getAttribute('data-active-tab')) || 
-                              'curriculum';
-
-            const activeModal = document.querySelector(
-                '.modal-overlay.active:not([style*="display: none"]), ' +
-                '.modal-backdrop.active:not([style*="display: none"]), ' +
-                '.modal.active:not([style*="display: none"])'
-            );
-
-            // Never show on flowchart unless a modal is open
-            if (activeTab === 'curriculum' && !activeModal) {
-                btn.classList.remove('visible');
-                return;
-            }
-
-            // Never overlap active Tasks popovers, bulk bar, side peek, or status menu
-            if (activeTab === 'tasks' && !activeModal) {
-                const statusMenuOpen = document.getElementById('notion-status-dropdown-menu');
-                const hasBlockingTasksOverlay = !!(
-                    document.querySelector('.notion-filter-popover.show') ||
-                    document.querySelector('.tasks-bulk-actions-bar.active') ||
-                    document.querySelector('#task-side-peek.active') ||
-                    (statusMenuOpen && statusMenuOpen.style.display === 'flex')
-                );
-                if (hasBlockingTasksOverlay) {
-                    btn.classList.remove('visible');
-                    return;
-                }
-            }
-
-            const container = getActiveMainScrollContainer();
-            let isScrolled = false;
-            const threshold = activeTab === 'tasks' ? 320 : 220;
-
-            if (container) {
-                // Must be scrolled down past threshold in the MAIN SCREEN viewport
-                const scrollTop = container.scrollTop || 0;
-                if (scrollTop > threshold) {
-                    isScrolled = true;
-                }
-            }
-
-            // Fallback for document-level window scroll if container is document/window
-            if (!isScrolled && activeTab !== 'curriculum') {
-                const winScroll = window.scrollY || 
-                                  (document.documentElement ? document.documentElement.scrollTop : 0) || 
-                                  (document.body ? document.body.scrollTop : 0);
-                if (winScroll > threshold) {
-                    isScrolled = true;
-                }
-            }
-
-            if (isScrolled) {
-                if (!btn.classList.contains('visible')) btn.classList.add('visible');
-            } else {
-                if (btn.classList.contains('visible')) btn.classList.remove('visible');
-            }
+            const page = scrolledPage();
+            const far = !!page && Math.max(page.scrollTop, window.scrollY || 0) > 220;
+            document.querySelectorAll('.nav-tabs-left .nav-tab').forEach((tab) => showArrow(tab, far && tab.classList.contains('active')));
         }
 
         function scrollActiveViewToTop(smooth = true) {
-            const behavior = smooth ? 'smooth' : 'auto';
-            const container = getActiveMainScrollContainer();
-            if (container) {
-                if (typeof container.scrollTo === 'function') {
-                    container.scrollTo({ top: 0, behavior });
-                } else {
-                    container.scrollTop = 0;
-                }
-                if (!smooth) container.scrollTop = 0;
-            }
-
-            // Reset any main workspace scroll containers cleanly
-            ['notion-tasks-workspace', 'timetable-workspace', 'planner-workspace', 'settings-workspace'].forEach((wsId) => {
-                const ws = document.getElementById(wsId);
-                if (ws) {
-                    if (typeof ws.scrollTo === 'function') ws.scrollTo({ top: 0, behavior });
-                    else ws.scrollTop = 0;
-                }
+            const places = [...new Set(Object.values(WORKSPACES))].map((id) => document.getElementById(id));
+            [scrolledPage(), ...places, document.documentElement, document.body].forEach((el) => {
+                if (!el) return;
+                if (typeof el.scrollTo === 'function') el.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+                else el.scrollTop = 0;
             });
-
-            // Universal fallback
-            if (typeof window.scrollTo === 'function') window.scrollTo({ top: 0, behavior });
-            if (document.documentElement && typeof document.documentElement.scrollTo === 'function') {
-                document.documentElement.scrollTo({ top: 0, behavior });
-            } else if (document.documentElement) {
-                document.documentElement.scrollTop = 0;
-            }
-            if (document.body && typeof document.body.scrollTo === 'function') {
-                document.body.scrollTo({ top: 0, behavior });
-            } else if (document.body) {
-                document.body.scrollTop = 0;
-            }
-
             setTimeout(updateVisibility, smooth ? 350 : 20);
         }
 
-        // On click, scroll ONLY the active main viewport to top
-        btn.addEventListener('click', (e) => {
+        // Before the tab's own handler, which would build the whole screen again
+        document.addEventListener('click', (e) => {
+            if (!e.target || !e.target.closest || !e.target.closest('.nav-tab.leads-up')) return;
             e.preventDefault();
-            e.stopPropagation();
+            e.stopImmediatePropagation();
             scrollActiveViewToTop(true);
-        });
+        }, true);
 
-        // Capture scroll events anywhere in document
         document.addEventListener('scroll', updateVisibility, { capture: true, passive: true });
         window.addEventListener('resize', updateVisibility, { passive: true });
-
-        // Update when user switches tabs or closes/opens modals
-        document.addEventListener('click', (e) => {
-            if (e.target && e.target.closest && e.target.closest('.nav-tab, .tab-btn, [data-tab], .modal-overlay, .modal-backdrop, [data-action="close"], .btn-close, [id$="-modal"]')) {
-                setTimeout(updateVisibility, 50);
-                setTimeout(updateVisibility, 250);
-            }
-        }, { passive: true });
 
         window.scrollActiveViewToTop = scrollActiveViewToTop;
         window.updateBackToTopVisibility = updateVisibility;
@@ -844,6 +716,12 @@
 
             // 2. Global Escape: Close any open modal, context menu, Command Palette, or blur input
             if (e.key === 'Escape' || code === 'Escape') {
+                // The privacy page can lie on the sign-up window, so it closes alone
+                if (document.querySelector('#privacy-policy-modal.active')) {
+                    e.preventDefault();
+                    window.closePrivacyPolicyModal();
+                    return;
+                }
                 const ctxMenu = document.getElementById('task-context-menu');
                 if (ctxMenu && ctxMenu.style.display === 'flex') {
                     e.preventDefault();
@@ -1399,15 +1277,15 @@
                         <td class="compare-val">
                             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                                 <button type="button" class="btn btn-xs btn-primary" onclick="window.quickScheduleFromComparator('${c1.code}')">➕ שבץ בתכנון תואר</button>
-                                <button type="button" class="btn btn-xs btn-outline" onclick="CourseWishlist.toggle({code: '${c1.code}', name: '${safeName1}', credits: ${c1.credits}})">⭐ מועדפים</button>
-                                <button type="button" class="btn btn-xs btn-outline" onclick="window.copyToClipboard('${c1.altCode || c1.code}', 'קוד קורס ${c1.altCode || c1.code} הועתק!')">⧉ העתק קוד</button>
+                                <button type="button" class="btn btn-xs btn-outline icon-only" title="מועדפים" onclick="CourseWishlist.toggle({code: '${c1.code}', name: '${safeName1}', credits: ${c1.credits}})">⭐<span class="sr-only">מועדפים</span></button>
+                                <button type="button" class="btn btn-xs btn-outline icon-only" title="העתק קוד קורס" onclick="window.copyToClipboard('${c1.altCode || c1.code}', 'קוד קורס ${c1.altCode || c1.code} הועתק!')">⧉<span class="sr-only">העתק קוד קורס</span></button>
                             </div>
                         </td>
                         <td class="compare-val">
                             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                                 <button type="button" class="btn btn-xs btn-primary" onclick="window.quickScheduleFromComparator('${c2.code}')">➕ שבץ בתכנון תואר</button>
-                                <button type="button" class="btn btn-xs btn-outline" onclick="CourseWishlist.toggle({code: '${c2.code}', name: '${safeName2}', credits: ${c2.credits}})">⭐ מועדפים</button>
-                                <button type="button" class="btn btn-xs btn-outline" onclick="window.copyToClipboard('${c2.altCode || c2.code}', 'קוד קורס ${c2.altCode || c2.code} הועתק!')">⧉ העתק קוד</button>
+                                <button type="button" class="btn btn-xs btn-outline icon-only" title="מועדפים" onclick="CourseWishlist.toggle({code: '${c2.code}', name: '${safeName2}', credits: ${c2.credits}})">⭐<span class="sr-only">מועדפים</span></button>
+                                <button type="button" class="btn btn-xs btn-outline icon-only" title="העתק קוד קורס" onclick="window.copyToClipboard('${c2.altCode || c2.code}', 'קוד קורס ${c2.altCode || c2.code} הועתק!')">⧉<span class="sr-only">העתק קוד קורס</span></button>
                             </div>
                         </td>
                     </tr>
@@ -1572,7 +1450,7 @@
                 <div class="faq-content">
                     ${escHtml(item.content).replace(/\n/g, '<br>')}
                     <div style="margin-top: 8px; text-align: left;">
-                        <button type="button" class="btn btn-xs btn-outline btn-faq-copy" data-faq-idx="${idx}">⧉ העתק תשובה</button>
+                        <button type="button" class="btn btn-xs btn-outline btn-faq-copy icon-only" title="העתק תשובה" data-faq-idx="${idx}">⧉<span class="sr-only">העתק תשובה</span></button>
                     </div>
                 </div>
             </details>
@@ -1971,6 +1849,12 @@
                 return true;
             }
 
+            // A3. The privacy page can lie on the sign-up window
+            if (document.querySelector('#privacy-policy-modal.active')) {
+                window.closePrivacyPolicyModal();
+                return true;
+            }
+
             // B. Check Pangea QuickPeek Reader
             const pangeaReader = document.getElementById('pangea-reader-modal');
             if (pangeaReader && this.isElementVisible(pangeaReader)) {
@@ -2240,8 +2124,13 @@
             return { next: hidden - fromStart <= 8, prev: fromStart <= 8 };
         },
 
+        // Right to left, as with the screens, what comes next is on the left and is pulled in to the right. A calendar from left to right is the opposite
+        forward: function(dx) {
+            return (dx > 0) !== !!(window.isCalendarLeftToRight && window.isCalendarLeftToRight());
+        },
+
         turnCalendar: function(dx, turns) {
-            const step = dx > 0 ? 1 : -1; // right to left, as with the screens: what comes next is on the left
+            const step = this.forward(dx) ? 1 : -1;
             if (!(step > 0 ? turns.next : turns.prev) || typeof window.moveCalendar !== 'function' || this.hasBlockingOverlay()) return false;
             window.moveCalendar(step, true);
             return true;
@@ -2315,7 +2204,7 @@
             if (calendar) calendar.addEventListener('touchmove', (e) => {
                 if (!this._touchActive || !this._touchTurns || !e.cancelable || e.touches.length !== 1) return;
                 const dx = e.touches[0].clientX - this._touchStartX, dy = e.touches[0].clientY - this._touchStartY;
-                if (Math.abs(dx) > Math.abs(dy) && (dx > 0 ? this._touchTurns.next : this._touchTurns.prev)) e.preventDefault();
+                if (Math.abs(dx) > Math.abs(dy) && (this.forward(dx) ? this._touchTurns.next : this._touchTurns.prev)) e.preventDefault();
             }, { passive: false });
 
             // Desktop trackpad two-finger horizontal swipe / horizontal scroll wheel
@@ -3775,6 +3664,8 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
     window.scrollTo({ top: Math.round(y), behavior: 'instant' });
   };
 
+  window.semesteroGoTo = scrollToSpot;
+
   const postToParent = (payload) => {
     if (window.parent && window.parent !== window) {
       try {
@@ -4163,7 +4054,8 @@ ${closeTag}`;
                 if (!host) return;
                 const studyWs = document.getElementById('study-workspace');
                 const st = loadStudyState();
-                if (opts && opts.resetToCourses) {
+                const canResume = Boolean(opts && opts.resume) && st.subTab === 'tracker' && st.viewMode === 'reader' && getStudyCourses().some(c => c.code === st.courseCode);
+                if (opts && (opts.resetToCourses || (opts.resume && !canResume))) {
                     st.subTab = 'tracker';
                     st.viewMode = 'courses';
                     saveStudyState(st);
@@ -4753,7 +4645,6 @@ ${closeTag}`;
                                         <textarea id="v331-study-notes" class="v331-study-notes" placeholder="רשום נקודות מהרצאה חיה או מהשלמה עצמית בפנגייה...">${studyEsc(st.notes[curCourse.code] || '')}</textarea>
                                     </aside>
                                 </div>
-                                ${st.readerFullscreen ? '' : `<div style="font-size:0.74rem; color:#8b93a8;">כפתורי <strong>→</strong> ו<strong>←</strong> עוברים אחורה וקדימה ומחזירים אותך בדיוק לאותה נקודה בעמוד.</div>`}
                             </div>
                         </div>
                     </div>
@@ -4769,10 +4660,34 @@ ${closeTag}`;
             // Each list (the courses, the pages of a course) also returns to where it was scrolled
             const listScroll = {};
             let shownList = '';
+            // While another screen is used, the open Pangea page is only hidden, so handwriting, a question to the AI and the place all stay.
+            // It is drawn anew only if something it shows has changed meanwhile, such as notes from another device or light mode.
+            let leftReader = '';
+            const describeReader = (st) => JSON.stringify([getStudyStoreKey(), st.courseCode, st.progress[st.courseCode], st.notes[st.courseCode], st.bookmarks, document.body.classList.contains('a11y-light-mode'), getStudyCourses().map(c => c.code)]);
+            const getOpenReader = (st) => st.subTab === 'tracker' && st.viewMode === 'reader' ? document.getElementById('v331-study-iframe') : null;
+            window.leaveStudyWorkspace = () => {
+                keepOpenSpot(loadStudyState());
+                const st = loadStudyState();
+                leftReader = getOpenReader(st) ? describeReader(st) : '';
+            };
+            const showReaderAgain = () => {
+                const st = loadStudyState(), ifr = getOpenReader(st);
+                if (!ifr || !leftReader || leftReader !== describeReader(st)) return false;
+                document.getElementById('study-workspace').classList.add('v337-fs-mode');
+                document.getElementById('v335-reader-shell').classList.toggle('v3312-true-fullscreen', Boolean(st.readerFullscreen));
+                syncStudyFsTopOffset();
+                requestAnimationFrame(syncStudyFsTopOffset);
+                const { spot } = startOf(st.history[st.histIdx] || {});
+                try { if (spot && ifr.contentWindow.semesteroGoTo) ifr.contentWindow.semesteroGoTo(spot); } catch (_) {} // another site's page keeps its own place
+                window.dispatchEvent(new CustomEvent('semestero-reader-rendered'));
+                return true;
+            };
+            document.addEventListener('visibilitychange', () => { if (document.hidden) keepOpenSpot(loadStudyState()); }); // Android may close the app while it is away
             window.renderV331StudyWorkspace = (opts = {}) => {
                 const ws = document.getElementById('study-workspace');
                 syncStatusBarRoom();
-                keepOpenSpot(loadStudyState());
+                if (opts.resume && showReaderAgain()) return;
+                if (!opts.resume) keepOpenSpot(loadStudyState()); // a page that was hidden has lost its scroll, and its place was kept when it was left
                 if (ws && ws.getClientRects().length && shownList) listScroll[shownList] = ws.scrollTop;
                 drawStudyWorkspace(opts);
                 const st = loadStudyState();

@@ -5576,8 +5576,11 @@ function updateHud() {
 
     const charLevel = document.getElementById("char-level");
     if (charLevel) {
-        charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
-        if (window.ScreenMotion) window.ScreenMotion.percent(charLevel, progressPercent);
+        charLevel.innerText = `${progressPercent.toFixed(1)}%`;
+        // On a wide screen the percentage stands in brackets after the credits instead (styles.css shows one of the two)
+        const inBrackets = document.getElementById("xp-percent");
+        if (inBrackets) inBrackets.innerText = `(${progressPercent.toFixed(1)}%)`;
+        if (window.ScreenMotion) window.ScreenMotion.percent(inBrackets && matchMedia("(min-width: 1000px)").matches ? inBrackets : charLevel, progressPercent);
     }
 
     const xpFill = document.getElementById("xp-bar-fill");
@@ -5586,7 +5589,7 @@ function updateHud() {
         xpFill.style.background = 'linear-gradient(90deg, #0369a1, #0284c7, #059669)';
     }
 
-    const xpText = document.getElementById("xp-text");
+    const xpText = document.getElementById("xp-credits");
     if (xpText) {
         xpText.innerHTML = `<bdi dir="ltr">${earnedCredits} / ${totalDegreeCredits}</bdi> נק״ז`;
     }
@@ -5604,7 +5607,7 @@ function updateHud() {
     if (statSemWeek && window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo === 'function') {
         const weekInfo = window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo(new Date());
         if (weekInfo.phase === 'teaching' && weekInfo.week && weekInfo.totalWeeks) {
-            statSemWeek.innerHTML = `שבוע <bdi dir="ltr">${weekInfo.week}/${weekInfo.totalWeeks}</bdi>`;
+            statSemWeek.innerHTML = `<bdi dir="ltr">${weekInfo.week}/${weekInfo.totalWeeks}</bdi>`;
         } else {
             const rawBadge = String(weekInfo.badgeText || weekInfo.displayShort || '--');
             statSemWeek.innerHTML = rawBadge.replace(/(\d+)\s*\/\s*(\d+)/g, '<bdi dir="ltr">$1/$2</bdi>');
@@ -5619,6 +5622,7 @@ function updateHud() {
             }
         }
         const semWeekBox = document.getElementById("stat-item-completed-courses");
+        if (semWeekBox) semWeekBox.classList.toggle('is-words', !statSemWeek.querySelector('bdi')); // exams or a break: words instead of a week number
         if (semWeekBox && !semWeekBox.dataset.attendanceBound) {
             semWeekBox.dataset.attendanceBound = "true";
             semWeekBox.title = "לחץ לפתיחת דוח וניתוח נוכחות";
@@ -12588,6 +12592,7 @@ window.switchTab = function(tabNameOrNumber) {
         if (tabStudy) tabStudy.classList.toggle("active", activeTabId === 'study');
         if (tabSettings) tabSettings.classList.toggle("active", activeTabId === 'settings');
         if (studyWorkspace && activeTabId !== 'study') {
+            if (previousTabId === 'study' && typeof window.leaveStudyWorkspace === 'function') window.leaveStudyWorkspace();
             studyWorkspace.style.display = "none";
             studyWorkspace.classList.remove("v337-fs-mode");
             const readerShell = document.getElementById("v335-reader-shell");
@@ -12682,7 +12687,8 @@ window.switchTab = function(tabNameOrNumber) {
             if (settingsWorkspace) settingsWorkspace.style.display = "none";
             if (studyWorkspace) studyWorkspace.style.display = "flex";
             if (typeof window.renderV331StudyWorkspace === 'function') {
-                window.renderV331StudyWorkspace({ resetToCourses: true });
+                // An open Pangea page stays open while other screens are used. Tapping the tab again leads to the list of courses.
+                window.renderV331StudyWorkspace(previousTabId === 'study' ? { resetToCourses: true } : { resume: true });
             }
         } else if (activeTabId === 'settings') {
             if (curriculumWorkspace) curriculumWorkspace.style.display = "none";
@@ -12779,11 +12785,10 @@ window.switchTab = function(tabNameOrNumber) {
     // 4. Tasks Collapsible Filters Toggle
     const toggleTaskFiltersBtn = document.getElementById("btn-toggle-task-filters");
     const taskFiltersToolbar = document.getElementById("notion-filters-toolbar");
-    const taskFilterArrow = document.getElementById("task-filter-arrow");
     if (toggleTaskFiltersBtn && taskFiltersToolbar) {
         toggleTaskFiltersBtn.addEventListener("click", () => {
             const isOpen = taskFiltersToolbar.classList.toggle("is-open");
-            if (taskFilterArrow) taskFilterArrow.innerText = isOpen ? "▴" : "▾";
+            toggleTaskFiltersBtn.setAttribute("aria-expanded", String(isOpen));
             toggleTaskFiltersBtn.classList.toggle("active", isOpen);
             if (typeof saveNotionFilterPreferences === 'function') saveNotionFilterPreferences();
         });
@@ -12854,6 +12859,7 @@ window.switchTab = function(tabNameOrNumber) {
         initPhoneTaskMenu();
         initPhonePullToRefresh();
         initSwipeVibrationSetting();
+        initCalendarDirectionSetting();
 
         tableBody.addEventListener("click", (e) => {
             const tr = e.target.closest("tr");
@@ -14277,6 +14283,20 @@ function initPhoneTaskMenu() {
     });
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && !button.contains(e.target)) show(false); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); button.focus(); } });
+}
+
+// The days run from right to left, or from left to right as in an English Google Calendar. The choice is part of the saved record,
+// so both screens ask for it each time they are drawn. The class turns the days and arrows (styles.css); swipes and movements ask isCalendarLeftToRight.
+function isCalendarLeftToRight() { return !!(gameState && gameState.calendarLeftToRight); }
+window.isCalendarLeftToRight = isCalendarLeftToRight;
+function applyCalendarDirection() {
+    document.body.classList.toggle('calendar-ltr', isCalendarLeftToRight());
+    const box = document.getElementById('setting-calendar-ltr'); if (box) box.checked = isCalendarLeftToRight();
+}
+function initCalendarDirectionSetting() {
+    const box = document.getElementById('setting-calendar-ltr'); if (!box) return;
+    applyCalendarDirection();
+    box.addEventListener('change', () => { gameState.calendarLeftToRight = box.checked; applyCalendarDirection(); saveState(); });
 }
 
 function initSwipeVibrationSetting() {
@@ -17125,10 +17145,9 @@ function restoreNotionFilterPreferences(forceReapply = false) {
         if (typeof prefs.toolbarOpen === 'boolean') {
             const toolbarEl = document.getElementById("notion-filters-toolbar");
             const toggleBtn = document.getElementById("btn-toggle-task-filters");
-            const arrowEl = document.getElementById("task-filter-arrow");
             if (toolbarEl) toolbarEl.classList.toggle("is-open", prefs.toolbarOpen);
             if (toggleBtn) toggleBtn.classList.toggle("active", prefs.toolbarOpen);
-            if (arrowEl) arrowEl.innerText = prefs.toolbarOpen ? "▴" : "▾";
+            if (toggleBtn) toggleBtn.setAttribute("aria-expanded", String(prefs.toolbarOpen));
         }
     } catch (e) {} finally {
         window._isRestoringNotionFilters = false;
@@ -19748,8 +19767,9 @@ function setupFinalsMode() {
         renderFinalsCalendar();
         const grid = document.getElementById("finals-calendar-grid");
         const days = bySwipe && grid && grid.querySelector('.cal-timegrid-scroll-x');
-        if (days) days.scrollLeft = step > 0 ? 0 : -days.scrollWidth; // right to left: 0 is the first day
-        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, step);
+        const side = isCalendarLeftToRight() ? -1 : 1; // the later days are on the left (1) or on the right (-1)
+        if (days) days.scrollLeft = step > 0 ? 0 : -side * days.scrollWidth; // 0 is the first day
+        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, step * side);
     };
 
     const prevBtn = document.getElementById("cal-nav-prev");
@@ -21121,11 +21141,11 @@ function renderGcalManagerClassList() {
                         </div>
                     </div>
                     <div class="gcal-class-edit-actions">
-                        <button type="button" class="btn btn-xs btn-outline gcal-btn-edit" onclick="toggleEditClassForm(${dayIdx}, ${classIdx})" title="ערוך שיעור זה">
-                            ✏️ ערוך
+                        <button type="button" class="btn btn-xs btn-outline gcal-btn-edit icon-only" onclick="toggleEditClassForm(${dayIdx}, ${classIdx})" title="ערוך שיעור זה">
+                            ✏️<span class="sr-only">ערוך</span>
                         </button>
-                        <button type="button" class="btn btn-xs gcal-btn-delete" onclick="deleteClassFromSchedule(${dayIdx}, ${classIdx})" title="מחק שיעור זה">
-                            🗑️ מחק
+                        <button type="button" class="btn btn-xs gcal-btn-delete icon-only" onclick="deleteClassFromSchedule(${dayIdx}, ${classIdx})" title="מחק שיעור זה">
+                            🗑️<span class="sr-only">מחק</span>
                         </button>
                     </div>
                     <!-- Inline Edit Form (Hidden by default) -->
@@ -22103,12 +22123,12 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
     });
 
     // The fitted week goes exactly from its first lesson to its last one. Then every place is a share of the height, so the height can change without drawing again.
-    const fit = options.fitRange || null;
-    const startHour = fit ? fit.startMin / 60 : Math.max(0, Math.min(8, Math.floor(minMin / 60)));
-    const endHour = fit ? fit.endMin / 60 : Math.min(24, Math.max(20, Math.ceil(maxMin / 60)));
+    const range = options.range || null, fit = options.isFitted ? range : null;
+    const startHour = range ? range.startMin / 60 : Math.max(0, Math.min(8, Math.floor(minMin / 60)));
+    const endHour = range ? range.endMin / 60 : Math.min(24, Math.max(20, Math.ceil(maxMin / 60)));
     const hourHeight = options.hourHeight || 56;
     const pxPerMin = hourHeight / 60;
-    const totalHeight = Math.max(320, (endHour - startHour) * hourHeight);
+    const totalHeight = Math.max(range ? 0 : 320, Math.round((endHour - startHour) * hourHeight));
     const gridHeight = fit ? `var(--tt-fit-height, ${totalHeight}px)` : `${totalHeight}px`;
     const length = minutes => fit ? `${(minutes / (fit.endMin - fit.startMin) * 100).toFixed(3)}%` : `${Math.round(minutes * pxPerMin)}px`;
     const gridTemplateCols = `56px repeat(${colCount}, minmax(0, 1fr))`;
@@ -22176,7 +22196,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
             const minEvHeight = options.isTimetable ? 98 : 32;
             const height = fit
                 ? `max(18px, calc(${length(Math.max(0, Math.min(ev.endMin, endHour * 60) - shownStart))} - 2px))`
-                : `${Math.max(minEvHeight, Math.round((ev.endMin - ev.startMin) * pxPerMin) - 2)}px`;
+                : `${Math.max(minEvHeight, Math.round((Math.min(ev.endMin, endHour * 60) - shownStart) * pxPerMin) - 2)}px`;
             const widthStyle = `right: calc(${ev.rightPct.toFixed(2)}% + 2px); width: calc(${ev.widthPct.toFixed(2)}% - 4px);`;
             const accent = ev.accentColor || '#38bdf8';
             const clsList = `cal-timegrid-event ${ev.extraClasses || ''}`.trim();
@@ -22585,6 +22605,7 @@ function renderFinalsCalendar() {
     const grid = document.getElementById("finals-calendar-grid");
     const titleEl = document.getElementById("cal-current-month-title");
     if (!grid) return;
+    applyCalendarDirection();
 
     const calPaneScrollEl = document.getElementById("tasks-calendar-view-pane") || document.getElementById("notion-tasks-workspace");
     const prevCalPaneScrollTop = calPaneScrollEl ? calPaneScrollEl.scrollTop : 0;
@@ -24085,11 +24106,10 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.29-v4.0.1",
-    version: "4.0.1",
-    build: "20261229_02",
-    date: "2026-12-29 08:00",
-    description: "v4.0.1: שמות הפקולטות במפת הקמפוס, מתכנן תואר שעובד ברקע ומחשב שממשיך לסנכרן"
+    code: "REV-2026.12.29-v4.1.0",
+    version: "4.1.0",
+    build: "20261229_03",
+    date: "2026-12-29 09:30"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -26319,20 +26339,12 @@ window.closePrivacyPolicyModal = function() {
     }
 };
 
-// Bind overlay click and escape key to close privacy policy modal
+// A click beside the privacy page closes it. The Escape key is handled in ui_enhancements.js.
 if (typeof document !== 'undefined') {
     document.addEventListener("click", function(e) {
         const modal = document.getElementById("privacy-policy-modal");
         if (modal && e.target === modal) {
             window.closePrivacyPolicyModal();
-        }
-    });
-    document.addEventListener("keydown", function(e) {
-        if (e.key === "Escape") {
-            const modal = document.getElementById("privacy-policy-modal");
-            if (modal && modal.classList.contains("active")) {
-                window.closePrivacyPolicyModal();
-            }
         }
     });
 }
@@ -26341,7 +26353,7 @@ window.copySystemDiagnostics = async function() {
     const text = window.getSystemDiagnosticsText();
     const diagBtn = document.getElementById("btn-copy-diagnostics");
     if (diagBtn && typeof window.triggerConfirmPulse === 'function') {
-        window.triggerConfirmPulse(diagBtn, "הועתק!");
+        window.triggerConfirmPulse(diagBtn);
     }
     try {
         await navigator.clipboard.writeText(text);
@@ -27017,11 +27029,20 @@ function isTimetableWeekFitted() {
     return !!(timetableFitScreen && timetableFitScreen.matches) && timetableViewMode === 'timegrid' && currentMobileDayFilter === 'all';
 }
 
-// From the first lesson of the week to the end of the last one. An event of several days does not stretch it.
-function getTimetableWeekRange(columns) {
-    const items = columns.flatMap(col => col.timedItems).filter(it => !String(it.extraClasses).includes('is-multiday-slice'));
-    if (items.length === 0) return { startMin: 8 * 60, endMin: 20 * 60 };
-    return { startMin: Math.min(...items.map(it => it.startMin)), endMin: Math.max(...items.map(it => Math.max(it.endMin, it.startMin + 30))) };
+// The hours that the timetable shows: from the first lesson to the last one, with no empty hours around them. The fitted week is exact;
+// the tall hours begin half an hour before the first event and end half an hour after the last one. A hidden day does not count.
+function getTimetableRange(columns, isFitted) {
+    const all = columns.filter(col => !col.hidden).flatMap(col => col.timedItems || []), isSlice = it => String(it.extraClasses).includes('is-multiday-slice');
+    const items = all.filter(it => !isSlice(it));
+    let startMin = Math.min(...items.map(it => it.startMin)), endMin = Math.max(...items.map(it => Math.max(it.endMin, it.startMin + 30)));
+    if (items.length === 0) [startMin, endMin] = [8 * 60, isFitted ? 20 * 60 : 12 * 60 + 30];
+    // An event of several days adds an hour only where it would not be seen at all
+    all.filter(isSlice).forEach(it => {
+        if (it.startMin >= endMin) endMin = Math.min(24 * 60, it.startMin + 60);
+        if (it.endMin <= startMin) startMin = Math.max(0, it.endMin - 60);
+    });
+    if (isFitted) return { startMin, endMin };
+    return { startMin: Math.max(0, startMin - 30), endMin: Math.min(24 * 60, Math.max(endMin + 30, startMin + 90)) }; // at least two hours, so that "יום חופשי" has room
 }
 
 let timetableFitObserver = null;
@@ -27051,6 +27072,7 @@ function renderTimetableGrid() {
     if (!container) return;
 
     syncTimetableViewModeUI();
+    applyCalendarDirection();
 
     let schedule = getActiveTimetableSchedule();
     renderTimetableWeekendHints(schedule);
@@ -27378,7 +27400,8 @@ function renderTimetableGrid() {
             hourHeight: 104,
             isTimetable: true,
             isSingleDay: isSingleDayNow,
-            fitRange: isFitted ? getTimetableWeekRange(timeGridCols) : null,
+            isFitted,
+            range: getTimetableRange(timeGridCols, isFitted),
             alldayLabel: 'כל היום'
         });
 
@@ -27483,7 +27506,7 @@ function renderTimetableOfficeHoursPanel() {
             <div class="oh-course-box has-course-accent" style="--course-accent: ${ohBoxAccent};">
                 <div class="oh-course-box-header">
                     <span class="oh-course-open-trigger" data-course-code="${escapeHtml(c.code)}" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0;"><span class="course-color-dot" style="background: ${escapeHtml(ohBoxAccent)}; flex-shrink: 0;"></span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)} <span style="color: #94a3b8; font-size: 0.74rem;">(${escapeHtml(c.code)})</span></span></span>
-                    <button type="button" class="btn-sync-action btn-quick-course-oh" data-course-code="${escapeHtml(c.code)}">+ הוסף</button>
+                    <button type="button" class="btn-sync-action btn-quick-course-oh icon-only" data-course-code="${escapeHtml(c.code)}" title="הוסף שעת קבלה" aria-label="הוסף שעת קבלה: ${escapeHtml(c.name)}">+</button>
                 </div>
                 ${rowsHtml}
             </div>
@@ -31212,9 +31235,9 @@ function renderNotionHomeworkPolicyStrip() {
                     <span><i class="hw-legend-dot submitted"></i>הוגש</span>
                     <span>${uiIcon('lock')} טרם נפתח</span>
                 </div>
-                <button type="button" id="btn-toggle-hw-collapse" class="btn-toggle-hw-collapse" aria-expanded="${!isCollapsed}" title="מזער / הרחב מעקב הגשת שיעורי בית לצמצום ויזואלי">
+                <button type="button" id="btn-toggle-hw-collapse" class="btn-toggle-hw-collapse icon-only" aria-expanded="${!isCollapsed}" title="מזער / הרחב מעקב הגשת שיעורי בית לצמצום ויזואלי">
                     <span id="hw-collapse-icon">${isCollapsed ? '▼' : '▲'}</span>
-                    <span id="hw-collapse-text">${isCollapsed ? 'הרחב' : 'מזער'}</span>
+                    <span class="sr-only" id="hw-collapse-text">${isCollapsed ? 'הרחב' : 'מזער'}</span>
                 </button>
             </div>
         </div>
