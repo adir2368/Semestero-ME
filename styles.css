@@ -10477,6 +10477,8 @@ textarea.bug-report-field { resize: vertical; min-height: 110px; }
 .bug-report-card-head { font-weight: 700; }
 .bug-report-card-meta { font-size: 0.78rem; opacity: 0.8; overflow-wrap: anywhere; }
 .bug-report-card-body { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bug-report-setting { padding: 8px 0; }
+.bug-report-setting p { margin: 0; }
 .bug-report-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .bug-report-actions .btn { min-height: 36px; }
 body.a11y-light-mode .bug-report-message { color: #047857; }

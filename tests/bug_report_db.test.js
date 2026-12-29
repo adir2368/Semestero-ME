@@ -58,6 +58,27 @@ const PIC = 'data:image/jpeg;base64,/9j/4AAQ==';
         assert.equal((await call('sem_delete_account', { p_token: a.token })).ok, true); const ids = (await all()).map(r => r.id); assert(!ids.includes(id(2))); assert(ids.includes(id(3)));
         assert.equal((await call('sem_delete_account', { p_token: own.token })).error, 'forbidden');
     });
+    const setting = (p_action, t = own.token) => call('sem_admin_report_settings', { p_token: t, p_action }), sent = async () => (await c.db.query('select url, body from net.sent order by n')).rows;
+    const startOver = () => c.db.exec('truncate private.throttle; truncate private.bug_reports cascade');
+    await ok('a phone notification goes out for a new report, without anything about the student, and never blocks a report', async () => {
+        await startOver(); for (const t of [null, 'x']) assert.equal((await setting('notify_on', t)).error, 'forbidden');
+        assert.equal((await setting('notify_on')).error, 'unavailable'); assert.equal((await setting('read')).topic, null); assert.equal((await report(40)).ok, true); // without pg_net
+        await c.addNet(); assert.equal((await report(41)).ok, true); assert.equal((await sent()).length, 0); // still off
+        const { topic } = await setting('notify_on'); assert.match(topic, /^semestero-[0-9a-f]{32}$/); assert.equal((await setting('notify_on')).topic, topic);
+        const before = (await sent()).length; assert.equal((await report(42, { p_kind: 'idea', p_text: 'secret words', p_place: 'secret place' })).ok, true); await report(42); const [m, ...more] = (await sent()).slice(before); assert.equal(more.length, 0); assert.equal(m.url, 'https://ntfy.sh/'); assert.equal(m.body.topic, topic); assert.match(m.body.title, /שיפור חסר/); assert(!/secret/.test(JSON.stringify(m)));
+        for (let i = 43; i < 60; i++) await report(i); assert((await sent()).length - before <= 10, 'a flood of reports does not flood the phone');
+        await setting('notify_off'); assert.equal((await setting('read')).topic, null);
+    });
+    await ok('with the key, reports can be read without the sender and get a status, and nothing else', async () => {
+        await startOver(); await report(70, { p_token: own.token, p_pictures: [PIC] }); await report(71); assert((await all()).find(r => r.id === id(70)).user_name);
+        const agent = (key, fn, args) => c.withHeader({ 'x-reports-key': key }, fn, args); assert.equal((await agent('', 'sem_agent_reports')).error, 'forbidden'); assert.equal((await call('sem_agent_reports', {})).error, 'forbidden');
+        const { key } = await setting('key_new'); assert.match(key, /^[0-9a-f]{64}$/); assert.equal((await setting('read')).key, null); assert.equal((await setting('read')).has_key, true); assert(!JSON.stringify((await c.db.query('select * from private.report_settings')).rows).includes(key));
+        const list = (await agent(key, 'sem_agent_reports')).reports; assert.equal(list.length, 2); assert.deepEqual(Object.keys(list[0]).sort(), ['area', 'body', 'created_at', 'details', 'id', 'kind', 'pictures', 'place', 'status']);
+        assert.deepEqual((await agent(key, 'sem_agent_report_pictures', { p_id: id(70) })).pictures, [PIC]); const set = (s, v = '') => agent(key, 'sem_agent_update_report', { p_id: id(70), p_status: s, p_fixed_in: v });
+        for (const bad of ['deleted', 'x', null]) assert.equal((await set(bad)).error, 'invalid'); assert.equal((await set('fixed', '4.1.0')).ok, true); assert.deepEqual((await call('sem_report_status', { p_ids: [id(70)] })).reports[0], { id: id(70), status: 'fixed', fixed_in: '4.1.0' }); assert.equal((await agent(key, 'sem_agent_reports')).reports.length, 1);
+        for (const [fn, args] of [['sem_agent_reports', {}], ['sem_agent_report_pictures', { p_id: id(70) }], ['sem_agent_update_report', { p_id: id(70), p_status: 'closed' }]]) assert.equal((await agent('0'.repeat(64), fn, args)).error, 'forbidden');
+        assert.equal((await call('sem_admin_reports', { p_token: key })).error, 'forbidden'); const second = (await setting('key_new')).key; assert.equal((await agent(key, 'sem_agent_reports')).error, 'forbidden'); await setting('key_off'); assert.equal((await agent(second, 'sem_agent_reports')).error, 'forbidden');
+    });
     await ok('one address cannot flood the inbox', async () => {
         await c.db.exec('delete from private.throttle'); for (let i = 100; i < 130; i++) assert.equal((await report(i)).ok, true); assert.equal((await report(130)).error, 'throttled');
     });

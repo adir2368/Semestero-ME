@@ -23,6 +23,13 @@ async function createCloudDb({ students = [], owner = true } = {}) {
         seedOwner: () => db.query(`insert into private.accounts (user_id, scheme, pw) values ('adir_moshe','owner', extensions.crypt($1, extensions.gen_salt('bf', 10))) on conflict (user_id) do nothing`, [sha('semestero_me_auth_salt_v3:' + OWNER_PASSWORD)]),
         close: async () => { try { await db.exec(sql('002_close_public_access.sql')); } catch (e) { await db.exec('rollback'); throw e; } },
         upgrade: () => db.exec(sql('003_better_login.sql')),
+        // Stands in for pg_net: keeps what would be sent, in the order it was sent.
+        addNet: () => db.exec(`create schema net; create table net.sent (n serial, url text, body jsonb); create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 2000) returns bigint language sql as 'insert into net.sent (url, body) values ($1, $2) returning n::bigint'`),
+        // Calls a function with a request header, the way Supabase passes it on.
+        withHeader: (headers, fn, args = {}) => db.transaction(async tx => {
+            await tx.query(`select set_config('request.headers', $1, true)`, [JSON.stringify(headers)]); await tx.exec('set local role anon');
+            const keys = Object.keys(args); return (await tx.query(`select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`, keys.map(k => args[k]))).rows[0].r;
+        }),
         addReports: () => db.exec(sql('004_bug_reports.sql')),
         // Runs a query the way a visitor with the public key would.
         asPublic: (q, params) => db.transaction(async tx => { await tx.exec('set local role anon'); return tx.query(q, params); }),

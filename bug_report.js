@@ -435,6 +435,67 @@
         $('btn-bug-report-handled').textContent = showHandled ? 'הצג רק פתוחים' : `הצג גם דיווחים שטופלו (${inbox.length - open.length})`;
     }
 
+    // ---------- phone notifications, and the key that lets GitHub fetch reports ----------
+    let settings = null; // null until loaded
+
+    async function changeSettings(action) {
+        const res = await callCloud('sem_admin_report_settings', { p_token: token(), p_action: action });
+        if (res.error) {
+            if (action !== 'read') toast(res.error === 'unavailable' ? 'שליחת התראות לא זמינה במסד הנתונים.' : 'השינוי לא נשמר. נסה שוב.', 'error');
+        } else settings = res;
+        renderSettings();
+    }
+
+    function renderSettings() {
+        const box = $('bug-report-settings');
+        box.hidden = !settings;
+        if (!settings) return;
+        const row = (text, ...buttons) => {
+            const item = el('div', 'bug-report-setting');
+            const actions = el('div', 'bug-report-actions');
+            actions.append(...buttons);
+            item.append(el('p', '', text), actions);
+            return item;
+        };
+        const button = (label, run) => {
+            const b = el('button', 'btn btn-xs btn-outline', label);
+            b.type = 'button';
+            b.onclick = async () => { b.disabled = true; await run(); b.disabled = false; };
+            return b;
+        };
+        const link = (label, href) => {
+            const a = el('a', 'btn btn-xs btn-primary', label);
+            a.href = href;
+            return a;
+        };
+        const copy = async (text) => {
+            try {
+                await navigator.clipboard.writeText(text);
+                toast('הועתק', 'success');
+            } catch (e) {
+                toast('ההעתקה נכשלה', 'error');
+            }
+        };
+        const rows = [];
+        if (settings.topic) {
+            rows.push(row('התראה לטלפון על כל דיווח חדש: פעילה. כדי לקבל אותה, הירשם לערוץ ב-ntfy פעם אחת.',
+                link('🔔 פתח באפליקציית ntfy', `ntfy://ntfy.sh/${settings.topic}?display=Semestero`), button('📋 העתק שם ערוץ', () => copy(settings.topic)), button('כבה', () => changeSettings('notify_off'))));
+        } else rows.push(row('התראה לטלפון על כל דיווח חדש: כבויה.', button('🔔 הפעל', () => changeSettings('notify_on'))));
+        if (settings.key) {
+            const githubLink = () => {
+                const a = link('פתח ב-GitHub', 'https://github.com/adir2368/semestero-reports/settings/secrets/actions/new');
+                a.target = '_blank';
+                a.rel = 'noopener';
+                return a;
+            };
+            rows.push(row('המפתח מוצג רק עכשיו. שמור אותו ב-GitHub בשם REPORTS_KEY, ולא בצ׳אט.',
+                button('📋 העתק מפתח', () => copy(settings.key)), githubLink(), button('סיימתי', () => changeSettings('read'))));
+        } else if (settings.has_key) {
+            rows.push(row('GitHub: כל דיווח נפתח במאגר הפרטי, בלי שם ואימייל. סגירה שם מעדכנת את הסטודנט.', button('בטל חיבור', () => changeSettings('key_off'))));
+        } else rows.push(row('GitHub לא מחובר. עם מפתח, כל דיווח נפתח במאגר הפרטי, בלי שם ואימייל.', button('🔑 צור מפתח', () => changeSettings('key_new'))));
+        $('bug-report-settings-rows').replaceChildren(...rows);
+    }
+
     // ---------- the window ----------
     window.openBugReportModal = async function () {
         const modal = $('bug-report-modal');
@@ -455,6 +516,7 @@
             $('bug-report-inbox-list').replaceChildren(el('li', '', 'טוען דיווחים...'));
             await loadInbox();
             renderInbox();
+            await changeSettings('read');
         }
         await flushWaiting();
         await refreshStatuses();

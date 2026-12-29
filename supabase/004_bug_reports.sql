@@ -1,6 +1,6 @@
 -- Semestero ME: bug reports and improvement requests sent from inside the app.
--- Run after 001, 002 and 003, and before the app version that uses it goes live. Safe while older versions are live: it adds two tables and
--- five functions, and account deletion now also deletes that student's reports.
+-- Run after 001, 002 and 003, and before the app version that uses it goes live. Safe while older versions are live: it adds three tables and
+-- nine functions, and account deletion now also deletes that student's reports.
 begin;
 
 create table if not exists private.bug_reports (
@@ -23,10 +23,32 @@ create table if not exists private.bug_report_pictures (
   data      text not null,  -- a small JPEG as a data URL
   primary key (report_id, n)
 );
+-- One row: where to send the owner's phone notifications, and the key with which the private GitHub repository fetches reports. Both are off until the owner turns them on.
+create table if not exists private.report_settings (
+  only_row     boolean primary key default true check (only_row),
+  notify_topic text,  -- a random name; whoever knows it can read the notifications, so they hold nothing about the student
+  agent_key    text   -- sha256 of the key
+);
+insert into private.report_settings default values on conflict do nothing;
+-- Sends the notifications. Without it everything else works.
+do $$ begin create extension if not exists pg_net with schema extensions; exception when others then raise notice 'pg_net is not available: no phone notifications'; end $$;
 create index if not exists bug_reports_user on private.bug_reports (user_id);
 alter table private.bug_reports enable row level security;
 alter table private.bug_report_pictures enable row level security;
-revoke all on private.bug_reports, private.bug_report_pictures from public;
+alter table private.report_settings enable row level security;
+revoke all on private.bug_reports, private.bug_report_pictures, private.report_settings from public;
+
+-- True when the notification was handed over. It never stops a report from being saved.
+create or replace function private.notify_owner(p_title text, p_message text) returns boolean
+language plpgsql set search_path = '' as $$
+declare v_topic text := (select notify_topic from private.report_settings);
+begin
+  if v_topic is null then return false; end if;
+  perform net.http_post(url := 'https://ntfy.sh/', body := jsonb_build_object(
+    'topic', v_topic, 'title', p_title, 'message', p_message, 'click', 'https://semestero.me/Semestero-ME/'));
+  return true;
+exception when others then return false;
+end $$;
 
 create or replace function public.sem_report_bug(p_token text, p_id uuid, p_area text, p_text text, p_details jsonb default '{}'::jsonb,
   p_kind text default 'bug', p_place text default '', p_pictures jsonb default '[]'::jsonb) returns jsonb
@@ -56,6 +78,9 @@ begin
   values (p_id, private.session_user_id(p_token), p_kind, p_area, v_text, coalesce(p_place, ''), v_details) on conflict (id) do nothing;
   insert into private.bug_report_pictures (report_id, n, data)
   select p_id, t.n, t.data from jsonb_array_elements_text(v_pictures) with ordinality t (data, n) on conflict do nothing;
+  if private.hit('report-notify', 10, interval '1 hour') then
+    perform private.notify_owner(case p_kind when 'idea' then 'דיווח חדש: שיפור חסר' else 'דיווח חדש: תקלה' end, 'פתח את Semestero כדי לראות אותו.');
+  end if;
   return jsonb_build_object('ok', true, 'pictures', jsonb_array_length(v_pictures));
 end $$;
 
@@ -84,18 +109,80 @@ begin
   return jsonb_build_object('pictures', (select coalesce(jsonb_agg(data order by n), '[]'::jsonb) from private.bug_report_pictures where report_id = p_id));
 end $$;
 
+create or replace function private.set_report_status(p_id uuid, p_status text, p_fixed_in text) returns jsonb
+language plpgsql set search_path = '' as $$
+begin
+  if coalesce(p_status, '') not in ('new', 'working', 'fixed', 'closed') or coalesce(p_fixed_in, '') !~ '^[0-9.]{0,20}$' then
+    return jsonb_build_object('error', 'invalid');
+  end if;
+  update private.bug_reports set status = p_status, updated_at = now(),
+    fixed_in = case when p_status = 'fixed' then coalesce(p_fixed_in, '') else '' end where id = p_id;
+  if not found then return jsonb_build_object('error', 'missing'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
 create or replace function public.sem_admin_update_report(p_token text, p_id uuid, p_status text, p_fixed_in text default '') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   if private.session_user_id(p_token) is distinct from 'adir_moshe' then return jsonb_build_object('error', 'forbidden'); end if;
-  if p_status = 'deleted' then
-    delete from private.bug_reports where id = p_id;
-  elsif p_status in ('new', 'working', 'fixed', 'closed') and coalesce(p_fixed_in, '') ~ '^[0-9.]{0,20}$' then
-    update private.bug_reports set status = p_status, updated_at = now(),
-      fixed_in = case when p_status = 'fixed' then coalesce(p_fixed_in, '') else '' end where id = p_id;
-  else return jsonb_build_object('error', 'invalid'); end if;
+  if p_status is distinct from 'deleted' then return private.set_report_status(p_id, p_status, p_fixed_in); end if;
+  delete from private.bug_reports where id = p_id;
   if not found then return jsonb_build_object('error', 'missing'); end if;
   return jsonb_build_object('ok', true);
+end $$;
+
+-- What the owner turned on. Every change needs the owner's session.
+create or replace function public.sem_admin_report_settings(p_token text, p_action text default 'read') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_key text; v_sent boolean;
+begin
+  if private.session_user_id(p_token) is distinct from 'adir_moshe' then return jsonb_build_object('error', 'forbidden'); end if;
+  if p_action = 'notify_on' then
+    update private.report_settings set notify_topic = coalesce(notify_topic, 'semestero-' || encode(extensions.gen_random_bytes(16), 'hex'));
+    v_sent := private.notify_owner('ההתראות פעילות', 'מעכשיו תגיע לכאן התראה על כל דיווח חדש.');
+    if not v_sent then update private.report_settings set notify_topic = null; return jsonb_build_object('error', 'unavailable'); end if;
+  elsif p_action = 'notify_off' then update private.report_settings set notify_topic = null;
+  elsif p_action = 'key_new' then
+    v_key := encode(extensions.gen_random_bytes(32), 'hex');
+    update private.report_settings set agent_key = encode(extensions.digest(v_key, 'sha256'), 'hex');
+  elsif p_action = 'key_off' then update private.report_settings set agent_key = null;
+  elsif p_action is distinct from 'read' then return jsonb_build_object('error', 'invalid'); end if;
+  return (select jsonb_build_object('topic', notify_topic, 'has_key', agent_key is not null, 'key', v_key) from private.report_settings);
+end $$;
+
+-- ---------- the private GitHub repository, with the owner's key ----------
+-- It reads reports without who sent them, and sets their status. It can't delete, and reaches nothing else.
+create or replace function private.is_report_agent() returns boolean
+language plpgsql stable set search_path = '' as $$
+declare v_key text;
+begin
+  v_key := (current_setting('request.headers', true)::json)->>'x-reports-key';
+  return coalesce((select agent_key = encode(extensions.digest(v_key, 'sha256'), 'hex') from private.report_settings), false);
+exception when others then return false;
+end $$;
+
+create or replace function public.sem_agent_reports() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_report_agent() then return jsonb_build_object('error', 'forbidden'); end if;
+  return jsonb_build_object('reports', (select coalesce(jsonb_agg(to_jsonb(t) order by t.created_at), '[]'::jsonb) from (
+    select b.id, b.kind, b.area, b.body, b.place, b.details, b.status, b.created_at,
+      (select count(*) from private.bug_report_pictures p where p.report_id = b.id) as pictures
+    from private.bug_reports b where b.status in ('new', 'working') order by b.created_at limit 300) t));
+end $$;
+
+create or replace function public.sem_agent_report_pictures(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_report_agent() then return jsonb_build_object('error', 'forbidden'); end if;
+  return jsonb_build_object('pictures', (select coalesce(jsonb_agg(data order by n), '[]'::jsonb) from private.bug_report_pictures where report_id = p_id));
+end $$;
+
+create or replace function public.sem_agent_update_report(p_id uuid, p_status text, p_fixed_in text default '') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_report_agent() then return jsonb_build_object('error', 'forbidden'); end if;
+  return private.set_report_status(p_id, p_status, p_fixed_in);
 end $$;
 
 -- Same as in 001, and it also deletes the student's reports.
@@ -114,9 +201,13 @@ end $$;
 
 revoke all on function public.sem_report_bug(text, uuid, text, text, jsonb, text, text, jsonb), public.sem_report_status(uuid[]),
   public.sem_admin_reports(text), public.sem_admin_report_pictures(text, uuid),
-  public.sem_admin_update_report(text, uuid, text, text) from public;
+  public.sem_admin_update_report(text, uuid, text, text),
+  public.sem_admin_report_settings(text, text), public.sem_agent_reports(), public.sem_agent_report_pictures(uuid),
+  public.sem_agent_update_report(uuid, text, text) from public;
 grant execute on function public.sem_report_bug(text, uuid, text, text, jsonb, text, text, jsonb), public.sem_report_status(uuid[]),
   public.sem_admin_reports(text), public.sem_admin_report_pictures(text, uuid),
-  public.sem_admin_update_report(text, uuid, text, text) to anon, authenticated;
+  public.sem_admin_update_report(text, uuid, text, text),
+  public.sem_admin_report_settings(text, text), public.sem_agent_reports(), public.sem_agent_report_pictures(uuid),
+  public.sem_agent_update_report(uuid, text, text) to anon, authenticated;
 commit;
 notify pgrst, 'reload schema';

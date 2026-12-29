@@ -107,5 +107,11 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
         const card = `[...document.querySelectorAll('.bug-report-card')].find(x=>/with pictures/.test(x.textContent))`; await ev('AuthSync.logout(true)'); await login('adir_moshe', OWNER_PASSWORD); await open(); await until(`!!${card}`, 'inbox'); assert.match(await ev(`${card}.textContent`), /#tab-tasks/);
         await ev(`${card}.querySelector('.bug-report-pictures button').click()`); await until(`${card}.querySelectorAll('.bug-report-picture-full').length===2`, 'pictures'); assert.equal(await ev(`${card}.querySelector('img').decode().then(()=>true)`), true); await ev(`${card}.scrollIntoView()`); await shot('owner_pictures');
     });
+    await ok('the owner turns on phone notifications and makes a key that is shown once', async () => {
+        const box = `document.getElementById('bug-report-settings-rows')`, press = t => ev(`[...${box}.querySelectorAll('button')].find(b=>/${t}/.test(b.textContent)).click()`); await cloud.addNet();
+        await ev(`document.getElementById('bug-report-settings').open=true`); await press('הפעל'); await until(`!!${box}.querySelector('a[href^="ntfy://ntfy.sh/semestero-"]')`, 'channel link'); assert.equal((await cloud.db.query('select 1 from net.sent')).rows.length, 1);
+        await press('צור מפתח'); await until(`/מוצג רק עכשיו/.test(${box}.textContent)`, 'key'); await ev(`document.getElementById('bug-report-settings').scrollIntoView({block:'center'})`); await shot('settings'); await press('סיימתי'); await until(`/בטל חיבור/.test(${box}.textContent)`, 'key hidden');
+        await press('בטל חיבור'); await until(`/צור מפתח/.test(${box}.textContent)`, 'access off'); await press('כבה'); await until(`/כבויה/.test(${box}.textContent)`, 'notifications off'); assert.equal(await ev(`!!${box}.querySelector('a')`), false);
+    });
     assert.deepEqual(errors, []); console.log('Bug report app tests passed'); stop(0);
 })().catch(e => { console.error('✗', e); stop(1); });

@@ -87,13 +87,20 @@ Since v3.5.1 (ADR-186) the app never touches the `user_states` table directly. I
 |---|---|---|
 | **Guest** | Sign-up, login, anonymous usage counters (`sem_track`) and bug reports (`sem_report_bug`, `sem_report_status`) only | `ast_user_state_guest` |
 | **Student** | Own record only, through `sem_load` / `sem_save` with a session token | `ast_user_state_<uid>` |
-| **Owner (`adir_moshe`)** | Own record, plus `sem_admin_stats`, `sem_admin_set_password`, `sem_admin_reports`, `sem_admin_report_pictures` and `sem_admin_update_report` | `academic_skill_tree_save` |
+| **The private reports repository, with the owner's key** | Open reports without name or email (`sem_agent_reports`, `sem_agent_report_pictures`) and their status (`sem_agent_update_report`). The key travels in the header `x-reports-key`; only its hash is stored | None |
+| **Owner (`adir_moshe`)** | Own record, plus `sem_admin_stats`, `sem_admin_set_password`, `sem_admin_reports`, `sem_admin_report_pictures`, `sem_admin_update_report` and `sem_admin_report_settings` | `academic_skill_tree_save` |
 
 ### Strict Engineering Guards:
 1. **No direct table access from the app.** Never use `.from('user_states')`, `/rest/v1/user_states` or Realtime on it, and never add a policy or grant that opens the table to `anon` or `authenticated`.
 2. **Passwords are checked only in the database.** No password hash in the code, in `state_json` or in revision snapshots. New functions must be `security definer`, set `search_path = ''`, check the token first, and be covered by `tests/server_login_db.test.js`.
 3. **Secret Isolation**: Supabase `service_role` secret must NEVER enter client code, Electron renderers, or Android APK bundles.
 4. **Prohibition of Adversarial Anti-AI Obfuscators (ADR-076)**: Tools that poison context, exhaust token windows, or inject decoy logic (such as BLA / Blind LLM Agents by `qybaihe`) are strictly prohibited. Semestero ME is an agent-native project that relies on transparent AST parsing (Graphify) and unhindered AI pair-programming.
+
+## Student Reports
+
+Students send bugs and missing improvements from the app (`bug_report.js`, `supabase/004_bug_reports.sql`). Each one becomes an issue in the private repository `adir2368/semestero-reports`. Its README has the rules for handling them.
+- This repository is public. Never put a student's words, pictures or a link to a report issue in it, in a commit or in a pull request.
+- After a version is live, close the issues that it solves with a comment that names the version. The app then tells the students.
 
 ## Release check (v3.5.2)
 
