@@ -24235,7 +24235,7 @@ html.a11y-light-mode :is(#btn-back-grade-sheet, #btn-planner-more) { color: #036
 #top-bar .stat-gpa-sub { display: none !important; }
 #top-bar .is-words .stat-label { display: none; }
 #top-bar .is-words .stat-value { width: 100%; font-size: 0.8rem !important; white-space: normal !important; }
-#top-bar .char-info { flex: 2 1 128px !important; position: relative; width: auto !important; max-width: 220px; min-width: 0 !important; padding: 0 9px !important; display: flex !important; flex-direction: row !important; align-items: flex-end !important; gap: 6px !important; direction: ltr; }
+#top-bar .char-info { flex: 2 1 128px !important; position: relative; width: auto !important; max-width: 160px; min-width: 0 !important; padding: 0 9px !important; display: flex !important; flex-direction: row !important; align-items: flex-end !important; gap: 6px !important; direction: ltr; }
 #top-bar .char-name-row { order: 1; flex: none !important; width: auto !important; margin: 0 0 6px !important; display: block !important; }
 #top-bar .char-level { display: block; background: none !important; border: 0 !important; padding: 0 !important; color: #f1f5f9 !important; font-size: 0.78rem !important; font-weight: 500 !important; line-height: 15px !important; text-shadow: none; }
 #top-bar .xp-bar-container { order: 2; position: static !important; transform: none !important; filter: none !important; flex: 1 1 0 !important; width: auto !important; min-width: 0; height: 6px !important; margin: 0 0 10px !important; border: 0 !important; border-radius: 3px !important; background: rgba(148, 163, 184, 0.22) !important; direction: rtl; overflow: visible !important; cursor: pointer; }
@@ -24265,18 +24265,7 @@ html.a11y-light-mode :is(#btn-back-grade-sheet, #btn-planner-more) { color: #036
     #top-bar:has(#btn-hud-login-top) .hud-logo { margin-right: 109px !important; } /* as wide as the login button */
     #top-bar .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 46px !important; }
     #top-bar .stat-item { flex: 0 0 104px !important; }
-    #top-bar .char-info { flex: 0 0 220px !important; }
-}
-@media (min-width: 1000px) { /* a computer: the percentage in words stands above a thick bar that holds the credits */
-    html:not(.is-mobile-device) #top-bar .char-info { flex-direction: column !important; align-items: stretch !important; justify-content: center !important; gap: 3px !important; direction: rtl; }
-    html:not(.is-mobile-device) #top-bar .char-name-row { order: 0; margin: 0 !important; text-align: center; }
-    html:not(.is-mobile-device) #top-bar .char-level { color: #fbbf24 !important; font-size: 0.8rem !important; font-weight: 700 !important; line-height: 16px !important; }
-    html:not(.is-mobile-device) #top-bar .char-level::after { content: ' הושלמו'; }
-    html:not(.is-mobile-device) #top-bar .xp-bar-container { flex: none !important; box-sizing: border-box; height: 19px !important; margin: 0 !important; border: 1px solid rgba(56, 189, 248, 0.28) !important; border-radius: 999px !important; background: rgba(15, 23, 42, 0.92) !important; }
-    html:not(.is-mobile-device) #top-bar .xp-bar-fill { border-radius: 999px !important; }
-    html:not(.is-mobile-device) #top-bar .xp-text { inset: auto 9px 2.5px !important; height: 19px !important; color: #f8fafc !important; font-size: 0.75rem !important; font-weight: 700 !important; line-height: 19px !important; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.8) !important; }
-    html.a11y-light-mode:not(.is-mobile-device) #top-bar .char-info .char-name-row .char-level { color: #b45309 !important; }
-    html.a11y-light-mode:not(.is-mobile-device) #top-bar .char-info .xp-bar-container .xp-text { color: #f8fafc !important; }
+    #top-bar .char-info { flex: 0 0 150px !important; }
 }
 @media (max-width: 799px) { #top-bar .hud-logo-text-col { display: none !important; } }
 @media (max-width: 860px) { #top-bar:has(#btn-hud-login-top) .hud-logo-text-col { display: none !important; } }
