@@ -1,5 +1,5 @@
-// Service Worker for Academic Skill Tree (Semestero ME) - v4.0.3
-const CACHE_NAME = 'semestero-me-v4.0.3';
+// Service Worker for Academic Skill Tree (Semestero ME) - v4.1.0
+const CACHE_NAME = 'semestero-me-v4.1.0';
 
 const STATIC_ASSETS = [
     './',
