@@ -2124,7 +2124,7 @@
             return { next: hidden - fromStart <= 8, prev: fromStart <= 8 };
         },
 
-        // Right to left, as with the screens, what comes next is on the left and is pulled in to the right. A calendar from left to right is the opposite
+        // Right to left, as with the screens, what comes next is on the left and is pulled in to the right. A month from left to right is the opposite
         forward: function(dx) {
             return (dx > 0) !== !!(window.isCalendarLeftToRight && window.isCalendarLeftToRight());
         },

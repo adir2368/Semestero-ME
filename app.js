@@ -14258,13 +14258,14 @@ function initPhoneTaskMenu() {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); button.focus(); } });
 }
 
-// The days run from right to left, or from left to right as in an English Google Calendar. The choice is part of the saved record,
-// so both screens ask for it each time they are drawn. The class turns the days and arrows (styles.css); swipes and movements ask isCalendarLeftToRight.
-function isCalendarLeftToRight() { return !!(gameState && gameState.calendarLeftToRight); }
+// The month in the calendar runs from right to left, or from left to right as in an English Google Calendar. The week, the day and
+// the timetable always run from right to left (owner's choice, 2026-12-29). The choice is part of the saved record, so the calendar asks
+// for it each time it is drawn. The class turns the days and arrows (styles.css); swipes and movements ask isCalendarLeftToRight.
+function isCalendarLeftToRight() { return !!(gameState && gameState.calendarLeftToRight) && currentCalendarViewMode === 'month'; }
 window.isCalendarLeftToRight = isCalendarLeftToRight;
 function applyCalendarDirection() {
     document.body.classList.toggle('calendar-ltr', isCalendarLeftToRight());
-    const box = document.getElementById('setting-calendar-ltr'); if (box) box.checked = isCalendarLeftToRight();
+    const box = document.getElementById('setting-calendar-ltr'); if (box) box.checked = !!(gameState && gameState.calendarLeftToRight);
 }
 function initCalendarDirectionSetting() {
     const box = document.getElementById('setting-calendar-ltr'); if (!box) return;
@@ -19740,9 +19741,8 @@ function setupFinalsMode() {
         renderFinalsCalendar();
         const grid = document.getElementById("finals-calendar-grid");
         const days = bySwipe && grid && grid.querySelector('.cal-timegrid-scroll-x');
-        const side = isCalendarLeftToRight() ? -1 : 1; // the later days are on the left (1) or on the right (-1)
-        if (days) days.scrollLeft = step > 0 ? 0 : -side * days.scrollWidth; // 0 is the first day
-        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, step * side);
+        if (days) days.scrollLeft = step > 0 ? 0 : -days.scrollWidth; // right to left: 0 is the first day
+        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, isCalendarLeftToRight() ? -step : step);
     };
 
     const prevBtn = document.getElementById("cal-nav-prev");
@@ -27047,7 +27047,6 @@ function renderTimetableGrid() {
     if (!container) return;
 
     syncTimetableViewModeUI();
-    applyCalendarDirection();
 
     let schedule = getActiveTimetableSchedule();
     renderTimetableWeekendHints(schedule);

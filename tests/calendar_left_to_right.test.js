@@ -1,4 +1,4 @@
-// The choice in Settings to show the calendar and timetable from left to right: days, hours, arrows, swipes and movements follow it, the text and the other screens do not, and it is off at first.
+// The choice in Settings to show the month in the calendar from left to right: its days, arrows, swipes and movements follow it. The week, the day, the timetable, the text and the other screens do not, and it is off at first.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -59,25 +59,31 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
     const order = (find, name) => ev(`[...document.querySelectorAll('${find}')].filter(e => e.offsetWidth).map(e => [e.getBoundingClientRect().left, ${name}]).sort((a, b) => a[0] - b[0]).map(p => p[1]).join()`);
     const x = find => ev(`(() => { const r = document.querySelector('${find}').getBoundingClientRect(); return r.left + r.width / 2; })()`);
     const turn = on => ev(`{ setActiveMainTab('settings'); openSettingsGroup('display'); const box = document.getElementById('setting-calendar-ltr'); if (box.checked !== ${on}) box.click(); } 0`);
-    const ascending = '0,1,2,3,4', descending = '4,3,2,1,0';
+    const descending = '4,3,2,1,0';
 
-    // 1. Off unless turned on, and turned off again everything is as before
+    // 1. Off unless turned on, and turned off again everything is as before. Only the month follows it
+    const arrows = async () => await x('#cal-nav-prev') < await x('#cal-nav-next');
     const look = async on => {
-        const days = on ? ascending : descending, say = on ? 'left to right' : 'right to left';
-        await size(876, 1185); await view('workweek');
-        const week = await order('#finals-calendar-grid .cal-timegrid-col', `e.dataset.dayCol`); check(week === days, `calendar week, ${say}: ${week}`);
-        const hours = await x('#finals-calendar-grid .cal-timegrid-axis'), sunday = await x('#finals-calendar-grid .cal-timegrid-col[data-day-col="0"]'); check((hours < sunday) === on, `calendar, ${say}: the hours are on the wrong side`);
-        check((await x('#cal-nav-prev') < await x('#cal-nav-next')) === on, `${say}: the arrows are on the wrong side`);
+        const say = on ? 'turned on' : 'turned off'; await size(876, 1185);
         await view('month'); const first = await order('#finals-calendar-grid .cal-day-cell:not(.other-month):nth-child(n+15):nth-child(-n+21)', `Number(e.dataset.date.slice(8))`), numbers = first.split(',').map(Number);
         check(numbers.length === 7 && numbers.every((n, i) => !i || n === numbers[i - 1] + (on ? 1 : -1)), `calendar month, ${say}: ${first}`);
-        check(await ev(`getComputedStyle(document.querySelector('#finals-calendar-grid .cal-day-cell')).direction`) === 'rtl', `${say}: the text inside a day turned too`);
+        check(await arrows() === on, `month, ${say}: the arrows are on the wrong side`);
+        check(await ev(`getComputedStyle(document.querySelector('#finals-calendar-grid .cal-day-cell')).direction`) === 'rtl', `${say}: the text inside a day turned too`); await picture('month-' + on);
+        for (const name of ['week', 'workweek', 'day']) {
+            await view(name); const days = await order('#finals-calendar-grid .cal-timegrid-col', `e.dataset.dayCol`);
+            if (name !== 'day') check(days === (name === 'week' ? '6,5,' : '') + descending, `calendar ${name}, ${say}: ${days}`);
+            check(await x('#finals-calendar-grid .cal-timegrid-axis') > await x('#finals-calendar-grid .cal-timegrid-col'), `${name}, ${say}: the hours are on the wrong side`);
+            check(!(await arrows()), `${name}, ${say}: the arrows turned too`); await picture(name + '-' + on);
+        }
         await ev(`setActiveMainTab('timetable'); document.querySelector('#timetable-day-selector [data-day="all"]').click()`); await wait(400);
-        const table = await order('#timetable-grid-container .cal-timegrid-col:not(.is-hidden-day-col)', `e.dataset.dayCol`); check(table === days, `timetable, ${say}: ${table}`);
-        const pills = await order('#timetable-day-selector .day-tab-pill[data-day]', `e.dataset.day`); check(pills.replace(/[^0-4,]|,(?=,)/g, '').replace(/^,|,$/g, '').replace(/,5|5,/, '') === days, `the days above the timetable, ${say}: ${pills}`);
-        await picture('timetable-' + (on ? 'ltr' : 'rtl'));
+        const table = await order('#timetable-grid-container .cal-timegrid-col:not(.is-hidden-day-col)', `e.dataset.dayCol`); check(table === descending, `timetable, ${say}: ${table}`);
+        check(await x('#timetable-day-selector [data-day="0"]') > await x('#timetable-day-selector [data-day="4"]'), `the days above the timetable, ${say}, turned too`);
+        // From the timetable straight back to a month that was open
+        await view('month'); await ev(`setActiveMainTab('timetable')`); await wait(300); await ev(`setActiveMainTab('calendar')`); await wait(300); check(await arrows() === on, `back from the timetable, ${say}: the arrows are on the wrong side`);
     };
     check(await ev(`document.getElementById('setting-calendar-ltr').checked`) === false, 'the setting is on for a new student');
-    await look(false); await turn(true); await look(true);
+    await look(false); await turn(true); await look(true); await view('week'); await turn(true);
+    check(await ev(`document.getElementById('setting-calendar-ltr').checked`), 'the setting looks off while the week is open');
 
     // 2. The choice is saved and is there after a restart
     await wait(1500); await send('Page.navigate', { url: site + '/index.html?again' }); await wait(1000); ready = false;
@@ -86,28 +92,22 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
     await ev(`{ let at = 0; document.addEventListener('touchstart', () => { at = Date.now(); }, true); document.addEventListener('touchend', () => { window.swipeMs = Date.now() - at; }, true);
         const start = Element.prototype.animate; Element.prototype.animate = function (frames, options) { const a = start.call(this, frames, options); (window.seen = window.seen || []).push([this.id || this.className, a]); return a; }; } 0`);
 
-    // 3. Arrows, swipes and movements: forward is to the left with the finger, and what is next comes in from the right
+    // 3. Arrows, swipes and movements of the month: forward is to the left with the finger, and what is next comes in from the right
     await size(390, 844);
     for (const name of ['month', 'day']) {
+        const way = name === 'month' ? 1 : -1; // the day keeps today's direction
         await view(name); const start = await title(); await ev(`document.getElementById('cal-nav-next').click()`); const next = await title(); await view(name); await ev(`document.getElementById('cal-nav-prev').click()`); const prev = await title(); await view(name);
-        await ev('seen = []; 0'); await swipe(280, 420, -160, 12); check(await title() === next && next !== start, `${name}: a swipe to the left gave ${await title()}, not ${next}`);
-        const from = await ev(`(seen.filter(s => s[0] === 'finals-calendar-grid').map(s => s[1].effect.getKeyframes()[0].transform))[0]`); check(from === 'translateX(36px)', `${name}: the next one came in from the wrong side: ${from}`);
-        await view(name); await swipe(120, 420, 160, 12); check(await title() === prev, `${name}: a swipe to the right gave ${await title()}, not ${prev}`); await picture(name + '-ltr');
+        await ev('seen = []; 0'); await swipe(200 + 80 * way, 420, -160 * way, 12); check(await title() === next && next !== start, `${name}: a swipe forward gave ${await title()}, not ${next}`);
+        const from = await ev(`(seen.filter(s => s[0] === 'finals-calendar-grid').map(s => s[1].effect.getKeyframes()[0].transform))[0]`); check(from === `translateX(${36 * way}px)`, `${name}: the next one came in from the wrong side: ${from}`);
+        await view(name); await swipe(200 - 80 * way, 420, 160 * way, 12); check(await title() === prev, `${name}: a swipe back gave ${await title()}, not ${prev}`); await picture(name + '-ltr');
     }
-    // A week wider than the screen scrolls first, then turns, and goes on where the finger was going
-    await view('week'); const week = await title(), most = await ev(`${scroller}.scrollWidth - ${scroller}.clientWidth`);
-    await swipe(280, 500, -160); check(await title() === week && await left() > 50, `the first swipe did not scroll the week: ${await title()} ${await left()}`);
-    const gap = await ev(`Math.round(document.querySelector('#finals-calendar-grid .cal-timegrid-axis').getBoundingClientRect().left - ${scroller}.getBoundingClientRect().left)`); check(Math.abs(gap) <= 1, `the hours do not stay at the left edge while the week scrolls: ${gap}`); await picture('week-ltr');
-    await ev(`${scroller}.scrollLeft = 5000`); await wait(150); await swipe(280, 500, -160); check(await title() !== week && await left() === 0, `after the last day comes ${await title()} at ${await left()}`);
-    await swipe(120, 500, 160); check(await title() === week && Math.abs(await left() - most) <= 1, `before the first day comes ${await title()} at ${await left()}, not the end of ${week}`);
-    // The timetable's days slide the same way
-    await ev(`setActiveMainTab('timetable'); document.querySelector('#timetable-day-selector [data-day="1"]').click()`); await wait(600);
-    await ev(`seen = []; document.querySelector('#timetable-day-selector [data-day="2"]').click()`); await wait(100);
-    const slide = await ev(`(seen.filter(s => /cal-timegrid-col/.test(s[0]) && !/is-leaving/.test(s[0])).map(s => s[1].effect.getKeyframes()[0].transform))[0]`); check(slide === 'translateX(100%)', 'the next day of the timetable came in from the wrong side: ' + slide);
+    // A week wider than the screen scrolls first and then turns, as it does without the choice
+    await view('week'); const week = await title(); await swipe(120, 500, 160); check(await title() === week && await left() < -50, `the first swipe did not scroll the week: ${await title()} ${await left()}`);
+    await ev(`${scroller}.scrollLeft = -5000`); await wait(150); await swipe(120, 500, 160); check(await title() !== week && await left() === 0, `after the last day comes ${await title()} at ${await left()}`);
     // The screens themselves keep their order
     await ev(`setActiveMainTab('settings')`); await wait(500); await swipe(280, 160, -160); check(await tab() === 'timetable', 'a swipe on another screen turned around too: ' + await tab());
     await turn(false); await look(false);
 
     if (problems.length) { console.log('FAILED:\n' + problems.join('\n')); return stop(1); }
-    console.log('PASS: the calendar and timetable run from left to right when chosen, with their arrows, swipes and movements'); stop(0);
+    console.log('PASS: only the month runs from left to right when chosen, with its arrows, swipes and movements'); stop(0);
 })().catch(e => { console.log('FAILED: ' + (e.stack || e)); stop(1); });
