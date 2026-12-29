@@ -568,14 +568,15 @@
         const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         if (!top || !top.closest('.v3313-reader-body')) return;
         endHint();
-        const press = (id, done, already) => { const b = document.getElementById(id); if (b && b.style.display !== 'none') { if (b.classList.contains('btn-primary')) toast(already, 'info'); else b.click(); } else toast(done, 'info'); };
+        // The same movement again takes it back, like a second tap on the button
+        const press = (id, missing) => { const b = document.getElementById(id); if (b && b.style.display !== 'none') b.click(); else toast(missing, 'info'); };
         if (name === 'single') { pick(mode === 'ask' ? 'write' : 'ask'); if (view) toast(mode === 'ask' ? 'העט שואל את ה-AI' : 'העט כותב', 'info'); }
         else if (name === 'double') global.SemesteroStudyPanel.toggle();
         else if (name === 'left') openChapter(1);
         else if (name === 'right') openChapter(-1);
-        else if (name === 'up') press('v335-study-bookmark-btn', 'אין כאן סימנייה', 'העמוד כבר בסימניות');
+        else if (name === 'up') press('v335-study-bookmark-btn', 'אין כאן סימנייה');
         else if (name === 'down') goBack();
-        else if (name === 'circle') press('v338-study-mark-done-btn', 'העמוד הזה לא ברשימת הפרקים', 'הפרק כבר סומן כהושלם');
+        else if (name === 'circle') press('v338-study-mark-done-btn', 'העמוד הזה לא ברשימת הפרקים');
         else if (name === 'pick') global.SemesteroStudyPanel.pick();
     }
 
