@@ -44,7 +44,8 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
         for (const [name, [open, buttons]] of Object.entries(SCREENS)) {
             // Every window goes back to how it was at the start
             await ev(`closeNotificationDrawer(); window.atStart ??= new Map([...document.querySelectorAll('.modal-overlay')].map(m => [m, m.classList.contains('active') ? '' : m.style.display])); document.querySelectorAll('.modal-overlay').forEach(m => { m.classList.remove('active'); if (atStart.has(m)) m.style.display = atStart.get(m); else m.remove(); })`);
-            await ev(open); await wait(700);
+            await ev(open); await wait(700); // and until the movement of the window is over: while it opens, its buttons are a little smaller
+            for (let i = 0; i < 100 && await ev(`document.getAnimations().some(a => a.playState === 'running' && a.effect.getComputedTiming().endTime !== Infinity)`); i++) await wait(100);
             const list = name === 'planner' ? [width === 390 ? '#btn-planner-more' : '#btn-toggle-planner-collapse-main'] : buttons;
             for (const q of list) {
                 const b = await ev(`(e => { if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), text = [];
