@@ -24209,3 +24209,39 @@ body.a11y-light-mode .fc-light { stroke: #059669; }
     .icon-only::after { content: ''; position: absolute; inset: -5px 0; } /* a finger can miss a low button a little */
 }
 html.a11y-light-mode :is(#btn-back-grade-sheet, #btn-planner-more) { color: #0369a1 !important; }
+
+/* The top bar: the picture, the five buttons and the progress all have one height (--hud-unit), and the percentage is plain text above the only bar. */
+header.hud-header { --hud-unit: 36px; }
+.hud-header .character-card { padding: 7px 10px !important; gap: 10px !important; }
+.hud-header .char-avatar { width: var(--hud-unit) !important; height: var(--hud-unit) !important; margin: 0 !important; border-radius: 8px !important; }
+.hud-header .hud-card-actions { margin: 0; gap: 6px; }
+.hud-header .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: var(--hud-unit) !important; height: var(--hud-unit) !important; min-width: 0; min-height: 0; margin: 0 !important; border-radius: 8px; }
+.hud-header .char-info { height: var(--hud-unit); gap: 2px; justify-content: space-between; }
+.hud-header .char-name-row { margin: 0 !important; }
+.hud-header .char-level { background: none; border: 0; padding: 0 !important; font-size: 0.8rem !important; line-height: 16px !important; font-weight: 700; text-shadow: none; }
+.hud-header .xp-bar-container { height: 18px !important; box-sizing: border-box; }
+.hud-header .xp-text { font-size: 0.72rem !important; line-height: 1; }
+@media (max-width: 768px) {
+    header.hud-header { --hud-unit: 32px; }
+    .hud-header .character-card { padding: 4px 6px !important; gap: 8px !important; }
+    .hud-header .char-level { font-size: 0.75rem !important; line-height: 15px !important; }
+    .hud-header .xp-bar-container { height: 16px !important; }
+    .hud-header .xp-text { font-size: 0.68rem !important; }
+}
+@media (min-width: 769px) {
+    header.hud-header { align-items: stretch !important; }
+    .hud-header .stat-item { justify-content: center; }
+    /* A tablet: the numbers stand beside the progress, and on its side the logo joins the same row */
+    html.is-mobile-device header.hud-header { --hud-unit: 40px; flex-direction: row !important; flex-wrap: wrap; padding-left: 8px !important; padding-right: 8px !important; gap: 6px 8px !important; }
+    html.is-mobile-device .hud-header .character-card { order: 2; flex: 1 1 0; width: auto !important; max-width: none !important; padding: 5px 8px !important; }
+    html.is-mobile-device .hud-header .hud-stats { order: 3; flex: none; width: auto !important; grid-template-columns: repeat(3, 92px) !important; gap: 6px !important; }
+    html.is-mobile-device .hud-header .stat-label { font-size: 0.68rem !important; margin-bottom: 4px; }
+    html.is-mobile-device .hud-header .stat-value { font-size: 0.95rem !important; }
+    html.is-mobile-device .hud-header .char-level { font-size: 0.86rem !important; line-height: 18px !important; }
+    html.is-mobile-device .hud-header .xp-bar-container { height: 20px !important; }
+    html.is-mobile-device .hud-header .xp-text { font-size: 0.75rem !important; }
+}
+@media (min-width: 769px) and (max-width: 1240px) { .hud-header .stat-gpa-sub { display: none !important; } } /* a small window: this line pushed the percentage out of view */
+@media (min-width: 769px) and (max-width: 1180px) { html.is-mobile-device .hud-header .hud-top-right-bar { order: 1; flex: 1 0 100%; } }
+@media (max-width: 359px) { .hud-header .hud-card-actions { gap: 4px; } .hud-header .xp-text { font-size: 0.6rem !important; } }
+html.a11y-light-mode .hud-header .char-level { color: #b45309 !important; }
