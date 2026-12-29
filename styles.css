@@ -24267,6 +24267,13 @@ html.a11y-light-mode :is(#btn-back-grade-sheet, #btn-planner-more) { color: #036
     #top-bar .stat-item { flex: 0 0 104px !important; }
     #top-bar .char-info { flex: 0 0 150px !important; }
 }
+@media (min-width: 1000px) { /* a computer: the credits and the percentage share a line, and the bar under them is as wide as the tile */
+    html:not(.is-mobile-device) #top-bar .char-info { flex: 0 0 212px !important; max-width: none; flex-direction: column !important; align-items: stretch !important; justify-content: center !important; gap: 6px !important; padding: 0 12px !important; }
+    html:not(.is-mobile-device) #top-bar .char-name-row { order: 0; align-self: flex-start; margin: 0 !important; }
+    html:not(.is-mobile-device) #top-bar .char-level { font-size: 0.86rem !important; font-weight: 600 !important; line-height: 17px !important; }
+    html:not(.is-mobile-device) #top-bar .xp-bar-container { flex: none !important; margin: 0 !important; }
+    html:not(.is-mobile-device) #top-bar .xp-text { inset: 8px 12px auto auto !important; }
+}
 @media (max-width: 799px) { #top-bar .hud-logo-text-col { display: none !important; } }
 @media (max-width: 860px) { #top-bar:has(#btn-hud-login-top) .hud-logo-text-col { display: none !important; } }
 @media (max-width: 768px) { /* a phone: the buttons have no boxes, and the numbers share one panel in a row of their own */
