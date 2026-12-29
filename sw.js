@@ -19,6 +19,7 @@ const STATIC_ASSETS = [
     './technion_academic_calendar.js',
     './sap_sync_engine.js',
     './timetable_generator.js',
+    './own_photo.js',
     './auth_sync.js',
     './site_analytics.js',
     './pangea_knowledge_hub.js',

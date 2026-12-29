@@ -38,6 +38,7 @@ const FILES_TO_COPY = [
     'styles.css',
     'planner_module.js',
     'planner_catalog.js',
+    'own_photo.js',
     'auth_sync.js',
     'timetable_generator.js',
     'pangea_knowledge_hub.js',
