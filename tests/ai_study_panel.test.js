@@ -345,6 +345,84 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
             await shot('08_phone_reader');
         });
 
+        const askShown = `(() => { const b = document.getElementById('v331-study-iframe').contentDocument.querySelector('[data-semestero-ui=ask]'); return Boolean(b) && b.style.display === 'block'; })()`;
+        const boxes = () => ev(`(() => { const f = document.getElementById('v331-study-iframe'), d = f.contentDocument, o = f.getBoundingClientRect(); const at = (r) => ({ x: o.left + r.left, y: o.top + r.top, w: r.width, h: r.height }); const p = Array.from(d.querySelectorAll('article p')).filter((x) => x.textContent.trim().length > 20); const s = d.getSelection(); return { first: at(p[0].getBoundingClientRect()), last: at(p[p.length - 1].getBoundingClientRect()), sel: s.rangeCount ? at(s.getRangeAt(0).getBoundingClientRect()) : null, text: String(s), ask: at(d.querySelector('[data-semestero-ui=ask]').getBoundingClientRect()), bottom: o.bottom }; })()`);
+        const clearSelection = async () => { await ev(`document.getElementById('v331-study-iframe').contentDocument.getSelection().removeAllRanges()`); await delay(300); };
+        const other = uniq.find((c) => !/SLD2_00[78]/.test(c.url));
+        const penWords = async (mobileScreen) => {
+            // The sign-in window that a guest gets after a while would take the taps
+            await ev(`document.querySelectorAll('.modal.active, .modal-overlay.active').forEach((m) => m.classList.remove('active'))`); await delay(400);
+            await send('Emulation.setTouchEmulationEnabled', { enabled: mobileScreen, maxTouchPoints: 5 });
+            await ev(`document.getElementById('v340-ai-pangea-btn').click()`);
+            await until('the panel', `Boolean(document.querySelector('.sm-ai-empty'))`);
+            const text = await ev(`document.querySelector('.sm-ai-empty').textContent + (document.getElementById('sm-pen-tools') ? 'עט' : '')`);
+            return { text, close: () => ev(`document.querySelector('#sm-ai-panel [data-act=close]').click()`) };
+        };
+
+        if (!LIVE) await test('phone: a selected word can be asked about, the button is clear of the handles, and nothing is said about a pen', async () => {
+            await openChapter(other); await delay(500);
+            const p = await penWords(true);
+            assert(/לסמן בו טקסט/.test(p.text) && !/עט/.test(p.text), p.text);
+            await shot('07c_phone_empty');
+            await p.close(); await delay(300);
+            const { first } = await boxes();
+            const x = first.x + 60, y = first.y + 9;
+            await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+            await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await delay(300);
+            // Chrome on a computer does not select on a long press, so the word that Android would select is selected here
+            await ev(`(() => { const d = document.getElementById('v331-study-iframe').contentDocument; const t = d.querySelector('#t1').firstChild; const r = d.createRange(); r.setStart(t, 6); r.setEnd(t, 12); const s = d.getSelection(); s.removeAllRanges(); s.addRange(r); })()`);
+            await until('the ask button', askShown, 4000);
+            await delay(400);
+            const b = await boxes();
+            assert(b.text.trim(), 'nothing selected');
+            assert(b.ask.y >= b.sel.y + b.sel.h + 35 && b.ask.y + b.ask.h <= b.bottom, JSON.stringify(b));
+            await shot('07b_phone_selection');
+            await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.ask.x + b.ask.w / 2, y: b.ask.y + b.ask.h / 2 }] });
+            await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await until('the text is in the question', `document.querySelectorAll('.sm-ai-att').length === 1`);
+            await shot('07d_phone_question');
+            await ev(`document.querySelector('[data-remove-att]').click()`);
+            await ev(`document.querySelector('#sm-ai-panel [data-act=pick]').click()`); await delay(300);
+            await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+            await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await until('a tapped paragraph is in the question', `document.querySelectorAll('.sm-ai-att').length === 1`);
+            await ev(`document.querySelector('[data-remove-att]').click()`);
+            await p.close();
+        });
+        if (!LIVE) await test('computer: dragging the mouse selects, also past the end of the material, and nothing is said about a pen', async () => {
+            await size(1366, 850); await delay(500);
+            const p = await penWords(false);
+            assert(!/עט/.test(p.text), p.text);
+            await shot('07e_computer_empty');
+            await p.close(); await delay(300);
+            const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+            const drag = async (x1, y1, x2, y2) => { await mouse('mousePressed', x1, y1); await mouse('mouseMoved', (x1 + x2) / 2, (y1 + y2) / 2); await mouse('mouseMoved', x2, y2); await mouse('mouseReleased', x2, y2); };
+            await clearSelection();
+            let b = await boxes();
+            await drag(b.first.x + 20, b.first.y + 9, b.first.x + 200, b.first.y + 9);
+            await until('ask button', askShown);
+            b = await boxes();
+            assert(b.ask.y - (b.sel.y + b.sel.h) < 20, 'the button is far from a mouse selection');
+            await shot('07f_computer_selection');
+            const ask = async (what) => { const c = await boxes(); await mouse('mousePressed', c.ask.x + c.ask.w / 2, c.ask.y + c.ask.h / 2); await mouse('mouseReleased', c.ask.x + c.ask.w / 2, c.ask.y + c.ask.h / 2); await until(what, `document.querySelectorAll('.sm-ai-att').length >= 1`); await ev(`document.querySelectorAll('[data-remove-att]').forEach((x) => x.click())`); await ev(`document.querySelector('#sm-ai-panel [data-act=close]').click()`); await delay(300); };
+            await ask('the text is in the question');
+            // From inside the material to an element after it
+            await ev(`(() => { const d = document.getElementById('v331-study-iframe').contentDocument; const end = d.createElement('div'); end.id = 'after'; end.textContent = 'end'; d.body.appendChild(end); const p = Array.from(d.querySelectorAll('article p')).find((x) => x.textContent.trim().length > 20); p.scrollIntoView({ block: 'center' }); const r = d.createRange(); r.setStart(p, 0); r.setEnd(end, 1); const s = d.getSelection(); s.removeAllRanges(); s.addRange(r); })()`);
+            await until('ask button after dragging too far', askShown);
+            await ev(`document.getElementById('v331-study-iframe').contentDocument.querySelector('[data-semestero-ui=ask]').click()`);
+            await until('the text is in the question', `document.querySelectorAll('.sm-ai-att').length >= 1`);
+            await ev(`document.getElementById('v331-study-iframe').contentDocument.getElementById('after').remove(); while (document.querySelector('[data-remove-att]')) document.querySelector('[data-remove-att]').click(); document.querySelector('#sm-ai-panel [data-act=close]').click()`);
+        });
+        if (!LIVE) await test('tablet: the panel tells about the pen', async () => {
+            await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 1280, screenWidth: 800, screenHeight: 1280, deviceScaleFactor: 1, mobile: true }); await delay(400);
+            const p = await penWords(true);
+            assert(/עט/.test(p.text), p.text);
+            await p.close();
+            await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+            await openChapter(seven); await delay(300);
+        });
+
         await test('portrait tablet: a sheet under the page, which stays uncovered', async () => {
             await size(800, 1280);
             await delay(300);
