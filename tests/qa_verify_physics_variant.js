@@ -149,13 +149,10 @@ async function run() {
         await client.send('DOM.enable');
 
         console.log('[Page] Waiting for page load and state initialization...');
-        await client.eval(`new Promise(r => {
-            const check = () => {
-                if (window.gameState && window.openCourseDetails && window.selectPhysicsVariant) r(true);
-                else setTimeout(check, 100);
-            };
-            check();
-        })`);
+        // Asks again until the app has started. A question asked while the page is still opening is lost.
+        let started = false;
+        for (let i = 0; i < 120 && !started; i++) { await delay(250); started = await client.eval(`document.readyState === 'complete' && !!(window.gameState && window.openCourseDetails && window.selectPhysicsVariant)`).catch(() => false); }
+        assert(started, 'The app did not start');
 
         console.log('▶ Step 1: Opening Course Details Modal for Physics 1 (114051)...');
         await client.eval(`window.openCourseDetails('114051');`);

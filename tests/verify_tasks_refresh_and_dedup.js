@@ -148,7 +148,11 @@ async function runTest() {
 
     const cdp = new CDPClient(wsUrl);
     await cdp.connect();
-    await delay(2500);
+    // Asks again until the app has started. A question asked while the page is still opening is lost.
+    let started = false;
+    for (let i = 0; i < 120 && !started; i++) { await delay(250); started = await cdp.eval(`document.readyState === 'complete' && !!window.gameState && !!window.gameState.courses`).catch(() => false); }
+    assert(started, 'The app did not start');
+    await delay(1000);
 
     // Initialize session and navigate to Tasks Tab
     console.log('\n[Test 2] Navigating to Notion Tasks Tab...');

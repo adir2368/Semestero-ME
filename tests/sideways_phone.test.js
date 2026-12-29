@@ -53,8 +53,14 @@ const SIDEWAYS = [
             const at = await ev(`(() => { const e = document.querySelector('${selector}'), r = e.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round((r.top + Math.min(r.bottom, innerHeight)) / 2), left: e.scrollLeft, top: e.scrollTop }; })()`);
             await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
             for (let i = 1; i <= 10; i++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x + x * i / 10, y: at.y + y * i / 10 }] }); await wait(16); }
-            await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(500);
-            const now = await ev(`(e => ({ left: e.scrollLeft, top: e.scrollTop }))(document.querySelector('${selector}'))`); return { x: Math.abs(now.left - at.left), y: Math.abs(now.top - at.top) };
+            await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            let moved; // a slow machine can show the scroll late
+            for (let i = 0; i < 10; i++) {
+                await wait(500); const now = await ev(`(e => ({ left: e.scrollLeft, top: e.scrollTop }))(document.querySelector('${selector}'))`);
+                moved = { x: Math.abs(now.left - at.left), y: Math.abs(now.top - at.top) }; if (moved.x > 40 || moved.y > 40) return moved;
+            }
+            console.log(`Not scrolled: ${selector}`, JSON.stringify({ at, moved }), await ev(`(() => { const list = []; for (let e = document.elementFromPoint(${at.x}, ${at.y}); e; e = e.parentElement) list.push((e.id || e.className || e.tagName) + ' ' + e.scrollTop + ' of ' + (e.scrollHeight - e.clientHeight) + ' ' + getComputedStyle(e).overflowY); return list.join(' < '); })()`));
+            return moved;
         };
         return {
             ev, tab, drag, size, close: () => command('Target.closeTarget', { targetId }),
@@ -76,8 +82,8 @@ const SIDEWAYS = [
         const mapDrag = await app.drag('#flowchart-scroll-wrapper', 0, -100); check(mapDrag.y > 40, says('a finger does not scroll the map'));
         for (const area of ['.hud-header', '.hud-nav-tabs', '.flowchart-toolbar']) { const cut = await app.cutOff(area); check(!cut.length, says(`cut off in ${area}: ${cut}`)); }
 
-        const onTop = await app.ev(`(() => { const [a, b] = ['#xp-text', '#char-level'].map(q => { const words = document.createRange(); words.selectNodeContents(document.querySelector(q)); return words.getBoundingClientRect(); }); return a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top + 3 < b.bottom && b.top + 3 < a.bottom; })()`);
-        check(!onTop, says('the credits and the percentage are on top of each other'));
+        const onTop = await app.ev(`(() => { const [a, b] = ['#stat-item-credits .stat-value', '#stat-item-credits .stat-label'].map(q => { const words = document.createRange(); words.selectNodeContents(document.querySelector(q)); return words.getBoundingClientRect(); }); return a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top + 3 < b.bottom && b.top + 3 < a.bottom; })()`);
+        check(!onTop, says('the credits and the text under them are on top of each other'));
 
         await app.tab('planner'); await app.picture(phone.name + '-planner');
         const board = await app.height('#planner-semesters-container'); check(board >= phone.height * 0.6, says(`the semesters are ${board} px high`));

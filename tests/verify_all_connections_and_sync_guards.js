@@ -155,7 +155,11 @@ async function run() {
         if (String(href).startsWith('http://')) break;
         await delay(250);
     }
-    await delay(1800);
+    // Asks again until the app has started. A question asked while the page is still opening is lost.
+    let started = false;
+    for (let i = 0; i < 120 && !started; i++) { await delay(250); started = await cdp.eval(`document.readyState === 'complete' && !!window.gameState && !!window.gameState.courses`).catch(() => false); }
+    assert(started, 'The app did not start');
+    await delay(1000);
 
     try {
         // Initialize clean state: unconnected guest

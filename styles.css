@@ -24008,7 +24008,7 @@ ico-text > .ico.is-sign { width: 0.95em; height: 0.95em; margin-block: 0; vertic
 /* The smallest phones: the buttons stay, the figures and the colour key give way */
 @media (pointer: coarse) and (min-width: 561px) and (max-width: 768px) and (max-height: 500px) and (max-device-height: 599px), (pointer: coarse) and (min-width: 561px) and (max-width: 768px) and (max-height: 500px) and (max-device-width: 599px) {
     html:root body #top-bar { --hud-unit: 40px; }
-    html:root body :is(#top-bar .stat-item, #top-bar .char-info, .flowchart-toolbar .tree-legend) { display: none !important; }
+    html:root body :is(#top-bar .stat-item, .flowchart-toolbar .tree-legend) { display: none !important; }
 }
 
 /* Settings: one closed row per topic, opened with a tap */
