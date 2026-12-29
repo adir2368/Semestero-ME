@@ -61,6 +61,9 @@
         else if (typeof global.showHudToast === 'function') global.showHudToast(msg, type);
     };
 
+    // A key copied from a chat or a PDF can bring marks that nobody sees (direction marks, line breaks) or quotes. No key has them.
+    const cleanKey = (key) => String(key || '').replace(/[\s"'`\u00ad\u05f3\u05f4\u200b-\u200f\u2018-\u201f\u202a-\u202e\u2060-\u2069\ufeff]/g, '');
+
     function loadConfig() {
         try {
             const raw = localStorage.getItem(AI_CONFIG_KEY);
@@ -75,7 +78,7 @@
                     }
                     return {
                         provider,
-                        apiKey: String(parsed.apiKey || '').trim(),
+                        apiKey: cleanKey(parsed.apiKey),
                         model
                     };
                 }
@@ -89,7 +92,7 @@
     const changedAt = (stored) => Number(stored.at) || (stored.apiKey ? 1 : 0); // 1: a key from an older version, its age is unknown
     const cleanConfig = (cfg) => ({
         provider: ['gemini', 'openai', 'anthropic'].includes(cfg.provider) ? cfg.provider : 'gemini',
-        apiKey: String(cfg.apiKey || '').trim(),
+        apiKey: cleanKey(cfg.apiKey),
         model: String(cfg.model || '').trim()
     });
 
@@ -153,6 +156,14 @@
         }
     }
 
+    // The Android app's own network layer has no time limit and can't be stopped, so the wait itself ends
+    const inTime = (promise, ms) => {
+        let timer;
+        return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('ה-AI לא ענה בזמן.'), { late: true })), ms); })]).finally(() => clearTimeout(timer));
+    };
+    const quickFetch = (...a) => inTime(fetch(...a), 10000); // for short questions: is the key good, which models are there
+    const MODEL_CHECK_MS = 12000;
+    const askTool = (question) => inTime(callAI(question), 180000); // the windows of the tools have no stop button
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     const NON_TEXT_MODEL_RX = /image|imagen|banana|veo|video|genie|sora|tts|speech|audio|voice|realtime|live|omni|lyria|music|embedding|embed|rerank|aqa|bison|gecko|vision|robotics|computer-use|learnlm|med-|gemma|shield/i;
@@ -226,7 +237,7 @@
         const memory = geminiMemory(apiKey);
         if (memory.models.length && Date.now() - memory.at < 24 * HOUR) return memory.models;
         try {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(apiKey)}`);
+            const res = await quickFetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(apiKey)}`);
             if (!res.ok) return memory.models;
             const list = readGeminiList(await res.json());
             keepGeminiList(apiKey, list);
@@ -244,12 +255,45 @@
 
     const refusedKey = (text) => Object.assign(new Error(text), { refused: true });
 
+    // ---------------- What the student reads when the AI fails ----------------
+    // Never the provider's own answer: that is English or raw JSON. `refused`: only another key helps.
+    const PROVIDER_NAMES = { gemini: 'Google', openai: 'OpenAI', anthropic: 'Anthropic' };
+    function providerError(provider, status, body) {
+        const why = String(body || ''), name = PROVIDER_NAMES[provider] || 'ה-AI';
+        const reason = (/"(?:reason|code|type|status)":\s*"([\w.-]+)"/.exec(why) || [])[1] || '';
+        console.warn(`[AI] ${name} answered ${status} ${reason}`);
+        const fail = (text) => Object.assign(new Error(text), { status });
+        if (/location is not supported|unsupported_country/i.test(why)) return fail(`${name} לא מאפשר להשתמש ב-AI מהמיקום הזה. אם מופעל VPN, כבה אותו ונסה שוב.`);
+        if (/insufficient_quota|credit balance|billing_error/i.test(why) || status === 402) return fail(`נגמרה היתרה בחשבון ה-AI שלך אצל ${name}.`);
+        if (status === 401 || status === 403 || /API_KEY_|api key (?:not valid|expired|not found)|authentication_error|invalid_api_key/i.test(why)) {
+            return Object.assign(refusedKey(`${name} לא מקבל את מפתח ה-AI השמור. צור מפתח חדש והדבק אותו במקום הקודם.`), { status });
+        }
+        if (status === 404) return fail('מודל ה-AI שנבחר לא זמין. בחר מודל אחר בהגדרות ה-AI.');
+        if (status === 429 || status >= 500 || /overloaded|unavailable|resource_exhausted|rate_limit/i.test(why)) return fail(`${name} עמוס כרגע. המתן כחצי דקה ונסה שוב.`);
+        return fail(status ? `ה-AI לא הצליח לענות על הבקשה (שגיאה ${status}). נסה שוב.` : 'ה-AI הפסיק באמצע התשובה. נסה שוב.');
+    }
+    /** Our own messages are in Hebrew. Anything else comes from the browser or the phone. */
+    function errorText(err) {
+        const text = String((err && err.message) || '');
+        if (/[א-ת]/.test(text)) return text;
+        console.warn('[AI]', text);
+        return err instanceof SyntaxError ? 'התשובה מה-AI הגיעה משובשת. נסה שוב.' : 'ה-AI לא ענה. בדוק את החיבור לאינטרנט ונסה שוב.';
+    }
+
+    // The saved key that the provider refused, so that the form does not go on saying that it is connected
+    let refusedNow = '';
+    function markKey(key, refused) {
+        if (key !== loadConfig().apiKey || refused === (refusedNow === key)) return;
+        refusedNow = refused ? key : '';
+        refreshAllSetupWidgets();
+    }
+
     async function verifyProviderKeyAndModels(provider, apiKey) {
         const prov = ['gemini', 'openai', 'anthropic'].includes(provider) ? provider : 'gemini';
         const key = String(apiKey || '').trim();
         if (!key) throw new Error('לא הוזן מפתח API.');
         if (prov === 'gemini') {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(key)}`);
+            const res = await quickFetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(key)}`);
             if (res.status === 400 || res.status === 401 || res.status === 403) {
                 throw refusedKey('מפתח ה-API של Google Gemini אינו תקין — ודא שהעתקת את המפתח המלא מ-Google AI Studio.');
             }
@@ -261,14 +305,14 @@
             return { keyValid: true, status: 200, models: list };
         }
         if (prov === 'openai') {
-            const res = await fetch('https://api.openai.com/v1/models', { headers: { 'Authorization': `Bearer ${key}` } });
+            const res = await quickFetch('https://api.openai.com/v1/models', { headers: { 'Authorization': `Bearer ${key}` } });
             if (res.status === 401 || res.status === 403) {
                 throw refusedKey('מפתח ה-API של OpenAI אינו תקין.');
             }
             const models = res.ok ? await discoverProviderModels('openai', key) : [];
             return { keyValid: res.ok, status: res.status, models };
         }
-        const res = await fetch('https://api.anthropic.com/v1/models', {
+        const res = await quickFetch('https://api.anthropic.com/v1/models', {
             headers: {
                 'x-api-key': key,
                 'anthropic-version': '2023-06-01',
@@ -293,7 +337,7 @@
             if (prov === 'gemini') {
                 list = await discoverGeminiModels(key);
             } else if (prov === 'openai') {
-                const res = await fetch('https://api.openai.com/v1/models', {
+                const res = await quickFetch('https://api.openai.com/v1/models', {
                     headers: { 'Authorization': `Bearer ${key}` }
                 });
                 if (res.ok) {
@@ -306,7 +350,7 @@
                         .map(id => ({ id, label: id === 'gpt-6.2-sol' ? `✨ ${id}` : id }));
                 }
             } else if (prov === 'anthropic') {
-                const res = await fetch('https://api.anthropic.com/v1/models', {
+                const res = await quickFetch('https://api.anthropic.com/v1/models', {
                     headers: {
                         'x-api-key': key,
                         'anthropic-version': '2023-06-01',
@@ -404,7 +448,7 @@
         }
     }
 
-    /** Read an answer that arrives in parts. `pick` gives { text, done, error } for one part. */
+    /** Read an answer that arrives in parts. `pick` gives { text, done, error: an Error } for one part. */
     async function readParts(res, pick, onText, onSign) {
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -416,7 +460,7 @@
             if (!data) return;
             if (data === '[DONE]') { ended = true; return; }
             const part = pick(JSON.parse(data));
-            if (part.error) throw new Error(part.error);
+            if (part.error) throw part.error;
             if (part.done) ended = true;
             if (part.text) { text += part.text; onText(text); }
         };
@@ -439,11 +483,22 @@
      * sign of life. The Android app's own network layer can't do that. It also has no time limit and can't be stopped, so a
      * lost connection waited forever. Such a request therefore goes through the browser engine (CapacitorWebFetch).
      */
-    async function callAI({ systemPrompt = '', userPrompt = '', jsonMode = false, configOverride = null, onStatus = null, maxOutputTokens = 0, fastProbe = false, images = [], history = [], signal = null, onText = null, onSign = () => {} }) {
+    async function callAI(question) {
+        const { apiKey } = question.configOverride || loadConfig();
+        try {
+            const answer = await askProvider(question);
+            markKey(apiKey, false);
+            return answer;
+        } catch (err) {
+            if (err && err.refused && apiKey) markKey(apiKey, true);
+            throw err;
+        }
+    }
+    async function askProvider({ systemPrompt = '', userPrompt = '', jsonMode = false, configOverride = null, onStatus = null, maxOutputTokens = 0, fastProbe = false, images = [], history = [], signal = null, onText = null, onSign = () => {} }) {
         const send = onText && global.CapacitorWebFetch ? global.CapacitorWebFetch.bind(global) : (...a) => fetch(...a);
         const cfg = configOverride || loadConfig();
         if (!cfg.apiKey) {
-            throw new Error('לא הוגדר מפתח API. פתח הגדרות או מרכז חיבורים והוסף מפתח אישי (חינמי ב-Google AI Studio).');
+            throw refusedKey('לא הוגדר מפתח AI. הוסף מפתח אישי (חינמי ב-Google AI Studio).');
         }
         const preferredModel = cfg.model || DEFAULT_MODELS[cfg.provider] || DEFAULT_MODELS.gemini;
         callAI.lastUsedModel = preferredModel;
@@ -503,7 +558,7 @@
                         return {
                             text: ((c.content || {}).parts || []).filter(p => !p.thought).map(p => p.text || '').join(''),
                             done: Boolean(c.finishReason || (d.promptFeedback || {}).blockReason),
-                            error: d.error && (d.error.message || 'שגיאת Gemini')
+                            error: d.error && providerError('gemini', Number(d.error.code) || 0, JSON.stringify(d.error))
                         };
                     }, onText, onSign) : data && data.candidates && data.candidates[0] && data.candidates[0].content && Array.isArray(data.candidates[0].content.parts)
                         ? data.candidates[0].content.parts.map(p => p.text || '').join('\n')
@@ -516,7 +571,7 @@
 
                 const errTxt = await res.text().catch(() => '');
                 const off = geminiFailure(res.status, errTxt);
-                if (!off) throw new Error(`שגיאת Gemini (HTTP ${res.status}): ${errTxt.slice(0, 140)}`);
+                if (!off) throw providerError('gemini', res.status, errTxt);
                 if (res.status >= 500 && secondChance) { // a short overload often passes
                     secondChance = false;
                     if (onStatus) onStatus('⏳ עומס זמני במודל, מנסה שוב...');
@@ -536,9 +591,9 @@
                 throw new Error(`המכסה היומית של Gemini למפתח נגמרה. היא מתחדשת בשעה ${at}.`);
             }
             if (lastStatus === 429 || lastStatus >= 500) {
-                throw new Error(`שרתי Google Gemini בעומס גבוה כרגע (HTTP ${lastStatus}). המתן כחצי דקה ונסה שוב, או בחר מודל חלופי בהגדרות.`);
+                throw new Error(`Google Gemini בעומס גבוה כרגע. המתן כחצי דקה ונסה שוב, או בחר מודל חלופי בהגדרות.`);
             }
-            throw new Error(`לא נמצא מודל Gemini זמין עבור המפתח (HTTP ${lastStatus || 404}).`);
+            throw new Error(`לא נמצא מודל Gemini זמין עבור המפתח.`);
         }
 
         const model = preferredModel;
@@ -571,13 +626,13 @@
             });
             if (!res.ok) {
                 const errTxt = await res.text().catch(() => '');
-                throw new Error(`שגיאת OpenAI (HTTP ${res.status}): ${errTxt.slice(0, 180)}`);
+                throw providerError('openai', res.status, errTxt);
             }
             onSign();
             if (inParts(res)) {
                 return (await readParts(res, (d) => {
                     const c = (d.choices || [])[0] || {};
-                    return { text: (c.delta || {}).content || '', done: Boolean(c.finish_reason), error: d.error && (d.error.message || 'שגיאת OpenAI') };
+                    return { text: (c.delta || {}).content || '', done: Boolean(c.finish_reason), error: d.error && providerError('openai', 0, JSON.stringify(d.error)) };
                 }, onText, onSign)).trim();
             }
             const data = await res.json();
@@ -613,14 +668,14 @@
         });
         if (!res.ok) {
             const errTxt = await res.text().catch(() => '');
-            throw new Error(`שגיאת Claude (HTTP ${res.status}): ${errTxt.slice(0, 180)}`);
+            throw providerError('anthropic', res.status, errTxt);
         }
         onSign();
         if (inParts(res)) {
             return (await readParts(res, (d) => ({
                 text: d.type === 'content_block_delta' ? (d.delta || {}).text || '' : '',
                 done: d.type === 'message_stop',
-                error: d.type === 'error' && ((d.error || {}).message || 'שגיאת Claude')
+                error: d.type === 'error' && providerError('anthropic', 0, JSON.stringify(d.error || {}))
             }), onText, onSign)).trim();
         }
         const data = await res.json();
@@ -644,7 +699,8 @@
 
     function buildSetupWidgetHtml(idPrefix) {
         const cfg = loadConfig();
-        const connected = Boolean(cfg.apiKey);
+        const refused = Boolean(cfg.apiKey) && refusedNow === cfg.apiKey;
+        const connected = Boolean(cfg.apiKey) && !refused;
         const activeMod = cfg.model || DEFAULT_MODELS[cfg.provider] || DEFAULT_MODELS.gemini;
         const cacheKey = cfg.apiKey ? `v346:${cfg.provider}:${cfg.apiKey.slice(0, 12)}:${cfg.apiKey.length}` : '';
         const cachedDisc = cacheKey && _providerModelsCache.has(cacheKey) ? _providerModelsCache.get(cacheKey) : [];
@@ -654,7 +710,7 @@
             <div class="v340-ai-card" data-ai-setup-widget="${esc(idPrefix)}">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                     <div style="font-size:0.96rem; font-weight:800; color:var(--text-light);">✨ חיבור AI אישי (מפתח API פרטי — BYOK)</div>
-                    <span class="v340-ai-status-pill" style="font-size:0.74rem; font-weight:700; padding:2px 9px; border-radius:999px; ${connected ? 'background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.4);' : 'background:rgba(148,163,184,0.14); color:#94a3b8; border:1px solid rgba(148,163,184,0.3);'}">${connected ? 'מחובר ✓' : 'לא מוגדר'}</span>
+                    <span class="v340-ai-status-pill" style="font-size:0.74rem; font-weight:700; padding:2px 9px; border-radius:999px; ${refused ? 'background:rgba(248,113,113,0.14); color:#f87171; border:1px solid rgba(248,113,113,0.4);' : connected ? 'background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.4);' : 'background:rgba(148,163,184,0.14); color:#94a3b8; border:1px solid rgba(148,163,184,0.3);'}">${refused ? 'המפתח נדחה' : connected ? 'מחובר ✓' : 'לא מוגדר'}</span>
                 </div>
                 <div style="font-size:0.8rem; color:#cbd5e1; line-height:1.45;">
                     המפתח נשמר <strong>אך ורק במכשירים שלך</strong> — הוא לעולם לא נשלח לשרתי סמסטרו, ומפתח שהוזן במסך אחד עובד בכל האפליקציה. מכשירים שחיברת ביניהם ב-Wi-Fi (הגדרות, ״סנכרון וחיבורים״) מקבלים אותו לבד, מוצפן, וגם הסרה של המפתח עוברת ביניהם. בכל מכשיר אחר מזינים אותו פעם אחת. כשלא מוגדר מפתח, כפתורי ה-AI המשניים נשארים מוסתרים כדי לשמור על ממשק נקי.
@@ -691,14 +747,14 @@
                     <button type="button" class="btn btn-sm btn-primary" data-ai-test-save="${idPrefix}">🔌 בדוק ושמור חיבור</button>
                     <button type="button" class="btn btn-sm btn-outline" data-ai-clear="${idPrefix}">🗑️ הסר מפתח</button>
                     <button type="button" class="btn btn-sm btn-outline" data-ai-toggle-guide="${idPrefix}" style="border-color:rgba(148,163,184,0.4); color:var(--text-light);">❓ מה זה API ואיך משיגים בחינם?</button>
-                    <span id="${idPrefix}-msg" style="font-size:0.78rem; color:#94a3b8;"></span>
+                    <span id="${idPrefix}-msg" style="font-size:0.78rem; color:#94a3b8;">${refused ? `${PROVIDER_NAMES[cfg.provider]} לא מקבל את המפתח השמור. צור מפתח חדש, הדבק אותו כאן ולחץ "בדוק ושמור חיבור".` : ''}</span>
                 </div>
                 <div class="v340-ai-guide" id="${idPrefix}-guide" ${connected ? 'hidden' : ''}>
                     <div style="font-weight:800; color:var(--text-light); margin-bottom:6px;">מדריך מהיר (ללא צורך בידע טכני — חינם תוך 60 שניות):</div>
                     <p style="margin:0 0 8px;"><strong>מה זה מפתח API?</strong> תחשוב עליו כמו כרטיס גישה אישי שמאפשר לסמסטרו לבקש עזרה מה-AI בשמך, עם הנתונים שלך (קורסים, קדמים, סיכומים וציונים) — בלי שסמסטרו ישמור את המפתח או ישלם עליך. <strong>המידע והמפתח נשארים 100% בדפדפן שלך.</strong></p>
                     <ol style="margin:0 0 8px; padding-inline-start:20px;">
                         <li>היכנס אל <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:#38bdf8; text-decoration:underline;">Google AI Studio (Gemini)</a> עם חשבון Google רגיל (חינם, ללא כרטיס אשראי).</li>
-                        <li>לחץ על הכפתור <strong>"Create API Key"</strong> והעתק את המחרוזת שנוצרה (מתחילה ב-<code>AIza...</code>).</li>
+                        <li>לחץ על הכפתור <strong>"Create API Key"</strong> והעתק את המחרוזת שנוצרה (מתחילה ב-<code>AQ.</code>, ובמפתחות ישנים ב-<code>AIza</code>).</li>
                         <li>הדבק אותה בשדה למעלה ולחץ <strong>"🔌 בדוק ושמור חיבור"</strong>.</li>
                     </ol>
                     <div style="font-size:0.75rem; color:#94a3b8;">
@@ -723,6 +779,27 @@
     function showAiAnswer(el, text) {
         if (global.SemesteroAIRender) global.SemesteroAIRender.renderInto(el, text);
         else el.textContent = text;
+    }
+
+    const clearAiError = (el) => { if (el && el.nextElementSibling && el.nextElementSibling.matches('.v340-ai-error-more')) el.nextElementSibling.remove(); };
+    /** An error in the window of a tool. When only another key helps, the form for it opens under the message. */
+    function showAiError(el, err, again) {
+        if (!el) return;
+        clearAiError(el);
+        el.textContent = `❌ ${errorText(err)}`;
+        const more = document.createElement('div');
+        more.className = 'v340-ai-error-more';
+        more.style.cssText = 'display:flex; flex-direction:column; gap:10px;';
+        if (err && err.refused) more.innerHTML = buildSetupWidgetHtml('ai-error');
+        if (again) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-sm btn-outline';
+            btn.textContent = 'נסה שוב';
+            btn.addEventListener('click', again);
+            more.appendChild(btn);
+        }
+        el.after(more);
     }
 
     function closeModal(id) {
@@ -1187,6 +1264,12 @@
         const el = document.getElementById('v340-ai-planner-status');
         if (el) el.textContent = text;
     };
+    function showPlannerKeyForm() {
+        const box = document.getElementById('v341-planner-inline-setup') || document.querySelector('[data-ai-setup-widget="ai-planner-setup"]');
+        if (!box) return;
+        box.hidden = false;
+        box.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
     function showPlannerBusy() {
         const busy = Boolean(plannerJob);
         ['v343-ai-ask-clarify', 'v344-load-manual-to-draft', 'v340-ai-restore-plan'].forEach(id => {
@@ -1217,7 +1300,7 @@
         say(firstStatus);
         showPlannerBusy();
 
-        let message, done = false;
+        let message, done = false, refused = false;
         try {
             let raw;
             for (let left = 2; raw === undefined; left--) {
@@ -1234,16 +1317,18 @@
             message = finish(extractJson(raw), uid);
             done = true;
         } catch (err) {
-            message = `❌ ${err.message || 'שגיאה בקריאה ל-AI'}`;
+            message = `❌ ${errorText(err)}`;
+            refused = Boolean(err.refused);
         }
         clearInterval(timer);
         document.removeEventListener('visibilitychange', watchHidden);
         plannerJob = null;
-        keep('run', { message }, uid);
+        keep('run', { message, refused }, uid);
         showPlannerBusy();
         if (uid !== getUid()) return;
         if (plannerWindow()) {
             setPlannerStatus(message);
+            if (refused) showPlannerKeyForm();
             renderPlannerDraftPreview();
             keep('run', null, uid);
             return;
@@ -1468,6 +1553,7 @@
         }
         showPlannerBusy();
         if (plannerJob || run) document.getElementById('v340-ai-planner-status').scrollIntoView({ block: 'center', behavior: 'instant' }); // the news, and the plan under it
+        if (!plannerJob && run && run.refused) showPlannerKeyForm();
     }
 
     function collectPlannerPreferences() {
@@ -1920,15 +2006,14 @@ Return JSON strictly in this schema:
             bodyHtml: `<div id="v340-ai-runway-out" class="v340-ai-output">⏳ בונה תוכנית יומית לפי פערי הימים בין המבחנים...</div>`
         });
         try {
-            const out = await callAI({
+            const out = await askTool({
                 systemPrompt: 'You are a Technion ME exam prep coach. Write a concise, realistic day-by-day study schedule in Hebrew.',
                 userPrompt: `Upcoming exams: ${JSON.stringify(exams)}\nBuild a focused study schedule prioritizing tight gaps and heavy core courses.`
             });
             const el = document.getElementById('v340-ai-runway-out');
             if (el) showAiAnswer(el, out);
         } catch (e) {
-            const el = document.getElementById('v340-ai-runway-out');
-            if (el) el.textContent = `❌ ${e.message}`;
+            showAiError(document.getElementById('v340-ai-runway-out'), e, openExamRunwayPlan);
         }
     }
 
@@ -1964,15 +2049,14 @@ Return JSON strictly in this schema:
             bodyHtml: `<div id="v340-ai-roi-out" class="v340-ai-output">⏳ מחשב כדאיות מועד ב׳ והשפעה על הממוצע הכללי...</div>`
         });
         try {
-            const out = await callAI({
+            const out = await askTool({
                 systemPrompt: 'You are a Technion GPA optimization advisor. Give crisp numerical advice in Hebrew with Moed B risk warning regarding Magen validity.',
                 userPrompt: `Current course: ${modalName} (${modalCode}), examWeight=${examW}%, hw/magen=${hwG}, examGrade=${exG}.\nCurrent GPA=${gs.gpa || 'unknown'}, graded courses=${JSON.stringify(graded.slice(0, 20))}.\nExplain how much +10 points in Moed B raises degree GPA, whether homework effort or exam retake has higher ROI, and Magen risks.`
             });
             const el = document.getElementById('v340-ai-roi-out');
             if (el) showAiAnswer(el, out);
         } catch (e) {
-            const el = document.getElementById('v340-ai-roi-out');
-            if (el) el.textContent = `❌ ${e.message}`;
+            showAiError(document.getElementById('v340-ai-roi-out'), e, openMoedBAdvisor);
         }
     }
 
@@ -1998,15 +2082,14 @@ Return JSON strictly in this schema:
             bodyHtml: `<div id="v340-ai-triage-out" class="v340-ai-output">⏳ מתעדף השלמות פנופטו, פנגייה ומטלות...</div>`
         });
         try {
-            const out = await callAI({
+            const out = await askTool({
                 systemPrompt: 'You are a Technion academic triage coach helping a student catch up efficiently (including reserve duty). Respond in concise prioritized numbered steps in Hebrew.',
                 userPrompt: `Open tasks: ${JSON.stringify(openTasks.slice(0, 25))}\nMissed lectures: ${JSON.stringify(pendingAtt)}\nGive a clear prioritized order: what to watch/read first to unlock upcoming homework fastest.`
             });
             const el = document.getElementById('v340-ai-triage-out');
             if (el) showAiAnswer(el, out);
         } catch (e) {
-            const el = document.getElementById('v340-ai-triage-out');
-            if (el) el.textContent = `❌ ${e.message}`;
+            showAiError(document.getElementById('v340-ai-triage-out'), e, openCatchupTriage);
         }
     }
 
@@ -2025,7 +2108,7 @@ Return JSON strictly in this schema:
             bodyHtml: `<div id="v340-ai-syl-out" class="v340-ai-output">⏳ מפענח משקלי ציון, חוק תקף/מגן ומשימות...</div>`
         });
         try {
-            const raw = await callAI({
+            const raw = await askTool({
                 systemPrompt: 'Extract Technion course grading formula and assignments as strict JSON (no markdown fences): { "examWeight": number|null, "magenNote": "string", "tasks": [{ "title": "string", "type": "hw|quiz|project|exam|lab", "dueDate": "YYYY-MM-DD or empty" }] }',
                 userPrompt: text,
                 jsonMode: true
@@ -2045,8 +2128,7 @@ Return JSON strictly in this schema:
                 `;
             }
         } catch (e) {
-            const el = document.getElementById('v340-ai-syl-out');
-            if (el) el.textContent = `❌ ${e.message}`;
+            showAiError(document.getElementById('v340-ai-syl-out'), e, runSyllabusAiParse);
         }
     }
 
@@ -2140,16 +2222,16 @@ Return JSON strictly in this schema:
             if (el) { el.textContent = text; el.style.color = color || ''; }
         };
         const picked = val('model-select');
-        const cfg = { provider: val('provider') || 'gemini', apiKey: val('key'), model: picked && picked !== '__custom__' ? picked : val('model') };
+        const cfg = { provider: val('provider') || 'gemini', apiKey: cleanKey(val('key')), model: picked && picked !== '__custom__' ? picked : val('model') };
         if (!cfg.apiKey) { say('⚠️ הדבק מפתח API לפני הבדיקה.'); return; }
         const attempt = JSON.stringify(cfg);
         if (connecting === attempt) return; // pasting already started this check, and the button was pressed as well
         connecting = attempt;
-        const save = (model, text) => {
+        const save = (model, text, quiet = false) => {
             if (connecting !== attempt) return; // a newer key was typed meanwhile
             if (saveConfig({ ...cfg, model })) {
                 say(text, '#34d399');
-                notify('✓ מפתח ה-AI נשמר ועובד בכל האפליקציה', 'success');
+                if (!quiet) notify('✓ מפתח ה-AI נשמר ועובד בכל האפליקציה', 'success');
             } else {
                 say('❌ המפתח לא נשמר: האחסון במכשיר מלא.', '#f87171');
                 notify('מפתח ה-AI לא נשמר: האחסון במכשיר מלא', 'error');
@@ -2162,7 +2244,7 @@ Return JSON strictly in this schema:
                 authCheck = await verifyProviderKeyAndModels(cfg.provider, cfg.apiKey);
             } catch (err) {
                 if (!err.refused) { // no answer from the provider
-                    save(cfg.model, '✓ המפתח נשמר, אבל עוד לא נבדק: אין חיבור לספק כרגע.');
+                    save(cfg.model, '✓ המפתח נשמר, אבל עוד לא נבדק: הספק לא ענה.');
                 } else if (connecting === attempt) {
                     say(`❌ ${err.message}`, '#f87171');
                     notify('מפתח ה-AI לא נשמר: הספק דחה אותו', 'error');
@@ -2170,20 +2252,36 @@ Return JSON strictly in this schema:
                 return;
             }
             const chosenModel = cfg.model || (authCheck.models[0] && authCheck.models[0].id) || DEFAULT_MODELS[cfg.provider];
-            say('⏳ בודק זמינות מודל...');
+            // The provider accepted the key, so it is saved now. A slow model must not hold it back.
+            if (authCheck.keyValid) save(chosenModel, '✓ המפתח תקין ונשמר. בודק שהמודל עונה...');
+            else say('⏳ בודק שהמודל עונה...');
+            const stopper = new AbortController();
+            // The student may choose another model, remove the key or get one from another device while the check runs
+            const untouched = () => { const now = loadConfig(); return connecting === attempt && (!authCheck.keyValid || (now.apiKey === cfg.apiKey && now.provider === cfg.provider && now.model === chosenModel)); };
+            const finish = (model, text) => {
+                if (!untouched()) return;
+                if (authCheck.keyValid && model === chosenModel) say(text, '#34d399');
+                else save(model, text, authCheck.keyValid);
+            };
             try {
-                await callAI({ userPrompt: 'Reply OK', configOverride: { ...cfg, model: chosenModel }, maxOutputTokens: 16, fastProbe: true });
-                const workingModel = callAI.lastUsedModel || chosenModel;
-                save(workingModel, workingModel !== chosenModel
-                    ? `✓ המפתח אומת ונשמר! (${chosenModel} לא זמין כרגע — הוגדר אוטומטית ${workingModel}).`
-                    : `✓ החיבור אומת ונשמר בהצלחה (${workingModel})!`);
+                const { model } = await inTime(callAI({ userPrompt: 'Reply OK', configOverride: { ...cfg, model: chosenModel }, maxOutputTokens: 16, fastProbe: true, signal: stopper.signal })
+                    .then(() => ({ model: callAI.lastUsedModel || chosenModel })), MODEL_CHECK_MS);
+                finish(model, model !== chosenModel
+                    ? `✓ המפתח נשמר. ${chosenModel} לא זמין כרגע, ולכן נבחר ${model}.`
+                    : `✓ המפתח נשמר והמודל עונה (${model}).`);
             } catch (err) {
-                if (/\bHTTP 40[013]\b/.test(String(err && err.message)) && !authCheck.keyValid) {
-                    if (connecting === attempt) say(`❌ ${err.message}`, '#f87171');
+                if (!untouched()) return;
+                if (err.refused || ([400, 401, 403].includes(err.status) && !authCheck.keyValid)) {
+                    say(`❌ ${err.refused ? `${PROVIDER_NAMES[cfg.provider]} לא מקבל את המפתח הזה. ודא שהעתקת את כולו, או צור מפתח חדש.` : errorText(err)}`, '#f87171');
+                    return;
+                }
+                if (err.late) {
+                    stopper.abort();
+                    finish(chosenModel, `✓ המפתח נשמר. המודל ${chosenModel} עונה לאט כרגע. אפשר להשתמש בו, או לבחור מודל אחר.`);
                     return;
                 }
                 const bestModel = (authCheck.models.find(m => /flash|helium/i.test(m.id)) || authCheck.models[0] || { id: chosenModel }).id;
-                save(bestModel, `✓ המפתח נשמר, אבל בדיקת המודל נכשלה: ${err.message}`);
+                finish(bestModel, `✓ המפתח נשמר, אבל בדיקת המודל נכשלה: ${errorText(err)}`);
             }
         } finally {
             if (connecting === attempt) connecting = '';
@@ -2342,14 +2440,15 @@ Return JSON strictly in this schema:
             const gs = global.gameState || {};
             const active = Object.values(gs.courses || {}).filter(c => c && c.status === 'active').map(c => `${c.name} (${c.code})`);
             if (out) out.textContent = '⏳ מנתח העדפות...';
+            clearAiError(out);
             try {
-                const ans = await callAI({
+                const ans = await askTool({
                     systemPrompt: 'You are a Technion timetable scheduling advisor. Answer concisely in Hebrew with practical group-selection rules.',
                     userPrompt: `Active courses: ${active.join(', ')}\nPreferences: ${pref || 'balanced schedule with few gaps'}`
                 });
                 if (out) showAiAnswer(out, ans);
             } catch (err) {
-                if (out) out.textContent = `❌ ${err.message}`;
+                showAiError(out, err);
             }
             return;
         }
@@ -2402,7 +2501,7 @@ Return JSON strictly in this schema:
             const prefix = t.dataset.aiProviderSelect;
             const customEl = document.getElementById(`${prefix}-model`);
             if (customEl) customEl.value = DEFAULT_MODELS[t.value] || '';
-            const typed = document.getElementById(`${prefix}-key`)?.value.trim() || '';
+            const typed = cleanKey(document.getElementById(`${prefix}-key`)?.value);
             const isNew = typed.length >= 16 && typed !== loadConfig().apiKey;
             refreshModelDropdownForPrefix(prefix, Boolean(typed) && !isNew);
             if (isNew) connectTypedKey(prefix);
@@ -2422,7 +2521,7 @@ Return JSON strictly in this schema:
 
         if (t.dataset && t.dataset.aiKeyInput) {
             // Leaving the field saves too: "save all changes" in Settings and leaving the screen used to drop the key silently
-            const typed = t.value.trim();
+            const typed = cleanKey(t.value);
             if (typed.length >= 16 && typed !== loadConfig().apiKey) connectTypedKey(t.dataset.aiKeyInput);
             return;
         }
@@ -2494,6 +2593,7 @@ Return JSON strictly in this schema:
 
     global.SemesteroAI = {
         hasKey,
+        errorText,
         loadConfig,
         saveConfig,
         keyForDevices,

@@ -257,25 +257,34 @@
         doc.body.appendChild(btn);
 
         let savedRange = null;
+        let byFinger = false;
+        doc.addEventListener('pointerdown', (e) => { if (e.target !== btn) byFinger = e.pointerType !== 'mouse'; }, true);
         const hide = () => { btn.style.display = 'none'; savedRange = null; };
         const update = () => {
             const sel = doc.getSelection();
             const art = doc.querySelector('article');
             if (picking || !sel || sel.isCollapsed || !sel.rangeCount || !art) { hide(); return; }
-            const range = sel.getRangeAt(0);
-            if (!art.contains(range.commonAncestorContainer) && range.commonAncestorContainer !== art) { hide(); return; }
+            const range = sel.getRangeAt(0).cloneRange();
+            if (!range.intersectsNode(art)) { hide(); return; }
+            // A mouse easily drags past the end of the material: only what is inside it counts
+            if (!art.contains(range.startContainer)) range.setStart(art, 0);
+            if (!art.contains(range.endContainer)) range.setEnd(art, art.childNodes.length);
             const rect = range.getBoundingClientRect();
             if (!rect.width && !rect.height) { hide(); return; }
-            savedRange = range.cloneRange();
+            savedRange = range;
             btn.style.display = 'block';
             const win = doc.defaultView;
-            const body = doc.body.getBoundingClientRect();
+            btn.style.left = btn.style.top = '0px';
+            const zero = btn.getBoundingClientRect(); // the button is placed from here, wherever the page's own styles put it
             const w = btn.offsetWidth;
             const left = Math.max(8, Math.min(win.innerWidth - w - 8, rect.left + rect.width / 2 - w / 2));
-            // Below the selection, so it does not collide with the tablet's own copy menu above it
-            const top = Math.max(8, Math.min(win.innerHeight - 48, rect.bottom + 14));
-            btn.style.left = `${left - body.left}px`;
-            btn.style.top = `${top - body.top}px`;
+            // Below the selection, because the device's own copy menu is above it. After a finger there are also two handles right
+            // below the selection, so the button keeps away from them, and goes above that menu when there is no room below.
+            let top = rect.bottom + (byFinger ? 40 : 14);
+            if (byFinger && top > win.innerHeight - 48 && rect.top > 130) top = rect.top - 120;
+            top = Math.max(8, Math.min(win.innerHeight - 48, top));
+            btn.style.left = `${left - zero.left}px`;
+            btn.style.top = `${top - zero.top}px`;
         };
         let timer = null;
         doc.addEventListener('selectionchange', () => { clearTimeout(timer); timer = setTimeout(update, 180); });
@@ -502,12 +511,14 @@
         } catch (err) {
             const cancelled = job.abort.signal.aborted && !job.silent;
             pending = null;
-            job.message = cancelled ? 'השאלה בוטלה.' : `❌ ${noConnection(err) ? 'אין חיבור לאינטרנט' : err && err.message ? err.message : 'הבקשה נכשלה'}`;
+            job.message = cancelled ? 'השאלה בוטלה.' : `❌ ${noConnection(err) ? 'אין חיבור לאינטרנט' : ai().errorText(err)}`;
             failed.set(job.url, job);
             if (page.url === job.url) giveBack(job);
             else if (!cancelled) toast(`השאלה בעמוד "${job.title}" לא נענתה. היא מחכה לך שם.`, 'error');
+            const newKey = !cancelled && err.refused && page.url === job.url;
+            if (newKey) settingsOpen = true; // only another key helps. The question waits behind the form.
             renderAll();
-            scrollToEnd();
+            if (newKey) $('#sm-ai-scroll').scrollTop = 0; else scrollToEnd();
         } finally { clearInterval(watch); }
     }
 
@@ -737,7 +748,7 @@
         if (!list) return;
         list.after($('#sm-ai-thinking')); // it may stand inside the list, under the conversation it belongs to
         const entries = entriesFor(page.url);
-        list.innerHTML = entries.length ? '' : (pending || !ai().hasKey() ? '' : '<div class="sm-ai-empty">אפשר לשאול כל שאלה על העמוד, לסמן בו טקסט, או לבחור נוסחה ותרשים.<br>יש לך עט? בחר בו "שאלת AI", הקף משהו בעמוד ותקבל הסבר מיד.<br>השאלות נשמרות כאן לכל עמוד, במכשיר הזה.</div>');
+        list.innerHTML = entries.length ? '' : (pending || !ai().hasKey() ? '' : '<div class="sm-ai-empty">אפשר לשאול כל שאלה על העמוד, לסמן בו טקסט, או לבחור נוסחה ותרשים.<br>' + (global.SemesteroPenNotes && global.SemesteroPenNotes.hasPen() ? 'יש לך עט? בחר בו "שאלת AI", הקף משהו בעמוד ותקבל הסבר מיד.<br>' : '') + 'השאלות נשמרות כאן לכל עמוד, במכשיר הזה.</div>');
         entries.forEach((e) => {
             const isOpen = e.id === expandedId;
             const card = document.createElement('section');

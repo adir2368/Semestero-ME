@@ -4222,9 +4222,9 @@ function _loadSavedStateImpl() {
                 const c = gameState.courses['114052'];
                 if (!c.tasks) c.tasks = [];
                 ensureSem3Active(c);
-                let exA = c.tasks.find(t => t.id === '114052_ex' || t.title.includes('מועד א'));
+                let exA = c.tasks.find(t => t.id === '114052_ex' || (t.title.includes('מועד א') && !window.isMidtermTask(t)));
                 if (exA) { exA.dueDate = '2027-02-01'; exA.title = "פיסיקה 2 - מועד א'"; }
-                let exB = c.tasks.find(t => t.id === '114052_ex_b' || t.title.includes("מועד ב"));
+                let exB = c.tasks.find(t => t.id === '114052_ex_b' || (t.title.includes("מועד ב") && !window.isMidtermTask(t)));
                 if (exB) { exB.dueDate = '2027-03-02'; exB.title = "פיסיקה 2 - מועד ב'"; }
                 else { c.tasks.push({ id: '114052_ex_b', title: "פיסיקה 2 - מועד ב'", type: 'exam', xp: 500, completed: false, status: 'not_started', dueDate: '2027-03-02' }); }
             }
@@ -4232,9 +4232,9 @@ function _loadSavedStateImpl() {
                 const c = gameState.courses['034035'];
                 if (!c.tasks) c.tasks = [];
                 ensureSem3Active(c);
-                let exA = c.tasks.find(t => t.id === '034035_ex' || t.title.includes('מועד א'));
+                let exA = c.tasks.find(t => t.id === '034035_ex' || (t.title.includes('מועד א') && !window.isMidtermTask(t)));
                 if (exA) { exA.dueDate = '2027-02-07'; exA.title = "תרמודינמיקה 1 - מועד א'"; }
-                let exB = c.tasks.find(t => t.id === '034035_ex_b' || t.title.includes("מועד ב"));
+                let exB = c.tasks.find(t => t.id === '034035_ex_b' || (t.title.includes("מועד ב") && !window.isMidtermTask(t)));
                 if (exB) { exB.dueDate = '2027-03-05'; exB.title = "תרמודינמיקה 1 - מועד ב'"; }
                 else { c.tasks.push({ id: '034035_ex_b', title: "תרמודינמיקה 1 - מועד ב'", type: 'exam', xp: 500, completed: false, status: 'not_started', dueDate: '2027-03-05' }); }
             }
@@ -4298,10 +4298,10 @@ function _loadSavedStateImpl() {
                     gameState.migrationsApplied.unblock_034056_hw_sheets_v3113 = true;
                 }
 
-                let exA = c.tasks.find(t => t.id === '034056_ex' || t.title.includes('מועד א'));
+                let exA = c.tasks.find(t => t.id === '034056_ex' || (t.title.includes('מועד א') && !window.isMidtermTask(t)));
                 if (exA) { exA.dueDate = '2027-02-11'; exA.title = "חישוב מדעי והנדסי - מועד א'"; }
                 else { c.tasks.push({ id: '034056_ex', title: "חישוב מדעי והנדסי - מועד א'", type: 'exam', xp: 550, completed: false, status: 'not_started', dueDate: '2027-02-11' }); }
-                let exB = c.tasks.find(t => t.id === '034056_ex_b' || t.title.includes("מועד ב"));
+                let exB = c.tasks.find(t => t.id === '034056_ex_b' || (t.title.includes("מועד ב") && !window.isMidtermTask(t)));
                 if (exB) { exB.dueDate = '2027-03-10'; exB.title = "חישוב מדעי והנדסי - מועד ב'"; }
                 else { c.tasks.push({ id: '034056_ex_b', title: "חישוב מדעי והנדסי - מועד ב'", type: 'exam', xp: 550, completed: false, status: 'not_started', dueDate: '2027-03-10' }); }
 
@@ -4380,9 +4380,9 @@ function _loadSavedStateImpl() {
                 const c = gameState.courses['034053'];
                 if (!c.tasks) c.tasks = [];
                 ensureSem3Active(c);
-                let exA = c.tasks.find(t => t.id === '034053_ex' || t.title.includes('מועד א'));
+                let exA = c.tasks.find(t => t.id === '034053_ex' || (t.title.includes('מועד א') && !window.isMidtermTask(t)));
                 if (exA) { exA.dueDate = '2027-02-18'; exA.title = "מוצקים 2 - מועד א'"; }
-                let exB = c.tasks.find(t => t.id === '034053_ex_b' || t.title.includes("מועד ב"));
+                let exB = c.tasks.find(t => t.id === '034053_ex_b' || (t.title.includes("מועד ב") && !window.isMidtermTask(t)));
                 if (exB) { exB.dueDate = '2027-03-18'; exB.title = "מוצקים 2 - מועד ב'"; }
                 else { c.tasks.push({ id: '034053_ex_b', title: "מוצקים 2 - מועד ב'", type: 'exam', xp: 550, completed: false, status: 'not_started', dueDate: '2027-03-18' }); }
             }
@@ -4390,9 +4390,9 @@ function _loadSavedStateImpl() {
                 const c = gameState.courses['104228'];
                 if (!c.tasks) c.tasks = [];
                 ensureSem3Active(c);
-                let exA = c.tasks.find(t => t.id === '104228_ex' || t.title.includes('מועד א'));
+                let exA = c.tasks.find(t => t.id === '104228_ex' || (t.title.includes('מועד א') && !window.isMidtermTask(t)));
                 if (exA) { exA.dueDate = '2027-02-24'; exA.title = "מד\"ח - מועד א'"; }
-                let exB = c.tasks.find(t => t.id === '104228_ex_b' || t.title.includes("מועד ב"));
+                let exB = c.tasks.find(t => t.id === '104228_ex_b' || (t.title.includes("מועד ב") && !window.isMidtermTask(t)));
                 if (exB) { exB.dueDate = '2027-03-26'; exB.title = "מד\"ח - מועד ב'"; }
                 else { c.tasks.push({ id: '104228_ex_b', title: "מד\"ח - מועד ב'", type: 'exam', xp: 500, completed: false, status: 'not_started', dueDate: '2027-03-26' }); }
 
@@ -11566,7 +11566,7 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
                 if (!Array.isArray(course.tasks)) course.tasks = [];
 
                 if (moedA) {
-                    let taskA = course.tasks.find(t => t.type === 'exam' && !t.title.includes('מועד ב') && !t.title.includes('מועד ג'));
+                    let taskA = course.tasks.find(t => t.type === 'exam' && !window.isMidtermTask(t) && !t.title.includes('מועד ב') && !t.title.includes('מועד ג'));
                     if (!taskA) {
                         course.tasks.push({
                             id: `task-${cleanCode}-exam-a`,
@@ -11585,7 +11585,7 @@ window.syncLiveCheeseForkData = async function(customUrl = null, isManual = fals
                 }
 
                 if (moedB) {
-                    let taskB = course.tasks.find(t => t.type === 'exam' && t.title.includes('מועד ב'));
+                    let taskB = course.tasks.find(t => t.type === 'exam' && !window.isMidtermTask(t) && t.title.includes('מועד ב'));
                     if (!taskB) {
                         course.tasks.push({
                             id: `task-${cleanCode}-exam-b`,
@@ -14258,13 +14258,14 @@ function initPhoneTaskMenu() {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); button.focus(); } });
 }
 
-// The days run from right to left, or from left to right as in an English Google Calendar. The choice is part of the saved record,
-// so both screens ask for it each time they are drawn. The class turns the days and arrows (styles.css); swipes and movements ask isCalendarLeftToRight.
-function isCalendarLeftToRight() { return !!(gameState && gameState.calendarLeftToRight); }
+// The month in the calendar runs from right to left, or from left to right as in an English Google Calendar. The week, the day and
+// the timetable always run from right to left (owner's choice, 2026-12-29). The choice is part of the saved record, so the calendar asks
+// for it each time it is drawn. The class turns the days and arrows (styles.css); swipes and movements ask isCalendarLeftToRight.
+function isCalendarLeftToRight() { return !!(gameState && gameState.calendarLeftToRight) && currentCalendarViewMode === 'month'; }
 window.isCalendarLeftToRight = isCalendarLeftToRight;
 function applyCalendarDirection() {
     document.body.classList.toggle('calendar-ltr', isCalendarLeftToRight());
-    const box = document.getElementById('setting-calendar-ltr'); if (box) box.checked = isCalendarLeftToRight();
+    const box = document.getElementById('setting-calendar-ltr'); if (box) box.checked = !!(gameState && gameState.calendarLeftToRight);
 }
 function initCalendarDirectionSetting() {
     const box = document.getElementById('setting-calendar-ltr'); if (!box) return;
@@ -16130,7 +16131,7 @@ function getDegreeExamDates(filterPast = true) {
         const root = normalizeExamCourseRoot(course.altCode || course.code);
 
         course.tasks.forEach(examTask => {
-            if (!examTask || examTask.type !== 'exam' || !examTask.dueDate) return;
+            if (!examTask || examTask.type !== 'exam' || window.isMidtermTask(examTask) || !examTask.dueDate) return;
             const parsed = parseExamDateLocal(examTask.dueDate);
             if (!parsed) return;
 
@@ -17130,6 +17131,14 @@ window.getSavedTaskFilterPreferences = getSavedTaskFilterPreferences;
 window.saveNotionFilterPreferences = saveNotionFilterPreferences;
 window.restoreNotionFilterPreferences = restoreNotionFilterPreferences;
 
+// A filter menu opens from the right edge of its button. Under a button near the left edge it would leave the screen, so it moves right.
+function keepFilterMenuOnScreen(popover) {
+    popover.style.right = '';
+    const missing = 8 - popover.getBoundingClientRect().left;
+    if (popover.classList.contains('show') && missing > 0) popover.style.right = `${-missing}px`;
+}
+window.addEventListener('resize', () => document.querySelectorAll('.notion-filter-popover.show').forEach(keepFilterMenuOnScreen));
+
 // Setup Notion Filter Popover listeners
 function setupNotionFilterPopover() {
     const btn = document.getElementById("notion-status-filter-btn");
@@ -17143,6 +17152,7 @@ function setupNotionFilterPopover() {
         e.stopPropagation();
         popover.classList.toggle("show");
         btn.classList.toggle("active", popover.classList.contains("show"));
+        keepFilterMenuOnScreen(popover);
     });
     
     // Close on outside click
@@ -17212,6 +17222,7 @@ function setupNotionSemesterFilterPopover() {
         e.stopPropagation();
         popover.classList.toggle("show");
         btn.classList.toggle("active", popover.classList.contains("show"));
+        keepFilterMenuOnScreen(popover);
     });
     
     document.addEventListener("mousedown", (e) => {
@@ -17301,6 +17312,7 @@ function setupNotionCourseFilterPopover() {
         e.stopPropagation();
         popover.classList.toggle("show");
         btn.classList.toggle("active", popover.classList.contains("show"));
+        keepFilterMenuOnScreen(popover);
     });
     
     document.addEventListener("mousedown", (e) => {
@@ -17374,6 +17386,7 @@ function setupNotionTypeFilterPopover() {
         e.stopPropagation();
         popover.classList.toggle("show");
         btn.classList.toggle("active", popover.classList.contains("show"));
+        keepFilterMenuOnScreen(popover);
     });
     
     document.addEventListener("mousedown", (e) => {
@@ -18101,7 +18114,7 @@ function syncCheeseforkExamDates(forceNotify = true) {
             
             if (validDateA) {
                 // Moed A Exam Task
-                let examA = course.tasks.find(t => t.type === 'exam' && !t.title.includes("מועד ב") && !t.title.includes("מועד ג"));
+                let examA = course.tasks.find(t => t.type === 'exam' && !window.isMidtermTask(t) && !t.title.includes("מועד ב") && !t.title.includes("מועד ג"));
                 if (!examA) {
                     examA = {
                         id: `task-${code}-exam-a`,
@@ -18125,7 +18138,7 @@ function syncCheeseforkExamDates(forceNotify = true) {
 
             if (validDateB) {
                 // Moed B Exam Task
-                let examB = course.tasks.find(t => t.type === 'exam' && t.title.includes("מועד ב"));
+                let examB = course.tasks.find(t => t.type === 'exam' && !window.isMidtermTask(t) && t.title.includes("מועד ב"));
                 if (!examB) {
                     course.tasks.push({
                         id: `task-${code}-exam-b`,
@@ -19740,9 +19753,8 @@ function setupFinalsMode() {
         renderFinalsCalendar();
         const grid = document.getElementById("finals-calendar-grid");
         const days = bySwipe && grid && grid.querySelector('.cal-timegrid-scroll-x');
-        const side = isCalendarLeftToRight() ? -1 : 1; // the later days are on the left (1) or on the right (-1)
-        if (days) days.scrollLeft = step > 0 ? 0 : -side * days.scrollWidth; // 0 is the first day
-        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, step * side);
+        if (days) days.scrollLeft = step > 0 ? 0 : -days.scrollWidth; // right to left: 0 is the first day
+        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, isCalendarLeftToRight() ? -step : step);
     };
 
     const prevBtn = document.getElementById("cal-nav-prev");
@@ -24073,8 +24085,8 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.29-v4.2.0",
-    version: "4.2.0",
+    code: "REV-2026.12.29-v4.2.1",
+    version: "4.2.1",
     build: "20261229_03",
     date: "2026-12-29 09:30"
 };
@@ -27047,7 +27059,6 @@ function renderTimetableGrid() {
     if (!container) return;
 
     syncTimetableViewModeUI();
-    applyCalendarDirection();
 
     let schedule = getActiveTimetableSchedule();
     renderTimetableWeekendHints(schedule);

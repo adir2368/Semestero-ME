@@ -1,4 +1,4 @@
-// Checks on every screen of a tablet, in real Chrome: the line with the credit, accessibility, bug report and version is there, nothing floats over it, and no empty strip covers the content under the header.
+// Checks on every screen of a tablet and an upright phone, in real Chrome: the line with the credit, accessibility, bug report and version is there, nothing floats over it, and no empty strip covers the content under the header.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -54,7 +54,14 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
     await ev(`setActiveMainTab('study')`); await wait(300); assert.strictEqual(await reader('reader'), true, 'The large reader did not open'); await until(false, 'Tablet in the large reader');
     assert.strictEqual(await reader('courses'), false, 'The large reader did not close'); await until(true, 'Tablet after the large reader');
     await open(390, 844, 'SM-S918B) AppleWebKit/537.36 Chrome/120.0 Mobile');
-    for (const tab of tabs) { await ev(`setActiveMainTab('${tab}')`); await until(tab === 'settings', `Phone, ${tab}`); }
+    for (const tab of tabs) { await ev(`setActiveMainTab('${tab}')`); await until(true, `Phone, ${tab}`);
+        const kept = await ev(`parseFloat(getComputedStyle([...document.querySelectorAll('.hud-workspace')].find(w => w.offsetHeight)).paddingBottom)`);
+        assert(kept >= 82, `Phone, ${tab}: only ${kept} px kept for the menu and the line, so the line covers content`); }
+    await ev(`setActiveMainTab('tasks'); (() => { const i = document.createElement('input'); i.id = 'typing'; document.body.appendChild(i); i.focus(); })()`); await until(false, 'Phone while typing');
+    await ev(`document.getElementById('typing').remove()`); await until(true, 'Phone after typing');
+    await ev(`setActiveMainTab('study')`); await wait(300); assert.strictEqual(await reader('reader'), true, 'The large reader did not open on the phone'); await until(false, 'Phone in the large reader');
+    await reader('courses'); await until(true, 'Phone after the large reader');
     await toTop('Phone');
-    console.log('The line with the version is on every tablet screen'); stop(0);
+    await open(844, 390, 'SM-S918B) AppleWebKit/537.36 Chrome/120.0 Mobile'); await ev(`setActiveMainTab('curriculum')`); await until(false, 'Phone held sideways');
+    console.log('The line with the version is on every tablet and phone screen'); stop(0);
 })().catch(e => { console.error('✗', e.message); stop(1); });

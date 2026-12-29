@@ -194,6 +194,7 @@ console.log('  ✅ PASS: red under 7 days, gray otherwise.\n');
 // =========================================================================
 console.log('[Test 3] Verifying L-07 Miluim classification & preloaded state hygiene...');
 global.window = global;
+require('../utils.js'); // the page loads it before the other files
 global.localStorage = {
     _data: {},
     getItem(k) { return this._data[k] !== undefined ? this._data[k] : null; },

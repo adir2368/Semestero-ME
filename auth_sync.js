@@ -616,7 +616,7 @@
         if (dismissedRegistry && typeof dismissedRegistry === 'object') {
             const checkReg = (k) => {
                 const entry = dismissedRegistry[k];
-                if (!entry) return false;
+                if (!entry || (window.MoodleSync && window.MoodleSync.isMarkOfOtherExam && window.MoodleSync.isMarkOfOtherExam(entry, task))) return false;
                 if (revTs > Number(entry.dismissedAt || 0)) return false;
                 return true;
             };
@@ -635,13 +635,14 @@
 
     function isTaskInCompletedRegistry(courseCode, task, completedRegistry) {
         if (!task || !completedRegistry || typeof completedRegistry !== 'object') return false;
-        if (task.id && completedRegistry['task_id:' + String(task.id)]) return true;
+        const isMarked = key => { const entry = completedRegistry[key]; return !!entry && !(typeof window !== 'undefined' && window.MoodleSync && window.MoodleSync.isMarkOfOtherExam && window.MoodleSync.isMarkOfOtherExam(entry, task)); };
+        if (task.id && isMarked('task_id:' + String(task.id))) return true;
         if (task.moodleUid && completedRegistry['moodle_uid:' + String(task.moodleUid)]) return true;
         if (task.moodleEventId && completedRegistry['moodle_event:' + String(task.moodleEventId)]) return true;
         if (typeof window !== 'undefined' && window.MoodleSync && typeof window.MoodleSync.getTaskCompletionKeys === 'function') {
             const keys = window.MoodleSync.getTaskCompletionKeys(courseCode, task);
             for (let i = 0; i < keys.length; i++) {
-                if (completedRegistry[keys[i]]) return true;
+                if (isMarked(keys[i])) return true;
             }
         }
         return false;
@@ -3426,7 +3427,7 @@
                         סנכרון שירותים אקדמיים (CheeseFork, Moodle, יומן גוגל)
                     </p>
                 </div>
-                <div class="modal-body" style="padding-top: 14px; max-height: 75vh; overflow-y: auto;">
+                <div class="modal-body" style="padding-top: 14px;">
                     <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                         <div style="font-size: 0.80rem; color: #cbd5e1;">
                             💡 <strong>התחבר לחשבון</strong> כדי שהשירותים יסונכרנו אוטומטית בין המחשב לאפליקציה בטלפון.
@@ -3467,7 +3468,7 @@
                         סנכרון מערכת שעות שבועית, חדרים ובניינים, ומועדי בחינות ישירות מלוח השעות של הטכניון.
                     </p>
                     <div style="display: flex; gap: 6px; margin-bottom: 6px;">
-                        <input type="text" dir="ltr" id="integrations-cheesefork-url" class="form-input" style="flex: 1; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem; text-align: left;" placeholder="https://cheesefork.netlify.app/?semester=202601&uid=..." value="${safeCfUrl}">
+                        <input type="text" dir="ltr" id="integrations-cheesefork-url" class="form-input" style="flex: 1; min-width: 0; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem; text-align: left;" placeholder="https://cheesefork.netlify.app/?semester=202601&uid=..." value="${safeCfUrl}">
                         <button type="button" class="btn btn-sm btn-primary" onclick="AuthSync.saveCheeseForkUrl()" style="padding: 7px 12px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; background: #0369a1; border: none; border-radius: 6px; cursor: pointer;">
                             💾 שמור וסנכרן
                         </button>
@@ -3502,7 +3503,7 @@
                         סנכרון אוטומטי של שיעורי בית, תרגילי הגשה ודדליינים ישירות מטבלת המטלות של המודל.
                     </p>
                     <div style="display: flex; gap: 6px; margin-bottom: 6px;">
-                        <input type="url" id="integrations-moodle-url" class="form-input" style="flex: 1; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem;" placeholder="הדבק כתובת לוח שנה ממודל (webcal:// או https://moodle...)" value="${safeMoodleUrl}">
+                        <input type="url" id="integrations-moodle-url" class="form-input" style="flex: 1; min-width: 0; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem;" placeholder="הדבק כתובת לוח שנה ממודל (webcal:// או https://moodle...)" value="${safeMoodleUrl}">
                         <button type="button" class="btn btn-sm btn-primary" onclick="AuthSync.saveMoodleUrl()" style="padding: 7px 12px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; background: #0369a1; border: none; border-radius: 6px; cursor: pointer;">
                             💾 שמור וסנכרן
                         </button>
@@ -3673,7 +3674,7 @@
                         </h2>
                         <div class="cloud-status-pill is-${syncStatus.state}" id="account-sync-status" role="status" style="margin-top: 6px;">${syncStatus.text}</div>
                     </div>
-                    <div class="modal-body" style="padding-top: 14px; max-height: 75vh; overflow-y: auto;">
+                    <div class="modal-body" style="padding-top: 14px;">
 
 
                         <!-- Overview Card -->

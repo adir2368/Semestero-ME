@@ -2124,7 +2124,7 @@
             return { next: hidden - fromStart <= 8, prev: fromStart <= 8 };
         },
 
-        // Right to left, as with the screens, what comes next is on the left and is pulled in to the right. A calendar from left to right is the opposite
+        // Right to left, as with the screens, what comes next is on the left and is pulled in to the right. A month from left to right is the opposite
         forward: function(dx) {
             return (dx > 0) !== !!(window.isCalendarLeftToRight && window.isCalendarLeftToRight());
         },
@@ -3414,8 +3414,9 @@
             const syncStudyFsTopOffset = () => {
                 const ws = document.getElementById('study-workspace');
                 if (!ws || !ws.classList.contains('v337-fs-mode')) return;
-                const rect = ws.getBoundingClientRect();
-                const topPx = Math.max(96, Math.round(rect.top || 148));
+                if (!ws.offsetHeight) return; // hidden: it has no place to measure yet
+                // On a phone there is no header above the reader, so 0 is a real answer
+                const topPx = Math.max(0, Math.round(ws.getBoundingClientRect().top));
                 ws.style.setProperty('--v3310-study-top', `${topPx}px`);
             };
             window.addEventListener('resize', syncStudyFsTopOffset, { passive: true });
@@ -3595,6 +3596,13 @@
 .page-header h1.article-title { margin: 0.25rem 0 !important; font-size: 1.65rem !important; line-height: 1.25 !important; }
 .content-meta { margin: 0.15rem 0 0.35rem !important; }
 nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0.75rem !important; }
+/* A formula that is wider than the page moves by itself, with its own bar, because phones hide the usual one */
+mjx-container.sm-wide { display: block !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; margin-bottom: 0 !important; padding: 3px 0 !important; direction: ltr !important; text-align: left !important; overflow-x: auto !important; overflow-y: hidden !important; overscroll-behavior-x: contain; scrollbar-width: none; }
+mjx-container.sm-wide::-webkit-scrollbar { display: none; }
+.sm-wide-bar { display: block; position: relative; height: 26px; margin: 0 0 0.6em; direction: ltr; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sm-wide-bar::before, .sm-wide-bar > span::before { content: ''; position: absolute; top: 10px; left: 0; right: 0; height: 6px; border-radius: 3px; background: currentColor; opacity: 0.16; }
+.sm-wide-bar > span { position: absolute; top: 0; bottom: 0; left: 0; }
+.sm-wide-bar > span::before { opacity: 0.6; }
 </style>`
                 ].join('\n');
                 if (/<head[^>]*>/i.test(html)) {
@@ -3698,8 +3706,80 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
     }
   };
 
+  // Every formula that is wider than the text gets a bar under it
+  const addBar = (formula) => {
+    const bar = document.createElement('span'), thumb = document.createElement('span');
+    bar.className = 'sm-wide-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    bar.appendChild(thumb);
+    formula.after(bar);
+    const hidden = () => formula.scrollWidth - formula.clientWidth;
+    const paint = () => {
+      const free = bar.clientWidth - thumb.offsetWidth;
+      thumb.style.transform = 'translateX(' + (hidden() > 0 ? free * formula.scrollLeft / hidden() : 0) + 'px)';
+    };
+    bar.semesteroFit = () => {
+      thumb.style.width = Math.max(44, bar.clientWidth * formula.clientWidth / formula.scrollWidth) + 'px';
+      paint();
+    };
+    formula.addEventListener('scroll', paint, { passive: true });
+    let grip = null; // where on the thumb it is held
+    const move = (e) => {
+      formula.scrollLeft = (e.clientX - bar.getBoundingClientRect().left - grip) / (bar.clientWidth - thumb.offsetWidth) * hidden();
+    };
+    bar.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      e.stopPropagation(); // a pen moves the formula here, it does not write
+      const box = thumb.getBoundingClientRect();
+      grip = e.clientX >= box.left && e.clientX <= box.right ? e.clientX - box.left : box.width / 2;
+      try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+      move(e);
+    });
+    bar.addEventListener('pointermove', (e) => { if (grip !== null) move(e); });
+    for (const type of ['pointerup', 'pointercancel']) bar.addEventListener(type, () => { grip = null; });
+  };
+  const fitFormulas = () => {
+    const room = new Map(); // the width of the text around a formula
+    const roomOf = (el) => {
+      let box = el.parentElement;
+      while (box.parentElement && /^(inline|contents)/.test(getComputedStyle(box).display)) box = box.parentElement;
+      if (!room.has(box)) {
+        const style = getComputedStyle(box);
+        room.set(box, box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+      }
+      return room.get(box);
+    };
+    const changes = Array.from(document.querySelectorAll('article mjx-container')).map((el) => {
+      const math = el.firstElementChild, wide = el.classList.contains('sm-wide');
+      if (!math || !math.getBoundingClientRect().width) return null; // inside a folded part, or the reader is hidden
+      return [el, wide, (wide ? el.scrollWidth : Math.max(math.getBoundingClientRect().width, math.scrollWidth)) > roomOf(el) + 1];
+    }).filter(Boolean);
+    changes.forEach(([el, was, wide]) => {
+      if (was !== wide) el.classList.toggle('sm-wide', wide);
+      if (wide && !(el.nextElementSibling && el.nextElementSibling.className === 'sm-wide-bar')) addBar(el);
+    });
+    document.querySelectorAll('.sm-wide-bar').forEach((bar) => {
+      const el = bar.previousElementSibling;
+      if (!el || !el.classList.contains('sm-wide')) bar.remove();
+      else if (el.clientWidth) bar.semesteroFit();
+    });
+  };
+  const watchFormulas = () => {
+    const article = document.querySelector('article');
+    if (!article) return;
+    let waiting = 0;
+    const soon = () => { if (!waiting) waiting = requestAnimationFrame(() => { waiting = 0; fitFormulas(); }); };
+    fitFormulas();
+    new ResizeObserver(soon).observe(article); // another width, an opened part, formulas that are drawn late
+    new MutationObserver((list) => {
+      if (list.some((m) => Array.from(m.addedNodes).some((n) => n.nodeType === 1 && (n.matches('mjx-container') || n.querySelector('mjx-container'))))) soon();
+    }).observe(article, { childList: true, subtree: true });
+    if (document.fonts) document.fonts.ready.then(soon);
+  };
+
   document.addEventListener('DOMContentLoaded', () => {
     try { document.documentElement.setAttribute('saved-theme', THEME); } catch (_) {}
+    watchFormulas();
     restorePosition();
     postToParent({
       type: 'semestero-pangea-loaded',

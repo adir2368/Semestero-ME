@@ -1,7 +1,7 @@
 // Android phone degree planner & study tracker spacing:
 // - Planner and study tracker start 6px from the top (not 36px) when is-capacitor + is-android-native are on <html>.
-// - Bottom of .planner-main-container touches top of the 56px bottom menu (694 at 750 high, 512 at 568 high) in all 3 views, open and folded.
-// - Scrolled to the end, the last item is fully visible above the menu and can be tapped.
+// - Bottom of .planner-main-container touches the bottom line (28px, on top of the 56px bottom menu: 666 at 750 high, 484 at 568 high) in all 3 views, open and folded.
+// - Scrolled to the end, the last item is fully visible above the line and can be tapped.
 // - With mobile-keyboard-open set, no empty strip stays at the bottom (8px).
 // - With the green update banner (#mobile-apk-update-pill) showing, nothing overlaps.
 // - Tablets (876x1220), iPhone top spacing, and other screens' bottom spacing stay unchanged.
@@ -181,7 +181,7 @@ if (SHOTS_DIR) fs.mkdirSync(SHOTS_DIR, { recursive: true });
         await app.ev(`if (document.getElementById('planner-header-banner').classList.contains('collapsed')) window.togglePlannerHeaderCollapse();`);
         await wait(250);
 
-        const expectedMenuTop = height - 56;
+        const expectedMenuTop = height - 56 - 28; // the bottom line (credit, version) is on top of the menu
         for (const folded of [false, true]) {
             if (folded) {
                 await app.ev(`if (!document.getElementById('planner-header-banner').classList.contains('collapsed')) window.togglePlannerHeaderCollapse();`);
@@ -197,7 +197,7 @@ if (SHOTS_DIR) fs.mkdirSync(SHOTS_DIR, { recursive: true });
                     const wrapper = document.querySelector('.planner-wrapper');
                     const main = document.querySelector('.planner-main-container');
                     const side = document.querySelector('.planner-sidebar');
-                    const menu = document.querySelector('.nav-tabs-left');
+                    const menu = document.querySelector('.app-global-footer');
                     const mr = main.getBoundingClientRect();
                     const nr = menu.getBoundingClientRect();
                     return {
@@ -235,7 +235,7 @@ if (SHOTS_DIR) fs.mkdirSync(SHOTS_DIR, { recursive: true });
             const loadMoreCheck = await app.ev(`(() => {
                 const btn = document.getElementById('btn-catalog-load-more');
                 const main = document.querySelector('.planner-main-container').getBoundingClientRect();
-                const menu = document.querySelector('.nav-tabs-left').getBoundingClientRect();
+                const menu = document.querySelector('.app-global-footer').getBoundingClientRect();
                 const count = document.querySelectorAll('#planner-available-electives-list .planner-pool-item').length;
                 if (!btn) return { exists: false, count };
                 const r = btn.getBoundingClientRect();
@@ -268,7 +268,7 @@ if (SHOTS_DIR) fs.mkdirSync(SHOTS_DIR, { recursive: true });
                 const last = items[items.length - 1];
                 const btn = last.querySelector('.btn-add-to-plan');
                 const main = document.querySelector('.planner-main-container').getBoundingClientRect();
-                const menu = document.querySelector('.nav-tabs-left').getBoundingClientRect();
+                const menu = document.querySelector('.app-global-footer').getBoundingClientRect();
                 const lr = last.getBoundingClientRect();
                 const br = btn ? btn.getBoundingClientRect() : null;
                 const hit = br ? document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2) : null;
@@ -328,7 +328,7 @@ if (SHOTS_DIR) fs.mkdirSync(SHOTS_DIR, { recursive: true });
             const btn = card.querySelector('.btn-card-move');
             const br = btn ? btn.getBoundingClientRect() : null;
             const mainRect = main.getBoundingClientRect();
-            const menuRect = document.querySelector('.nav-tabs-left').getBoundingClientRect();
+            const menuRect = document.querySelector('.app-global-footer').getBoundingClientRect();
             const cardHit = document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2);
             const btnHit = br ? document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2) : null;
             return {
@@ -406,7 +406,7 @@ if (SHOTS_DIR) fs.mkdirSync(SHOTS_DIR, { recursive: true });
             const br = b.getBoundingClientRect();
             const wr = document.querySelector('.planner-wrapper').getBoundingClientRect();
             const mr = document.querySelector('.planner-main-container').getBoundingClientRect();
-            const nr = document.querySelector('.nav-tabs-left').getBoundingClientRect();
+            const nr = document.querySelector('.app-global-footer').getBoundingClientRect();
             const btns = ['#mobile-update-details', '#mobile-update-now', '.update-banner-close'].every(sel => {
                 const el = b.querySelector(sel);
                 if (!el) return false;
