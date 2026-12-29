@@ -2594,7 +2594,7 @@
                 </a>
             </div>
             <div class="footer-left-version" style="display: inline-flex; align-items: center; gap: 8px;">
-                <button type="button" class="app-version-badge" onclick="window.openPrivacyPolicyModal()" title="מדיניות פרטיות והגנת מידע" style="cursor: pointer;">🔒 פרטיות</button>
+                <button type="button" class="app-version-badge" id="footer-report-btn" onclick="window.openBugReportModal()" title="דיווח על תקלה" style="cursor: pointer;">🐛 דיווח תקלה</button>
                 <button type="button" class="app-version-badge" id="btn-accessibility-trigger" onclick="window.openAccessibilityModal()" title="הצהרת נגישות והתאמות" aria-label="פתח תפריט נגישות והתאמות" style="cursor: pointer;">♿ נגישות</button>
                 <button type="button" class="app-version-badge" id="footer-version-badge" title="לחץ לבדיקת עדכונים ורענון המערכת (v4.0.2)" aria-label="בדיקת עדכוני גרסה ורענון המערכת" style="cursor: pointer;">v4.0.2</button>
             </div>
@@ -5189,11 +5189,6 @@
             </div>
         </div>
     </div>
-
-        <!-- Floating Back to Top Button (Purple Semi-Transparent, Bottom-Right) -->
-    <button type="button" class="btn-back-to-top" id="btn-back-to-top" title="חזרה לראש העמוד (Top) 🔝" aria-label="חזרה לראש העמוד">
-        <svg width="22" height="22" viewBox="0 0 24 24" color="#e9d5ff"><use href="#i-to-top"/></svg>
-    </button>
 
     <script defer src="ui_enhancements.js?v=4.0.2"></script>
     <script defer src="accessibility.js?v=4.0.2"></script>

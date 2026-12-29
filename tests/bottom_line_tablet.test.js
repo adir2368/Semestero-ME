@@ -1,4 +1,4 @@
-// Checks on every screen of a tablet, in real Chrome: the line with the credit, accessibility, privacy and version is there, and no empty strip covers the content under the header.
+// Checks on every screen of a tablet, in real Chrome: the line with the credit, accessibility, bug report and version is there, nothing floats over it, and no empty strip covers the content under the header.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -36,6 +36,18 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
             const strip = await ev(`Math.round([...document.querySelectorAll('.hud-workspace')].find(w => w.offsetHeight).getBoundingClientRect().top - Math.max(0, document.querySelector('header.hud-header').getBoundingClientRect().bottom))`);
             assert(strip < 2, `Tablet ${width}x${height}, ${tab}: ${strip} empty px under the header`); }
     }
+    // Back to top is an arrow in the open tab of the menu, because a floating button covered this line and the text above it.
+    const arrow = `document.querySelector('.nav-tab.active use').getAttribute('href') === '#i-to-top'`, scrolled = `document.getElementById('settings-workspace').scrollTop`;
+    const becomes = async (code, what) => { for (let i = 0; i < 50; i++) { if (await ev(code)) return; await wait(100); } assert.fail(what); };
+    const toTop = async device => {
+        await ev(`setActiveMainTab('settings'); document.querySelectorAll('#settings-workspace details').forEach(d => d.open = true)`); await becomes(`!(${arrow})`, `${device}: an arrow at the top of the screen`);
+        await ev(`document.getElementById('settings-workspace').scrollTo({ top: 900, behavior: 'instant' })`); await becomes(arrow, `${device}: no arrow after scrolling down`);
+        await ev(`document.querySelector('.nav-tab.active').click()`); await becomes(`${scrolled} === 0 && !(${arrow})`, `${device}: the arrow does not lead to the top`);
+        assert.strictEqual(await ev(`document.getElementById('btn-back-to-top')`), null, `${device}: the floating button is back`);
+        await ev(`document.getElementById('footer-report-btn').click()`); await becomes(`document.getElementById('bug-report-modal').checkVisibility()`, `${device}: the bug report does not open from the line`); await ev(`closeBugReportModal()`);
+        await ev(`document.getElementById('btn-open-privacy-policy-settings').click()`); await becomes(`document.getElementById('privacy-policy-modal').checkVisibility()`, `${device}: privacy does not open from Settings`); await ev(`closePrivacyPolicyModal()`);
+    };
+    await toTop('Tablet');
     await ev(`(() => { const i = document.createElement('input'); i.id = 'typing'; document.body.appendChild(i); i.focus(); })()`); await until(false, 'Tablet while typing');
     await ev(`document.getElementById('typing').blur()`); await until(true, 'Tablet after typing');
     const reader = view => ev(`(() => { const key = Object.keys(localStorage).find(k => (localStorage.getItem(k) || '').includes('"viewMode"')); const st = JSON.parse(localStorage.getItem(key)); st.subTab = 'tracker'; st.viewMode = '${view}'; st.readerFullscreen = false; localStorage.setItem(key, JSON.stringify(st)); renderV331StudyWorkspace(); return document.getElementById('study-workspace').classList.contains('v337-fs-mode'); })()`);
@@ -43,5 +55,6 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
     assert.strictEqual(await reader('courses'), false, 'The large reader did not close'); await until(true, 'Tablet after the large reader');
     await open(390, 844, 'SM-S918B) AppleWebKit/537.36 Chrome/120.0 Mobile');
     for (const tab of tabs) { await ev(`setActiveMainTab('${tab}')`); await until(tab === 'settings', `Phone, ${tab}`); }
+    await toTop('Phone');
     console.log('The line with the version is on every tablet screen'); stop(0);
 })().catch(e => { console.error('✗', e.message); stop(1); });
