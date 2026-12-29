@@ -24085,11 +24085,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.29-v4.0.1",
-    version: "4.0.1",
-    build: "20261229_02",
-    date: "2026-12-29 08:00",
-    description: "v4.0.1: שמות הפקולטות במפת הקמפוס, מתכנן תואר שעובד ברקע ומחשב שממשיך לסנכרן"
+    code: "REV-2026.12.29-v4.0.2",
+    version: "4.0.2",
+    build: "20261229_03",
+    date: "2026-12-29 09:30",
+    description: "v4.0.2: העמוד בפנגיה נשאר פתוח, כפתורי העט בסרגל העליון וכפתורים נקיים יותר"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
