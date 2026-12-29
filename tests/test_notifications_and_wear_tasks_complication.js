@@ -53,16 +53,10 @@ assert.strictEqual(
     true,
     'SemesteroTasksComplicationService must calculate open tasks from prefs'
 );
-assert.strictEqual(
-    tasksServiceContent.includes('ShortTextComplicationData.Builder'),
-    true,
-    'SemesteroTasksComplicationService must build ShortTextComplicationData'
-);
-assert.strictEqual(
-    tasksServiceContent.includes('LongTextComplicationData.Builder'),
-    true,
-    'SemesteroTasksComplicationService must build LongTextComplicationData'
-);
+// Small spots get two short lines, wide spots one whole line (owner, 2026-12-29)
+for (const type of ['shortText', 'longText']) {
+    assert(tasksServiceContent.includes(`SemesteroComplicationService.${type}(`), `SemesteroTasksComplicationService must build ${type}`);
+}
 assert.strictEqual(
     tasksServiceContent.includes('MainActivity.ACTION_SET_PAGE'),
     true,
@@ -73,11 +67,7 @@ assert.strictEqual(
     false,
     'SemesteroTasksComplicationService must NOT include icons/symbols to prevent dial clutter'
 );
-assert.strictEqual(
-    tasksServiceContent.includes('setTitle'),
-    false,
-    'SemesteroTasksComplicationService must NOT include extra title lines to prevent dial clutter'
-);
+assert(tasksServiceContent.includes('"אין נתונים"'), 'Without data the tasks complication must not say that there are no tasks');
 assert.strictEqual(
     tasksServiceContent.includes('"אין משימות פתוחות"') && tasksServiceContent.includes(' משימות פתוחות"'),
     true,
@@ -95,11 +85,8 @@ assert.strictEqual(
     false,
     'SemesteroComplicationService must NOT include icons/symbols to prevent dial clutter'
 );
-assert.strictEqual(
-    scheduleCodeWithoutComments.includes('setTitle'),
-    false,
-    'SemesteroComplicationService must NOT include extra title lines to prevent dial clutter'
-);
+assert(scheduleCodeWithoutComments.includes('res.otherDay + " " + timeStart'), 'A class that is not today must be shown with its day');
+assert(scheduleCodeWithoutComments.includes('"אין נתונים"'), 'Without data the class complication must not say that there are no classes');
 assert.strictEqual(
     scheduleCodeWithoutComments.includes('(פעיל)'),
     false,

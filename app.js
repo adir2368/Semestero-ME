@@ -28371,7 +28371,9 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
             );
         }
 
-        const tData = tasksData || (typeof getUpcomingPriorityTasks === 'function' ? getUpcomingPriorityTasks(15) : null);
+        // The watch counts the tasks it gets, so it gets all of them (100 at most, to keep the transfer small)
+        const tData = (tasksData && tasksData.tasks && tasksData.tasks.length >= tasksData.totalOpen) ? tasksData
+            : (typeof getUpcomingPriorityTasks === 'function' ? getUpcomingPriorityTasks(100) : tasksData);
         let examDays = "--";
         let examTitle = "אין בחינות קרובות";
         let examSub = "סמסטר חורף תשפ״ז";

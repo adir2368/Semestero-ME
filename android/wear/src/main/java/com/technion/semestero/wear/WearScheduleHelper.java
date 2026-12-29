@@ -78,6 +78,8 @@ public class WearScheduleHelper {
         /** For the tile: a line above the class, and how much of the ring is full (0 to 1). */
         public String tileHeadline = "";
         public float ringLeft = 0;
+        /** For the watch face: the day of a class that is not today ("מחר", "שלישי" or "4.1"). */
+        public String otherDay = "";
         public boolean isActive = false;
         public boolean isStartingSoon = false;
         public boolean isFreeDay = false;
@@ -390,6 +392,8 @@ public class WearScheduleHelper {
             nextDate.add(Calendar.DAY_OF_YEAR, nextOffset);
             res.tileHeadline = nextOffset == 1 ? "מחר, " + nextDayName : nextOffset < 7 ? nextDayName
                 : nextDayName + ", " + nextDate.get(Calendar.DAY_OF_MONTH) + "." + (nextDate.get(Calendar.MONTH) + 1);
+            res.otherDay = nextOffset == 1 ? "מחר" : nextOffset < 7 ? HEBREW_DAYS_SHORT[nextDate.get(Calendar.DAY_OF_WEEK)]
+                : nextDate.get(Calendar.DAY_OF_MONTH) + "." + (nextDate.get(Calendar.MONTH) + 1);
             res.statusText = (nextOffset == 1 ? "מחר (" + nextDayName + ") ב-" : "השיעור הבא ב" + nextDayName + " ב-") + startOf(nextSlot);
             res.courseTitle = nextSlot.title;
             res.timeText = nextSlot.time;

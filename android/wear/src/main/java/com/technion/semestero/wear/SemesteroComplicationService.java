@@ -18,12 +18,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Semestero ME • Galaxy Watch 8 Corner / Watch Face Complication Provider.
- * Ultra-minimalist next lecture/recitation provider:
- * Strictly: [Location] [Course] [Hour]
- * Zero status words ("פעיל", "מחר", "הבא"), zero countdown minutes,
- * zero symbols/icons/bullets ("•"), only the essentials.
- * e.g. "אולמן 506 מד\"ח 11:30" or "אין שיעורים".
+ * The next class on the watch face: place, course and hour, with the day when it is not today.
+ * A wide spot shows it in one line, "אולמן 506 מד\"ח 11:30". A small spot shows two short lines: the hour, and the place or the day.
+ * No status words, countdown or icons.
  */
 public class SemesteroComplicationService extends ComplicationDataSourceService {
 
@@ -33,18 +30,24 @@ public class SemesteroComplicationService extends ComplicationDataSourceService 
     @Override
     public ComplicationData getPreviewData(@NonNull ComplicationType type) {
         PendingIntent tapIntent = getLaunchIntent();
-        PlainComplicationText text = new PlainComplicationText.Builder("אולמן 506 מד\"ח 11:30").build();
-
-        if (type == ComplicationType.SHORT_TEXT) {
-            return new ShortTextComplicationData.Builder(text, text)
-                .setTapAction(tapIntent)
-                .build();
-        } else if (type == ComplicationType.LONG_TEXT) {
-            return new LongTextComplicationData.Builder(text, text)
-                .setTapAction(tapIntent)
-                .build();
-        }
+        if (type == ComplicationType.SHORT_TEXT) return shortText("11:30", "אולמן 506", "אולמן 506 מד\"ח 11:30", tapIntent);
+        if (type == ComplicationType.LONG_TEXT) return longText("אולמן 506 מד\"ח 11:30", tapIntent);
         return null;
+    }
+
+    /** A small spot: one short line, and a second one under or over it when there is a title. A screen reader gets the whole sentence. */
+    static ComplicationData shortText(String text, String title, String whole, PendingIntent tap) {
+        ShortTextComplicationData.Builder data = new ShortTextComplicationData.Builder(plain(text), plain(whole)).setTapAction(tap);
+        if (!title.isEmpty()) data.setTitle(plain(title));
+        return data.build();
+    }
+
+    static ComplicationData longText(String whole, PendingIntent tap) {
+        return new LongTextComplicationData.Builder(plain(whole), plain(whole)).setTapAction(tap).build();
+    }
+
+    private static PlainComplicationText plain(String text) {
+        return new PlainComplicationText.Builder(text).build();
     }
 
     @Override
@@ -81,30 +84,31 @@ public class SemesteroComplicationService extends ComplicationDataSourceService 
             && !res.courseTitle.contains("חופשי");
 
         String text;
+        String small;
+        String smallTitle = "";
         if (hasValidClass) {
+            // Without its day, a class of tomorrow looks like one of today
+            small = timeStart;
+            if (!res.otherDay.isEmpty()) timeStart = res.otherDay + " " + timeStart;
             if (!shortRoom.isEmpty()) {
                 text = shortRoom + " " + shortName + " " + timeStart;
+                smallTitle = tinyRoomName(shortRoom);
             } else {
                 text = shortName + " " + timeStart;
+                smallTitle = shortName;
             }
+            // A small spot has no space for both the day and the place. The day matters more; a tap shows the place
+            if (!res.otherDay.isEmpty()) smallTitle = res.otherDay;
         } else {
-            text = "אין שיעורים";
+            text = WearScheduleHelper.hasTimetable(this) ? "אין שיעורים" : (MainActivity.hasSynced(this) ? "אין מערכת" : "אין נתונים");
+            small = "אין";
+            smallTitle = text.substring(4);
         }
 
         ComplicationData data = null;
         ComplicationType type = request.getComplicationType();
-
-        PlainComplicationText compText = new PlainComplicationText.Builder(text).build();
-
-        if (type == ComplicationType.SHORT_TEXT) {
-            data = new ShortTextComplicationData.Builder(compText, compText)
-                .setTapAction(tapIntent)
-                .build();
-        } else if (type == ComplicationType.LONG_TEXT) {
-            data = new LongTextComplicationData.Builder(compText, compText)
-                .setTapAction(tapIntent)
-                .build();
-        }
+        if (type == ComplicationType.SHORT_TEXT) data = shortText(small, smallTitle, text, tapIntent);
+        else if (type == ComplicationType.LONG_TEXT) data = longText(text, tapIntent);
 
         try {
             listener.onComplicationData(data);
@@ -167,6 +171,12 @@ public class SemesteroComplicationService extends ComplicationDataSourceService 
             return title.substring(0, 8);
         }
         return title;
+    }
+
+    /** "אול׳ 506" for "אולמן 506": in a small spot a longer name would push the room number out. */
+    static String tinyRoomName(String room) {
+        Matcher m = Pattern.compile("^(\\D{3})\\D* (\\d+)$").matcher(room);
+        return room.length() > 7 && m.find() ? m.group(1).trim() + "׳ " + m.group(2) : room;
     }
 
     /** " 2" for "פיסיקה 2", or nothing when the name has no number of its own. */

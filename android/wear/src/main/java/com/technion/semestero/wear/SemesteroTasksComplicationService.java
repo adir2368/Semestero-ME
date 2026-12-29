@@ -10,19 +10,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.wear.watchface.complications.data.ComplicationData;
 import androidx.wear.watchface.complications.data.ComplicationType;
-import androidx.wear.watchface.complications.data.LongTextComplicationData;
-import androidx.wear.watchface.complications.data.PlainComplicationText;
-import androidx.wear.watchface.complications.data.ShortTextComplicationData;
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceService;
 import androidx.wear.watchface.complications.datasource.ComplicationRequest;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Semestero ME • Galaxy Watch 8 Corner / Watch Face Open Tasks Complication Provider.
- * Displays purely: "X משימות פתוחות" or "אין משימות פתוחות" in dial corners without any extra
- * icons, hours, titles, or branding symbols.
- * One tap anywhere on the complication opens MainActivity directly into the Tasks tab.
+ * The number of open tasks on the watch face: "3 משימות פתוחות" in a wide spot, "3" and "משימות" in a small one.
+ * A tap opens the tasks screen.
  */
 public class SemesteroTasksComplicationService extends ComplicationDataSourceService {
 
@@ -32,17 +27,8 @@ public class SemesteroTasksComplicationService extends ComplicationDataSourceSer
     @Override
     public ComplicationData getPreviewData(@NonNull ComplicationType type) {
         PendingIntent tapIntent = getLaunchIntent();
-        PlainComplicationText text = new PlainComplicationText.Builder("3 משימות פתוחות").build();
-
-        if (type == ComplicationType.SHORT_TEXT) {
-            return new ShortTextComplicationData.Builder(text, text)
-                .setTapAction(tapIntent)
-                .build();
-        } else if (type == ComplicationType.LONG_TEXT) {
-            return new LongTextComplicationData.Builder(text, text)
-                .setTapAction(tapIntent)
-                .build();
-        }
+        if (type == ComplicationType.SHORT_TEXT) return SemesteroComplicationService.shortText("3", "משימות", "3 משימות פתוחות", tapIntent);
+        if (type == ComplicationType.LONG_TEXT) return SemesteroComplicationService.longText("3 משימות פתוחות", tapIntent);
         return null;
     }
 
@@ -53,34 +39,23 @@ public class SemesteroTasksComplicationService extends ComplicationDataSourceSer
 
         PendingIntent tapIntent = getLaunchIntent();
 
-        // Strictly: "X משימות פתוחות" or "אין משימות פתוחות" - nothing else!
         String exactText;
-        if (openTasksCount <= 0) {
+        String small = String.valueOf(openTasksCount);
+        String smallTitle = openTasksCount == 1 ? "משימה" : "משימות";
+        if (openTasksCount <= 0 && !MainActivity.hasSynced(this)) {
+            exactText = "אין נתונים";
+            small = "אין";
+            smallTitle = "נתונים";
+        } else if (openTasksCount <= 0) {
             exactText = "אין משימות פתוחות";
         } else {
-            exactText = openTasksCount + " משימות פתוחות";
+            exactText = openTasksCount == 1 ? "משימה פתוחה אחת" : openTasksCount + " משימות פתוחות";
         }
-
-        PlainComplicationText complicationText = new PlainComplicationText.Builder(exactText).build();
 
         ComplicationData data = null;
         ComplicationType type = request.getComplicationType();
-
-        if (type == ComplicationType.SHORT_TEXT) {
-            data = new ShortTextComplicationData.Builder(
-                complicationText,
-                complicationText
-            )
-            .setTapAction(tapIntent)
-            .build();
-        } else if (type == ComplicationType.LONG_TEXT) {
-            data = new LongTextComplicationData.Builder(
-                complicationText,
-                complicationText
-            )
-            .setTapAction(tapIntent)
-            .build();
-        }
+        if (type == ComplicationType.SHORT_TEXT) data = SemesteroComplicationService.shortText(small, smallTitle, exactText, tapIntent);
+        else if (type == ComplicationType.LONG_TEXT) data = SemesteroComplicationService.longText(exactText, tapIntent);
 
         try {
             listener.onComplicationData(data);
