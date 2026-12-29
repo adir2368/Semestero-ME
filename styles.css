@@ -24245,3 +24245,11 @@ header.hud-header { --hud-unit: 36px; }
 @media (min-width: 769px) and (max-width: 1180px) { html.is-mobile-device .hud-header .hud-top-right-bar { order: 1; flex: 1 0 100%; } }
 @media (max-width: 359px) { .hud-header .hud-card-actions { gap: 4px; } .hud-header .xp-text { font-size: 0.6rem !important; } }
 html.a11y-light-mode .hud-header .char-level { color: #b45309 !important; }
+
+/* The student's own photo (own_photo.js): a rounded square everywhere */
+.own-photo { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.hud-header .char-avatar { overflow: hidden; }
+.user-avatar-pill .own-photo { width: 22px; height: 22px; border-radius: 6px; }
+.account-photo { display: block; width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0; }
+.account-photo.is-large { width: 48px; height: 48px; border-radius: 12px; }
+.own-photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 6px; }
