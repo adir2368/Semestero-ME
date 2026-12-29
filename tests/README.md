@@ -4,26 +4,12 @@
 
 A test that opens a browser must take its port from `process.env.TEST_PORT`. The runner gives each test ten ports of its own, from that number up. Two tests with the same port end up in one browser and fail at random.
 
-## Pass today, but stop passing between 60 and 200 days from 2026-12-23 (3)
+A test must also hold on every day and on every computer:
 
-They contain fixed dates. Make the dates relative, then add them to the list.
-
-- `test_moodle_zoom_filter.test.js`
-- `verify_moodle_manual_sync_and_completion_lock.js`
-- `verify_shortcuts_moodle_and_admin.js`
-
-## Pass, but can't run beside other tests yet (8)
-
-They open a browser and share port 8080, and on Windows they save pictures to a fixed folder. Give each its own port and temporary folder, then add them to the list.
-
-- `qa_verify_physics_variant.js`
-- `qa_verify_planner_mandatory.js`
-- `test_onboarding_auth_flow.js`
-- `verify_homework_policy_tracker.js`
-- `verify_all_connections_and_sync_guards.js`
-- `verify_homework_submission_states.js`
-- `verify_guest_isolation_full.js`
-- `verify_tasks_refresh_and_dedup.js`
+- Count dates from today. The app drops Moodle events that are more than 180 days old.
+- Save pictures and browser profiles in `os.tmpdir()`. The runner gives each test its own folder and deletes it afterwards.
+- Keep the browser off the internet with `--proxy-server=127.0.0.1:9`. Otherwise the page finds a newer live version and reloads itself.
+- Put `qa_` in the page address. Otherwise the service worker reloads a first visit in the middle of the test.
 
 ## Can't fail (7)
 

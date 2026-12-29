@@ -17,15 +17,16 @@ const assert = require('assert');
 
 const ROOT = path.join(__dirname, '..');
 const CHROME_PATH = process.env.CHROME_PATH || (process.platform === "win32" ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" : "/usr/bin/google-chrome");
-const ARTIFACT_DIR = process.platform === "win32" ? "C:/Users/user/.gemini/antigravity/brain/aa7d2a33-2de8-4eeb-b8bd-18c8fdd69b14" : require("os").tmpdir();
-const PORT = 9750 + Math.floor(Math.random() * 200);
-const APP_URL = 'http://localhost:8080';
+const ARTIFACT_DIR = require('os').tmpdir();
+const PORT = +process.env.TEST_PORT || 9750 + Math.floor(Math.random() * 200);
+const SERVER_PORT = +process.env.TEST_PORT + 1 || 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
+const APP_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_guest=1`; // with 'qa_' the page leaves out the service worker, which reloads a first visit in the middle of the test (since v3.5.21)
 
 function delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-function isServerListening(port = 8080) {
+function isServerListening(port = SERVER_PORT) {
     return new Promise((resolve) => {
         const req = http.get(`http://127.0.0.1:${port}/package.json`, (res) => {
             res.resume();
@@ -36,15 +37,15 @@ function isServerListening(port = 8080) {
     });
 }
 
-async function ensureLocalServer8080() {
-    if (await isServerListening(8080)) return null;
-    const proc = spawn('node', ['server.js'], { cwd: ROOT, stdio: 'ignore' });
+async function ensureLocalServer() {
+    if (await isServerListening()) return null;
+    const proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, PORT: String(SERVER_PORT) } });
     for (let i = 0; i < 20; i++) {
         await delay(250);
-        if (await isServerListening(8080)) return proc;
+        if (await isServerListening()) return proc;
     }
     proc.kill();
-    throw new Error('Failed to start local server.js on port 8080');
+    throw new Error(`Failed to start local server.js on port ${SERVER_PORT}`);
 }
 
 function getJson(url) {
@@ -125,7 +126,7 @@ async function runGuestIsolationSuite() {
     console.log('🛡️ QA SUITE: COMPREHENSIVE GUEST ISOLATION & PRIVACY VERIFICATION');
     console.log('================================================================\n');
 
-    const serverProc = await ensureLocalServer8080();
+    const serverProc = await ensureLocalServer();
     console.log(`[Test 1] Launching Chrome on dynamic port ${PORT}...`);
     const profileDir = path.join(require('os').tmpdir(), 'chrome-guest-qa-' + Date.now());
     const chromeProc = spawn(CHROME_PATH, [
@@ -133,6 +134,8 @@ async function runGuestIsolationSuite() {
         `--user-data-dir=${profileDir}`,
         '--headless=new',
         '--disable-gpu',
+        '--proxy-server=127.0.0.1:9', // no internet: the live version number would make the page reload itself
+        '--proxy-bypass-list=127.0.0.1',
         '--no-first-run',
         '--no-default-browser-check',
         '--window-size=1280,850',
@@ -173,7 +176,6 @@ async function runGuestIsolationSuite() {
             await delay(250);
         }
 
-        await cdp.eval(`sessionStorage.setItem('sw_last_controller_reload', String(Date.now()));`);
         await delay(2500);
 
         // 1. Check Auth User

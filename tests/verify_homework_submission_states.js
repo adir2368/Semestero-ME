@@ -6,10 +6,11 @@ const os = require('os');
 const fs = require('fs');
 
 const CHROME_PATH = process.env.CHROME_PATH || (process.platform === "win32" ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" : "/usr/bin/google-chrome");
-const PORT = 9560 + Math.floor(Math.random() * 400);
+const PORT = +process.env.TEST_PORT || 9560 + Math.floor(Math.random() * 400);
 const PROFILE_DIR = path.join(os.tmpdir(), `chrome_qa_hw_states_${Date.now()}`);
-const TARGET_URL = `http://localhost:8080/?qa_hw_states=${Date.now()}`;
-const ARTIFACT_DIR = process.platform === "win32" ? "C:/Users/user/.gemini/antigravity/brain/aa7d2a33-2de8-4eeb-b8bd-18c8fdd69b14" : require("os").tmpdir();
+const SERVER_PORT = +process.env.TEST_PORT + 1 || 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
+const TARGET_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_hw_states=${Date.now()}`;
+const ARTIFACT_DIR = os.tmpdir();
 
 function delay(ms) {
     return new Promise(res => setTimeout(res, ms));
@@ -82,14 +83,12 @@ async function runTest() {
     console.log('   🔴 Red: Not Started | 🟡 Yellow: In Progress | 🔵 Blue: Submitted | 🟢 Green: Finished');
     console.log('========================================================================\n');
 
-    let serverProcess = null;
-    try {
-        await getJson('http://localhost:8080');
-        console.log('[Server] Local server already active on port 8080.');
-    } catch (e) {
-        console.log('[Server] Starting server.js on port 8080...');
-        serverProcess = spawn('node', ['server.js'], { stdio: 'ignore', detached: true });
-        await delay(1200);
+    console.log(`[Server] Starting server.js on port ${SERVER_PORT}...`);
+    const serverProcess = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), stdio: 'ignore', env: { ...process.env, PORT: String(SERVER_PORT) } });
+    process.on('exit', () => serverProcess.kill()); // also when a check fails
+    for (let i = 0; i < 40; i++) {
+        await delay(250);
+        if (await fetch(`http://127.0.0.1:${SERVER_PORT}/package.json`).then(r => r.ok, () => false)) break;
     }
 
     console.log(`[Chrome] Launching headless Chrome on port ${PORT}...`);
@@ -98,6 +97,8 @@ async function runTest() {
         `--user-data-dir=${PROFILE_DIR}`,
         '--headless=new',
         '--disable-gpu',
+        '--proxy-server=127.0.0.1:9', // no internet: the live version number would make the page reload itself
+        '--proxy-bypass-list=127.0.0.1',
         '--no-first-run',
         '--no-default-browser-check',
         '--window-size=1400,900',
@@ -280,7 +281,7 @@ async function runTest() {
 
     // Teardown
     chrome.kill();
-    if (serverProcess) serverProcess.kill();
+    serverProcess.kill();
     console.log('\n========================================================================');
     console.log('🎉 ALL COLOR CODING & THERMO AUDIT TESTS PASSED 100%!');
     console.log('========================================================================\n');

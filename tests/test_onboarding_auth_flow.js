@@ -6,9 +6,9 @@ const os = require('os');
 const fs = require('fs');
 
 const CHROME_PATH = process.env.CHROME_PATH || (process.platform === "win32" ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" : "/usr/bin/google-chrome");
-const PORT = 9700 + Math.floor(Math.random() * 200);
+const PORT = +process.env.TEST_PORT || 9700 + Math.floor(Math.random() * 200);
 const PROFILE_DIR = path.join(os.tmpdir(), `chrome_qa_auth_${Date.now()}`);
-const SERVER_PORT = 8080;
+const SERVER_PORT = +process.env.TEST_PORT + 1 || 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
 const TARGET_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_test_auth_flow=1`;
 
 function delay(ms) {
@@ -99,11 +99,12 @@ async function run() {
     try {
         const serverRunning = await isServerListening(SERVER_PORT);
         if (!serverRunning) {
-            serverProcess = spawn('node', ['server.js'], {
+            serverProcess = spawn(process.execPath, ['server.js'], {
                 cwd: path.resolve(__dirname, '..'),
-                stdio: 'ignore'
+                stdio: 'ignore',
+                env: { ...process.env, PORT: String(SERVER_PORT) }
             });
-            await delay(1200);
+            for (let i = 0; i < 40 && !(await isServerListening(SERVER_PORT)); i++) await delay(250);
         }
 
         chrome = spawn(CHROME_PATH, [
@@ -111,14 +112,19 @@ async function run() {
             `--user-data-dir=${PROFILE_DIR}`,
             '--headless=new',
             '--disable-gpu',
+            '--proxy-server=127.0.0.1:9', // no internet: the live version number would make the page reload itself
+            '--proxy-bypass-list=127.0.0.1',
             '--no-first-run',
             '--disable-features=ServiceWorker',
             TARGET_URL
         ]);
 
-        await delay(1500);
-        const pages = await getJson(`http://127.0.0.1:${PORT}/json`);
-        const target = pages.find(p => p.url.includes('qa_test_auth_flow')) || pages[0];
+        let target = null;
+        for (let i = 0; i < 60 && !target; i++) {
+            await delay(500);
+            target = await getJson(`http://127.0.0.1:${PORT}/json`).then(list => list.find(p => p.url.includes('qa_test_auth_flow')), () => null);
+        }
+        assert(target, 'The page did not open in Chrome');
         const cdp = new CDPClient(target.webSocketDebuggerUrl);
         await cdp.connect();
 
