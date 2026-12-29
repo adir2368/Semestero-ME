@@ -10,7 +10,7 @@ const TESTS = ['revision_start_point.test', 'cloud_outage.test', 'better_login_d
     'verify_classification_exams.test', 'course_colors.test', 'verify_desktop_and_mobile_suite', 'verify_flowchart_course_tree_purity.test', 'verify_galaxy_watch_companion.test', 'qa_verify_watch_browser',
     'kmap_scroll.test', 'ai_planner_keeps.test',
     'planner_phone.test', // newer, but here it does not clash with the tests that other branches add above
-    'timetable_week_fits.test', 'top_bar.test', 'task_filter_menus_phone.test', 'calendar_left_to_right.test', 'own_photo.test',
+    'timetable_week_fits.test', 'top_bar.test', 'task_filter_menus_phone.test', 'calendar_left_to_right.test', 'midterm_and_final.test', 'own_photo.test',
     'verify_grade_sheet_transcript.test', 'test_pass2_planner_hardening', 'verify_native_download_bridge.test', 'verify_performance_toolkit.test',
     'verify_phone_watch_dual_sync.test', 'verify_physics_variant_persistence.test', 'sideways_phone.test', 'verify_planner_mandatory_restore.test', 'verify_wear_sync_and_day_detection.test',
     'test_moodle_zoom_filter.test', 'verify_moodle_manual_sync_and_completion_lock', 'verify_shortcuts_moodle_and_admin', 'qa_verify_physics_variant', 'qa_verify_planner_mandatory', 'test_onboarding_auth_flow',
