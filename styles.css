@@ -24112,6 +24112,7 @@ html.a11y-light-mode .notion-hidden-unregistered-line .notion-hidden-show-action
 /* Campus map (campus_map.js): the place on a class card, and the window it opens */
 .timetable-card-room-bar.opens-map { cursor: pointer; }
 .timetable-card-room-bar.opens-map::after { content: '‹'; font-size: 1.25em; line-height: 0.8; }
+span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
 .timetable-card-room-bar.opens-map:hover .room-text { text-decoration: underline; text-underline-offset: 3px; }
 .timetable-card-room-bar.opens-map:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
 @media (pointer: coarse) {
