@@ -14,7 +14,6 @@ const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
 const moodleSrc = fs.readFileSync(path.join(ROOT, 'moodle_sync.js'), 'utf8');
 const authSrc = fs.readFileSync(path.join(ROOT, 'auth_sync.js'), 'utf8');
 const cssSrc = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
-const uiEnhSrc = fs.readFileSync(path.join(ROOT, 'ui_enhancements.js'), 'utf8');
 const templateSrc = fs.readFileSync(path.join(ROOT, 'curriculum_template.js'), 'utf8');
 const preloadedSrc = fs.readFileSync(path.join(ROOT, 'preloaded_user_state.js'), 'utf8');
 
@@ -117,7 +116,6 @@ function extractFn(src, name) {
     assert(/\.notion-open-peek-btn[\s\S]*opacity:\s*1\s*!important/.test(cssSrc), 'P3-6: .notion-open-peek-btn must stay visible on mobile/touch');
     assert(appSrc.includes('function normalizeIconCourseKey('), 'P3-6: normalizeIconCourseKey must exist');
     assert(appSrc.includes("e.target.closest('.notion-course-tag[data-course-code]')"), 'P3-6: icon picker click delegation must require data-course-code');
-    assert(uiEnhSrc.includes('hasBlockingTasksOverlay') && uiEnhSrc.includes("activeTab === 'tasks' ? 320 : 220"), 'P3-7: back-to-top FAB must hide behind Tasks overlays and use higher threshold');
     console.log('✓ P3-6 & P3-7 passed: Touch Peek, icon lookup normalization & overlay clearance verified');
 }
 

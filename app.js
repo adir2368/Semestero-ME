@@ -26319,20 +26319,12 @@ window.closePrivacyPolicyModal = function() {
     }
 };
 
-// Bind overlay click and escape key to close privacy policy modal
+// A click beside the privacy page closes it. The Escape key is handled in ui_enhancements.js.
 if (typeof document !== 'undefined') {
     document.addEventListener("click", function(e) {
         const modal = document.getElementById("privacy-policy-modal");
         if (modal && e.target === modal) {
             window.closePrivacyPolicyModal();
-        }
-    });
-    document.addEventListener("keydown", function(e) {
-        if (e.key === "Escape") {
-            const modal = document.getElementById("privacy-policy-modal");
-            if (modal && modal.classList.contains("active")) {
-                window.closePrivacyPolicyModal();
-            }
         }
     });
 }
