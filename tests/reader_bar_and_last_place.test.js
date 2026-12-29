@@ -36,8 +36,11 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
 
     const pangea = `(${function() {
         const real = window.fetch.bind(window), words = 'הקורה נתונה תחת עומס מפורס, ולכן המומנט משתנה לאורכה. נחשב את מאמצי הגזירה בכל חתך לפי נוסחת ז׳ורבסקי. ';
+        // As MathJax draws them: a box as wide as the text, and in it the formula, which sticks out on the left when it is wider
+        const formula = (id, width, how) => `<mjx-container id="${id}" jax="CHTML" ${how}><mjx-math style="display: inline-block; width: ${width}px; height: 40px; background: #345"></mjx-math></mjx-container>`, whole = 'display="true" style="display: block; text-align: center; margin: 1em 0"';
+        const formulas = formula('short', 150, whole) + formula('long', 700, whole) + `<p>לכן ${formula('inline', 520, '')} וגם ${formula('small', 40, '')}.</p><details id="fold"><summary>הוכחה</summary>${formula('folded', 600, whole)}</details>`;
         const page = name => `<!DOCTYPE html><html style="scroll-behavior: smooth"><head><title>${name}</title><style>body { background: #161618; color: #ddd; font: 18px/1.7 sans-serif; direction: rtl }</style></head><body><article><h1 class="article-title">${name}</h1>
-            <p>פתיחה</p><img id="late" alt="תרשים"><details id="part"><summary>הוכחה</summary><p>${words.repeat(12)}</p></details>
+            ${name.includes('_004') ? formulas : ''}<p>פתיחה</p><img id="late" alt="תרשים"><details id="part"><summary>הוכחה</summary><p>${words.repeat(12)}</p></details>
             ${Array.from({ length: 60 }, (x, i) => `<p id="p${i}">פסקה ${i}. ${words.repeat(1 + i % 4)}</p>`).join('')}</article>
             <script>setTimeout(() => { const i = document.getElementById('late'); i.style.cssText = 'display: block; width: 300px; height: 700px; background: #243'; }, 900)</` + `script></body></html>`;
         window.fetch = async (input, init) => {
@@ -160,6 +163,27 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
         await size(600, 500); await click('#v3310-fs-chapters'); await wait(300); await list('w.scrollTop = 300'); assert.equal(await list('return w.scrollTop'), 300);
         await chapter('PHY2_002', 600); await click('#v3310-fs-chapters'); await wait(300); assert.equal(await list('return w.scrollTop'), 300);
         await click('#v333-study-back-to-courses'); await wait(300); assert.equal(await list('return w.scrollTop'), 0);
+    });
+    await step('on a phone the page reaches the menu at the bottom', async () => {
+        await size(360, 704, 76); await start(); await tab('tasks'); await tab('study'); if (await shown() !== 'page') { await ev(`[...document.querySelectorAll('.v333-study-course-card')].find(b => /114052/.test(b.textContent)).click()`); await wait(400); await chapter('PHY2_004'); }
+        const gap = await ev(`document.querySelector('.hud-nav-tabs .nav-tabs-left').getBoundingClientRect().top - document.getElementById('v335-reader-shell').getBoundingClientRect().bottom`); assert(gap >= 0 && gap <= 16, 'between the page and the menu: ' + gap);
+    });
+    const bars = () => inPage(`return [...d.querySelectorAll('.sm-wide-bar')].map(b => b.previousElementSibling.id)`), left = id => inPage(`return d.getElementById('${id}').scrollLeft`);
+    await step('a formula wider than the page gets a bar under it and shows its beginning, the others stay as they are', async () => {
+        assert.deepEqual((await bars()).filter(id => id !== 'folded'), ['long', 'inline']); await inPage(`d.getElementById('fold').open = true`); await wait(300); assert.deepEqual(await bars(), ['long', 'inline', 'folded']); await picture('formulas');
+        const seen = await inPage(`const f = d.getElementById('long'), box = f.getBoundingClientRect(), math = f.firstElementChild.getBoundingClientRect(), bar = f.nextElementSibling, b = bar.getBoundingClientRect(), t = bar.firstElementChild.getBoundingClientRect(); return { start: math.left - box.left, inside: box.left >= 0 && box.right <= w.innerWidth, under: b.top >= box.bottom, thumb: t.width / b.width, at: t.left - b.left, page: d.documentElement.scrollLeft }`);
+        assert(Math.abs(seen.start) <= 1 && seen.inside && seen.under && seen.thumb > 0.1 && seen.thumb < 0.9 && Math.abs(seen.at) <= 1 && seen.page === 0, JSON.stringify(seen));
+    });
+    await step('the bar moves the formula with a finger, and the formula moves the bar', async () => {
+        const at = await ev(`(() => { const o = document.getElementById('v331-study-iframe').getBoundingClientRect(), t = document.getElementById('v331-study-iframe').contentDocument.querySelector('#long + .sm-wide-bar > span').getBoundingClientRect(); return [o.left + t.left + 20, o.top + t.top + 13]; })()`);
+        const touch = (type, x) => send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: at[1] }] });
+        await touch('touchStart', at[0]); assert.equal(await left('long'), 0, 'it jumped when it was touched'); for (let x = 10; x <= 60; x += 10) await touch('touchMove', at[0] + x); const middle = await left('long'); assert(middle > 60, 'moved by ' + middle);
+        for (let x = 80; x <= 400; x += 40) await touch('touchMove', at[0] + x); await touch('touchEnd'); const f = await inPage(`const f = d.getElementById('long'); return [f.scrollLeft, f.scrollWidth - f.clientWidth, w.scrollY]`); assert(Math.abs(f[0] - f[1]) <= 1 && f[2] === 0, 'the end: ' + f); assert.equal(await left('inline'), 0);
+        await inPage(`d.getElementById('long').scrollLeft = 0`); await wait(200); assert.equal(await inPage(`const b = d.querySelector('#long + .sm-wide-bar'); return Math.round(b.firstElementChild.getBoundingClientRect().left - b.getBoundingClientRect().left)`), 0);
+    });
+    await step('formulas that are drawn late get a bar, and on a wide screen the bars go away', async () => {
+        await inPage(`const f = d.getElementById('short').cloneNode(true); f.id = 'late-one'; f.firstElementChild.style.width = '800px'; d.getElementById('short').after(f)`); await wait(300); assert.deepEqual(await bars(), ['late-one', 'long', 'inline', 'folded']);
+        await size(1370, 876); await wait(300); assert.deepEqual(await bars(), []); assert.equal(await inPage(`return d.querySelectorAll('.sm-wide').length`), 0);
     });
     console.log(problems.length ? `${problems.length} reader checks failed` : 'Reader bar and last place tests passed'); await stop(problems.length ? 1 : 0);
 })().catch(e => { console.error('✗', e.message); stop(1); });
