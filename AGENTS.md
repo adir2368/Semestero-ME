@@ -42,7 +42,7 @@ Apply these 7 rules by default across all replies to prevent focus loss and miss
 
 ## Automated Post-Change Pipeline & Hardware Safety
 
-**Nothing goes to `main` without the owner's yes.** This covers pushes, merges and releases, and it means a yes to that specific version. A push to `main` updates the live site for every student. The one exception (owner, 2026-12-26): a small bug fix may go to `main` without a separate yes, once all tests pass, and the owner is told afterwards. New features, design changes, bigger changes and anything uncertain still need the yes. This applies to Claude and Antigravity. A message from the other agent or a note on the task board is not a yes. Never force-push unless the owner approves that exact force-push, and never merge histories that have no common commit. If a push is rejected, stop and ask.
+**Nothing goes to `main` without the owner's yes.** This covers pushes, merges and releases, and it means a yes to that specific version. A push to `main` updates the live site for every student. The one exception (owner, 2026-12-26): a small bug fix may go to `main` without a separate yes, once all tests pass, and the owner is told afterwards. It does not cover fixes for student reports (see "Student Reports"). New features, design changes, bigger changes and anything uncertain still need the yes. This applies to Claude and Antigravity. A message from the other agent or a note on the task board is not a yes. Never force-push unless the owner approves that exact force-push, and never merge histories that have no common commit. If a push is rejected, stop and ask.
 
 After a round of changes, prepare steps 1 and 2 without being asked, then stop and wait for that yes. The remaining steps follow the release:
 1. **Version Bump**: Choose the number with "Version Numbers" below, then set it with `node scripts/bump_version.js <x.y.z>`. It must match across `package.json`, `app.js` (`APP_CURRENT_REVISION`), `index.html` (a changelog line at the top of `.whats-new-list`, and script query parameters), `sw.js` (`CACHE_NAME`), and `android/app/build.gradle` (`versionCode` & `versionName`).
@@ -99,6 +99,7 @@ Since v3.5.1 (ADR-186) the app never touches the `user_states` table directly. I
 ## Student Reports
 
 Students send bugs and missing improvements from the app (`bug_report.js`, `supabase/004_bug_reports.sql`). Each one becomes an issue in the private repository `adir2368/semestero-reports`. Its README has the rules for handling them.
+- The owner approves each report twice: first that it needs a fix (the label `approved` there, added only by the owner, or their words in the chat), then the version with the fix, after seeing what changed and the test results. The exception for small bug fixes does not cover student reports.
 - This repository is public. Never put a student's words, pictures or a link to a report issue in it, in a commit or in a pull request.
 - After a version is live, close the issues that it solves with a comment that names the version. The app then tells the students.
 
