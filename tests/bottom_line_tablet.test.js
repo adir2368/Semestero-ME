@@ -59,6 +59,8 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
         assert(kept >= 82, `Phone, ${tab}: only ${kept} px kept for the menu and the line, so the line covers content`); }
     await ev(`setActiveMainTab('tasks'); (() => { const i = document.createElement('input'); i.id = 'typing'; document.body.appendChild(i); i.focus(); })()`); await until(false, 'Phone while typing');
     await ev(`document.getElementById('typing').remove()`); await until(true, 'Phone after typing');
+    await ev(`setActiveMainTab('study')`); await wait(300); assert.strictEqual(await reader('reader'), true, 'The large reader did not open on the phone'); await until(false, 'Phone in the large reader');
+    await reader('courses'); await until(true, 'Phone after the large reader');
     await toTop('Phone');
     await open(844, 390, 'SM-S918B) AppleWebKit/537.36 Chrome/120.0 Mobile'); await ev(`setActiveMainTab('curriculum')`); await until(false, 'Phone held sideways');
     console.log('The line with the version is on every tablet and phone screen'); stop(0);

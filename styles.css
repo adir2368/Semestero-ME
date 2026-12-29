@@ -21330,7 +21330,7 @@ body[data-active-tab="settings"] .app-global-footer {
         display: flex !important;
     }
     html:not(.mobile-keyboard-open) body:not(.mobile-keyboard-open) #planner-workspace.hud-workspace {
-        padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
     }
 }
 /* The large lecture reader uses the whole height, so the line would cover its last rows. */
