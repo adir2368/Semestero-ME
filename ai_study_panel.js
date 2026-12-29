@@ -879,7 +879,7 @@
     function place() {
         if (!panel || !open) return;
         const body = document.querySelector('.v3313-reader-body');
-        if (!body) { panel.remove(); return; }
+        if (!body || !body.getClientRects().length) { if (!body || panel.parentNode === document.body) panel.remove(); return; } // no reader, or another screen is shown
         const host = isPhone() ? document.body : body; // phones: full screen above the reader
         if (panel.parentNode !== host || (host === body && panel !== body.lastElementChild)) host.appendChild(panel);
         const btn = document.getElementById('v340-ai-pangea-btn');
@@ -944,11 +944,12 @@
             if (panel) renderPageState();
         }
     }, true);
-    // Leaving the reader on a phone must not leave the full-screen panel behind
+    // Leaving the reader on a phone must not leave the full-screen panel behind. While another screen is shown it only waits.
     new MutationObserver(() => {
         if (open && panel && panel.parentNode === document.body) {
             const reader = document.querySelector('.v3313-reader-body');
-            if (!reader || !reader.getClientRects().length) closePanel();
+            if (!reader) closePanel();
+            else if (!reader.getClientRects().length) panel.remove();
         }
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 
