@@ -5580,7 +5580,7 @@ function updateHud() {
         // On a wide screen the percentage stands in brackets after the credits instead (styles.css shows one of the two)
         const inBrackets = document.getElementById("xp-percent");
         if (inBrackets) inBrackets.innerText = `(${progressPercent.toFixed(1)}%)`;
-        if (window.ScreenMotion) window.ScreenMotion.percent(inBrackets && inBrackets.offsetWidth ? inBrackets : charLevel, progressPercent);
+        if (window.ScreenMotion) window.ScreenMotion.percent(inBrackets && matchMedia("(min-width: 1000px)").matches ? inBrackets : charLevel, progressPercent);
     }
 
     const xpFill = document.getElementById("xp-bar-fill");
