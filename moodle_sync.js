@@ -1551,10 +1551,10 @@
                             <div style="font-weight:700;color:#f87171;margin-bottom:6px;">⚠️ מגבלת דפדפן (CORS) לשליפה ישירה</div>
                             <div>דפדפן רגיל חוסם שליפה ישירה משרתי הטכניון (באפליקציית ה-Desktop באלקטרון זה פועל ישירות לחלוטין).</div>
                             <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                                <a href="${cleanUrl}" target="_blank" download="icalexport.ics" style="background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(37,99,235,0.4);">
+                                <a href="${cleanUrl}" target="_blank" download="icalexport.ics" style="background:#0369a1;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:6px;box-shadow: none;">
                                     📥 1. לחץ להורדת קובץ היומן מהמודל
                                 </a>
-                                <label style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(16,185,129,0.4);">
+                                <label style="background:#047857;color:#fff;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;gap:6px;box-shadow: none;">
                                     📂 2. גרור או בחר את הקובץ לכאן
                                     <input type="file" accept=".ics,text/calendar" style="display:none;" onchange="window.MoodleSync && window.MoodleSync.importFromFile(this.files[0])">
                                 </label>
