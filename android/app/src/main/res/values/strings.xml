@@ -16,5 +16,6 @@
     <string name="pen_left">הפרק הבא</string>
     <string name="pen_right">הפרק הקודם</string>
     <string name="pen_up">סימנייה לעמוד</string>
+    <string name="pen_down">חזרה לרשימת הפרקים, ומשם לקורסים</string>
     <string name="pen_circle">סימון הפרק כהושלם</string>
 </resources>
