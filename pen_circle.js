@@ -56,6 +56,12 @@
         return inside;
     }
 
+    // Inside a closed part of the page. Browsers still report a size for it.
+    const isHidden = (el) => {
+        const closed = el.closest('details:not([open]), .callout.is-collapsed');
+        return Boolean(closed) && el !== closed && !el.closest('summary, .callout-title');
+    };
+
     /** The part of `root` that the shape marks as one Range, or null. Formulas and pictures are taken whole. */
     function rangeInside(root, { kind, pts }) {
         const doc = root.ownerDocument;
@@ -78,7 +84,7 @@
         const walker = doc.createTreeWalker(root, 5 /* elements and text */, {
             acceptNode(n) {
                 if (n.nodeType === 3) return n.nodeValue.trim() ? 1 : 3;
-                if (/^(script|style|noscript|button|template)$/i.test(n.tagName) || n.hasAttribute('data-semestero-ui')) return 2;
+                if (/^(script|style|noscript|button|template)$/i.test(n.tagName) || n.hasAttribute('data-semestero-ui') || isHidden(n)) return 2;
                 if (n.parentElement && n.parentElement.closest('mjx-container')) return 2;
                 return 1;
             }
@@ -194,6 +200,7 @@
             const done = line;
             line = null;
             if (!done.svg) return;
+            doc.semesteroPenDrewAt = Date.now(); // the page's own script reads it: a line on a link does not open the link
             const shape = shapeOf(done.pts);
             done.box.remove();
             if (shape.kind === 'area' || shape.kind === 'box') {
@@ -212,5 +219,5 @@
         });
     }
 
-    global.SemesteroPen = { watch, rangeInside, shapeOf };
+    global.SemesteroPen = { watch, rangeInside, shapeOf, isInside, isHidden };
 })(window);

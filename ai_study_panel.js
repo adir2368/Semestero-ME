@@ -3,7 +3,7 @@
  * Opens on the left of the material, keeps the questions asked on every page (on this device only),
  * and lets the student attach text, formulas and diagrams from the page to a question.
  * An answer can be followed up: the conversation stays in one card, with everything marked in it.
- * Circling something with a pen asks about it at once.
+ * Circling something with a pen asks about it at once, when the pen is set to ask.
  */
 (function (global) {
     'use strict';
@@ -13,6 +13,7 @@
     const MAX_PER_PAGE = 30;
     const MAX_PAGES = 60;
     const MAX_IMAGES = 4;
+    const MAX_WRITINGS = 12;
     const MAX_ATTACHMENTS = 8;
     const PAGE_CHARS = 16000;
     const PICTURE_SECONDS = 20; // a diagram that takes longer counts as not loaded
@@ -33,6 +34,7 @@
         'Only if a diagram or another item of the page is missing for a good answer, end with one extra line: "NEED: " and what the student should mark, in 1 to 4 words.'
     ].join('\n');
     const TITLE_PROMPT = 'Begin with one line: "TITLE: " and a specific title of 2 to 6 words that says what is explained, in the language of the answer, as plain text without formulas. The answer starts on the next line and does not repeat the title.';
+    const HAND_PROMPT = 'One of the images shows the student\'s own handwriting in blue ink, over what it was written on. Start the answer with one line: "**קראתי:** " and exactly what the handwriting says, with formulas in LaTeX and (?) after every part you are not sure of. If you cannot read it, say so and ask for clearer writing instead of guessing. Then answer what it asks. If it asks nothing, check it and explain. If the ink only underlines or points at something, leave that line out and explain what it marks.';
 
     let panel = null;
     let open = false;
@@ -70,6 +72,9 @@
         } catch (_) { return {}; }
     }
     function saveHistory(h) {
+        // Pictures of handwriting are kept only for the newest questions, because this storage is small
+        Object.values(h).flatMap((p) => (p.entries || []).flatMap(turnsOf)).sort((a, b) => b.ts - a.ts)
+            .flatMap((t) => (t.refs || []).filter((r) => r.hand && r.src)).forEach((r, i) => { if (i >= MAX_WRITINGS || r.src.length > 90000) delete r.src; });
         const newest = (p) => { const e = p.entries || []; return e.length ? e[e.length - 1].ts : 0; };
         let urls = Object.keys(h).filter((u) => h[u] && (h[u].entries || []).length).sort((a, b) => newest(h[b]) - newest(h[a])).slice(0, MAX_PAGES);
         while (urls.length) {
@@ -159,6 +164,19 @@
         att.loading = false;
         renderAttachments();
     }
+    // Handwriting that was marked, as a picture that is still being drawn
+    async function addWriting(drawing) {
+        const att = { type: 'image', hand: true, src: '', text: `writing ${Date.now()}`, label: 'כתב יד', loading: true };
+        if (attachments.filter((a) => a.type === 'image').length >= MAX_IMAGES || !addAttachment(att)) { toast(`אפשר לצרף עד ${MAX_IMAGES} תמונות לשאלה`, 'warning'); return; }
+        try { att.src = att.dataUrl = await drawing; } catch (_) {}
+        att.loading = false;
+        renderAttachments();
+    }
+    async function pictureData(img) {
+        const src = img.currentSrc || img.src;
+        if (!pictures.has(src)) pictures.set(src, await inTime(imageToPng(img)));
+        return pictures.get(src);
+    }
     function addText(text) {
         const clean = String(text || '').trim();
         if (clean) addAttachment({ type: 'text', text: clean.slice(0, 4000), label: clean.replace(/\s+/g, ' ').slice(0, 60) });
@@ -197,23 +215,24 @@
     // ---------------- Circling with a pen ----------------
     async function onPenStroke(doc, shape) {
         const range = shape.kind ? global.SemesteroPen.rangeInside(doc.querySelector('article'), shape) : null;
-        if (!range) {
+        const writing = global.SemesteroPenNotes.picture(shape, pictureData);
+        if (!range && !writing) {
             toast(shape.kind ? 'לא מצאתי טקסט, נוסחה או תרשים במה שסימנת. נסה לסמן קצת יותר רחב.' : 'כדי לשאול את ה-AI, הקף משהו בעמוד או מתח עליו אלכסון. לגלילה השתמש באצבע.', 'info');
             return;
         }
         openPanel();
-        keepInView(range);
+        if (range) keepInView(range);
         // A question that did not get through must not hold up this one. It stays in `failed`.
         if (holds(failed.get(page.url))) {
             attachments = [];
             $('#sm-ai-q').value = '';
         }
         // Someone who is already writing a question, or is in a conversation, gets the circled part added to it, and sends it when ready
-        const writing = Boolean(talk || attachments.length || $('#sm-ai-q').value.trim());
+        const adding = Boolean(talk || attachments.length || $('#sm-ai-q').value.trim());
         const url = page.url;
-        await addRange(range);
+        await Promise.all([writing && addWriting(writing), range && addRange(range)]);
         if (page.url !== url || !attachments.length) return;
-        if (writing) { toast(talk ? 'מה שהקפת נוסף לשיחה' : 'מה שהקפת נוסף לשאלה', 'success'); return; }
+        if (adding) { toast(talk ? 'מה שהקפת נוסף לשיחה' : 'מה שהקפת נוסף לשאלה', 'success'); return; }
         if (pending) { toast('מה שהקפת מחכה כאן. אפשר לשלוח אחרי התשובה הנוכחית.', 'info'); return; }
         ask();
     }
@@ -275,10 +294,11 @@
         });
         if (global.SemesteroPen) {
             global.SemesteroPen.watch(doc, {
-                // Until an AI is connected the pen scrolls the page as before
-                enabled: (e) => ai().hasKey() && !picking && Boolean(e.target.closest && e.target.closest('article')),
+                // The pen asks only when the student chose that. Otherwise it writes (pen_notes.js).
+                enabled: (e) => ai().hasKey() && !picking && global.SemesteroPenNotes.mode() === 'ask' && !global.SemesteroPenNotes.held(e) && Boolean(e.target.closest && e.target.closest('article')),
                 onStroke: (shape) => { if (pageDoc() === doc) onPenStroke(doc, shape); }
             });
+            global.SemesteroPenNotes.attach(doc, { url: page.url, title: page.title, canAsk: () => ai().hasKey(), busy: () => Boolean(picking) });
         }
         renderPageState();
     }
@@ -379,14 +399,15 @@
         const isNew = (src) => items.some((a) => a.type === 'image' && a.src === src);
         const oldPictures = !going ? [] : [...new Set(turnsOf(going).flatMap((t) => (t.refs || []).map((r) => r.src)).filter((src) => src && !isNew(src)))]
             .slice(-MAX_IMAGES).slice(0, MAX_IMAGES - items.filter((a) => a.type === 'image').length)
-            .map((src) => ({ type: 'image', src, img: { src }, dataUrl: pictures.get(src) }));
+            .map((src) => ({ type: 'image', src, img: { src }, dataUrl: src.startsWith('data:') ? src : pictures.get(src) }));
         const refs = job.attachments.map((a, i) => {
+            if (a.hand) return `${i + 1}. The student's handwriting (attached as an image).`;
             if (a.type === 'image') return `${i + 1}. Diagram from the page (attached as an image).`;
             if (a.type === 'formula') return `${i + 1}. Formula: $$${a.text}$$`;
             return `${i + 1}. Text: """${a.text}"""`;
         });
         const userPrompt = `${refs.length ? `The student selected these items from the page and is asking about them:\n${refs.join('\n')}\n\n` : ''}Question: ${question}`;
-        const systemPrompt = `${SYSTEM_PROMPT}${going ? '' : `\n${TITLE_PROMPT}`}\n\nOpen page: ${job.title || job.url}\n${text ? `<page>\n${text.slice(0, PAGE_CHARS)}\n</page>` : 'The page text could not be read. Tell the student so if the question depends on it.'}`;
+        const systemPrompt = `${SYSTEM_PROMPT}${going ? '' : `\n${TITLE_PROMPT}`}${items.some((a) => a.hand) ? `\n${HAND_PROMPT}` : ''}\n\nOpen page: ${job.title || job.url}\n${text ? `<page>\n${text.slice(0, PAGE_CHARS)}\n</page>` : 'The page text could not be read. Tell the student so if the question depends on it.'}`;
 
         pending = job;
         notice = '';
@@ -448,7 +469,7 @@
                 q: question,
                 a: got.text,
                 ts: Date.now(),
-                refs: job.attachments.map((a) => ({ type: a.type, label: a.label, ...(a.type === 'image' ? { src: a.src } : { text: a.text.slice(0, 2000) }) })),
+                refs: job.attachments.map((a) => ({ type: a.type, label: a.label, ...(a.type === 'image' ? { src: a.src, ...(a.hand ? { hand: true } : {}) } : { text: a.text.slice(0, 2000) }) })),
                 ...(got.need ? { need: got.need } : {})
             };
             h[job.url] = h[job.url] || { title: job.title, entries: [] };
@@ -666,10 +687,10 @@
             const item = document.createElement('div');
             item.className = 'sm-ai-ref';
             if (r.type === 'image') {
-                item.textContent = 'תרשים';
-                if (/^https?:/.test(r.src || '')) {
+                item.textContent = r.hand ? 'כתב יד' : 'תרשים';
+                if (/^(https?:|data:image\/png;base64,)/.test(r.src || '')) {
                     const img = document.createElement('img');
-                    img.alt = 'התרשים שסומן';
+                    img.alt = r.hand ? 'כתב היד שסומן' : 'התרשים שסומן';
                     img.addEventListener('error', () => { item.textContent = 'התרשים לא נטען'; });
                     img.src = pictures.get(r.src) || r.src;
                     item.replaceChildren(img);

@@ -69,7 +69,7 @@ const ACTIONS = ['btn-planner-exam-density', 'btn-planner-what-if', 'btn-planner
             const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = (dx, dy) => b.contains(document.elementFromPoint(x + dx, y + dy));
             const reach = (dx, dy) => { let n = 0; while (n < 30 && on(dx * (n + 1), dy * (n + 1))) n++; return n; };
             const high = on(0, 0) ? reach(0, 1) + reach(0, -1) + 1 : 0, wide = on(0, 0) ? reach(1, 0) + reach(-1, 0) + 1 : 0;
-            const low = b.closest('.planner-course-card')?.querySelector('.btn-select-sport-club') ? 32 : 42; // two rows of buttons share the height of a sport card
+            const low = b.closest('.planner-course-card')?.querySelector('.btn-select-sport-club') ? 32 : b.closest('.semester-col-header') ? 44 : 42; // two rows of buttons share the height of a sport card
             if (high < low || wide < 40) found.push((b.id || b.className || b.title) + ' ' + wide + 'x' + high); } return [...new Set(found)]; })()`);
         assert.deepStrictEqual(small, [], `Hard to hit at ${width} px`);
         const card = await app.ev(`(c => c.reduce((sum, e) => sum + e.offsetHeight, 0) / c.length)([...document.querySelectorAll('.planner-semester-col .planner-course-card')])`);

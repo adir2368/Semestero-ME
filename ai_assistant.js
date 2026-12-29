@@ -101,16 +101,16 @@
         if (!at) return null;
         return stored.apiKey ? { ...cleanConfig(stored), at } : { at };
     }
-    // The last change wins, also when it was a removal. On a tie (two keys from older versions) the computer's key stays: the other
-    // devices get its answer. Returns whether something changed here.
+    // The last change wins, also when it was a removal. On a tie (two keys from older versions) the device that asked takes the answer
+    // and counts it as newer, so that three devices end with the same key. Returns whether something changed here.
     function takeKeyFromDevice(given, isAnswer = false) {
         const at = given && Number(given.at);
         if (!(at > 0 && at < 1e15) || String(given.apiKey || '').length > 1000 || String(given.model || '').length > 200) return false;
-        const stored = readStored();
+        const stored = readStored(), tie = at === changedAt(stored);
         const clean = cleanConfig(given);
         const same = clean.apiKey === (stored.apiKey || '') && (!clean.apiKey || clean.provider === stored.provider);
-        if (at < changedAt(stored) || (at === changedAt(stored) && (same || !isAnswer))) return false;
-        try { localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean.apiKey ? { ...clean, at } : { at })); } catch (_) { return false; }
+        if (at < changedAt(stored) || (tie && (same || !isAnswer))) return false;
+        try { localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean.apiKey ? { ...clean, at: at + (tie ? 1 : 0) } : { at: at + (tie ? 1 : 0) })); } catch (_) { return false; }
         syncConnectedClass();
         refreshAllSetupWidgets();
         return !same;

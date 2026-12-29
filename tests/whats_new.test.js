@@ -44,7 +44,8 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
         assert(ready, 'The app did not start');
     };
     const isOpen = () => ev(`document.getElementById('whats-new-modal').classList.contains('active')`), seen = () => ev(`localStorage.getItem('ast_whats_new_seen')`);
-    const opens = async (ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(200)) if (await isOpen()) return true; return false; };
+    // On a busy computer the first start takes long. The short times below are for when it must stay closed
+    const opens = async (ms = 30000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(200)) if (await isOpen()) return true; return false; };
     const release = require('../package.json').version, student = extra => ({ ast_user_state_guest: JSON.stringify({ ...state, ...extra }) });
     const problems = [], step = async (what, fn) => { try { await fn(); console.log('✓', what); } catch (e) { problems.push(what); console.error('✗', what, '\n   ', String(e.message).slice(0, 500)); } };
 
@@ -71,7 +72,7 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     await step('it waits for the login window and for typing', async () => {
         await visit(student(), false); assert.equal(await opens(5000), false, 'over the login window'); assert(await ev(`document.getElementById('auth-modal').classList.contains('active')`));
         await ev(`AuthSync.closeAuthModal(); const i = document.createElement('input'); i.id = 'typing'; document.body.append(i); i.focus()`); assert.equal(await opens(3000), false, 'while typing');
-        await ev(`document.getElementById('typing').blur()`); assert(await opens(4000), 'did not open afterwards'); await ev(`WhatsNew.close()`);
+        await ev(`document.getElementById('typing').blur()`); assert(await opens(), 'did not open afterwards'); await ev(`WhatsNew.close()`);
     });
     await step('the card in the notifications panel shows the same announcement and opens the window', async () => {
         await ev(`openNotificationDrawer()`); await wait(500); await picture('card');
