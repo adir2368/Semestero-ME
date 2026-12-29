@@ -12588,6 +12588,7 @@ window.switchTab = function(tabNameOrNumber) {
         if (tabStudy) tabStudy.classList.toggle("active", activeTabId === 'study');
         if (tabSettings) tabSettings.classList.toggle("active", activeTabId === 'settings');
         if (studyWorkspace && activeTabId !== 'study') {
+            if (previousTabId === 'study' && typeof window.leaveStudyWorkspace === 'function') window.leaveStudyWorkspace();
             studyWorkspace.style.display = "none";
             studyWorkspace.classList.remove("v337-fs-mode");
             const readerShell = document.getElementById("v335-reader-shell");
@@ -12682,7 +12683,8 @@ window.switchTab = function(tabNameOrNumber) {
             if (settingsWorkspace) settingsWorkspace.style.display = "none";
             if (studyWorkspace) studyWorkspace.style.display = "flex";
             if (typeof window.renderV331StudyWorkspace === 'function') {
-                window.renderV331StudyWorkspace({ resetToCourses: true });
+                // An open Pangea page stays open while other screens are used. Tapping the tab again leads to the list of courses.
+                window.renderV331StudyWorkspace(previousTabId === 'study' ? { resetToCourses: true } : { resume: true });
             }
         } else if (activeTabId === 'settings') {
             if (curriculumWorkspace) curriculumWorkspace.style.display = "none";

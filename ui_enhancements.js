@@ -3775,6 +3775,8 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
     window.scrollTo({ top: Math.round(y), behavior: 'instant' });
   };
 
+  window.semesteroGoTo = scrollToSpot;
+
   const postToParent = (payload) => {
     if (window.parent && window.parent !== window) {
       try {
@@ -4163,7 +4165,8 @@ ${closeTag}`;
                 if (!host) return;
                 const studyWs = document.getElementById('study-workspace');
                 const st = loadStudyState();
-                if (opts && opts.resetToCourses) {
+                const canResume = Boolean(opts && opts.resume) && st.subTab === 'tracker' && st.viewMode === 'reader' && getStudyCourses().some(c => c.code === st.courseCode);
+                if (opts && (opts.resetToCourses || (opts.resume && !canResume))) {
                     st.subTab = 'tracker';
                     st.viewMode = 'courses';
                     saveStudyState(st);
@@ -4768,10 +4771,34 @@ ${closeTag}`;
             // Each list (the courses, the pages of a course) also returns to where it was scrolled
             const listScroll = {};
             let shownList = '';
+            // While another screen is used, the open Pangea page is only hidden, so handwriting, a question to the AI and the place all stay.
+            // It is drawn anew only if something it shows has changed meanwhile, such as notes from another device or light mode.
+            let leftReader = '';
+            const describeReader = (st) => JSON.stringify([getStudyStoreKey(), st.courseCode, st.progress[st.courseCode], st.notes[st.courseCode], st.bookmarks, document.body.classList.contains('a11y-light-mode'), getStudyCourses().map(c => c.code)]);
+            const getOpenReader = (st) => st.subTab === 'tracker' && st.viewMode === 'reader' ? document.getElementById('v331-study-iframe') : null;
+            window.leaveStudyWorkspace = () => {
+                keepOpenSpot(loadStudyState());
+                const st = loadStudyState();
+                leftReader = getOpenReader(st) ? describeReader(st) : '';
+            };
+            const showReaderAgain = () => {
+                const st = loadStudyState(), ifr = getOpenReader(st);
+                if (!ifr || !leftReader || leftReader !== describeReader(st)) return false;
+                document.getElementById('study-workspace').classList.add('v337-fs-mode');
+                document.getElementById('v335-reader-shell').classList.toggle('v3312-true-fullscreen', Boolean(st.readerFullscreen));
+                syncStudyFsTopOffset();
+                requestAnimationFrame(syncStudyFsTopOffset);
+                const { spot } = startOf(st.history[st.histIdx] || {});
+                try { if (spot && ifr.contentWindow.semesteroGoTo) ifr.contentWindow.semesteroGoTo(spot); } catch (_) {} // another site's page keeps its own place
+                window.dispatchEvent(new CustomEvent('semestero-reader-rendered'));
+                return true;
+            };
+            document.addEventListener('visibilitychange', () => { if (document.hidden) keepOpenSpot(loadStudyState()); }); // Android may close the app while it is away
             window.renderV331StudyWorkspace = (opts = {}) => {
                 const ws = document.getElementById('study-workspace');
                 syncStatusBarRoom();
-                keepOpenSpot(loadStudyState());
+                if (opts.resume && showReaderAgain()) return;
+                if (!opts.resume) keepOpenSpot(loadStudyState()); // a page that was hidden has lost its scroll, and its place was kept when it was left
                 if (ws && ws.getClientRects().length && shownList) listScroll[shownList] = ws.scrollTop;
                 drawStudyWorkspace(opts);
                 const st = loadStudyState();
