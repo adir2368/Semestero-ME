@@ -40,12 +40,15 @@ public class WearScheduleHelper {
         public final String lecturer;
         public final String type;
         public final boolean isDitched;
+        /** The course's color, or 0 for the calm look. */
+        public final int color;
 
         public CourseSlot(String title, String time, int startMin, int endMin, String room, String lecturer, String type) {
-            this(title, time, startMin, endMin, room, lecturer, type, false);
+            this(title, time, startMin, endMin, room, lecturer, type, false, 0);
         }
 
-        public CourseSlot(String title, String time, int startMin, int endMin, String room, String lecturer, String type, boolean isDitched) {
+        public CourseSlot(String title, String time, int startMin, int endMin, String room, String lecturer, String type, boolean isDitched, int color) {
+            this.color = color;
             this.title = title != null ? title : "";
             this.time = time != null ? time : "";
             this.startMin = startMin;
@@ -68,6 +71,8 @@ public class WearScheduleHelper {
         public String screenTitle = "";
         public String screenRoom = "";
         public String screenDetail = "";
+        /** The course's color, or 0 for the calm look. */
+        public int color = 0;
         /** Minutes until the class starts, only when it is an hour or less away; otherwise -1. */
         public int minutesLeft = -1;
         /** For the tile: a line above the class, and how much of the ring is full (0 to 1). */
@@ -132,7 +137,8 @@ public class WearScheduleHelper {
             int startMin = c.optInt("startMin", parseMinutes(start, 510));
             int endMin = c.optInt("endMin", parseMinutes(end, startMin + 120));
             slots.add(new CourseSlot(title, time, startMin, endMin, c.optString("room", ""),
-                c.optString("lecturer", ""), c.optString("type", ""), c.optBoolean("isDitched", false)));
+                c.optString("lecturer", ""), c.optString("type", ""), c.optBoolean("isDitched", false),
+                CourseColors.of(context, c)));
         }
         slots.sort((a, b) -> Integer.compare(a.startMin, b.startMin));
         return slots;
@@ -188,7 +194,7 @@ public class WearScheduleHelper {
                     + (cs.lecturer.isEmpty() ? "" : "\n" + cs.lecturer)
                     + (cs.isDitched ? "\nלמידה עצמית" : "");
                 day.classes.add(new WearCarouselAdapter.ClassItem(
-                    screenCourseName(cs.title), startOf(cs), screenRoomName(cs.room), more, active));
+                    screenCourseName(cs.title), startOf(cs), screenRoomName(cs.room), more, active, cs.color));
             }
             if (slots.isEmpty()) day.emptyText = offText(off);
             days.add(day);
@@ -229,6 +235,7 @@ public class WearScheduleHelper {
 
     private static void fillScreen(ScheduleResolution res, CourseSlot slot, String headline) {
         res.headline = headline;
+        res.color = slot.color;
         res.screenTitle = screenCourseName(slot.title);
         res.screenRoom = screenRoomName(slot.room);
         res.screenDetail = slot.type + (!slot.type.isEmpty() && !slot.lecturer.isEmpty() ? " • " : "") + slot.lecturer;

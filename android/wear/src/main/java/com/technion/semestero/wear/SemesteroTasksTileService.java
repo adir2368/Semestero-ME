@@ -29,7 +29,7 @@ public class SemesteroTasksTileService extends TileService {
         LayoutElementBuilders.Column.Builder column = TileParts.column();
 
         if (tasks.isEmpty() && !MainActivity.hasSynced(this)) {
-            column.addContent(TileParts.title(this, "עוד אין נתונים", 1)).addContent(TileParts.gap(4))
+            column.addContent(TileParts.title(this, "עוד אין נתונים", 1, TileParts.WHITE)).addContent(TileParts.gap(4))
                 .addContent(new LayoutElementBuilders.Box.Builder()
                     .setWidth(DimensionBuilders.dp(170))
                     .addContent(TileParts.text(this, "פתח את סמסטרו בטלפון כדי לשלוח אותם לשעון", 14, TileParts.SOFT, false, 3))
@@ -45,7 +45,7 @@ public class SemesteroTasksTileService extends TileService {
             for (int i = 0; i < Math.min(2, tasks.size()); i++) {
                 WearCarouselAdapter.TaskItem task = tasks.get(i);
                 int color = task.urgency >= 2 ? TileParts.RED : (task.urgency == 1 ? TileParts.AMBER : TileParts.WHITE);
-                column.addContent(TileParts.gap(5)).addContent(TileParts.card(this, task.title, task.course, task.due, color));
+                column.addContent(TileParts.gap(5)).addContent(TileParts.card(this, task.title, task.course, task.due, color, task.color));
             }
         }
 

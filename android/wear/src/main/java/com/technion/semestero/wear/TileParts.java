@@ -120,7 +120,7 @@ final class TileParts {
     }
 
     /** The course name as large as it fits, in lines of similar length. A plain line break would leave "2מ'" alone. */
-    static LayoutElementBuilders.LayoutElement title(Context context, String name, int maxLinesLarge) {
+    static LayoutElementBuilders.LayoutElement title(Context context, String name, int maxLinesLarge, int color) {
         float[] sizes = {25, 20, 17};
         for (float size : sizes) {
             int most = size == 25 ? maxLinesLarge : 3;
@@ -128,13 +128,13 @@ final class TileParts {
                 List<String> split = balance(context, name, size, lines);
                 if (split.isEmpty() || widest(context, split, size) > 186) continue;
                 LayoutElementBuilders.Column.Builder column = column();
-                for (String line : split) column.addContent(text(context, line, size, WHITE, true, 1));
+                for (String line : split) column.addContent(text(context, line, size, color, true, 1));
                 return column.build();
             }
         }
         return new LayoutElementBuilders.Box.Builder()
             .setWidth(DimensionBuilders.dp(186))
-            .addContent(text(context, name, 17, WHITE, true, 3))
+            .addContent(text(context, name, 17, color, true, 3))
             .build();
     }
 
@@ -193,7 +193,7 @@ final class TileParts {
     }
 
     /** A task: name and course on the right, the due day on the left. */
-    static LayoutElementBuilders.LayoutElement card(Context context, String title, String sub, String due, int dueColor) {
+    static LayoutElementBuilders.LayoutElement card(Context context, String title, String sub, String due, int dueColor, int courseColor) {
         float inner = 194 - 26;
         float dueWidth = due.isEmpty() ? 0 : widthOf(context, due, 15, true) + 10;
         LayoutElementBuilders.Column.Builder words = new LayoutElementBuilders.Column.Builder()
@@ -201,14 +201,14 @@ final class TileParts {
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_RIGHT)
             .addContent(textBuilder(context, title, 15.5f, WHITE, true, 2)
                 .setMultilineAlignment(LayoutElementBuilders.TEXT_ALIGN_START).build());
-        if (!sub.isEmpty()) words.addContent(text(context, sub, 13, SOFT, false, 1));
+        if (!sub.isEmpty()) words.addContent(text(context, sub, 13, CourseColors.text(courseColor, SOFT), false, 1));
         LayoutElementBuilders.Box.Builder card = new LayoutElementBuilders.Box.Builder()
             .setWidth(DimensionBuilders.dp(194))
             .setHeight(DimensionBuilders.wrap())
             .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(new ModifiersBuilders.Modifiers.Builder()
                 .setBackground(new ModifiersBuilders.Background.Builder()
-                    .setColor(ColorBuilders.argb(CARD))
+                    .setColor(ColorBuilders.argb(CourseColors.card(courseColor, 0.12f, CARD)))
                     .setCorner(new ModifiersBuilders.Corner.Builder().setRadius(DimensionBuilders.dp(18)).build())
                     .build())
                 .setPadding(new ModifiersBuilders.Padding.Builder()

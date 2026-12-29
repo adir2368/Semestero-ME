@@ -133,6 +133,15 @@ public class Watch {
     const data = await read(); assert.equal(data.account, await page('WifiSync.account()')); assert(Math.abs(data.data_at - Date.now()) < 60000);
     assert(JSON.parse(data.all_tasks_json).some(t => t.title === 'תרגיל לשעון'), 'the open task is missing'); assert.equal(JSON.parse(data.full_timetable_json).length, 7);
     assert.deepEqual(JSON.parse(data.full_timetable_json).map(d => d.classes.length), await page('[0,1,2,3,4,5,6].map(i => { const d = getActiveTimetableSchedule().days.find(x => x.dayIndex === i); return d && !d.isFree && d.classes ? d.classes.length : 0; })'));
+    // The course colors of the phone, for the switch on the watch: each class and task has the color it has on the page, as #rrggbb
+    const colored = JSON.parse(data.full_timetable_json).flatMap(d => d.classes), codes = [...new Set(colored.map(c => c.courseId))];
+    assert(codes.length > 1, 'no classes to compare'); const onPage = JSON.parse(await page(`JSON.stringify(${JSON.stringify(codes)}.map(getCourseAccentColor))`));
+    colored.forEach(c => assert.equal(c.color, onPage[codes.indexOf(c.courseId)], 'another color for ' + c.courseId)); assert.equal(new Set(onPage).size, codes.length);
+    for (const t of JSON.parse(data.all_tasks_json)) assert.match(t.color, /^#[0-9a-f]{6}$/i, 'no color for ' + t.title);
+    await page(`gameState.courseCustomIcons = { ...gameState.courseCustomIcons, ${JSON.stringify(codes[0])}: { iconKey: 'book', color: '#abc' } }; Object.values(gameState.courses).forEach(c => (c.tasks || []).forEach(t => { if (t.id === 'watch1') t.color = '#123456'; })); true`);
+    const chosen = await read(); assert(JSON.parse(chosen.full_timetable_json).flatMap(d => d.classes).filter(c => c.courseId === codes[0]).every(c => c.color === '#aabbcc'), 'the chosen color is missing');
+    assert.equal(JSON.parse(chosen.all_tasks_json).find(t => t.title === 'תרגיל לשעון').color, '#123456');
+    console.log('ok: the watch gets the course colors of the page');
     const known = fs.readFileSync(path.join(root, 'android/wear/src/main/java/com/technion/semestero/wear/WearDataSyncService.java'), 'utf8');
     for (const name of Object.keys(data)) assert(known.includes(`"${name}"`), 'the watch does not read ' + name);
     const phoneNames = [...fs.readFileSync(path.join(root, 'android/app/src/main/java/com/technion/semestero/WearSyncManager.java'), 'utf8').matchAll(/json\.put\("(\w+)"/g)].map(m => m[1]).filter(n => !/^(day_|date_|day_name)|_done$/.test(n));
