@@ -4426,8 +4426,8 @@ ${closeTag}`;
                         ${bookmarksHtml}
                         <div class="v331-study-header-card">
                             <div>
-                                <div style="font-size:1.05rem; font-weight:800;">📖 מעקב למידה — בחר קורס לפתיחה בפנגייה</div>
-                                <div style="font-size:0.8rem; color:#a3a9b8; margin-top:2px;">צפה בהתקדמות הפרקים, נקודת העצירה וסימוני החזרה למבחן — ולחץ על קורס לפתיחת הקורא וההרצאות.</div>
+                                <div style="font-size:1.05rem; font-weight:800;">📖 מעקב למידה</div>
+                                <div style="font-size:0.8rem; color:#a3a9b8; margin-top:2px;">לחיצה על קורס פותחת את ההרצאות בפנגייה</div>
                             </div>
                             <button type="button" class="btn btn-sm btn-outline" onclick="if(window.PangeaHub) window.PangeaHub.openGlobalSearch();">🔍 חיפוש מושגים בפנגייה</button>
                         </div>
@@ -4444,7 +4444,7 @@ ${closeTag}`;
                                                 <div style="font-size:0.95rem; font-weight:800; color:inherit;">${studyEsc(c.name || c.code)}</div>
                                                 <div style="font-size:0.74rem; color:#8b93a8; margin-top:2px;" dir="ltr">${studyEsc(c.code)}</div>
                                             </div>
-                                            <span style="padding:3px 8px; border-radius:999px; font-size:0.72rem; font-weight:700; background:rgba(167,139,250,0.14); color:#a78bfa; border:1px solid rgba(167,139,250,0.4); white-space:nowrap;">${prog.done.length}/${tot}</span>
+                                            <span style="padding:3px 8px; border-radius:999px; font-size:0.72rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text-light); border:1px solid rgba(148,163,184,0.35); white-space:nowrap;">${prog.done.length}/${tot}</span>
                                         </div>
                                         <div class="v331-study-progress-track"><div class="v331-study-progress-fill" style="width:${p}%;"></div></div>
                                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; font-size:0.75rem; color:#a3a9b8; flex-wrap:wrap;">
@@ -4560,7 +4560,7 @@ ${closeTag}`;
                             <select id="v331-study-course-sel" class="notion-filter-btn" style="padding:6px 10px;">
                                 ${courses.map(c => `<option value="${studyEsc(c.code)}" ${c.code === curCourse.code ? 'selected' : ''}>${studyEsc(c.name || c.code)} (${studyEsc(c.code)})</option>`).join('')}
                             </select>
-                            <span style="padding:5px 10px; border-radius:999px; font-size:0.76rem; font-weight:700; background:rgba(167,139,250,0.14); color:#a78bfa; border:1px solid rgba(167,139,250,0.4);">📌 המשך מפרק ${lp.resume}</span>
+                            <span style="padding:5px 10px; border-radius:999px; font-size:0.76rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text-light); border:1px solid rgba(148,163,184,0.35);">📌 המשך מפרק ${lp.resume}</span>
                             <button type="button" class="btn btn-sm btn-outline" onclick="if(window.PangeaHub) window.PangeaHub.openGlobalSearch();">🔍 חיפוש מושגים</button>
                         </div>
                     </div>

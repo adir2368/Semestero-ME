@@ -12,7 +12,9 @@ const TESTS = ['revision_start_point.test', 'cloud_outage.test', 'better_login_d
     'planner_phone.test', // newer, but here it does not clash with the tests that other branches add above
     'timetable_week_fits.test', 'top_bar.test', 'calendar_left_to_right.test', 'own_photo.test',
     'verify_grade_sheet_transcript.test', 'test_pass2_planner_hardening', 'verify_native_download_bridge.test', 'verify_performance_toolkit.test',
-    'verify_phone_watch_dual_sync.test', 'verify_physics_variant_persistence.test', 'verify_planner_mandatory_restore.test', 'verify_wear_sync_and_day_detection.test',
+    'verify_phone_watch_dual_sync.test', 'verify_physics_variant_persistence.test', 'sideways_phone.test', 'verify_planner_mandatory_restore.test', 'verify_wear_sync_and_day_detection.test',
+    'test_moodle_zoom_filter.test', 'verify_moodle_manual_sync_and_completion_lock', 'verify_shortcuts_moodle_and_admin', 'qa_verify_physics_variant', 'qa_verify_planner_mandatory', 'test_onboarding_auth_flow',
+    'verify_homework_policy_tracker', 'verify_all_connections_and_sync_guards', 'verify_homework_submission_states', 'verify_guest_isolation_full', 'verify_tasks_refresh_and_dedup',
     // Reports sent from inside the app
     'bug_report_db.test', 'bug_report_app.test'];
 const SLOWEST = 'verify_system_health'; // started first, because it takes longer than all the others
@@ -40,7 +42,7 @@ async function cleanUp(folder) {
 function run(name) {
     return new Promise(done => {
         const started = Date.now(); let output = '';
-        const folder = path.join(temp, name); fs.mkdirSync(folder);
+        const folder = path.join(temp, String(portOf(name))); fs.mkdirSync(folder); // a short name: Chrome on Linux doesn't start when the path to its socket file passes 107 characters
         const child = spawn(process.execPath, [path.join('tests', name + '.js')], { cwd: root, env: { ...process.env, TEMP: folder, TMP: folder, TMPDIR: folder, TEST_PORT: String(portOf(name)) } });
         const timer = setTimeout(() => { output += '\nStopped: took too long'; child.kill(); }, LIMIT_MS);
         child.stdout.on('data', d => { output += d; }); child.stderr.on('data', d => { output += d; });

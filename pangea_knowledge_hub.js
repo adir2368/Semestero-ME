@@ -6757,7 +6757,7 @@
                 const safeUrlAttr = this._escAttrJs(r.url);
                 if (r.type === 'concept') {
                     return `
-                        <div class="pangea-search-result-card pangea-concept-card" onclick="window.PangeaHub.openQuickPeek('${safeUrlAttr}', '${safeTitleAttr}', '${safeUrlAttr}')" style="border: 1px solid rgba(56, 189, 248, 0.45); background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.85)); box-shadow: 0 4px 15px rgba(0,0,0,0.3); border-right: 4px solid #38bdf8; margin-bottom: 8px; padding: 12px 14px; border-radius: 8px; cursor: pointer; transition: all 0.2s;">
+                        <div class="pangea-search-result-card pangea-concept-card" onclick="window.PangeaHub.openQuickPeek('${safeUrlAttr}', '${safeTitleAttr}', '${safeUrlAttr}')" style="border: 1px solid rgba(56, 189, 248, 0.45); background: var(--bg-panel); box-shadow: 0 4px 15px rgba(0,0,0,0.3); border-right: 4px solid #38bdf8; margin-bottom: 8px; padding: 12px 14px; border-radius: 8px; cursor: pointer; transition: all 0.2s;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 4px;">
                                 <div style="display: flex; align-items: center; gap: 6px;">
                                     <span class="pangea-result-badge" style="background: rgba(14, 165, 233, 0.2); color: #38bdf8; font-weight: 700; border: 1px solid rgba(56, 189, 248, 0.35); padding: 2px 7px; border-radius: 4px; font-size: 0.72rem;">${this._escHtml(r.categoryLabel)}</span>
