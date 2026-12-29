@@ -299,38 +299,17 @@ async function run() {
         assert(phoneTest.toast && phoneTest.toast.includes('אינך מחובר לערוץ התראות טלפון'), `Expected unconnected toast for phone, got: "${phoneTest.toast}"`);
         console.log('✓ Test 3 Passed: Phone notification channel truthful status & unconnected guard verified.');
 
-        // Test 4: Settings Google Calendar status badge & save toast
-        console.log('\n[Test 4] Checking Settings Google Calendar badge & save validation...');
-        const gcalSettingsTest = await cdp.eval(`
-            new Promise(resolve => {
+        // Test 4 checked the Google Calendar fields in Settings. They were never used, and v3.9.0 removed them.
+        // Google Calendar is now written by the Android app; this checks that the old fields stay gone.
+        console.log('\n[Test 4] Checking that Settings has no unused Google Calendar fields...');
+        const oldGoogleFields = await cdp.eval(`
+            (() => {
                 if (typeof renderSettingsPage === 'function') renderSettingsPage();
-                const badge = document.getElementById('settings-gcal-status-badge');
-                const badgeText = badge ? badge.innerText.trim() : '';
-
-                let caughtToast = null;
-                const origToast = window.showToastNotification;
-                window.showToastNotification = function(msg) {
-                    caughtToast = msg;
-                    if (origToast) origToast.apply(this, arguments);
-                };
-
-                const saveBtn = document.getElementById('btn-save-section-moodle');
-                if (saveBtn) saveBtn.click();
-
-                setTimeout(() => {
-                    window.showToastNotification = origToast;
-                    resolve({
-                        badgeText,
-                        saveToast: caughtToast
-                    });
-                }, 300);
-            })
+                return ['settings-gcal-status-badge', 'btn-save-section-calendars', 'setting-cal-id-exams', 'setting-cal-id-hw', 'setting-cal-id-practice'].filter(id => document.getElementById(id));
+            })()
         `);
-        console.log(`   Settings GCal Badge: "${gcalSettingsTest.badgeText}"`);
-        console.log(`   Save GCal Toast: "${gcalSettingsTest.saveToast}"`);
-        assert(gcalSettingsTest.badgeText.includes('אינו מחובר ליומני Google'), `Expected unconnected status badge, got: "${gcalSettingsTest.badgeText}"`);
-        assert(gcalSettingsTest.saveToast && gcalSettingsTest.saveToast.includes('אינך מחובר ליומני Google'), `Expected warning note on save when unconnected, got: "${gcalSettingsTest.saveToast}"`);
-        console.log('✓ Test 4 Passed: Settings Google Calendar card status badge and save validation verified.');
+        assert.deepStrictEqual(oldGoogleFields, [], 'Settings shows Google Calendar fields that nothing uses');
+        console.log('✓ Test 4 Passed: no unused Google Calendar fields in Settings.');
 
         // Test 5: Cloud Gist sync unconnected guard
         console.log('\n[Test 5] Checking Cloud Gist syncScheduleToCloudGist guard...');
