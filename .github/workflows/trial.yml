@@ -1,4 +1,4 @@
-name: Trial of 4.0.1, two tests at once on two machines (publishes nothing)
+name: Trial of 4.0.2, two tests at once on two machines (publishes nothing)
 
 on:
   push:
