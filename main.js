@@ -119,7 +119,7 @@ function restAfterIdle(reason) {
     if (isQuittingOnIdle || tray) return;
     if (!mainWindow || mainWindow.isDestroyed() || !wifiServer || !wifiServer.status().devices.some((d) => d.kind !== 'watch')) { gracefulIdleQuit(reason); return; }
     try {
-        tray = new Tray(path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon_small.png'));
+        tray = new Tray(path.join(__dirname, process.platform === 'win32' ? 'icon_tray.ico' : 'icon_small.png'));
     } catch (_) { tray = null; gracefulIdleQuit(reason); return; }
     tray.setToolTip('Semestero ME ממשיך לסנכרן');
     tray.setContextMenu(Menu.buildFromTemplate([

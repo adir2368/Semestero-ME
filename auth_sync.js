@@ -2676,6 +2676,7 @@
 
             const chosenAvatar = sanitizeAvatarSymbol(params.avatar || user.avatar || '🎓');
             state.avatar = chosenAvatar;
+            if (params.useSymbol && window.OwnPhoto) window.OwnPhoto.remove(user.id);
 
             const isIntl = params.isInternationalStudent !== undefined 
                 ? Boolean(params.isInternationalStudent) 
@@ -2788,6 +2789,7 @@
             localStorage.setItem(SESSION_USER_KEY, 'guest');
             localStorage.removeItem('ast_profile_' + user.id);
             localStorage.removeItem(this.getUserStorageKey(user.id));
+            if (window.OwnPhoto) window.OwnPhoto.remove(user.id);
             localStorage.removeItem(getScopedPhoneKey(user.id));
             localStorage.removeItem(getScopedCheeseForkKey(user.id));
             localStorage.removeItem(getScopedMoodleKey(user.id));
@@ -2880,6 +2882,9 @@
             if (dot) dot.className = 'login-status-dot is-' + status.state;
             const chip = document.getElementById('btn-hud-user-chip');
             if (chip) chip.title = status.text;
+            // The picture in the top bar gets a small dot only for a problem, and not while the cloud is known to be down (until 14 January 2027)
+            const picture = document.getElementById('hud-char-avatar');
+            if (picture) picture.classList.toggle('has-sync-problem', ['offline', 'down'].includes(status.state) && Date.now() >= new Date(2027, 0, 15).getTime());
             const pill = document.getElementById('account-sync-status');
             if (pill) { pill.className = 'cloud-status-pill is-' + status.state; pill.textContent = status.text; }
         },
@@ -2902,7 +2907,8 @@
                 const safeUserName = escapeAuthHtml(user.name);
                 const safeAvatarSym = sanitizeAvatarSymbol(user.avatar);
                 const safeAvatarImg = user.avatarImg ? escapeAuthHtml(user.avatarImg) : '';
-                const avatarHtml = isDev
+                const ownPhoto = window.OwnPhoto ? window.OwnPhoto.html(user.id) : '';
+                const avatarHtml = ownPhoto ? ownPhoto : isDev
                     ? `<picture><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" class="hud-user-avatar-img" alt="Adir Moshe" width="34" height="34"></picture>`
                     : (safeAvatarImg ? `<img src="${safeAvatarImg}" class="hud-user-avatar-img" alt="${safeUserName}">` : escapeAuthHtml(safeAvatarSym));
                 container.innerHTML = `
@@ -2915,7 +2921,9 @@
                 this.updateSyncStatus();
                 const hudCharAvatar = document.getElementById('hud-char-avatar');
                 if (hudCharAvatar) {
-                    if (isDev) {
+                    if (ownPhoto) {
+                        hudCharAvatar.innerHTML = ownPhoto;
+                    } else if (isDev) {
                         hudCharAvatar.innerHTML = `<picture><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" class="char-avatar-img" width="40" height="40" style="width: 100%; height: 100%; object-fit: contain; padding: 2px; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));"></picture>`;
                     } else {
                         hudCharAvatar.textContent = safeAvatarSym;
@@ -2939,6 +2947,54 @@
                     hudCharAvatar.textContent = sanitizeAvatarSymbol(guestUser.avatar);
                 }
             }
+        },
+
+        // The picture in the account window: the student's own photo, or the symbol
+        accountPictureHtml(user, large) {
+            const photo = window.OwnPhoto ? window.OwnPhoto.html(user.id) : '';
+            if (photo) return `<span class="account-photo${large ? ' is-large' : ''}">${photo}</span>`;
+            if (user.id === 'adir_moshe') return large
+                ? `<div style="width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, rgba(15, 23, 42, 0.95) 100%); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); flex-shrink: 0; overflow: hidden;"><picture style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;"><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="48" height="48" style="width: 100%; height: 100%; object-fit: contain; padding: 3px;"></picture></div>`
+                : `<picture><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="28" height="28" style="width: 28px; height: 28px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));"></picture>`;
+            const symbol = escapeAuthHtml(sanitizeAvatarSymbol(user.avatar));
+            return large ? `<div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(56, 189, 248, 0.15); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0;">${symbol}</div>` : `<span>${symbol}</span>`;
+        },
+
+        ownPhotoRowHtml(user) {
+            const photo = window.OwnPhoto ? window.OwnPhoto.html(user.id) : '';
+            return `
+                ${photo ? `<span class="account-photo is-large">${photo}</span>` : ''}
+                <button type="button" class="btn btn-sm btn-outline" id="btn-choose-own-photo" onclick="document.getElementById('own-photo-file').click()">${photo ? 'החלף תמונה' : 'הוסף תמונה שלך'}</button>
+                ${photo ? '<button type="button" class="btn btn-sm btn-outline" id="btn-remove-own-photo" onclick="AuthSync.removeOwnPhoto()">חזרה לסמל</button>' : ''}`;
+        },
+
+        // Only the pictures are drawn again, so what the student typed in the form and didn't save yet stays
+        showAccountPicture() {
+            const user = this.getActiveUser();
+            const parts = { 'account-picture-small': () => this.accountPictureHtml(user, false), 'account-picture-large': () => this.accountPictureHtml(user, true), 'own-photo-row': () => this.ownPhotoRowHtml(user) };
+            for (const id in parts) { const place = document.getElementById(id); if (place) place.innerHTML = parts[id](); }
+            this.updateHudAuthControls();
+        },
+
+        async chooseOwnPhoto(input) {
+            const file = input.files && input.files[0], user = this.getActiveUser();
+            input.value = ''; // the same photo can be chosen again
+            if (!file || !this.isLoggedIn()) return;
+            try {
+                await window.OwnPhoto.save(user.id, file);
+            } catch (e) {
+                this._notifyFeedback(e.message === 'full' ? 'התמונה לא נשמרה: שטח האחסון בדפדפן מלא או חסום.' : 'אי אפשר לפתוח את הקובץ הזה כתמונה. נסה תמונה אחרת, למשל JPG או PNG.', 'error');
+                return;
+            }
+            this._symbolPicked = false;
+            this.showAccountPicture();
+        },
+
+        removeOwnPhoto() {
+            const uid = this.getActiveUser().id, photo = window.OwnPhoto.of(uid);
+            window.OwnPhoto.remove(uid);
+            this.showAccountPicture();
+            if (photo && typeof offerUndo === 'function') offerUndo('התמונה הוסרה', () => { try { window.OwnPhoto.put(uid, photo); } catch (e) {} this.showAccountPicture(); }, 'התמונה חזרה');
         },
 
         // Open Auth & Profile Modal
@@ -3565,11 +3621,10 @@
                 const safeUserAvatar = escapeAuthHtml(sanitizeAvatarSymbol(user.avatar));
                 const safeUserName = escapeAuthHtml(user.name);
                 const safeUserId = escapeAuthHtml(user.id);
+                this._symbolPicked = false; // a symbol tapped in the form replaces the photo when the form is saved
                 const safeUserEmail = escapeAuthHtml(user.email || '');
                 const currentSem = (window.gameState && window.gameState.currentActiveSemester) ? window.gameState.currentActiveSemester : (user.startingSemester || 1);
-                const headerAvatar = isDev 
-                    ? `<picture><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="28" height="28" style="width: 28px; height: 28px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));"></picture>` 
-                    : `<span>${safeUserAvatar}</span>`;
+                const headerAvatar = `<span id="account-picture-small">${this.accountPictureHtml(user, false)}</span>`;
 
                 const hasCheeseFork = !!(localStorage.getItem('ast_cheesefork_url') || (window.gameState && window.gameState.userProfile && window.gameState.userProfile.cheeseforkUrl));
                 const cfUrl = localStorage.getItem('ast_cheesefork_url') || (window.gameState && window.gameState.userProfile && window.gameState.userProfile.cheeseforkUrl) || '';
@@ -3624,15 +3679,7 @@
                         <!-- Overview Card -->
                         <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
                             <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 10px;">
-                                ${isDev 
-                                    ? `<div style="width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, rgba(15, 23, 42, 0.95) 100%); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); flex-shrink: 0; overflow: hidden;">
-                                         <picture style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
-                                             <source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp">
-                                             <img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="48" height="48" style="width: 100%; height: 100%; object-fit: contain; padding: 3px;">
-                                         </picture>
-                                       </div>` 
-                                    : `<div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(56, 189, 248, 0.15); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0;">${safeUserAvatar}</div>`
-                                }
+                                <span id="account-picture-large" style="flex-shrink: 0;">${this.accountPictureHtml(user, true)}</span>
                                 <div style="flex: 1;">
                                     <div style="display: flex; justify-content: space-between; align-items: center;">
                                         <strong style="font-size: 1.05rem; color: #f8fafc;">${safeUserName}</strong>
@@ -3699,7 +3746,7 @@
                             <h3 style="font-size: 0.9rem; color: #38bdf8; margin: 0 0 10px 0; display: flex; align-items: center; gap: 6px;">
                                 ✏️ עריכת פרטי חשבון
                             </h3>
-                            <form onsubmit="event.preventDefault(); const n = document.getElementById('edit-profile-name').value; const e = document.getElementById('edit-profile-email').value; const ph = document.getElementById('edit-profile-phone').value; const s = document.getElementById('edit-profile-sem').value; const p = document.getElementById('edit-profile-pass').value; const a = (document.getElementById('edit-profile-avatar') ? document.getElementById('edit-profile-avatar').value : ''); const isIntl = (document.getElementById('edit-profile-intl') ? document.getElementById('edit-profile-intl').checked : false); AuthSync.updateUserProfile({ name: n, email: e, phone: ph, semester: s, password: p, passwordRepeat: document.getElementById('edit-profile-pass-repeat').value, avatar: a, isInternationalStudent: isIntl });">
+                            <form onsubmit="event.preventDefault(); const n = document.getElementById('edit-profile-name').value; const e = document.getElementById('edit-profile-email').value; const ph = document.getElementById('edit-profile-phone').value; const s = document.getElementById('edit-profile-sem').value; const p = document.getElementById('edit-profile-pass').value; const a = (document.getElementById('edit-profile-avatar') ? document.getElementById('edit-profile-avatar').value : ''); const isIntl = (document.getElementById('edit-profile-intl') ? document.getElementById('edit-profile-intl').checked : false); AuthSync.updateUserProfile({ name: n, email: e, phone: ph, semester: s, password: p, passwordRepeat: document.getElementById('edit-profile-pass-repeat').value, avatar: a, useSymbol: AuthSync._symbolPicked, isInternationalStudent: isIntl });">
                                 <div class="form-group" style="margin-bottom: 8px;">
                                     <label style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">שם מלא / כינוי:</label>
                                     <input type="text" id="edit-profile-name" class="form-input" style="width: 100%; padding: 6px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.86rem;" value="${safeUserName}" required>
@@ -3717,16 +3764,19 @@
                                     <span style="display: block; font-size: 0.72rem; color: #64748b; margin-top: 2px;">לקבלת תזכורות לשיעורים (10 דק׳ מראש), סקירה יומית ודדליינים</span>
                                 </div>
                                 <div class="form-group" style="margin-bottom: 8px;">
-                                    <label style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">סמל אישי (Avatar Icon):</label>
+                                    <label style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">תמונה או סמל אישי:</label>
+                                    <div id="own-photo-row" class="own-photo-row">${this.ownPhotoRowHtml(user)}</div>
+                                    <input type="file" id="own-photo-file" accept="image/*" onchange="AuthSync.chooseOwnPhoto(this)" aria-label="בחירת תמונה" hidden>
+                                    <span style="display: block; font-size: 0.72rem; color: #94a3b8; margin-bottom: 8px;">התמונה נשמרת רק במכשיר הזה. במכשירים אחרים יופיע הסמל שלך.</span>
                                     <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
                                         ${['🎓', '⚡', '⚙️', '🚀', '🔬', '🤖', '🦁', '🦉', '🦅', '💻', '📐', '🛠️', '🏎️', '🪐', '🎯', '💡'].map(sym => `
-                                            <button type="button" class="btn-avatar-pick-item" data-keep-emoji onclick="document.getElementById('edit-profile-avatar').value='${sym}'; document.querySelectorAll('.btn-avatar-pick-item').forEach(b => b.style.borderColor='rgba(255,255,255,0.12)'); this.style.borderColor='#38bdf8';" style="width: 34px; height: 34px; border-radius: 6px; border: 1.5px solid ${(user.avatar === sym || (!user.avatar && sym === '🎓')) ? '#38bdf8' : 'rgba(255,255,255,0.12)'}; background: rgba(15,23,42,0.85); font-size: 1.15rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s;">
+                                            <button type="button" class="btn-avatar-pick-item" data-keep-emoji onclick="AuthSync._symbolPicked = true; document.getElementById('edit-profile-avatar').value='${sym}'; document.querySelectorAll('.btn-avatar-pick-item').forEach(b => b.style.borderColor='rgba(255,255,255,0.12)'); this.style.borderColor='#38bdf8';" style="width: 34px; height: 34px; border-radius: 6px; border: 1.5px solid ${(user.avatar === sym || (!user.avatar && sym === '🎓')) ? '#38bdf8' : 'rgba(255,255,255,0.12)'}; background: rgba(15,23,42,0.85); font-size: 1.15rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s;">
                                                 ${sym}
                                             </button>
                                         `).join('')}
                                     </div>
                                     <div style="display: flex; align-items: center; gap: 8px;">
-                                        <input type="text" id="edit-profile-avatar" class="form-input" style="width: 60px; text-align: center; font-size: 1.1rem; padding: 4px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff;" value="${safeUserAvatar || '🎓'}" maxlength="4" placeholder="סמל">
+                                        <input type="text" id="edit-profile-avatar" oninput="AuthSync._symbolPicked = true" class="form-input" style="width: 60px; text-align: center; font-size: 1.1rem; padding: 4px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff;" value="${safeUserAvatar || '🎓'}" maxlength="4" placeholder="סמל">
                                         <span style="font-size: 0.72rem; color: #64748b;">בחר מהרשימה או הזן אימוג'י/אות לבחירתך</span>
                                     </div>
                                 </div>
