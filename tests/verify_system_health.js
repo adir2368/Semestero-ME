@@ -1286,7 +1286,7 @@ async function run() {
                 const thermoCard = tueCol ? Array.from(tueCol.querySelectorAll('.timetable-card')).find(el => el.innerText.includes('תרמודינמיקה 1') && el.innerText.includes('הרצאה')) : null;
                 const timeSpan = thermoCard ? thermoCard.querySelector('.ui-time-ltr') : null;
                 const timeStyle = timeSpan ? getComputedStyle(timeSpan) : null;
-                const cardHtmlHasLtr = !!(thermoCard && thermoCard.innerHTML.includes('dir="ltr"') && thermoCard.innerText.includes('08:30 - 11:30') && thermoCard.innerText.includes('3 שעות'));
+                const cardHtmlHasLtr = !!(thermoCard && thermoCard.innerHTML.includes('dir="ltr"') && thermoCard.innerText.includes('08:30 - 11:30') && (thermoCard.innerText.includes('3 שעות') || isTimetableWeekFitted())); // with a mouse the week fits the window, and the height of the card shows the length
                 const healedEnd = window.gameState?.timetable?.days?.[0]?.classes?.[0]?.endTime;
                 const healedDur = window.gameState?.timetable?.days?.[0]?.classes?.[0]?.duration;
 

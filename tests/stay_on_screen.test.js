@@ -64,7 +64,7 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
         const check = async (what, fn) => { try { await fn(); console.log('✓', device + ':', what); } catch (e) { problems.push(what); console.error('✗', device + ':', what, '\n   ', e.message); } };
 
         await newTab(); await send('Page.navigate', { url: site + '/blank' }); await until(`location.pathname === '/blank'`, 'no blank page');
-        await ev(`localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_whats_new_seen', '99'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(STATE)})`);
+        await ev(`localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_whats_new_seen', '999'); localStorage.setItem('ast_user_state_guest', ${JSON.stringify(STATE)})`);
 
         await check('the very first opening keeps the screen', async () => { hold(); await open(NOW); await moveTo('study'); release(); await workerIs(NOW); await stayedOn('study'); });
         await check('opening again keeps the screen', async () => { await open(NOW); await moveTo('tasks'); await workerIs(NOW); await stayedOn('tasks'); });

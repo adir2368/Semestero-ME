@@ -2303,6 +2303,14 @@
                 this._touchActive = false;
             }, { passive: true });
 
+            // A swipe that turns the calendar belongs to the calendar alone. Without this, Chrome on a touch computer could also take a quick one as "back" and leave the app
+            const calendar = document.getElementById('tasks-calendar-view-pane');
+            if (calendar) calendar.addEventListener('touchmove', (e) => {
+                if (!this._touchActive || !this._touchTurns || !e.cancelable || e.touches.length !== 1) return;
+                const dx = e.touches[0].clientX - this._touchStartX, dy = e.touches[0].clientY - this._touchStartY;
+                if (Math.abs(dx) > Math.abs(dy) && (dx > 0 ? this._touchTurns.next : this._touchTurns.prev)) e.preventDefault();
+            }, { passive: false });
+
             // Desktop trackpad two-finger horizontal swipe / horizontal scroll wheel
             document.addEventListener('wheel', (e) => {
                 if (!e || e.ctrlKey || e.metaKey) return;
