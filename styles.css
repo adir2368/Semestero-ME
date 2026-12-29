@@ -21309,7 +21309,7 @@ html.is-iphone #tab-calendar.v331-tab-merged-hidden {
     }
 }
 
-/* Hide global fixed/bottom footer outside Settings to reclaim workspace height (+83.6px mobile!) */
+/* Computers and phones held sideways show the bottom line only in Settings */
 body:not([data-active-tab="settings"]) .app-global-footer {
     display: none !important;
 }
@@ -21321,6 +21321,16 @@ body[data-active-tab="settings"] .app-global-footer {
 @media screen and (min-width: 600px) and (min-height: 600px) and (any-pointer: coarse) {
     body[data-active-tab] .app-global-footer {
         display: flex !important;
+    }
+}
+/* Upright phones too. The degree planner is the only screen that did not keep space for the line.
+   Not on a phone held sideways: its screen is too low. */
+@media screen and (max-width: 599px) and (min-height: 480px) and (any-pointer: coarse) {
+    body[data-active-tab] .app-global-footer {
+        display: flex !important;
+    }
+    html:not(.mobile-keyboard-open) body:not(.mobile-keyboard-open) #planner-workspace.hud-workspace {
+        padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important;
     }
 }
 /* The large lecture reader uses the whole height, so the line would cover its last rows. */
