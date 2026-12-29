@@ -145,7 +145,7 @@
         const group = summary.parentElement; group.classList.add('unfolds'); clearTimeout(group.unfolding); group.unfolding = setTimeout(() => group.classList.remove('unfolds'), 450);
     }
 
-    // 6. A course that was passed lights up on the map, a light runs to the courses that follow it and the percentage counts
+    // 6. A course that was passed lights up on the map, a light runs to the courses that follow it and the credits count
     // up. It waits until the map can be seen, because courses are usually marked in a window above it
     const passed = new Set(); let states = null, share = null, watching = 0, until = 0;
     function map(svg) {
@@ -155,7 +155,7 @@
         if (!fresh.length || fresh.length > 3 || calm() || !tappedNow()) return;
         fresh.forEach(code => passed.add(code)); until = Date.now() + 120000; clearTimeout(watching); watching = setTimeout(lightUp, 80);
     }
-    function percent(el, value) { if (!share || share.now !== value) share = { el, was: share ? share.now : value, now: value }; }
+    function credits(el, value) { if (!share || share.now !== value) share = { el, was: share ? share.now : value, now: value }; }
     function lightUp() {
         if (!passed.size) return;
         if (Date.now() > until || calm()) return passed.clear();
@@ -178,11 +178,11 @@
     }
     function countUp() {
         if (!share || share.was >= share.now) return;
-        const { el, was, now } = share, begun = performance.now(), words = el.textContent; share.was = now;
+        const { el, was, now } = share, begun = performance.now(), words = el.textContent, shown = String(now); share.was = now;
         play(el, [{ transform: 'none' }, { transform: 'scale(1.14)', offset: 0.4 }, { transform: 'none' }], 700);
         const step = () => {
             const p = Math.min(1, (performance.now() - begun) / 700); if (share.now !== now) return; // it changed again and shows the new number already
-            el.textContent = p < 1 ? words.replace(now.toFixed(1), (was + (now - was) * (1 - (1 - p) ** 3)).toFixed(1)) : words; if (p < 1) requestAnimationFrame(step);
+            el.textContent = p < 1 ? words.replace(shown, (was + (now - was) * (1 - (1 - p) ** 3)).toFixed(1)) : words; if (p < 1) requestAnimationFrame(step);
         };
         step();
     }
@@ -196,5 +196,5 @@
         if (task) follow(task, task, task);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-    window.ScreenMotion = { screen, glide, still, rows, day, map, percent };
+    window.ScreenMotion = { screen, glide, still, rows, day, map, credits };
 })();

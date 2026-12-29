@@ -498,7 +498,7 @@
                         </div>
                         <div class="modal-footer" style="padding:12px 18px; border-top:1px solid rgba(255,255,255,0.08); background:rgba(15,23,42,0.95); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-shrink:0;">
                             <button type="button" onclick="document.getElementById('modal-unified-calendar-sync').style.display='none'" class="btn btn-sm btn-outline" style="border-color:rgba(255,255,255,0.2); color:#94a3b8; border-radius:8px; padding:6px 14px;">ביטול</button>
-                            <button type="button" id="btn-do-download-ics" style="background:linear-gradient(135deg,#0284c7,#0369a1); border:none; color:#fff; font-weight:700; font-size:0.86rem; border-radius:8px; padding:8px 18px; cursor:pointer; display:flex; align-items:center; gap:8px; box-shadow:0 4px 12px rgba(2,132,199,0.35);">
+                            <button type="button" id="btn-do-download-ics" style="background:#0369a1; border:none; color:#fff; font-weight:700; font-size:0.86rem; border-radius:8px; padding:8px 18px; cursor:pointer; display:flex; align-items:center; gap:8px; box-shadow: none;">
                                 <span>📥</span>
                                 <span>הורד קובץ יומן (ICS)</span>
                             </button>

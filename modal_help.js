@@ -887,7 +887,7 @@
                     height: 26px;
                     min-width: 26px;
                     border-radius: 50%;
-                    background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+                    background: #f43f5e;
                     color: #ffffff;
                     border: 1.5px solid #fda4af;
                     font-size: 0.88rem;
@@ -902,14 +902,14 @@
                     flex-shrink: 0;
                 }
                 .btn-modal-help:hover {
-                    background: linear-gradient(135deg, #fb7185 0%, #f43f5e 100%);
+                    background: #f43f5e;
                     border-color: #ffffff;
                     color: #ffffff;
                     box-shadow: 0 0 18px rgba(244, 63, 94, 0.75), 0 3px 6px rgba(0, 0, 0, 0.4);
                     transform: translateY(-1.5px) scale(1.12);
                 }
                 .modal-help-banner {
-                    background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(11, 19, 43, 0.98));
+                    background: var(--bg-panel);
                     border: 1px solid rgba(56, 189, 248, 0.35);
                     border-radius: 10px;
                     padding: 14px 16px;

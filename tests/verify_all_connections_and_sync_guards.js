@@ -6,16 +6,17 @@ const os = require('os');
 const fs = require('fs');
 
 const CHROME_PATH = process.env.CHROME_PATH || (process.platform === "win32" ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" : "/usr/bin/google-chrome");
-const PORT = 9600 + Math.floor(Math.random() * 300);
+const PORT = +process.env.TEST_PORT || 9600 + Math.floor(Math.random() * 300);
 const PROFILE_DIR = path.join(os.tmpdir(), `chrome_qa_all_connections_${Date.now()}`);
-const TARGET_URL = `http://localhost:8080/?qa_all_conn=${Date.now()}`;
-const ARTIFACT_DIR = process.platform === "win32" ? "C:/Users/user/.gemini/antigravity/brain/aa7d2a33-2de8-4eeb-b8bd-18c8fdd69b14" : require("os").tmpdir();
+const SERVER_PORT = +process.env.TEST_PORT + 1 || 18000 + process.pid % 2000; // its own port, so it never tests another copy of the app
+const TARGET_URL = `http://127.0.0.1:${SERVER_PORT}/?qa_all_conn=${Date.now()}`;
+const ARTIFACT_DIR = os.tmpdir();
 
 function delay(ms) {
     return new Promise(res => setTimeout(res, ms));
 }
 
-function isServerListening(port = 8080) {
+function isServerListening(port = SERVER_PORT) {
     return new Promise((resolve) => {
         const req = http.get(`http://127.0.0.1:${port}/package.json`, (res) => {
             res.resume();
@@ -26,16 +27,16 @@ function isServerListening(port = 8080) {
     });
 }
 
-async function ensureLocalServer8080() {
-    if (await isServerListening(8080)) return null;
+async function ensureLocalServer() {
+    if (await isServerListening()) return null;
     const rootDir = path.resolve(__dirname, '..');
-    const proc = spawn('node', ['server.js'], { cwd: rootDir, stdio: 'ignore' });
+    const proc = spawn(process.execPath, ['server.js'], { cwd: rootDir, stdio: 'ignore', env: { ...process.env, PORT: String(SERVER_PORT) } });
     for (let i = 0; i < 20; i++) {
         await delay(250);
-        if (await isServerListening(8080)) return proc;
+        if (await isServerListening()) return proc;
     }
     proc.kill();
-    throw new Error('Failed to start local server.js on port 8080');
+    throw new Error(`Failed to start local server.js on port ${SERVER_PORT}`);
 }
 
 function getJson(url) {
@@ -114,7 +115,7 @@ async function run() {
     console.log('🛡️ QA SUITE: COMPREHENSIVE CONNECTION AUDIT & UNCONNECTED SYNC GUARDS');
     console.log('========================================================================\n');
 
-    const serverProc = await ensureLocalServer8080();
+    const serverProc = await ensureLocalServer();
     console.log(`[Launch] Starting headless Chrome on port ${PORT}...`);
     const chrome = spawn(CHROME_PATH, [
         `--remote-debugging-port=${PORT}`,
@@ -123,6 +124,8 @@ async function run() {
         '--no-default-browser-check',
         '--headless=new',
         '--disable-gpu',
+        '--proxy-server=127.0.0.1:9', // no internet: the live version number would make the page reload itself
+        '--proxy-bypass-list=127.0.0.1',
         '--window-size=1440,900',
         TARGET_URL
     ]);
@@ -152,7 +155,11 @@ async function run() {
         if (String(href).startsWith('http://')) break;
         await delay(250);
     }
-    await delay(1800);
+    // Asks again until the app has started. A question asked while the page is still opening is lost.
+    let started = false;
+    for (let i = 0; i < 120 && !started; i++) { await delay(250); started = await cdp.eval(`document.readyState === 'complete' && !!window.gameState && !!window.gameState.courses`).catch(() => false); }
+    assert(started, 'The app did not start');
+    await delay(1000);
 
     try {
         // Initialize clean state: unconnected guest
@@ -296,38 +303,17 @@ async function run() {
         assert(phoneTest.toast && phoneTest.toast.includes('אינך מחובר לערוץ התראות טלפון'), `Expected unconnected toast for phone, got: "${phoneTest.toast}"`);
         console.log('✓ Test 3 Passed: Phone notification channel truthful status & unconnected guard verified.');
 
-        // Test 4: Settings Google Calendar status badge & save toast
-        console.log('\n[Test 4] Checking Settings Google Calendar badge & save validation...');
-        const gcalSettingsTest = await cdp.eval(`
-            new Promise(resolve => {
+        // Test 4 checked the Google Calendar fields in Settings. They were never used, and v3.9.0 removed them.
+        // Google Calendar is now written by the Android app; this checks that the old fields stay gone.
+        console.log('\n[Test 4] Checking that Settings has no unused Google Calendar fields...');
+        const oldGoogleFields = await cdp.eval(`
+            (() => {
                 if (typeof renderSettingsPage === 'function') renderSettingsPage();
-                const badge = document.getElementById('settings-gcal-status-badge');
-                const badgeText = badge ? badge.innerText.trim() : '';
-
-                let caughtToast = null;
-                const origToast = window.showToastNotification;
-                window.showToastNotification = function(msg) {
-                    caughtToast = msg;
-                    if (origToast) origToast.apply(this, arguments);
-                };
-
-                const saveBtn = document.getElementById('btn-save-section-moodle');
-                if (saveBtn) saveBtn.click();
-
-                setTimeout(() => {
-                    window.showToastNotification = origToast;
-                    resolve({
-                        badgeText,
-                        saveToast: caughtToast
-                    });
-                }, 300);
-            })
+                return ['settings-gcal-status-badge', 'btn-save-section-calendars', 'setting-cal-id-exams', 'setting-cal-id-hw', 'setting-cal-id-practice'].filter(id => document.getElementById(id));
+            })()
         `);
-        console.log(`   Settings GCal Badge: "${gcalSettingsTest.badgeText}"`);
-        console.log(`   Save GCal Toast: "${gcalSettingsTest.saveToast}"`);
-        assert(gcalSettingsTest.badgeText.includes('אינו מחובר ליומני Google'), `Expected unconnected status badge, got: "${gcalSettingsTest.badgeText}"`);
-        assert(gcalSettingsTest.saveToast && gcalSettingsTest.saveToast.includes('אינך מחובר ליומני Google'), `Expected warning note on save when unconnected, got: "${gcalSettingsTest.saveToast}"`);
-        console.log('✓ Test 4 Passed: Settings Google Calendar card status badge and save validation verified.');
+        assert.deepStrictEqual(oldGoogleFields, [], 'Settings shows Google Calendar fields that nothing uses');
+        console.log('✓ Test 4 Passed: no unused Google Calendar fields in Settings.');
 
         // Test 5: Cloud Gist sync unconnected guard
         console.log('\n[Test 5] Checking Cloud Gist syncScheduleToCloudGist guard...');

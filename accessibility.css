@@ -274,6 +274,7 @@ html.a11y-light-mode {
     --bg-card: #ffffff;
     --bg-panel: #ffffff;
     --text-light: #0f172a;
+    --text-secondary: #475569;
     --text-muted: #475569;
     --border-color: #cbd5e1;
 }
@@ -327,8 +328,7 @@ body.a11y-light-mode .timetable-sync-bar {
 
 body.a11y-light-mode .hud-nav-tabs,
 body.a11y-light-mode .nav-tabs-left,
-body.a11y-light-mode .hud-header::before,
-body.a11y-light-mode .nav-tabs-left::before {
+body.a11y-light-mode .hud-header::before {
     background: #e2e8f0 !important;
     background-image: none !important;
     border-color: #cbd5e1 !important;
@@ -337,22 +337,22 @@ body.a11y-light-mode .nav-tabs-left::before {
 body.a11y-light-mode .hud-nav-tabs .nav-tabs-left .nav-tab,
 body.a11y-light-mode .hud-nav-tabs .nav-tabs-left .nav-tab-btn,
 body.a11y-light-mode .nav-tab {
-    background: #f8fafc !important;
+    background: transparent !important;
     color: #334155 !important;
-    border-color: #cbd5e1 !important;
+    border-color: transparent !important;
 }
 
 body.a11y-light-mode .hud-nav-tabs .nav-tabs-left .nav-tab.active,
 body.a11y-light-mode .hud-nav-tabs .nav-tabs-left .nav-tab-btn.active,
 body.a11y-light-mode .nav-tab.active {
-    background: #0284c7 !important;
-    color: #ffffff !important;
-    border-color: #0369a1 !important;
+    background: #e3eef6 !important;
+    color: #0369a1 !important;
+    border-color: rgba(3, 105, 161, 0.3) !important;
 }
 
 body.a11y-light-mode .hud-nav-tabs .nav-tabs-left .nav-tab.active *,
 body.a11y-light-mode .nav-tab.active * {
-    color: #ffffff !important;
+    color: #0369a1 !important;
 }
 
 body.a11y-light-mode .modal-header,
@@ -539,7 +539,7 @@ body.a11y-light-mode .btn-primary,
 body.a11y-light-mode .top-tab-btn.active,
 body.a11y-light-mode .mobile-nav-item.active,
 body.a11y-light-mode .a11y-btn.active {
-    background: #0284c7 !important;
+    background: #0369a1 !important;
     color: #ffffff !important;
     border-color: #0369a1 !important;
 }
@@ -1129,3 +1129,44 @@ html.a11y-light-mode .campus-window {
 html.a11y-light-mode .campus-color-gray { --campus: #475569; } html.a11y-light-mode .campus-color-orange { --campus: #b45309; } html.a11y-light-mode .campus-color-purple { --campus: #6d28d9; } html.a11y-light-mode .campus-color-sky { --campus: #0369a1; }
 html.a11y-light-mode .campus-color-pink { --campus: #be185d; } html.a11y-light-mode .campus-color-green { --campus: #047857; } html.a11y-light-mode .campus-color-red { --campus: #c2410c; } html.a11y-light-mode .campus-color-yellow { --campus: #a16207; }
 html.a11y-light-mode body.a11y-light-mode .campus-search input { border: 0 !important; background: none !important; }
+
+/* Light mode repairs (2026-12-29). Texts that carry a pale color for the dark screen in their own style get the dark shade of the same color */
+html.a11y-light-mode body.a11y-light-mode :is([style^="color: #38bdf8"], [style*=" color: #38bdf8"], [style*=";color: #38bdf8"], [style^="color:#38bdf8"], [style*=" color:#38bdf8"], [style*=";color:#38bdf8"], [style^="color: rgb(56, 189, 248)"], [style*=" color: rgb(56, 189, 248)"], [style*=";color: rgb(56, 189, 248)"], [style^="color: #7dd3fc"], [style*=" color: #7dd3fc"], [style*=";color: #7dd3fc"], [style^="color:#7dd3fc"], [style*=" color:#7dd3fc"], [style*=";color:#7dd3fc"], [style^="color: rgb(125, 211, 252)"], [style*=" color: rgb(125, 211, 252)"], [style*=";color: rgb(125, 211, 252)"], [style^="color: #93c5fd"], [style*=" color: #93c5fd"], [style*=";color: #93c5fd"], [style^="color:#93c5fd"], [style*=" color:#93c5fd"], [style*=";color:#93c5fd"], [style^="color: rgb(147, 197, 253)"], [style*=" color: rgb(147, 197, 253)"], [style*=";color: rgb(147, 197, 253)"], [style^="color: #60a5fa"], [style*=" color: #60a5fa"], [style*=";color: #60a5fa"], [style^="color:#60a5fa"], [style*=" color:#60a5fa"], [style*=";color:#60a5fa"], [style^="color: rgb(96, 165, 250)"], [style*=" color: rgb(96, 165, 250)"], [style*=";color: rgb(96, 165, 250)"], [style^="color: #0ea5e9"], [style*=" color: #0ea5e9"], [style*=";color: #0ea5e9"], [style^="color:#0ea5e9"], [style*=" color:#0ea5e9"], [style*=";color:#0ea5e9"], [style^="color: rgb(14, 165, 233)"], [style*=" color: rgb(14, 165, 233)"], [style*=";color: rgb(14, 165, 233)"]) { color: #0369a1 !important; }
+html.a11y-light-mode body.a11y-light-mode :is([style^="color: #34d399"], [style*=" color: #34d399"], [style*=";color: #34d399"], [style^="color:#34d399"], [style*=" color:#34d399"], [style*=";color:#34d399"], [style^="color: rgb(52, 211, 153)"], [style*=" color: rgb(52, 211, 153)"], [style*=";color: rgb(52, 211, 153)"], [style^="color: #10b981"], [style*=" color: #10b981"], [style*=";color: #10b981"], [style^="color:#10b981"], [style*=" color:#10b981"], [style*=";color:#10b981"], [style^="color: rgb(16, 185, 129)"], [style*=" color: rgb(16, 185, 129)"], [style*=";color: rgb(16, 185, 129)"], [style^="color: #6ee7b7"], [style*=" color: #6ee7b7"], [style*=";color: #6ee7b7"], [style^="color:#6ee7b7"], [style*=" color:#6ee7b7"], [style*=";color:#6ee7b7"], [style^="color: rgb(110, 231, 183)"], [style*=" color: rgb(110, 231, 183)"], [style*=";color: rgb(110, 231, 183)"], [style^="color: #4ade80"], [style*=" color: #4ade80"], [style*=";color: #4ade80"], [style^="color:#4ade80"], [style*=" color:#4ade80"], [style*=";color:#4ade80"], [style^="color: rgb(74, 222, 128)"], [style*=" color: rgb(74, 222, 128)"], [style*=";color: rgb(74, 222, 128)"]) { color: #047857 !important; }
+html.a11y-light-mode body.a11y-light-mode :is([style^="color: #fbbf24"], [style*=" color: #fbbf24"], [style*=";color: #fbbf24"], [style^="color:#fbbf24"], [style*=" color:#fbbf24"], [style*=";color:#fbbf24"], [style^="color: rgb(251, 191, 36)"], [style*=" color: rgb(251, 191, 36)"], [style*=";color: rgb(251, 191, 36)"], [style^="color: #f59e0b"], [style*=" color: #f59e0b"], [style*=";color: #f59e0b"], [style^="color:#f59e0b"], [style*=" color:#f59e0b"], [style*=";color:#f59e0b"], [style^="color: rgb(245, 158, 11)"], [style*=" color: rgb(245, 158, 11)"], [style*=";color: rgb(245, 158, 11)"], [style^="color: #fde68a"], [style*=" color: #fde68a"], [style*=";color: #fde68a"], [style^="color:#fde68a"], [style*=" color:#fde68a"], [style*=";color:#fde68a"], [style^="color: rgb(253, 230, 138)"], [style*=" color: rgb(253, 230, 138)"], [style*=";color: rgb(253, 230, 138)"], [style^="color: #fcd34d"], [style*=" color: #fcd34d"], [style*=";color: #fcd34d"], [style^="color:#fcd34d"], [style*=" color:#fcd34d"], [style*=";color:#fcd34d"], [style^="color: rgb(252, 211, 77)"], [style*=" color: rgb(252, 211, 77)"], [style*=";color: rgb(252, 211, 77)"], [style^="color: #fef08a"], [style*=" color: #fef08a"], [style*=";color: #fef08a"], [style^="color:#fef08a"], [style*=" color:#fef08a"], [style*=";color:#fef08a"], [style^="color: rgb(254, 240, 138)"], [style*=" color: rgb(254, 240, 138)"], [style*=";color: rgb(254, 240, 138)"], [style^="color: #facc15"], [style*=" color: #facc15"], [style*=";color: #facc15"], [style^="color:#facc15"], [style*=" color:#facc15"], [style*=";color:#facc15"], [style^="color: rgb(250, 204, 21)"], [style*=" color: rgb(250, 204, 21)"], [style*=";color: rgb(250, 204, 21)"]) { color: #92400e !important; }
+html.a11y-light-mode body.a11y-light-mode :is([style^="color: #f87171"], [style*=" color: #f87171"], [style*=";color: #f87171"], [style^="color:#f87171"], [style*=" color:#f87171"], [style*=";color:#f87171"], [style^="color: rgb(248, 113, 113)"], [style*=" color: rgb(248, 113, 113)"], [style*=";color: rgb(248, 113, 113)"], [style^="color: #fca5a5"], [style*=" color: #fca5a5"], [style*=";color: #fca5a5"], [style^="color:#fca5a5"], [style*=" color:#fca5a5"], [style*=";color:#fca5a5"], [style^="color: rgb(252, 165, 165)"], [style*=" color: rgb(252, 165, 165)"], [style*=";color: rgb(252, 165, 165)"], [style^="color: #ef4444"], [style*=" color: #ef4444"], [style*=";color: #ef4444"], [style^="color:#ef4444"], [style*=" color:#ef4444"], [style*=";color:#ef4444"], [style^="color: rgb(239, 68, 68)"], [style*=" color: rgb(239, 68, 68)"], [style*=";color: rgb(239, 68, 68)"], [style^="color: #fb7185"], [style*=" color: #fb7185"], [style*=";color: #fb7185"], [style^="color:#fb7185"], [style*=" color:#fb7185"], [style*=";color:#fb7185"], [style^="color: rgb(251, 113, 133)"], [style*=" color: rgb(251, 113, 133)"], [style*=";color: rgb(251, 113, 133)"], [style^="color: #f43f5e"], [style*=" color: #f43f5e"], [style*=";color: #f43f5e"], [style^="color:#f43f5e"], [style*=" color:#f43f5e"], [style*=";color:#f43f5e"], [style^="color: rgb(244, 63, 94)"], [style*=" color: rgb(244, 63, 94)"], [style*=";color: rgb(244, 63, 94)"]) { color: #b91c1c !important; }
+html.a11y-light-mode body.a11y-light-mode :is([style^="color: #c084fc"], [style*=" color: #c084fc"], [style*=";color: #c084fc"], [style^="color:#c084fc"], [style*=" color:#c084fc"], [style*=";color:#c084fc"], [style^="color: rgb(192, 132, 252)"], [style*=" color: rgb(192, 132, 252)"], [style*=";color: rgb(192, 132, 252)"], [style^="color: #a78bfa"], [style*=" color: #a78bfa"], [style*=";color: #a78bfa"], [style^="color:#a78bfa"], [style*=" color:#a78bfa"], [style*=";color:#a78bfa"], [style^="color: rgb(167, 139, 250)"], [style*=" color: rgb(167, 139, 250)"], [style*=";color: rgb(167, 139, 250)"], [style^="color: #d8b4fe"], [style*=" color: #d8b4fe"], [style*=";color: #d8b4fe"], [style^="color:#d8b4fe"], [style*=" color:#d8b4fe"], [style*=";color:#d8b4fe"], [style^="color: rgb(216, 180, 254)"], [style*=" color: rgb(216, 180, 254)"], [style*=";color: rgb(216, 180, 254)"], [style^="color: #a855f7"], [style*=" color: #a855f7"], [style*=";color: #a855f7"], [style^="color:#a855f7"], [style*=" color:#a855f7"], [style*=";color:#a855f7"], [style^="color: rgb(168, 85, 247)"], [style*=" color: rgb(168, 85, 247)"], [style*=";color: rgb(168, 85, 247)"]) { color: #7e22ce !important; }
+html.a11y-light-mode body.a11y-light-mode :is([style^="color: #f472b6"], [style*=" color: #f472b6"], [style*=";color: #f472b6"], [style^="color:#f472b6"], [style*=" color:#f472b6"], [style*=";color:#f472b6"], [style^="color: rgb(244, 114, 182)"], [style*=" color: rgb(244, 114, 182)"], [style*=";color: rgb(244, 114, 182)"]) { color: #be185d !important; }
+html.a11y-light-mode body.a11y-light-mode :is([style^="color: #e2e8f0"], [style*=" color: #e2e8f0"], [style*=";color: #e2e8f0"], [style^="color:#e2e8f0"], [style*=" color:#e2e8f0"], [style*=";color:#e2e8f0"], [style^="color: rgb(226, 232, 240)"], [style*=" color: rgb(226, 232, 240)"], [style*=";color: rgb(226, 232, 240)"]) { color: #334155 !important; }
+/* White words stay white on a strong color */
+html.a11y-light-mode body.a11y-light-mode :is([style*="background: #0369a1"], [style*="background:#0369a1"], [style*="background: #0284c7"], [style*="background:#0284c7"], [style*="background: #059669"], [style*="background:#059669"], [style*="background: #047857"], [style*="background:#047857"], [style*="background: #b91c1c"], [style*="background:#b91c1c"], [style*="background: #dc2626"], [style*="background:#dc2626"], [style*="background: #ef4444"], [style*="background:#ef4444"], [style*="background: #f43f5e"], [style*="background:#f43f5e"]), html.a11y-light-mode body.a11y-light-mode :is([style*="background: #0369a1"], [style*="background:#0369a1"], [style*="background: #0284c7"], [style*="background:#0284c7"], [style*="background: #059669"], [style*="background:#059669"], [style*="background: #047857"], [style*="background:#047857"], [style*="background: #b91c1c"], [style*="background:#b91c1c"], [style*="background: #dc2626"], [style*="background:#dc2626"], [style*="background: #ef4444"], [style*="background:#ef4444"], [style*="background: #f43f5e"], [style*="background:#f43f5e"]) :is(span, ico-text, svg, bdi, strong) { color: #ffffff !important; }
+html.a11y-light-mode body.a11y-light-mode :is([style*="background: #0b0f19"], [style*="background:#0b0f19"], [style*="background: #1e293b"], [style*="background:#1e293b"], [style*="background: #0a0d14"], [style*="background:#0a0d14"], [style*="background: #111728"], [style*="background:#111728"], [style*="background: #090d16"], [style*="background:#090d16"], [style*="background: #141a27"], [style*="background:#141a27"], [style*="background: #0f131c"], [style*="background:#0f131c"], [style*="background: #10141f"], [style*="background:#10141f"], [style*="background: #1a202d"], [style*="background:#1a202d"], [style*="background: #07080d"], [style*="background:#07080d"], [style*="background: #111827"], [style*="background:#111827"], [style*="background: #020617"], [style*="background:#020617"], [style*="background: rgba(2, 6, 23"], [style*="background: rgba(11, 15, 25"]) { background: #f8fafc !important; border-color: #cbd5e1 !important; color: #0f172a; }
+/* Panels, rows and buttons that stayed dark */
+html.a11y-light-mode body.a11y-light-mode :is(#planner-semesters-mgr-modal, .planner-export-modal, .cal-timegrid-wrapper) { background: #ffffff !important; color: #0f172a !important; }
+html.a11y-light-mode body.a11y-light-mode :is(#planner-mobile-view-tabs, .planner-mode-switch, .v340-ai-guide, .prereq-chips-container, .notif-pref-card, .drawer-phone-bar, .gcal-class-edit-row, .gcal-editor-section, .gcal-guide-card, .gcal-method-box, .notif-card, .notif-card-header, .planner-unassigned-dropzone, .ttg-breakdown-card, .comparison-selectors-row, .faq-content, .notif-channels-bar, .pem-add-custom-row, .pem-scheduler-bar, .pem-selection-toolbar, .pem-table-wrapper, .planner-pool-item, .sem-mgr-row, .comparison-table, .compare-label, .comparison-table th, .pem-table-wrapper th, .table-subtotal-row td, .hw-mini-chip, #modal-course-code) { background: #f5f7fa !important; border-color: rgba(15, 23, 42, 0.12) !important; color: #334155 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.btn-sem-mgr-action, .faq-cat-pill:not(.active), .filter-pill:not(.active), .btn-planner-view-tab:not(.active), .btn-sync-action:not(.active)) { background: #ffffff !important; border-color: rgba(15, 23, 42, 0.2) !important; color: #334155 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.planner-cluster-pill.active) { background: #0369a1 !important; border-color: #0369a1 !important; color: #ffffff !important; }
+/* Words that were too pale */
+html.a11y-light-mode body.a11y-light-mode :is(.faq-title > span, .settings-control-info strong, .add-electives-title, .table-subtotal-row strong, .compare-val, .notif-card-header strong, .donut-center-pct, .notif-channels-bar strong) { color: #0f172a !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.pill-label, .settings-page-subtitle, .icons-credit, .icons-credit *, .planner-cluster-pill:not(.active), .analytics-label, .analytics-label small, .notif-pref-desc, .notif-channels-label, .shortcut-desc, .v340-course-acc-pill, .v340-course-acc-meta, .prereq-chips-empty, .pool-item-meta > span, .compare-val.syllabus-text, .btn-modal-help) { color: #475569 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.rules-title, .faq-badge, .ttg-sort-btn, .degree-title-text > span) { color: #0369a1 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.status-pill.status-mastered, .grade-value-cell, .compare-val.highlight-num) { color: #047857 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.btn-add-summer-col, .phone-status-badge) { color: #92400e !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.a11y-reset-btn) { color: #b91c1c !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.tag-list-C) { color: #be185d !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.planner-active-sem-badge) { background: #047857 !important; color: #ffffff !important; }
+html.a11y-light-mode body.a11y-light-mode #btn-hud-login-top, html.a11y-light-mode body.a11y-light-mode #btn-hud-login-top * { color: #ffffff !important; }
+html.a11y-light-mode body.a11y-light-mode #btn-hud-login-top { background: #0369a1 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.btn-primary, .btn-primary :is(span, ico-text, svg)) { color: #ffffff !important; }
+html.a11y-light-mode body.a11y-light-mode input::placeholder { background: none !important; color: #64748b !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.notif-card-summary, .notif-card-summary *, .notif-pref-title, .notif-pref-title *, .pool-item-title, .gcal-class-edit-title, .gcal-guide-title strong, .method-header strong) { color: #0f172a !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.comparison-select-box label, .pem-input-group label, .pem-selection-hint, .method-desc, .method-desc strong, .notif-count-pill, .code-dim, .time-badge, .type-badge, .lecturer-chip, .lecturer-chip strong) { color: #475569 !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.drawer-desktop-badge, .notif-badge-lectures, .day-badge, .room-chip strong, #pem-selection-count, #btn-planner-quick-add-sem, .status-pill.status-active) { color: #0369a1 !important; }
+html.a11y-light-mode body.a11y-light-mode .notif-badge-tasks { color: #92400e !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.btn-sem-mgr-delete, .gcal-method-box .btn-danger) { color: #b91c1c !important; }
+html.a11y-light-mode body.a11y-light-mode .btn-outline:not(.btn-danger) { background: #ffffff !important; border-color: rgba(15, 23, 42, 0.2) !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.semester-col-header, .btn-modal-help, .modal-help-btn) { box-shadow: none !important; }
+html.a11y-light-mode body.a11y-light-mode input::placeholder { box-shadow: none !important; text-shadow: none !important; }
+html.a11y-light-mode body.a11y-light-mode :is(#btn-planner-quick-add-sem, #btn-planner-quick-add-sem *, .planner-ready-section > :first-child, .planner-ready-section > :first-child *) { color: #0369a1 !important; }
+html.a11y-light-mode body.a11y-light-mode .gcal-method-box :is(.btn-danger-outline, .btn-danger-outline *) { color: #b91c1c !important; }
+html.a11y-light-mode body.a11y-light-mode :is(.status-pill.status-planned, .status-pill.status-planned *) { color: #475569 !important; }
