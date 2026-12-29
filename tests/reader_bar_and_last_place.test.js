@@ -85,6 +85,10 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
         assert(await barTop() >= 36, 'the bar starts at ' + await barTop()); await picture('full-screen');
         await click('#v335-study-fullscreen-btn'); await wait(300); assert.equal(await ev(`document.getElementById('v335-reader-shell').classList.contains('v3312-true-fullscreen')`), false);
     });
+    await step('the page reaches the bottom of the reader, with no line of text under it', async () => {
+        const gap = await ev(`(() => { const shell = document.getElementById('v335-reader-shell'), body = shell.querySelector('.v3313-reader-body'); return shell.classList.contains('v3312-true-fullscreen') ? 'full screen' : shell.lastElementChild === body && shell.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom; })()`);
+        assert(typeof gap === 'number' && gap <= 12, 'under the page: ' + gap); await picture('small-view');
+    });
     await step('a phone gets the room only when the app lies under its clock, also while the keyboard is open', async () => {
         await click('#v335-study-fullscreen-btn'); await size(390, 780, 64); assert(await barTop() < 24, 'an empty strip on a phone: ' + await barTop());
         await size(390, 844); assert(await barTop() >= 36, 'the bar starts at ' + await barTop());

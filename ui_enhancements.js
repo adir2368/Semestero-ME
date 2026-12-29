@@ -4753,7 +4753,6 @@ ${closeTag}`;
                                         <textarea id="v331-study-notes" class="v331-study-notes" placeholder="רשום נקודות מהרצאה חיה או מהשלמה עצמית בפנגייה...">${studyEsc(st.notes[curCourse.code] || '')}</textarea>
                                     </aside>
                                 </div>
-                                ${st.readerFullscreen ? '' : `<div style="font-size:0.74rem; color:#8b93a8;">כפתורי <strong>→</strong> ו<strong>←</strong> עוברים אחורה וקדימה ומחזירים אותך בדיוק לאותה נקודה בעמוד.</div>`}
                             </div>
                         </div>
                     </div>
