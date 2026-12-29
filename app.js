@@ -1435,9 +1435,9 @@ let activeIconPickerSearch = '';
 const COURSE_ACCENT_COLORS = {
     '114052': '#06b6d4', // Physics 2 - Cyan
     '034053': '#a855f7', // Solids 2 - Purple
-    '034056': '#ec4899', // Scientific Computing - Pink
+    '034056': '#f472d0', // Scientific Computing - Pink
     '034035': '#f97316', // Thermodynamics 1 - Orange
-    '104228': '#f43f5e', // PDEs - Rose
+    '104228': '#facc15', // PDEs - Yellow
     '03940805': '#84cc16', // PE / Yoga - Lime
     '3940805': '#84cc16',
     '104041': '#3b82f6', // Calc 1m - Blue
@@ -1457,7 +1457,9 @@ const COURSE_ACCENT_COLORS = {
     '234128': '#60a5fa', // Python - Light Blue
     '125001': '#10b981'  // Chemistry - Green
 };
-const COURSE_FALLBACK_ACCENT_PALETTE = ['#38bdf8', '#f97316', '#a855f7', '#ec4899', '#10b981', '#f43f5e', '#eab308', '#14b8a6'];
+// Colors that are easy to tell apart, best ones first. No red: that is the color of an urgent task.
+const COURSE_COLOR_PALETTE = ['#06b6d4', '#a855f7', '#f97316', '#84cc16', '#f472d0', '#facc15', '#3b82f6', '#a16207', '#5eead4', '#15803d'];
+const COURSE_COLORS_ALIKE = 0.14; // below this distance two colors look almost the same
 
 function normalizeCourseAccentKey(rawCode) {
     if (!rawCode) return '';
@@ -1473,23 +1475,90 @@ function normalizeCourseAccentKey(rawCode) {
     return s;
 }
 
-function getCourseAccentColor(courseCode) {
-    const raw = courseCode ? String(courseCode).trim() : '';
-    const norm = normalizeCourseAccentKey(raw);
-    if (window.gameState && gameState.courseCustomIcons) {
-        const custom = gameState.courseCustomIcons[raw] || gameState.courseCustomIcons[norm];
-        if (custom && custom.color) return custom.color;
+const isHexColor = value => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(value || ''));
+
+// How different two colors look (distance in the OKLab color space)
+const courseColorLab = new Map();
+function getColorLab(hex) {
+    if (!courseColorLab.has(hex)) {
+        const digits = hex.length === 4 ? hex.slice(1).replace(/./g, '$&$&') : hex.slice(1);
+        const [r, g, b] = [0, 2, 4].map(i => parseInt(digits.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        courseColorLab.set(hex, [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]);
     }
-    if (COURSE_ACCENT_COLORS[raw]) return COURSE_ACCENT_COLORS[raw];
-    if (COURSE_ACCENT_COLORS[norm]) return COURSE_ACCENT_COLORS[norm];
-    if (COURSE_NOTION_ICONS[raw] && COURSE_NOTION_ICONS[raw].color) return COURSE_NOTION_ICONS[raw].color;
-    if (COURSE_NOTION_ICONS[norm] && COURSE_NOTION_ICONS[norm].color) return COURSE_NOTION_ICONS[norm].color;
-    const str = norm || raw || '000000';
+    return courseColorLab.get(hex);
+}
+const colorDistance = (a, b) => Math.hypot(...getColorLab(a).map((v, i) => v - getColorLab(b)[i]));
+
+// One key for all spellings of a course code (034053, 34053, 00340053)
+const getCourseColorKey = code => normalizeCourseAccentKey(code).replace(/^0+/, '');
+
+// The color a course gets when no other course of its semester has it: a color from the palette, close to the course's usual one
+function getUsualCourseColor(key) {
+    const known = COURSE_ACCENT_COLORS[key.padStart(6, '0')] || COURSE_ACCENT_COLORS[key];
+    if (known) return COURSE_COLOR_PALETTE.reduce((best, c) => colorDistance(c, known) < colorDistance(best, known) ? c : best);
     let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-        hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
-    }
-    return COURSE_FALLBACK_ACCENT_PALETTE[Math.abs(hash) % COURSE_FALLBACK_ACCENT_PALETTE.length];
+    for (let i = 0; i < key.length; i++) hash = ((hash << 5) - hash + key.charCodeAt(i)) | 0;
+    return COURSE_COLOR_PALETTE[Math.abs(hash) % COURSE_COLOR_PALETTE.length];
+}
+
+// Gives the courses of one semester different colors. The result depends only on the courses and on the colors the student chose,
+// so it is the same every day and on every device, and nothing has to be saved. `keys` come in order of priority.
+function assignCourseColors(keys, chosen) {
+    const colors = new Map();
+    keys.forEach(key => { if (chosen.has(key)) colors.set(key, chosen.get(key)); });
+    const distance = color => Math.min(Infinity, ...[...colors.values()].map(taken => colorDistance(color, taken)));
+    const waiting = keys.filter(key => {
+        if (colors.has(key)) return false;
+        const usual = getUsualCourseColor(key);
+        if (distance(usual) < COURSE_COLORS_ALIKE) return true;
+        colors.set(key, usual);
+        return false;
+    });
+    waiting.forEach(key => {
+        colors.set(key, COURSE_COLOR_PALETTE.find(c => distance(c) >= COURSE_COLORS_ALIKE)
+            || COURSE_COLOR_PALETTE.reduce((best, c) => distance(c) > distance(best) ? c : best));
+    });
+    return colors;
+}
+
+let courseColorsCache = { signature: null, colors: new Map() };
+function getAllCourseColors() {
+    const state = window.gameState || {};
+    const courses = Object.entries(state.courses || {}).filter(([, c]) => c && c.status !== 'exempt');
+    const lessons = ((state.timetable && state.timetable.days) || []).flatMap(day => ((day && day.classes) || []).map(c => c && c.courseId)).filter(Boolean);
+    const current = Number(state.currentActiveSemester || 3);
+    const signature = JSON.stringify([current, courses.map(([code, c]) => [c.code || code, c.status, c.semester]), lessons, state.courseCustomIcons]);
+    if (signature === courseColorsCache.signature) return courseColorsCache.colors;
+
+    const chosen = new Map();
+    Object.entries(state.courseCustomIcons || {}).forEach(([code, icon]) => { if (icon && isHexColor(icon.color)) chosen.set(getCourseColorKey(code), icon.color); });
+
+    // This semester: the courses the student takes now, and after them the ones the plan only suggests
+    const taking = new Set(lessons.map(getCourseColorKey)), suggested = new Set(), others = {};
+    courses.forEach(([code, c]) => {
+        const key = getCourseColorKey(c.code || code), semester = Number(c.semester || 1);
+        if (c.status === 'active' || (semester === current && c.status === 'mastered')) taking.add(key);
+        else if (semester === current) suggested.add(key);
+        else (others[semester] = others[semester] || new Set()).add(key);
+    });
+    const isKnown = key => Boolean(COURSE_ACCENT_COLORS[key.padStart(6, '0')] || COURSE_ACCENT_COLORS[key]);
+    const inOrder = keys => [...keys].sort((a, b) => isKnown(b) - isKnown(a) || (a < b ? -1 : 1));
+    const now = [...inOrder(taking), ...inOrder([...suggested].filter(key => !taking.has(key)))];
+    const colors = new Map();
+    Object.values(others).forEach(keys => assignCourseColors(inOrder([...keys].filter(key => !now.includes(key))), chosen).forEach((color, key) => colors.set(key, color)));
+    assignCourseColors(now, chosen).forEach((color, key) => colors.set(key, color));
+    chosen.forEach((color, key) => colors.set(key, color));
+    courseColorsCache = { signature, colors };
+    return colors;
+}
+
+// The color of a course on every screen: the one the student chose, or one that no other course of the same semester has
+function getCourseAccentColor(courseCode) {
+    const key = getCourseColorKey(courseCode);
+    return getAllCourseColors().get(key) || getUsualCourseColor(key);
 }
 window.getCourseAccentColor = getCourseAccentColor;
 
@@ -1512,6 +1581,7 @@ function getCourseNotionIconHtml(courseCode) {
     if (!courseCode) return `<span class="notion-course-icon">📘</span>`;
     const canonCode = normalizeIconCourseKey(courseCode);
     const safeCourseAttr = escapeHtml(courseCode);
+    const color = getCourseAccentColor(courseCode);
     
     // 1. Check custom user icon in gameState
     const custom = (window.gameState && gameState.courseCustomIcons)
@@ -1520,18 +1590,18 @@ function getCourseNotionIconHtml(courseCode) {
     if (custom) {
         const iconDef = NOTION_ICON_LIBRARY[custom.iconKey];
         if (iconDef) {
-            return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${escapeHtml(custom.color)};"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${escapeHtml(custom.color)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${iconDef.svg}</svg></span>`;
+            return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${color};"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${iconDef.svg}</svg></span>`;
         }
     }
     
     // 2. Predefined default in COURSE_NOTION_ICONS
     const defaultDef = COURSE_NOTION_ICONS[courseCode] || COURSE_NOTION_ICONS[canonCode];
     if (defaultDef) {
-        return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${defaultDef.color};">${defaultDef.svg}</span>`;
+        return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${color};">${defaultDef.svg.replaceAll(defaultDef.color, color).replace(/fill="rgba\([^"]*\)"/g, `fill="${color}" fill-opacity="0.2"`)}</span>`;
     }
     
     // 3. Fallback generic academic book
-    return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: #3b82f6;"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>`;
+    return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${color};"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>`;
 }
 
 // Find default icon key for existing course
@@ -1581,14 +1651,12 @@ function openCourseIconPicker(courseCode) {
     const defaultIconDef = COURSE_NOTION_ICONS[courseCode] || COURSE_NOTION_ICONS[canonCode];
     if (existingCustom) {
         activeIconPickerKey = existingCustom.iconKey || getDefaultCourseIconKey(courseCode);
-        activeIconPickerColor = existingCustom.color || '#3b82f6';
     } else if (defaultIconDef) {
         activeIconPickerKey = getDefaultCourseIconKey(courseCode);
-        activeIconPickerColor = defaultIconDef.color || '#3b82f6';
     } else {
         activeIconPickerKey = 'book';
-        activeIconPickerColor = '#3b82f6';
     }
+    activeIconPickerColor = getCourseAccentColor(courseCode);
     
     // Set course name / title
     const courseObj = (window.gameState && gameState.courses && (gameState.courses[courseCode] || gameState.courses[canonCode])) || null;
@@ -1638,7 +1706,9 @@ function renderIconPickerPalette() {
     const paletteContainer = document.getElementById('notion-color-palette');
     if (!paletteContainer) return;
     
-    paletteContainer.innerHTML = NOTION_COLORS.map(c => `
+    const isListed = NOTION_COLORS.some(c => c.hex === activeIconPickerColor.toLowerCase());
+    const current = isListed ? [] : [{ hex: activeIconPickerColor, label: 'הצבע הנוכחי' }];
+    paletteContainer.innerHTML = [...current, ...NOTION_COLORS].map(c => `
         <div class="color-circle ${c.hex.toLowerCase() === activeIconPickerColor.toLowerCase() ? 'active' : ''}" 
              data-hex="${c.hex}" 
              title="${c.label}" 
@@ -2092,12 +2162,16 @@ function applySavedUserTaskOverrides(st) {
             foundTask.title = ov.title;
             foundTask.titleUpdatedAt = ov.titleUpdatedAt;
         }
-        if (ov.courseCode && ov.courseCode !== foundCourse.code && st.courses[ov.courseCode]) {
-            const targetCourse = st.courses[ov.courseCode];
-            foundCourse.tasks.splice(foundIdx, 1);
+        // A sync with a device where the task was still in its old course brings that copy back, so only the newest copy stays
+        const targetCourse = ov.courseCode && st.courses[ov.courseCode];
+        if (targetCourse) {
+            const homes = [...new Set([targetCourse, ...Object.values(st.courses)])].filter(c => c && Array.isArray(c.tasks) && c.tasks.some(t => t && t.id === taskId));
+            if (homes.length === 1 && homes[0] === targetCourse) return;
+            const newest = homes.map(c => c.tasks.find(t => t && t.id === taskId)).reduce((best, t) => getTaskLastChangedAt(t) > getTaskLastChangedAt(best) ? t : best);
+            homes.forEach(c => { c.tasks = c.tasks.filter(t => !t || t.id !== taskId); });
+            newest.courseCode = ov.courseCode;
             targetCourse.tasks = Array.isArray(targetCourse.tasks) ? targetCourse.tasks : [];
-            foundTask.courseCode = ov.courseCode;
-            targetCourse.tasks.push(foundTask);
+            targetCourse.tasks.push(newest);
         }
     });
 }
@@ -5501,7 +5575,10 @@ function updateHud() {
     }
 
     const charLevel = document.getElementById("char-level");
-    if (charLevel) charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
+    if (charLevel) {
+        charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
+        if (window.ScreenMotion) window.ScreenMotion.percent(charLevel, progressPercent);
+    }
 
     const xpFill = document.getElementById("xp-bar-fill");
     if (xpFill) {
@@ -10764,8 +10841,11 @@ function renderModalTaskList(course) {
                             } else {
                                 alert(`⚠️ נכשל במבחן (ציון ${task.grade} מתוך 100). נדרש מועד ב'!`);
                                 if (task.status !== 'done') {
+                                    const nowTs = Date.now();
                                     task.status = 'done';
                                     task.completed = true;
+                                    task.statusUpdatedAt = nowTs;
+                                    task.completedAt = nowTs;
                                     addXp(task.xp);
                                 }
                                 
@@ -10789,8 +10869,11 @@ function renderModalTaskList(course) {
                             }
                         } else if (task.grade !== null && task.grade >= 55) {
                             if (task.status !== 'done') {
+                                const nowTs = Date.now();
                                 task.status = 'done';
                                 task.completed = true;
+                                task.statusUpdatedAt = nowTs;
+                                task.completedAt = nowTs;
                                 alert(`🔥 עברת את המבחן עם ציון ${task.grade}! שים לב: ציון זה הוא ציון המבחן בלבד. הציון הסופי בקורס מורכב מחלקו של ציון המבחן יחד עם שאר המטלות.`);
                             }
                         }
@@ -10816,11 +10899,30 @@ function renderModalTaskList(course) {
             // Date picker listener
             const datePicker = row.querySelector(".quest-date-picker");
             datePicker.addEventListener("change", (e) => {
-                task.dueDate = e.target.value;
+                const timeMatch = String(task.dueDate || '').match(/\s+(\d{1,2}:\d{2})$/);
+                const nextDue = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+                if (nextDue === String(task.dueDate || '')) return;
+                const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+                task.dueDate = nextDue;
+                task.dueDateUpdatedAt = syncTs;
+                if (task.sapOfficialDueDate) {
+                    task.manualDateLocked = true;
+                    task.sapDateDrifted = !!(e.target.value && e.target.value !== task.sapOfficialDueDate);
+                    gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+                    gameState.userTaskOverrides[task.id] = {
+                        ...(gameState.userTaskOverrides[task.id] || {}),
+                        dueDate: task.dueDate,
+                        dueDateLocked: true,
+                        dueDateUpdatedAt: syncTs,
+                        updatedAt: syncTs
+                    };
+                }
                 const statusSelect = row.querySelector(".quest-status-select");
                 statusSelect.classList.toggle('due-soon', isTaskDueSoon(task));
                 statusSelect.querySelector('option[value="not_started"]').textContent = notStartedLabel(task);
+                autoUpdateTaskStatusesByDueDate();
                 saveState();
+                if (typeof renderNotionTasksTable === 'function') renderNotionTasksTable();
             });
 
             // Delete task listener
@@ -10867,7 +10969,8 @@ function saveQuest() {
         status: 'not_started',
         dueDate: date,
         source: 'manual',
-        dueTimestamp: date ? (Date.parse(date) || 0) : 0
+        dueTimestamp: date ? (Date.parse(date) || 0) : 0,
+        titleUpdatedAt: (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now()
     };
 
     if (!Array.isArray(course.tasks)) course.tasks = [];
@@ -12300,6 +12403,7 @@ function renderTasksReminderBanner() {
 
 // System/Desktop notification for impending tasks
 function triggerDueTasksDesktopNotification() {
+    if (window.PhoneReminders && window.PhoneReminders.active()) return; // the Android app reminds by itself
     if (!("Notification" in window)) return;
     
     const sendNotice = () => {
@@ -12468,6 +12572,7 @@ window.switchTab = function(tabNameOrNumber) {
                 } catch (e) {}
             }
         }
+        const previousTabId = window.currentActiveTab;
         window.currentActiveTab = activeTabId;
         try {
             localStorage.setItem('semestero_last_active_tab', activeTabId);
@@ -12597,6 +12702,7 @@ window.switchTab = function(tabNameOrNumber) {
         if (typeof window.updateBackToTopVisibility === 'function') {
             window.updateBackToTopVisibility();
         }
+        if (window.ScreenMotion) window.ScreenMotion.screen(previousTabId, activeTabId);
         const schedulePostTabWork = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 0);
         schedulePostTabWork(() => {
             if (window.ModalHelp && typeof window.ModalHelp.setupAllModalHelpTriggers === 'function') {
@@ -12653,6 +12759,12 @@ window.switchTab = function(tabNameOrNumber) {
     setupNotionCourseFilterPopover();
     setupNotionFocusToggle();
     setupFlowchartViewMode();
+    const taskSortSelect = document.getElementById("notion-task-sort");
+    const taskTimeSelect = document.getElementById("notion-task-time");
+    if (taskSortSelect) taskSortSelect.addEventListener("change", () => window.setNotionTaskSort(taskSortSelect.value));
+    if (taskTimeSelect) taskTimeSelect.addEventListener("change", () => window.setNotionTaskTime(taskTimeSelect.value));
+    syncNotionTaskControls();
+    initComputerIconButtonNames();
     if (typeof restoreNotionFilterPreferences === 'function') {
         restoreNotionFilterPreferences(true);
     }
@@ -12862,8 +12974,23 @@ window.switchTab = function(tabNameOrNumber) {
                 const task = course ? (course.tasks || []).find(t => t.id === taskId) : null;
                 if (task) {
                     const timeMatch = String(task.dueDate || '').match(/\s+(\d{1,2}:\d{2})$/);
-                    task.dueDate = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
-                    task.dueDateUpdatedAt = Date.now();
+                    const nextDue = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+                    if (nextDue === String(task.dueDate || '')) return;
+                    const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+                    task.dueDate = nextDue;
+                    task.dueDateUpdatedAt = syncTs;
+                    if (task.sapOfficialDueDate) {
+                        task.manualDateLocked = true;
+                        task.sapDateDrifted = !!(e.target.value && e.target.value !== task.sapOfficialDueDate);
+                        gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+                        gameState.userTaskOverrides[task.id] = {
+                            ...(gameState.userTaskOverrides[task.id] || {}),
+                            dueDate: task.dueDate,
+                            dueDateLocked: true,
+                            dueDateUpdatedAt: syncTs,
+                            updatedAt: syncTs
+                        };
+                    }
                     autoUpdateTaskStatusesByDueDate();
                     notifyStateChanged({ tab: 'tasks' });
                 }
@@ -12885,7 +13012,16 @@ window.switchTab = function(tabNameOrNumber) {
                 if (task) {
                     const newText = e.target.innerText.trim();
                     if (newText && newText !== task.title) {
+                        const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
                         task.title = newText;
+                        task.titleUpdatedAt = syncTs;
+                        gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+                        gameState.userTaskOverrides[task.id] = {
+                            ...(gameState.userTaskOverrides[task.id] || {}),
+                            title: task.title,
+                            titleUpdatedAt: syncTs,
+                            updatedAt: syncTs
+                        };
                         notifyStateChanged({ tab: 'tasks' });
                     } else {
                         e.target.innerText = task.title;
@@ -13325,12 +13461,21 @@ function duplicateSingleTask(courseCode, taskId) {
     const task = course.tasks.find(t => t.id === taskId);
     if (!task) return;
 
+    const nowTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
     const clone = JSON.parse(JSON.stringify(task));
     clone.id = `task-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
     clone.title = clone.title.includes('(העתק)') ? `${clone.title} 2` : `${clone.title} (העתק)`;
     clone.completed = false;
     clone.status = 'not_started';
     clone.pinned = false;
+    delete clone.statusUpdatedAt;
+    delete clone.completedAt;
+    delete clone.gradeUpdatedAt;
+    delete clone.dueDateUpdatedAt;
+    delete clone.pinnedUpdatedAt;
+    delete clone.colorUpdatedAt;
+    delete clone.typeUpdatedAt;
+    clone.titleUpdatedAt = nowTs;
 
     course.tasks.push(clone);
     saveState();
@@ -13345,6 +13490,7 @@ function duplicateSelectedTasks() {
     if (!window.selectedTasksMap || window.selectedTasksMap.size === 0) return;
     const items = Array.from(window.selectedTasksMap.values());
     let duplicatedCount = 0;
+    const nowTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
 
     items.forEach(({ courseCode, taskId }) => {
         const course = resolveCourseForTask(courseCode);
@@ -13358,6 +13504,14 @@ function duplicateSelectedTasks() {
         clone.completed = false;
         clone.status = 'not_started';
         clone.pinned = false;
+        delete clone.statusUpdatedAt;
+        delete clone.completedAt;
+        delete clone.gradeUpdatedAt;
+        delete clone.dueDateUpdatedAt;
+        delete clone.pinnedUpdatedAt;
+        delete clone.colorUpdatedAt;
+        delete clone.typeUpdatedAt;
+        clone.titleUpdatedAt = nowTs;
 
         course.tasks.push(clone);
         duplicatedCount++;
@@ -13686,6 +13840,15 @@ function executeMoveTasksToCourse(targetCourseCode) {
         const idx = srcCourse.tasks.findIndex(t => t.id === taskId);
         if (idx !== -1) {
             const [task] = srcCourse.tasks.splice(idx, 1);
+            const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+            task.courseCode = targetCourseCode;
+            gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+            gameState.userTaskOverrides[task.id] = {
+                ...(gameState.userTaskOverrides[task.id] || {}),
+                courseCode: targetCourseCode,
+                courseUpdatedAt: syncTs,
+                updatedAt: syncTs
+            };
             destCourse.tasks.push(task);
             movedCount++;
         }
@@ -14147,6 +14310,370 @@ function getHiddenTaskListReason(course, task, opts) {
     return opts.hasExplicitActive ? 'unregistered' : '';
 }
 
+// The order of the task list, and which due dates it shows. The order is remembered; the time filter starts at "all" on every opening
+const NOTION_TASK_SORTS = ['default', 'course', 'last_change'];
+const NOTION_TASK_TIMES = { all: '', late: 'אין משימות באיחור', this_week: 'אין משימות להגשה השבוע', next_week: 'אין משימות להגשה בשבוע הבא' };
+window._notionTaskSort = window._notionTaskSort || 'default';
+window._notionTaskTime = window._notionTaskTime || 'all';
+
+// Weeks run from Sunday to Saturday. Late means open and due before today, as in the list itself
+function isTaskInTimeRange({ task, dueTime }, range, now = new Date()) {
+    if (range === 'all') return true;
+    if (!Number.isFinite(dueTime)) return false;
+    const day = offset => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getTime();
+    if (range === 'late') return dueTime < day(0) && task.status !== 'done' && task.status !== 'submitted';
+    const sunday = (range === 'next_week' ? 7 : 0) - now.getDay();
+    return dueTime >= day(sunday) && dueTime < day(sunday + 7);
+}
+
+// Last change: read only from fields that are already saved and synced; never invent a time
+function getTaskLastChangedAt(task) {
+    if (!task || typeof task !== 'object') return 0;
+    let maxTs = 0;
+    const consider = (val) => {
+        if (val === undefined || val === null || val === '') return;
+        const n = Number(val);
+        if (Number.isFinite(n) && n > maxTs) maxTs = n;
+    };
+    consider(task.statusUpdatedAt);
+    consider(task.completedAt);
+    consider(task.gradeUpdatedAt);
+    consider(task.titleUpdatedAt);
+    consider(task.dueDateUpdatedAt);
+    consider(task.typeUpdatedAt);
+    consider(task.pinnedUpdatedAt);
+    consider(task.colorUpdatedAt);
+    if (Array.isArray(task.comments)) {
+        for (let i = 0; i < task.comments.length; i++) {
+            const c = task.comments[i];
+            if (c && typeof c === 'object' && c.date !== undefined && c.date !== null && c.date !== '') {
+                const parsed = typeof c.date === 'number' ? c.date : Date.parse(String(c.date));
+                consider(parsed);
+            }
+        }
+    }
+    if (typeof gameState !== 'undefined' && gameState && gameState.userTaskOverrides && task.id) {
+        const ov = gameState.userTaskOverrides[task.id];
+        if (ov && typeof ov === 'object') {
+            consider(ov.titleUpdatedAt);
+            consider(ov.dueDateUpdatedAt);
+            consider(ov.typeUpdatedAt);
+            consider(ov.courseUpdatedAt);
+        }
+    }
+    return maxTs > 0 ? maxTs : 0;
+}
+window.getTaskLastChangedAt = getTaskLastChangedAt;
+
+function formatTaskLastChanged(ts, nowMs = Date.now()) {
+    if (!ts || ts <= 0) {
+        return { hasTime: false, desktop: 'ללא שינוי שמור', phoneMain: 'לא שונה', phoneSub: '' };
+    }
+    const d = new Date(ts);
+    const now = new Date(nowMs);
+    const hhmm = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const ddmm = d.getFullYear() === now.getFullYear()
+        ? `${d.getDate()}/${d.getMonth() + 1}`
+        : `${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(-2)}`;
+    const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffSec < 60) {
+        return { hasTime: true, desktop: `שונה עכשיו (${hhmm})`, phoneMain: 'עכשיו', phoneSub: hhmm };
+    }
+    if (diffMin < 60) {
+        const rel = diffMin === 1 ? 'לפני דקה' : diffMin === 2 ? 'לפני שתי דקות' : `לפני ${diffMin} דק׳`;
+        return { hasTime: true, desktop: `שונה ${rel} (${hhmm})`, phoneMain: rel, phoneSub: hhmm };
+    }
+    const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    if (sameDay(d, now)) {
+        return { hasTime: true, desktop: `שונה היום ב-${hhmm}`, phoneMain: 'היום', phoneSub: hhmm };
+    }
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    if (sameDay(d, yesterday)) {
+        return { hasTime: true, desktop: `שונה אתמול ב-${hhmm}`, phoneMain: 'אתמול', phoneSub: hhmm };
+    }
+    return { hasTime: true, desktop: `שונה ב-${ddmm}, ${hhmm}`, phoneMain: ddmm, phoneSub: hhmm };
+}
+window.formatTaskLastChanged = formatTaskLastChanged;
+
+function syncNotionTaskControls() {
+    [['notion-task-sort', window._notionTaskSort, 'default'], ['notion-task-time', window._notionTaskTime, 'all']].forEach(([id, value, usual]) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        select.value = value;
+        select.classList.toggle('is-set', value !== usual);
+    });
+    const isLastChange = window._notionTaskSort === 'last_change';
+    const thTime = document.getElementById('notion-th-time-col');
+    if (thTime) thTime.textContent = isLastChange ? 'שינוי אחרון וציון' : 'זמן נותר וציון';
+    const tableEl = document.querySelector('.notion-tasks-table');
+    if (tableEl) tableEl.classList.toggle('is-sorted-last-change', isLastChange);
+}
+
+window.setNotionTaskSort = function(mode) {
+    window._notionTaskSort = NOTION_TASK_SORTS.includes(mode) ? mode : 'default';
+    renderNotionTasksTable();
+    saveNotionFilterPreferences();
+};
+
+window.setNotionTaskTime = function(range) {
+    window._notionTaskTime = range in NOTION_TASK_TIMES ? range : 'all';
+    renderNotionTasksTable();
+};
+
+// Computer-only floating Hebrew labels for icon-only buttons (.v339-icon-btn).
+// Does nothing on touch screens. Never intercepts or delays clicks.
+function initComputerIconButtonNames() {
+    if (window._v339IconTooltipBound) return;
+    window._v339IconTooltipBound = true;
+
+    const isComputerPointer = () => {
+        if (typeof window.matchMedia !== 'function') return false;
+        if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) return true;
+        // On a touchscreen Windows laptop, Chrome can report pointer:coarse even when a mouse/trackpad is also attached.
+        if (window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) return true;
+        return false;
+    };
+
+    const isMouseInteraction = (e) => {
+        if (!isComputerPointer()) return false;
+        if (e && e.pointerType && e.pointerType !== 'mouse') return false;
+        return true;
+    };
+
+    let tip = null;
+    let hoveredBtn = null;
+    let focusedBtn = null;
+    let activeBtn = null;
+    let pointerDownBtn = null;
+    let attrObserver = null;
+
+    const ensureTip = () => {
+        if (tip && tip.isConnected) return tip;
+        tip = document.getElementById('v339-icon-tooltip');
+        if (!tip) {
+            tip = document.createElement('div');
+            tip.id = 'v339-icon-tooltip';
+            tip.className = 'v339-icon-tooltip';
+            tip.setAttribute('role', 'tooltip');
+            tip.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(tip);
+        }
+        return tip;
+    };
+
+    const suppressNativeTitle = (btn) => {
+        if (!btn || !btn.hasAttribute || !btn.hasAttribute('title')) return;
+        const t = btn.getAttribute('title');
+        if (t && t.trim()) {
+            btn.dataset.v339SavedTitle = t.trim();
+            if (!btn.getAttribute('aria-label')) {
+                btn.setAttribute('aria-label', t.trim());
+            }
+        }
+        btn.removeAttribute('title');
+    };
+
+    const restoreNativeTitle = (btn) => {
+        if (!btn || !btn.dataset) return;
+        if (!btn.hasAttribute('title') && btn.dataset.v339SavedTitle) {
+            btn.setAttribute('title', btn.dataset.v339SavedTitle);
+        }
+    };
+
+    const getButtonLabel = (btn) => {
+        if (!btn) return '';
+        const aria = (btn.getAttribute('aria-label') || '').trim();
+        if (aria) return aria;
+        const saved = (btn.dataset && btn.dataset.v339SavedTitle || '').trim();
+        if (saved) return saved;
+        return (btn.getAttribute('title') || '').trim();
+    };
+
+    const stopObserving = () => {
+        if (attrObserver) {
+            attrObserver.disconnect();
+            attrObserver = null;
+        }
+    };
+
+    const hideTip = () => {
+        stopObserving();
+        if (activeBtn) {
+            restoreNativeTitle(activeBtn);
+            activeBtn = null;
+        }
+        if (tip) {
+            tip.classList.remove('is-open');
+            tip.setAttribute('aria-hidden', 'true');
+        }
+    };
+
+    const positionTip = (btn) => {
+        if (!btn || !btn.isConnected || !btn.getClientRects || btn.getClientRects().length === 0) {
+            hideTip();
+            return;
+        }
+        suppressNativeTitle(btn);
+        const label = getButtonLabel(btn);
+        if (!label) {
+            hideTip();
+            return;
+        }
+        const el = ensureTip();
+        el.textContent = label;
+        el.style.left = '0px';
+        el.style.top = '0px';
+        el.classList.add('is-open');
+        el.setAttribute('aria-hidden', 'false');
+
+        const r = btn.getBoundingClientRect();
+        const tw = el.offsetWidth;
+        const th = el.offsetHeight;
+        const vw = document.documentElement.clientWidth || window.innerWidth;
+        const vh = document.documentElement.clientHeight || window.innerHeight;
+        const GAP = 6;
+        const EDGE = 8;
+
+        let top = Math.round(r.bottom + GAP);
+        if (top + th > vh - EDGE && r.top - th - GAP >= EDGE) {
+            top = Math.round(r.top - th - GAP);
+        }
+        top = Math.max(EDGE, Math.min(vh - th - EDGE, top));
+
+        let left = Math.round(r.left + (r.width - tw) / 2);
+        left = Math.max(EDGE, Math.min(vw - tw - EDGE, left));
+
+        el.style.top = `${top}px`;
+        el.style.left = `${left}px`;
+    };
+
+    const showFor = (btn) => {
+        if (!isComputerPointer() || !btn || !btn.isConnected || !btn.getClientRects().length) {
+            hideTip();
+            return;
+        }
+        if (activeBtn && activeBtn !== btn) {
+            stopObserving();
+            restoreNativeTitle(activeBtn);
+        }
+        activeBtn = btn;
+        positionTip(btn);
+        if (!activeBtn) return;
+        stopObserving();
+        if (typeof MutationObserver === 'function') {
+            attrObserver = new MutationObserver(() => {
+                if (activeBtn === btn) positionTip(btn);
+            });
+            attrObserver.observe(btn, { attributes: true, attributeFilter: ['aria-label', 'title'] });
+        }
+    };
+
+    const onPointerEnter = (e) => {
+        if (!isMouseInteraction(e)) return;
+        const btn = e.target && e.target.closest ? e.target.closest('.v339-icon-btn') : null;
+        if (!btn) return;
+        if (hoveredBtn === btn && activeBtn === btn) return;
+        hoveredBtn = btn;
+        showFor(btn);
+    };
+
+    const onPointerLeave = (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        if (!hoveredBtn) return;
+        const rel = e.relatedTarget;
+        if (rel && hoveredBtn.contains && hoveredBtn.contains(rel)) return;
+        hoveredBtn = null;
+        const nextBtn = rel && rel.closest ? rel.closest('.v339-icon-btn') : null;
+        if (nextBtn && isMouseInteraction(e)) {
+            hoveredBtn = nextBtn;
+            showFor(nextBtn);
+        } else if (focusedBtn && focusedBtn.isConnected && focusedBtn.getClientRects().length) {
+            showFor(focusedBtn);
+        } else {
+            hideTip();
+        }
+    };
+
+    document.addEventListener('pointerover', onPointerEnter, true);
+    document.addEventListener('mouseover', onPointerEnter, true);
+    document.addEventListener('pointerout', onPointerLeave, true);
+    document.addEventListener('mouseout', onPointerLeave, true);
+
+    document.addEventListener('pointerdown', (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') {
+            hoveredBtn = null;
+            focusedBtn = null;
+            hideTip();
+            return;
+        }
+        pointerDownBtn = e.target && e.target.closest ? e.target.closest('.v339-icon-btn') : null;
+        setTimeout(() => { pointerDownBtn = null; }, 0);
+    }, true);
+
+    document.addEventListener('focusin', (e) => {
+        if (!isComputerPointer()) return;
+        const btn = e.target && e.target.closest ? e.target.closest('.v339-icon-btn') : null;
+        if (!btn) return;
+        if (pointerDownBtn === btn) return;
+        focusedBtn = btn;
+        showFor(btn);
+    }, true);
+
+    document.addEventListener('focusout', (e) => {
+        if (!focusedBtn) return;
+        const rel = e.relatedTarget;
+        if (rel && focusedBtn.contains && focusedBtn.contains(rel)) return;
+        focusedBtn = null;
+        if (hoveredBtn && hoveredBtn.isConnected && hoveredBtn.getClientRects().length) {
+            showFor(hoveredBtn);
+        } else {
+            hideTip();
+        }
+    }, true);
+
+    document.addEventListener('click', () => {
+        if (!activeBtn) return;
+        requestAnimationFrame(() => {
+            if (!activeBtn) return;
+            if (!activeBtn.isConnected || !activeBtn.getClientRects().length) {
+                hoveredBtn = null;
+                focusedBtn = null;
+                hideTip();
+            } else {
+                positionTip(activeBtn);
+            }
+        });
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && (activeBtn || hoveredBtn || focusedBtn)) {
+            hoveredBtn = null;
+            focusedBtn = null;
+            hideTip();
+        }
+    }, true);
+
+    const refreshIfOpen = () => {
+        if (!activeBtn) return;
+        if (!isComputerPointer() || !activeBtn.isConnected || !activeBtn.getClientRects().length) {
+            hoveredBtn = null;
+            focusedBtn = null;
+            hideTip();
+            return;
+        }
+        positionTip(activeBtn);
+    };
+    window.addEventListener('scroll', refreshIfOpen, { capture: true, passive: true });
+    window.addEventListener('resize', refreshIfOpen, { passive: true });
+    window.addEventListener('blur', () => {
+        hoveredBtn = null;
+        focusedBtn = null;
+        hideTip();
+    });
+}
+window.initComputerIconButtonNames = initComputerIconButtonNames;
+
 function renderNotionTasksTable() {
     renderMoodlePolls();
     if (typeof renderNotionHomeworkPolicyStrip === 'function') renderNotionHomeworkPolicyStrip();
@@ -14157,7 +14684,11 @@ function renderNotionTasksTable() {
     if (!window._notionFiltersRestored && typeof restoreNotionFilterPreferences === 'function') {
         restoreNotionFilterPreferences();
     }
+    const isLastChangeSort = window._notionTaskSort === 'last_change';
+    const isCourseSort = window._notionTaskSort === 'course';
+    syncNotionTaskControls();
     
+    if (window.ScreenMotion) window.ScreenMotion.rows(tableBody); // rows that change places glide there
     tableBody.innerHTML = "";
     
     const courseFilterEl = document.getElementById("filter-course");
@@ -14244,7 +14775,8 @@ function renderNotionTasksTable() {
             allTasks.push({
                 course: course,
                 task: task,
-                dueTime: dueTime
+                dueTime: dueTime,
+                lastChangedAt: getTaskLastChangedAt(task)
             });
         });
     });
@@ -14277,7 +14809,8 @@ function renderNotionTasksTable() {
             if (!matchesTitle && !matchesCourse) return false;
         }
         
-        return true;
+        // 4. Time
+        return isTaskInTimeRange(item, window._notionTaskTime);
     });
     
     // Sequential Task Gating ("Next-Action Focus" / משימה רלוונטית בלבד)
@@ -14360,24 +14893,46 @@ function renderNotionTasksTable() {
         }
     }
 
-    // Sort tasks: Pinned first, then incomplete first, then by pre-computed due date timestamp ascending
-    allTasks.sort((a, b) => {
-        const aPinned = a.task.pinned ? 1 : 0;
-        const bPinned = b.task.pinned ? 1 : 0;
-        if (aPinned !== bPinned) {
-            return bPinned - aPinned; // Pinned first
-        }
-        const aDone = a.task.status === 'done' || a.task.status === 'submitted';
-        const bDone = b.task.status === 'done' || b.task.status === 'submitted';
-        if (aDone !== bDone) {
-            return aDone ? 1 : -1; // Incomplete first
-        }
-        return a.dueTime - b.dueTime;
-    });
+    // Sort tasks: default keeps pinned -> incomplete -> due date, and course does the same inside each course; last_change mixes open and finished newest-first, untimestamped last
+    if (isLastChangeSort) {
+        allTasks.sort((a, b) => {
+            const aHas = a.lastChangedAt > 0 ? 1 : 0;
+            const bHas = b.lastChangedAt > 0 ? 1 : 0;
+            if (aHas !== bHas) return bHas - aHas;
+            if (a.lastChangedAt !== b.lastChangedAt) return b.lastChangedAt - a.lastChangedAt;
+            if (a.dueTime !== b.dueTime) return a.dueTime - b.dueTime;
+            return String(a.task.id || '').localeCompare(String(b.task.id || ''));
+        });
+    } else {
+        allTasks.sort((a, b) => {
+            if (isCourseSort && a.course !== b.course) {
+                return String(a.course.name || '').localeCompare(String(b.course.name || ''), 'he') || String(a.course.code).localeCompare(String(b.course.code));
+            }
+            const aPinned = a.task.pinned ? 1 : 0;
+            const bPinned = b.task.pinned ? 1 : 0;
+            if (aPinned !== bPinned) {
+                return bPinned - aPinned; // Pinned first
+            }
+            const aDone = a.task.status === 'done' || a.task.status === 'submitted';
+            const bDone = b.task.status === 'done' || b.task.status === 'submitted';
+            if (aDone !== bDone) {
+                return aDone ? 1 : -1; // Incomplete first
+            }
+            return a.dueTime - b.dueTime;
+        });
+    }
     
     // Render rows
     if (allTasks.length === 0) {
-        tableBody.innerHTML = `
+        const emptyTime = NOTION_TASK_TIMES[window._notionTaskTime];
+        tableBody.innerHTML = emptyTime ? `
+            <tr>
+                <td colspan="6" class="notion-empty-time">
+                    <div>${emptyTime}</div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="window.setNotionTaskTime('all')">הצג את כל הזמנים</button>
+                </td>
+            </tr>
+        ` : `
             <tr>
                 <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
                     <div style="font-size: 1.15rem; font-weight: 700; color: #cbd5e1; margin-bottom: 8px;">${uiIcon('empty')} לא נמצאו משימות לפי הסינון הנוכחי</div>
@@ -14419,13 +14974,23 @@ function renderNotionTasksTable() {
     let rowsHtml = "";
     let phoneGroup = null;
     const phoneGroupSizes = {};
-    allTasks.forEach(item => { item.phoneDue = phoneTaskDue(item); phoneGroupSizes[item.phoneDue.group] = (phoneGroupSizes[item.phoneDue.group] || 0) + 1; });
+    const nowMsForChange = Date.now();
+    if (!isLastChangeSort) {
+        allTasks.forEach(item => {
+            item.phoneDue = phoneTaskDue(item);
+            if (isCourseSort) item.phoneDue.group = 'course-' + String(item.course.code).replace(/\W/g, '');
+            phoneGroupSizes[item.phoneDue.group] = (phoneGroupSizes[item.phoneDue.group] || 0) + 1;
+        });
+    }
     allTasks.forEach((item, i) => {
-        const due = item.phoneDue, startsGroup = due.group !== phoneGroup, endsGroup = !allTasks[i + 1] || allTasks[i + 1].phoneDue.group !== due.group;
-        if (startsGroup) {
+        const due = isLastChangeSort ? null : item.phoneDue;
+        const startsGroup = isLastChangeSort ? (i === 0) : (due.group !== phoneGroup);
+        const endsGroup = isLastChangeSort ? (i === allTasks.length - 1) : (!allTasks[i + 1] || allTasks[i + 1].phoneDue.group !== due.group);
+        if (!isLastChangeSort && startsGroup) {
             phoneGroup = due.group;
-            rowsHtml += `<tr class="phone-group-row is-${due.group}"><td colspan="7"><h3>${PHONE_TASK_GROUPS[due.group]} <span>${phoneGroupSizes[due.group]}</span></h3></td></tr>`;
+            rowsHtml += `<tr class="phone-group-row is-${due.group}"><td colspan="7"><h3>${isCourseSort ? escapeHtml(item.course.name || item.course.code) : PHONE_TASK_GROUPS[due.group]} <span>${phoneGroupSizes[due.group]}</span></h3></td></tr>`;
         }
+        const changeInfo = isLastChangeSort ? formatTaskLastChanged(item.lastChangedAt, nowMsForChange) : null;
         const c = item.course;
         const t = item.task;
         const isDone = (t.status === 'done' || t.status === 'submitted');
@@ -14496,6 +15061,12 @@ function renderNotionTasksTable() {
                     <input type="number" class="notion-inline-grade-input ${taskGradeTier}" min="0" max="100" step="0.5" value="${escapeHtml(taskGradeVal)}" placeholder="--" title="${t.type === 'exam' ? 'ציון מבחן (0-100)' : 'ציון ש״ב / מטלה (0-100)'}" aria-label="ציון משימה">
                </div>`
             : `<span class="time-remaining ${timeInfo.className}">${escapeHtml(timeInfo.text)}</span>`;
+        const lastChangedDesktopHtml = isLastChangeSort
+            ? `<div class="notion-last-changed-label${changeInfo.hasTime ? '' : ' is-no-time'}">${escapeHtml(changeInfo.desktop)}</div>`
+            : '';
+        const phoneRightCellHtml = isLastChangeSort
+            ? `<td class="phone-due-cell is-last-change-cell${changeInfo.hasTime ? '' : ' is-no-time'}"><strong>${escapeHtml(changeInfo.phoneMain)}</strong>${changeInfo.phoneSub ? `<span>${escapeHtml(changeInfo.phoneSub)}</span>` : ''}</td>`
+            : `<td class="phone-due-cell ${due.tone}"><strong>${escapeHtml(due.text)}</strong><span>${due.date}</span></td>`;
         const isSelected = window.selectedTasksMap && window.selectedTasksMap.has(`${c.code}:::${t.id}`);
         rowsHtml += `
             <tr data-course-code="${safeCourseCodeAttr}" data-task-id="${safeTaskIdAttr}" style="--course-accent: ${taskCustomColor};" class="${isPinned ? 'is-task-pinned' : ''} ${isSelected ? 'is-row-selected' : ''} has-course-accent${startsGroup ? ' phone-group-first' : ''}${endsGroup ? ' phone-group-last' : ''}${isDone ? ' is-task-done' : ''}">
@@ -14532,11 +15103,11 @@ function renderNotionTasksTable() {
                         <input type="date" class="notion-inline-date-input" value="${escapeHtml(toIsoDateOnly(t.dueDate))}" aria-label="עריכת תאריך הגשה">
                     </div>
                 </td>
-                <td class="notion-task-time-td">${timeOrCompletedGradeHtml}</td>
+                <td class="notion-task-time-td">${lastChangedDesktopHtml}${timeOrCompletedGradeHtml}</td>
                 <td class="notion-task-status-td" style="position: relative;">
                     <span class="notion-status-pill ${statusClass}${statusClass === 'not_started' && isTaskDueSoon(t) ? ' due-soon' : ''}" title="שנה סטטוס ישירות מהרשימה">${displayLabel}</span>
                 </td>
-                <td class="phone-due-cell ${due.tone}"><strong>${escapeHtml(due.text)}</strong><span>${due.date}</span></td>
+                ${phoneRightCellHtml}
             </tr>
         `;
     });
@@ -14885,13 +15456,19 @@ function openTaskSidePeek(courseCode, taskId) {
                 if (!newCode || newCode === course.code) return;
                 const targetCourse = gameState && gameState.courses && gameState.courses[newCode];
                 if (!targetCourse) return;
+                const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
                 const idx = course.tasks.indexOf(task);
                 if (idx >= 0) course.tasks.splice(idx, 1);
                 targetCourse.tasks = Array.isArray(targetCourse.tasks) ? targetCourse.tasks : [];
                 task.courseCode = newCode;
                 targetCourse.tasks.push(task);
                 gameState.userTaskOverrides = gameState.userTaskOverrides || {};
-                gameState.userTaskOverrides[task.id] = { ...(gameState.userTaskOverrides[task.id] || {}), courseCode: newCode };
+                gameState.userTaskOverrides[task.id] = {
+                    ...(gameState.userTaskOverrides[task.id] || {}),
+                    courseCode: newCode,
+                    courseUpdatedAt: syncTs,
+                    updatedAt: syncTs
+                };
                 currentNotionTask = { courseCode: newCode, taskId: task.id };
                 renderNotionTasksTable();
                 renderUI();
@@ -14997,8 +15574,13 @@ function openTaskSidePeek(courseCode, taskId) {
     
     const titleInput = document.getElementById("peek-task-title");
     titleInput.onchange = (e) => {
+        const nextTitle = e.target.value.trim() || "משימה ללא שם";
+        if (nextTitle === task.title) {
+            e.target.value = task.title;
+            return;
+        }
         const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
-        task.title = e.target.value.trim() || "משימה ללא שם";
+        task.title = nextTitle;
         task.titleUpdatedAt = syncTs;
         gameState.userTaskOverrides = gameState.userTaskOverrides || {};
         gameState.userTaskOverrides[task.id] = {
@@ -15070,9 +15652,11 @@ function openTaskSidePeek(courseCode, taskId) {
     };
     renderSapLockBar();
     dateInput.onchange = (e) => {
-        const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
         const timeMatch = String(task.dueDate || '').match(/\s+(\d{1,2}:\d{2})$/);
-        task.dueDate = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+        const nextDue = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+        if (nextDue === String(task.dueDate || '')) return;
+        const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+        task.dueDate = nextDue;
         task.dueDateUpdatedAt = syncTs;
         if (task.sapOfficialDueDate) {
             task.manualDateLocked = true;
@@ -15209,8 +15793,11 @@ function openTaskSidePeek(courseCode, taskId) {
                     } else if (isMoedB && isReservistCourse && !sittingsCapReached) {
                         // Reservist missed Moed A and failed Moed B (<2 sittings taken) -> unlock Moed C
                         if (task.status !== 'done') {
+                            const nowTs = Date.now();
                             task.status = 'done';
                             task.completed = true;
+                            task.statusUpdatedAt = nowTs;
+                            task.completedAt = nowTs;
                             addXp(task.xp);
                         }
                         const hasMoedC = course.tasks.some(t => /מועד\s*ג|moed\s*c/i.test(t.title || ''));
@@ -15230,8 +15817,11 @@ function openTaskSidePeek(courseCode, taskId) {
                     } else {
                         showToastNotification(`⚠️ נכשל במבחן (ציון ${task.grade} מתוך 100). נדרש מועד ב'!`, 'warning');
                         if (task.status !== 'done') {
+                            const nowTs = Date.now();
                             task.status = 'done';
                             task.completed = true;
+                            task.statusUpdatedAt = nowTs;
+                            task.completedAt = nowTs;
                             addXp(task.xp);
                         }
 
@@ -15256,8 +15846,11 @@ function openTaskSidePeek(courseCode, taskId) {
                     }
                 } else if (task.grade !== null && task.grade >= 55) {
                     if (task.status !== 'done') {
+                        const nowTs = Date.now();
                         task.status = 'done';
                         task.completed = true;
+                        task.statusUpdatedAt = nowTs;
+                        task.completedAt = nowTs;
                         addXp(task.xp);
                         showToastNotification(`🔥 עברת את המבחן עם ציון ${task.grade}!`, 'success');
                     }
@@ -15454,6 +16047,7 @@ function handlePeekAddComment() {
     textarea.value = "";
     saveState();
     renderPeekComments(task);
+    if (typeof renderNotionTasksTable === 'function') renderNotionTasksTable();
 }
 
 // ==============================================================================
@@ -16352,7 +16946,8 @@ function handleCreateTaskSubmit() {
         status: "not_started",
         xp: xp,
         dueDate: eventDate,
-        source: "manual"
+        source: "manual",
+        titleUpdatedAt: (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now()
     };
 
     // Auto-reconcile with existing unlinked Moodle task if present
@@ -16433,6 +17028,7 @@ function saveNotionFilterPreferences() {
             hasMidtermTypeV346: true,
             semesters: semFilterObj ? Array.from(semFilterObj) : null,
             courses: courseFilterObj ? Array.from(courseFilterObj) : null,
+            sort: window._notionTaskSort,
             focusMode: focusBtn ? focusBtn.classList.contains("active") : (localStorage.getItem("semestero_notion_focus_mode") === "true"),
             searchQuery: searchInput ? String(searchInput.value || '') : '',
             toolbarOpen: toolbarEl ? toolbarEl.classList.contains("is-open") : false,
@@ -16506,6 +17102,10 @@ function restoreNotionFilterPreferences(forceReapply = false) {
                 });
             }
             if (typeof updateCourseFilterSummary === 'function') updateCourseFilterSummary();
+        }
+        if (NOTION_TASK_SORTS.includes(prefs.sort)) {
+            window._notionTaskSort = prefs.sort;
+            syncNotionTaskControls();
         }
         if (typeof prefs.focusMode === 'boolean') {
             const focusBtn = document.getElementById("notion-focus-toggle-btn");
@@ -18729,6 +19329,8 @@ function renderFlowchartTree() {
         }
     }
 
+    if (window.ScreenMotion) window.ScreenMotion.map(svgEl); // a course that was just passed lights up
+
     if (!window.flowchartInitialZoomDone) {
         window.flowchartInitialZoomDone = true;
         setTimeout(() => {
@@ -19124,57 +19726,37 @@ function setupFinalsMode() {
         renderFinalsCalendar();
     };
 
+    // One month, week or day forward (1) or back (-1), whichever view is open. A swipe goes on where the finger was going:
+    // the next week opens at its first day, the previous one at its last.
+    window.moveCalendar = function(step, bySwipe = false) {
+        if (currentCalendarViewMode === 'day') {
+            currentCalendarDayDate = new Date(currentCalendarDayDate || new Date());
+            currentCalendarDayDate.setDate(currentCalendarDayDate.getDate() + step);
+            currentCalendarMonth = currentCalendarDayDate.getMonth();
+            currentCalendarYear = currentCalendarDayDate.getFullYear();
+            currentCalendarWeekStart = getSundayOfWeek(currentCalendarDayDate);
+        } else if (currentCalendarViewMode === 'week' || currentCalendarViewMode === 'workweek') {
+            if (!currentCalendarWeekStart) currentCalendarWeekStart = getSundayOfWeek(new Date(currentCalendarYear, currentCalendarMonth, 1));
+            currentCalendarWeekStart.setDate(currentCalendarWeekStart.getDate() + 7 * step);
+            currentCalendarMonth = currentCalendarWeekStart.getMonth();
+            currentCalendarYear = currentCalendarWeekStart.getFullYear();
+        } else {
+            const month = new Date(currentCalendarYear, currentCalendarMonth + step, 1);
+            currentCalendarMonth = month.getMonth();
+            currentCalendarYear = month.getFullYear();
+        }
+        renderFinalsCalendar();
+        const grid = document.getElementById("finals-calendar-grid");
+        const days = bySwipe && grid && grid.querySelector('.cal-timegrid-scroll-x');
+        if (days) days.scrollLeft = step > 0 ? 0 : -days.scrollWidth; // right to left: 0 is the first day
+        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, step);
+    };
+
     const prevBtn = document.getElementById("cal-nav-prev");
     const nextBtn = document.getElementById("cal-nav-next");
     const todayBtn = document.getElementById("cal-nav-today");
-    if (prevBtn) {
-        prevBtn.addEventListener("click", () => {
-            if (currentCalendarViewMode === 'day') {
-                if (!currentCalendarDayDate) currentCalendarDayDate = new Date();
-                currentCalendarDayDate = new Date(currentCalendarDayDate);
-                currentCalendarDayDate.setDate(currentCalendarDayDate.getDate() - 1);
-                currentCalendarMonth = currentCalendarDayDate.getMonth();
-                currentCalendarYear = currentCalendarDayDate.getFullYear();
-                currentCalendarWeekStart = getSundayOfWeek(currentCalendarDayDate);
-            } else if (currentCalendarViewMode === 'week' || currentCalendarViewMode === 'workweek') {
-                if (!currentCalendarWeekStart) currentCalendarWeekStart = getSundayOfWeek(new Date(currentCalendarYear, currentCalendarMonth, 1));
-                currentCalendarWeekStart.setDate(currentCalendarWeekStart.getDate() - 7);
-                currentCalendarMonth = currentCalendarWeekStart.getMonth();
-                currentCalendarYear = currentCalendarWeekStart.getFullYear();
-            } else {
-                currentCalendarMonth--;
-                if (currentCalendarMonth < 0) {
-                    currentCalendarMonth = 11;
-                    currentCalendarYear--;
-                }
-            }
-            renderFinalsCalendar();
-        });
-    }
-    if (nextBtn) {
-        nextBtn.addEventListener("click", () => {
-            if (currentCalendarViewMode === 'day') {
-                if (!currentCalendarDayDate) currentCalendarDayDate = new Date();
-                currentCalendarDayDate = new Date(currentCalendarDayDate);
-                currentCalendarDayDate.setDate(currentCalendarDayDate.getDate() + 1);
-                currentCalendarMonth = currentCalendarDayDate.getMonth();
-                currentCalendarYear = currentCalendarDayDate.getFullYear();
-                currentCalendarWeekStart = getSundayOfWeek(currentCalendarDayDate);
-            } else if (currentCalendarViewMode === 'week' || currentCalendarViewMode === 'workweek') {
-                if (!currentCalendarWeekStart) currentCalendarWeekStart = getSundayOfWeek(new Date(currentCalendarYear, currentCalendarMonth, 1));
-                currentCalendarWeekStart.setDate(currentCalendarWeekStart.getDate() + 7);
-                currentCalendarMonth = currentCalendarWeekStart.getMonth();
-                currentCalendarYear = currentCalendarWeekStart.getFullYear();
-            } else {
-                currentCalendarMonth++;
-                if (currentCalendarMonth > 11) {
-                    currentCalendarMonth = 0;
-                    currentCalendarYear++;
-                }
-            }
-            renderFinalsCalendar();
-        });
-    }
+    if (prevBtn) prevBtn.addEventListener("click", () => window.moveCalendar(-1));
+    if (nextBtn) nextBtn.addEventListener("click", () => window.moveCalendar(1));
     if (todayBtn) {
         todayBtn.addEventListener("click", () => {
             const now = new Date();
@@ -21520,21 +22102,24 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
         });
     });
 
-    const startHour = Math.max(0, Math.min(8, Math.floor(minMin / 60)));
-    const endHour = Math.min(24, Math.max(20, Math.ceil(maxMin / 60)));
+    // The fitted week goes exactly from its first lesson to its last one. Then every place is a share of the height, so the height can change without drawing again.
+    const fit = options.fitRange || null;
+    const startHour = fit ? fit.startMin / 60 : Math.max(0, Math.min(8, Math.floor(minMin / 60)));
+    const endHour = fit ? fit.endMin / 60 : Math.min(24, Math.max(20, Math.ceil(maxMin / 60)));
     const hourHeight = options.hourHeight || 56;
     const pxPerMin = hourHeight / 60;
     const totalHeight = Math.max(320, (endHour - startHour) * hourHeight);
+    const gridHeight = fit ? `var(--tt-fit-height, ${totalHeight}px)` : `${totalHeight}px`;
+    const length = minutes => fit ? `${(minutes / (fit.endMin - fit.startMin) * 100).toFixed(3)}%` : `${Math.round(minutes * pxPerMin)}px`;
     const gridTemplateCols = `56px repeat(${colCount}, minmax(0, 1fr))`;
 
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const showNowLineGlobal = nowMin >= startHour * 60 && nowMin <= endHour * 60;
-    const nowTopPx = Math.round((nowMin - startHour * 60) * pxPerMin);
 
     const hasAnyAllday = visibleColumns.some(c => c.alldayHtml && c.alldayHtml.trim().length > 0);
     const axisHours = [];
-    for (let h = startHour; h <= endHour; h++) {
+    for (let h = Math.ceil(startHour); h <= endHour; h++) {
         axisHours.push(h);
     }
 
@@ -21571,16 +22156,14 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
     let axisLabelsHtml = '';
     axisHours.forEach(h => {
         if (h === endHour) return;
-        const top = (h - startHour) * hourHeight;
         const label = `${String(h).padStart(2, '0')}:00`;
-        axisLabelsHtml += `<div class="cal-timegrid-hour-label" style="top: ${Math.max(8, top)}px;" dir="ltr">${label}</div>`;
+        axisLabelsHtml += `<div class="cal-timegrid-hour-label" style="top: max(8px, ${length((h - startHour) * 60)});" dir="ltr">${label}</div>`;
     });
 
     let hourLinesHtml = '';
     axisHours.forEach(h => {
         if (h === startHour || h === endHour) return;
-        const top = (h - startHour) * hourHeight;
-        hourLinesHtml += `<div class="cal-timegrid-hour-line" style="top: ${top}px;"></div>`;
+        hourLinesHtml += `<div class="cal-timegrid-hour-line" style="top: ${length((h - startHour) * 60)};"></div>`;
     });
 
     let bodyColsHtml = '';
@@ -21588,9 +22171,12 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
         const positioned = computeOverlapLayout(col.timedItems || []);
         let eventsHtml = '';
         positioned.forEach(ev => {
-            const topPx = Math.max(0, Math.round((ev.startMin - startHour * 60) * pxPerMin));
+            const shownStart = Math.max(ev.startMin, startHour * 60); // an event of several days can begin before the fitted week
+            const top = length(shownStart - startHour * 60);
             const minEvHeight = options.isTimetable ? 98 : 32;
-            const heightPx = Math.max(minEvHeight, Math.round((ev.endMin - ev.startMin) * pxPerMin) - 2);
+            const height = fit
+                ? `max(18px, calc(${length(Math.max(0, Math.min(ev.endMin, endHour * 60) - shownStart))} - 2px))`
+                : `${Math.max(minEvHeight, Math.round((ev.endMin - ev.startMin) * pxPerMin) - 2)}px`;
             const widthStyle = `right: calc(${ev.rightPct.toFixed(2)}% + 2px); width: calc(${ev.widthPct.toFixed(2)}% - 4px);`;
             const accent = ev.accentColor || '#38bdf8';
             const clsList = `cal-timegrid-event ${ev.extraClasses || ''}`.trim();
@@ -21601,8 +22187,13 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
                 ? `<div class="cal-event-resize-handle" data-pe-id="${escapeHtml(ev.peId || '')}" title="גרור לשינוי אורך"></div>`
                 : '';
 
+            const nowInEvent = (col.isToday && showNowLineGlobal && nowMin > shownStart && nowMin < ev.endMin)
+                ? `<div class="cal-now-in-event" style="top: ${fit ? `${((nowMin - shownStart) / (Math.min(ev.endMin, endHour * 60) - shownStart) * 100).toFixed(2)}%` : length(nowMin - shownStart)};"></div>`
+                : '';
+
             eventsHtml += `
-                <div class="${clsList}" ${attrStr}${onclickStr} style="top: ${topPx}px; height: ${heightPx}px; ${widthStyle} --ev-accent: ${accent}; --course-accent: ${accent};" title="${escapeHtml(ev.tooltip || ev.title || '')}">
+                <div class="${clsList}" ${attrStr}${onclickStr} style="top: ${top}; height: ${height}; ${widthStyle} --ev-accent: ${accent}; --course-accent: ${accent};" title="${escapeHtml(ev.tooltip || ev.title || '')}">
+                    ${nowInEvent}
                     ${ev.innerHtml || `
                         <div class="cal-timegrid-event-title">${ev.titleHtml || escapeHtml(ev.title || '')}</div>
                         ${ev.metaHtml || (ev.timeText ? `<div class="cal-timegrid-event-meta ui-time-ltr" dir="ltr">${escapeHtml(ev.timeText)}</div>` : '')}
@@ -21617,7 +22208,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
             : '';
 
         const nowLineHtml = (col.isToday && showNowLineGlobal)
-            ? `<div class="cal-now-indicator-line" style="top: ${nowTopPx}px;" title="השעה כעת"><span class="cal-now-indicator-dot"></span></div>`
+            ? `<div class="cal-now-indicator-line" style="top: ${length(nowMin - startHour * 60)};" title="השעה כעת"><span class="cal-now-indicator-dot"></span></div>`
             : '';
 
         const colExtraClass = (options.isTimetable ? ' timetable-day-col' : '') + (col.hidden ? ' is-hidden-day-col' : '');
@@ -21625,7 +22216,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
         const colDateAttr = col.dateStr ? ` data-date="${escapeHtml(col.dateStr)}"` : '';
 
         bodyColsHtml += `
-            <div class="cal-timegrid-col${colExtraClass}${col.isToday ? ' is-today' : ''}${positioned.length === 0 ? ' is-free' : ''}"${colDayAttr}${colDateAttr} style="height: ${totalHeight}px;">
+            <div class="cal-timegrid-col${colExtraClass}${col.isToday ? ' is-today' : ''}${positioned.length === 0 ? ' is-free' : ''}"${colDayAttr}${colDateAttr} style="height: ${gridHeight};">
                 ${hourLinesHtml}
                 ${nowLineHtml}
                 ${emptyFreeBadge}
@@ -21643,8 +22234,8 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
                     </div>
                     ${alldayRowHtml}
                     <div class="cal-timegrid-scroll-y">
-                        <div class="cal-timegrid-body" style="grid-template-columns: ${gridTemplateCols}; min-height: ${totalHeight}px;">
-                            <div class="cal-timegrid-axis" style="height: ${totalHeight}px;">
+                        <div class="cal-timegrid-body" style="grid-template-columns: ${gridTemplateCols}; min-height: ${gridHeight};">
+                            <div class="cal-timegrid-axis" style="height: ${gridHeight};">
                                 ${axisLabelsHtml}
                             </div>
                             ${bodyColsHtml}
@@ -23494,11 +24085,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.29-v3.10.0",
-    version: "3.10.0",
+    code: "REV-2026.12.29-v4.0.0",
+    version: "4.0.0",
     build: "20261229_01",
     date: "2026-12-29 00:30",
-    description: "v3.10.0: סנכרון תוך כמה שניות ב-Wi-Fi הביתי, ושינויים שלא הולכים לאיבוד"
+    description: "v4.0.0: מפת קמפוס, צבע לכל קורס, סדר חדש למשימות ומסכים חיים יותר"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -23959,7 +24550,10 @@ function ensureNotificationPreferencesDefaults() {
         gameState.notificationPreferences = {
             class10Min: true,
             dailyBrief: true,
+            dailyBriefWhen: 'time',
+            dailyBriefTime: '07:30',
             taskDeadlines: true,
+            taskButtons: true,
             academicGrades: false,
             channelPush: true,
             channelPhone: true
@@ -23990,6 +24584,7 @@ function renderPhoneAndNotificationPreferences() {
     const prefGrades = document.getElementById("pref-notif-academic-grades");
     const chanPush = document.getElementById("pref-channel-push");
     const chanPhone = document.getElementById("pref-channel-phone");
+    const prefTaskButtons = document.getElementById("pref-notif-task-buttons");
 
     if (phoneInput && document.activeElement !== phoneInput) phoneInput.value = phone;
     const phoneDesc = document.getElementById("phone-status-desc");
@@ -24013,8 +24608,17 @@ function renderPhoneAndNotificationPreferences() {
 
     if (prefClass) prefClass.checked = prefs.class10Min !== false;
     if (prefBrief) prefBrief.checked = prefs.dailyBrief !== false;
+    const briefWhen = document.getElementById("pref-notif-daily-when"), briefTime = document.getElementById("pref-notif-daily-time");
+    if (briefWhen && briefTime) {
+        briefWhen.value = prefs.dailyBriefWhen === 'before_class' ? 'before_class' : 'time';
+        if (document.activeElement !== briefTime) briefTime.value = prefs.dailyBriefTime || '07:30';
+        briefTime.hidden = briefWhen.value !== 'time';
+        document.getElementById("daily-when-row").hidden = prefs.dailyBrief === false;
+    }
     if (prefTasks) prefTasks.checked = prefs.taskDeadlines !== false;
     if (prefGrades) prefGrades.checked = prefs.academicGrades === true;
+    if (prefTaskButtons) prefTaskButtons.checked = prefs.taskButtons !== false;
+    if (window.PhoneReminders) window.PhoneReminders.render();
     if (chanPush) chanPush.checked = prefs.channelPush !== false;
     if (chanPhone) chanPhone.checked = prefs.channelPhone !== false;
 
@@ -24105,9 +24709,14 @@ function savePhoneAndNotificationPreferences(source = 'settings') {
         const prefGrades = document.getElementById("pref-notif-academic-grades");
         const chanPush = document.getElementById("pref-channel-push");
         const chanPhone = document.getElementById("pref-channel-phone");
+        const prefTaskButtons = document.getElementById("pref-notif-task-buttons");
 
+        if (prefTaskButtons) gameState.notificationPreferences.taskButtons = prefTaskButtons.checked;
         if (prefClass) gameState.notificationPreferences.class10Min = prefClass.checked;
         if (prefBrief) gameState.notificationPreferences.dailyBrief = prefBrief.checked;
+        const briefWhen = document.getElementById("pref-notif-daily-when"), briefTime = document.getElementById("pref-notif-daily-time");
+        if (briefWhen) gameState.notificationPreferences.dailyBriefWhen = briefWhen.value;
+        if (briefTime && briefTime.value) gameState.notificationPreferences.dailyBriefTime = briefTime.value;
         if (prefTasks) gameState.notificationPreferences.taskDeadlines = prefTasks.checked;
         if (prefGrades) gameState.notificationPreferences.academicGrades = prefGrades.checked;
         if (chanPush) gameState.notificationPreferences.channelPush = chanPush.checked;
@@ -24449,6 +25058,7 @@ if (typeof window !== "undefined") {
 // Settings are closed groups. This opens the settings screen with one group open, for links from other screens.
 function openSettingsGroup(name) {
     setActiveMainTab('settings');
+    if (window.ScreenMotion) window.ScreenMotion.still(); // it scrolls to the group, so nothing may be on its way
     const group = document.getElementById('settings-group-' + name);
     if (!group) return;
     group.open = true;
@@ -24480,7 +25090,7 @@ function setupSettingsPageButtons() {
     if (phoneInput) {
         phoneInput.addEventListener("change", () => savePhoneAndNotificationPreferences('settings'));
     }
-    ["pref-notif-class-10m", "pref-notif-daily-brief", "pref-notif-task-deadlines", "pref-notif-academic-grades", "pref-channel-push", "pref-channel-phone"].forEach(id => {
+    ["pref-notif-class-10m", "pref-notif-daily-brief", "pref-notif-daily-when", "pref-notif-daily-time", "pref-notif-task-deadlines", "pref-notif-task-buttons", "pref-notif-academic-grades", "pref-channel-push", "pref-channel-phone"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener("change", () => savePhoneAndNotificationPreferences('settings'));
     });
@@ -26395,6 +27005,47 @@ function renderTimetableWeekendTasks() {
     });
 }
 
+// On a computer the whole week fits in the window without scrolling (owner's choice, 2026-12-28). Phones, tablets, a single day and the cards view stay as they were.
+const timetableFitScreen = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)') : null;
+if (timetableFitScreen && timetableFitScreen.addEventListener) {
+    const markComputerWindow = () => document.documentElement.classList.toggle('is-computer-window', timetableFitScreen.matches); // לו״ז ויומן has no top bar there, see styles.css
+    markComputerWindow();
+    timetableFitScreen.addEventListener('change', () => { markComputerWindow(); renderTimetableGrid(); });
+}
+
+function isTimetableWeekFitted() {
+    return !!(timetableFitScreen && timetableFitScreen.matches) && timetableViewMode === 'timegrid' && currentMobileDayFilter === 'all';
+}
+
+// From the first lesson of the week to the end of the last one. An event of several days does not stretch it.
+function getTimetableWeekRange(columns) {
+    const items = columns.flatMap(col => col.timedItems).filter(it => !String(it.extraClasses).includes('is-multiday-slice'));
+    if (items.length === 0) return { startMin: 8 * 60, endMin: 20 * 60 };
+    return { startMin: Math.min(...items.map(it => it.startMin)), endMin: Math.max(...items.map(it => Math.max(it.endMin, it.startMin + 30))) };
+}
+
+let timetableFitObserver = null;
+function setTimetableWeekFitted(isFitted) {
+    const workspace = document.getElementById('timetable-workspace');
+    if (!workspace) return;
+    workspace.classList.toggle('fits-week', isFitted);
+    if (!isFitted || timetableFitObserver || typeof ResizeObserver === 'undefined') return;
+    timetableFitObserver = new ResizeObserver(() => fitTimetableWeekHeight());
+    [workspace, ...['timetable-sync-bar', 'timetable-day-selector'].map(id => document.getElementById(id))].forEach(el => el && timetableFitObserver.observe(el));
+}
+
+// Gives the hours all the height that is left in the window: at least 24 px for an hour, which is one line of text, and at most the usual 104 px
+function fitTimetableWeekHeight() {
+    const workspace = document.getElementById('timetable-workspace');
+    const inner = workspace && workspace.querySelector('.cal-timegrid-inner');
+    const body = inner && inner.querySelector('.cal-timegrid-body');
+    if (!body || !workspace.classList.contains('fits-week') || !body.offsetWidth) return;
+    const hours = Number(inner.dataset.endHour) - Number(inner.dataset.startHour);
+    const above = body.getBoundingClientRect().top - workspace.getBoundingClientRect().top + workspace.scrollTop;
+    const height = Math.min(hours * 104, Math.max(hours * 24, Math.floor(workspace.clientHeight - above - 8)));
+    workspace.style.setProperty('--tt-fit-height', `${height}px`);
+}
+
 function renderTimetableGrid() {
     const container = document.getElementById('timetable-grid-container');
     if (!container) return;
@@ -26434,6 +27085,7 @@ function renderTimetableGrid() {
         });
     }
 
+    setTimetableWeekFitted(false); // until there is a week to draw
     const hasAnyOh = Object.keys(officeHoursByDay).length > 0;
     if (!schedule || !schedule.days || schedule.days.length === 0) {
         if (!hasAnyOh) {
@@ -26506,6 +27158,7 @@ function renderTimetableGrid() {
         return null;
     })();
 
+    const isFitted = isTimetableWeekFitted();
     const timeGridCols = schedule.days.map(day => {
         const dayOhList = officeHoursByDay[day.dayIndex] || [];
         const dObj = new Date(activeWeekSun);
@@ -26553,7 +27206,26 @@ function renderTimetableGrid() {
             const resUrls = getCourseResourceUrls(c.courseId);
             const ttCardAccent = getCourseAccentColor(c.courseId);
 
-            const innerHtml = `
+            const room = (c.room && c.room.trim() && c.room !== 'כיתת טכניון') ? c.room : '';
+            const roomBar = 'class="timetable-card-room-bar' + (room && window.CampusMap && window.CampusMap.find(room) ? ' opens-map" role="button" tabindex="0" title="איפה זה? פתיחת מפת הקמפוס"' : '"');
+
+            // In the fitted week a card is as tall as its lesson, so styles.css hides the last lines of short ones. The tooltip has everything.
+            const fittedHtml = () => {
+                const place = room ? `<span ${roomBar}><span class="room-text">${escapeHtml(room)}</span></span>` : '';
+                const mark = (status, sign, label) => `<button type="button" class="btn-attendance-action ${attStatus === status ? (status === 'attended' ? 'is-attended' : 'is-missed') : ''}" onclick="window.handleTimetableAttendance(this, ${day.dayIndex}, ${origIdx}, '${status}')" title="${label} (שבוע ${selectedWeek})" aria-label="${label}" aria-pressed="${attStatus === status}">${sign}</button>`;
+                return `
+                    <div class="timetable-card-title">${escapeHtml(c.courseName)}<span class="timetable-fit-place"> ${room ? '• ' : ''}${place}</span></div>
+                    <div class="timetable-card-time"><span class="timetable-fit-time"><span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span>${room ? ' • ' : ''}</span>${place}</div>
+                    <div class="timetable-fit-type">${escapeHtml(c.type || '')}${isPerpetual ? ' 🚀' : ''}</div>
+                    ${c.lecturer ? `<div class="timetable-lecturer ${instructorClass}"><span>${instructorRole}:</span> <strong>${escapeHtml(c.lecturer)}</strong></div>` : ''}
+                    <div class="attendance-card-actions">${isPerpetual ? `
+                        <a href="${escapeHtml(resUrls.panoptoUrl)}" target="_blank" rel="noopener noreferrer" class="btn-attendance-action btn-perpetual-panopto" title="פנאופטו" aria-label="פנאופטו">📺</a>
+                        <a href="${escapeHtml(resUrls.pangeaUrl)}" data-tt-action="open-pangea" data-pangea-url="${escapeHtml(resUrls.pangeaUrl)}" data-course-name="${escapeHtml(c.courseName || '')}" target="_blank" rel="noopener noreferrer" class="btn-attendance-action btn-perpetual-pangea" title="פנגיאה" aria-label="פנגיאה">📖</a>`
+                        : mark('attended', '✓', 'הייתי') + mark('missed', '✗', 'החסרתי')}</div>
+                `;
+            };
+
+            const innerHtml = isFitted ? fittedHtml() : `
                 <div class="timetable-card-top">
                     <span class="timetable-tag">${escapeHtml(c.type || '')}</span>
                     ${isPerpetual ? `<span class="timetable-perpetual-badge" title="למידה עצמית">🚀</span>` : ''}
@@ -26561,7 +27233,7 @@ function renderTimetableGrid() {
                 </div>
                 <div class="timetable-card-title">${escapeHtml(c.courseName)} <span class="course-code-dim">(${escapeHtml(c.courseId)})</span></div>
                 <div class="timetable-card-time"><span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span></div>
-                ${(c.room && c.room.trim() && c.room !== 'כיתת טכניון') ? `<div class="timetable-card-room-bar"><span class="room-icon">📍</span><span class="room-text">${escapeHtml(c.room)}</span></div>` : ''}
+                ${room ? `<div ${roomBar}><span class="room-icon">📍</span><span class="room-text">${escapeHtml(room)}</span></div>` : ''}
                 ${c.lecturer ? `<div class="timetable-lecturer ${instructorClass}"><span>${instructorRole}:</span> <strong>${escapeHtml(c.lecturer)}</strong></div>` : ''}
                 ${isPerpetual ? `
                     <div class="attendance-card-actions is-perpetual-actions">
@@ -26580,6 +27252,7 @@ function renderTimetableGrid() {
                 startMin: sMin,
                 endMin: eMin,
                 title: c.courseName,
+                tooltip: isFitted ? [`${c.courseName} (${c.courseId})`, c.type, `${c.startTime} - ${c.endTime}`, room, c.lecturer && `${instructorRole}: ${c.lecturer}`].filter(Boolean).join('\n') : '',
                 timeText: `${c.startTime} - ${c.endTime}`,
                 accentColor: ttCardAccent,
                 extraClasses: `timetable-card ${c.cardClass || ''} ${durMeta.blockClass} ${attBorderClass} ${perpetualClass} has-course-accent`,
@@ -26645,6 +27318,7 @@ function renderTimetableGrid() {
         };
     });
 
+    setTimetableWeekFitted(isFitted);
     if (timetableViewMode === 'cards') {
         container.classList.remove('timetable-timegrid');
         container.classList.add('timetable-cards-mode');
@@ -26704,11 +27378,13 @@ function renderTimetableGrid() {
             hourHeight: 104,
             isTimetable: true,
             isSingleDay: isSingleDayNow,
+            fitRange: isFitted ? getTimetableWeekRange(timeGridCols) : null,
             alldayLabel: 'כל היום'
         });
 
         const nextScrollEl = container.querySelector ? container.querySelector('.cal-timegrid-scroll-x') : null;
         bindAndRestoreTimeGridScroll(nextScrollEl, window.__ttTimeGridScrollState, 'singleDay', isSingleDayNow);
+        if (isFitted) fitTimetableWeekHeight();
     }
     if (!container.dataset.ttDelegatedBound) {
         container.dataset.ttDelegatedBound = 'true';
@@ -26750,8 +27426,9 @@ function renderTimetableGrid() {
                 if (dStr && typeof openCalendarDayModal === 'function') {
                     const innerEl = container.querySelector('.cal-timegrid-inner');
                     const sHour = Number((innerEl && innerEl.dataset && innerEl.dataset.startHour) || 8);
-                    const hHeight = Number((innerEl && innerEl.dataset && innerEl.dataset.hourHeight) || 104);
+                    const eHour = Number((innerEl && innerEl.dataset && innerEl.dataset.endHour) || 20);
                     const rect = emptyCol.getBoundingClientRect();
+                    const hHeight = rect.height / Math.max(1, eHour - sHour);
                     const relY = Math.max(0, Math.min(rect.height - 1, (e.clientY || rect.top) - rect.top));
                     const clickedHour = Math.max(0, Math.min(23, Math.floor(sHour + relY / Math.max(1, hHeight))));
                     const startTime = `${String(clickedHour).padStart(2, '0')}:00`;
@@ -27107,6 +27784,7 @@ function updateDailyTimetableFocus() {
 function applyTimetableMobileFilter(filter, skipRender = false) {
     currentMobileDayFilter = filter || getDefaultTimetableDayFilter();
     const grid = document.getElementById('timetable-grid-container');
+    const slideDay = grid && !skipRender && window.ScreenMotion && window.ScreenMotion.day(grid);
     if (grid) {
         if (currentMobileDayFilter === 'today') {
             grid.setAttribute('data-mobile-filter', String(getTimetableTodayFocus(getActiveTimetableSchedule()).dayIndex));
@@ -27125,6 +27803,7 @@ function applyTimetableMobileFilter(filter, skipRender = false) {
 
     if (!skipRender && typeof renderTimetableGrid === 'function' && grid) {
         renderTimetableGrid();
+        if (slideDay) slideDay();
     }
 }
 
@@ -27503,11 +28182,15 @@ function getUpcomingPriorityTasks(limit = 15) {
 window.markTaskCompletedById = function(taskId, isDone) {
     if (!taskId || !window.gameState || !window.gameState.courses) return;
     let changed = false;
+    const nowTs = Date.now();
     Object.values(window.gameState.courses).forEach(course => {
         (course.tasks || []).forEach(task => {
             if (task.id === taskId) {
                 task.completed = !!isDone;
-                task.status = isDone ? 'done' : 'todo';
+                task.status = isDone ? 'done' : 'not_started';
+                task.statusUpdatedAt = nowTs;
+                if (isDone) task.completedAt = nowTs;
+                else delete task.completedAt;
                 changed = true;
             }
         });
@@ -27561,6 +28244,7 @@ window.collectWatchData = collectWatchData;
 function syncNativeAndroidWidgets(classData, tasksData, bridge = window.SemesteroWidgetBridge) {
     if (!bridge) return;
     if (bridge === window.SemesteroWidgetBridge && window.PhoneCalendar) window.PhoneCalendar.changed();
+    if (bridge === window.SemesteroWidgetBridge && window.PhoneReminders) window.PhoneReminders.changed();
 
     try {
         // Whose data this is and when it last changed, so the watch can tell which of the phone and the computer has the newer data
@@ -27986,11 +28670,14 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
                 const completedIds = completedIdsStr.split(',').filter(Boolean);
                 let changed = false;
                 completedIds.forEach(id => {
+                    const nowTs = Date.now();
                     Object.values(gameState.courses || {}).forEach(course => {
                         (course.tasks || []).forEach(task => {
                             if (task.id === id && !task.completed) {
                                 task.completed = true;
                                 task.status = 'done';
+                                task.statusUpdatedAt = nowTs;
+                                task.completedAt = nowTs;
                                 changed = true;
                             }
                         });
@@ -28293,8 +28980,11 @@ function completeTaskFromNotification(courseCode, taskId) {
     const task = (course.tasks || []).find(t => t.id === taskId);
     if (!task) return;
 
+    const nowTs = Date.now();
     task.completed = true;
     task.status = 'done';
+    task.statusUpdatedAt = nowTs;
+    task.completedAt = nowTs;
     const xpGained = task.xp || 50;
 
     if (typeof addXp === 'function') {
@@ -28682,7 +29372,7 @@ function checkAndTrigger10MinReminders() {
     const isTeachingToday = !(typeof gameState !== 'undefined' && gameState && gameState.isFinalsMode) &&
         !(window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.isTeachingDay === 'function' && !window.TechnionAcademicCalendar.isTeachingDay(now));
 
-    const schedule = isTeachingToday ? getActiveTimetableSchedule() : null;
+    const schedule = isTeachingToday && !(window.PhoneReminders && window.PhoneReminders.active()) ? getActiveTimetableSchedule() : null;
     const dayConfig = (schedule && schedule.days)
         ? schedule.days.find(d => d.dayIndex === dayOfWeek)
         : null;
@@ -28745,6 +29435,7 @@ function checkAndTrigger10MinReminders() {
 
 // 10. Schedule exact timeouts & native alarms for today's classes
 function scheduleTodayClassTimeouts() {
+    if (window.PhoneReminders && window.PhoneReminders.active()) return; // the Android app reminds by itself, for weeks ahead
     ensureNotificationPreferencesDefaults();
     if (gameState.notificationPreferences && gameState.notificationPreferences.class10Min === false) {
         return;
@@ -29000,6 +29691,7 @@ async function triggerMorning730BriefingAlert(isTest = false) {
 }
 
 function scheduleDaily730MorningBriefing() {
+    if (window.PhoneReminders && window.PhoneReminders.active()) return; // the Android app sends the daily message by itself
     ensureNotificationPreferencesDefaults();
     if (gameState.notificationPreferences && gameState.notificationPreferences.dailyBrief === false) {
         return;
@@ -29359,6 +30051,10 @@ function setupMobileNotifications() {
     const test10MinBtn = document.getElementById('btn-test-10min-alert');
     if (test10MinBtn) {
         test10MinBtn.addEventListener('click', async () => {
+            if (window.PhoneReminders && window.PhoneReminders.active()) {
+                if (!window.PhoneReminders.test()) showToastNotification('התזכורות כבויות בהגדרות ההתראות', 'info');
+                return;
+            }
             const remaining = getRemainingClassesToday();
             let targetClass = remaining.nextClass;
             
@@ -29388,6 +30084,10 @@ function setupMobileNotifications() {
     const test730Btn = document.getElementById('btn-test-730-briefing');
     if (test730Btn) {
         test730Btn.addEventListener('click', async () => {
+            if (window.PhoneReminders && window.PhoneReminders.active()) {
+                if (!window.PhoneReminders.testDay()) showToastNotification('אין שיעורים או הגשות בארבעת השבועות הקרובים', 'info');
+                return;
+            }
             await triggerMorning730BriefingAlert(true);
         });
     }
@@ -31397,10 +32097,12 @@ window.resetAllNotionFilters = function() {
     const hiddenCourseSelect = document.getElementById("filter-course");
     if (hiddenCourseSelect) hiddenCourseSelect.value = "all";
 
-    // Disable Focus Mode
+    // Disable Focus Mode, and show every time in the usual order
     const focusBtn = document.getElementById("notion-focus-toggle-btn");
     if (focusBtn) focusBtn.classList.remove("active");
     localStorage.removeItem("semestero_notion_focus_mode");
+    window._notionTaskSort = 'default';
+    window._notionTaskTime = 'all';
 
     try {
         localStorage.removeItem('semestero_tasks_filters_v1');

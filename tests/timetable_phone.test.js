@@ -119,7 +119,7 @@ withFriday.timetable.days.push({ dayIndex: 5, name: 'שישי', fullName: 'יו�
     await openMenu(); await app.picture('menu');
     const items = await app.ev(`[...document.querySelectorAll('#v331-tt-overflow-menu .v331-overflow-item')].filter(e => e.offsetWidth).map(e => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
         return { name: e.textContent, target: !!document.getElementById(e.dataset.delegateClick), onTop: e.contains(at), fits: r.left >= 0 && r.right <= innerWidth }; })`);
-    assert.strictEqual(items.length, 5, 'Without an AI key the menu has 5 items'); for (const i of items) assert(i.target && i.onTop && i.fits, 'Cut off, covered or without an action: ' + i.name);
+    assert.strictEqual(items.length, 6, 'Without an AI key the menu has 6 items'); for (const i of items) assert(i.target && i.onTop && i.fits, 'Cut off, covered or without an action: ' + i.name);
     const officeHours = () => app.ev(`document.querySelector('[data-delegate-click="btn-toggle-office-hours-timetable"]').getAttribute('aria-checked') + isOfficeHoursOverlayEnabled() + document.getElementById('v331-tt-overflow-menu').hidden`);
     const before = await officeHours(); await app.ev(`document.querySelector('[data-delegate-click="btn-toggle-office-hours-timetable"]').click()`); await wait(300);
     assert.deepStrictEqual([before, await officeHours()], ['falsefalsefalse', 'truetruetrue'], 'Office hours are switched on, the menu shows it and closes');

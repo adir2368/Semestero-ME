@@ -46,13 +46,12 @@ CheeseFork over the internet, the k6 program, or a built watch app.
 - `verify_orientation_lock_security.test.js`
 - `verify_wear_tasks_expand_and_vertical_centering.test.js`
 
-## Fail because the test is outdated (11)
+## Fail because the test is outdated (10)
 
 They expect an old version number, a certain weekday, a screen that has since moved, or a browser at a fixed place.
 
 - `qa_verify_classification_exams.js`
 - `qa_verify_performance_browser.js`
-- `qa_verify_watch_browser.js`
 - `qa_verify_watch_day_sync_browser.js`
 - `test_manual_tasks_e2e_verified.js`
 - `verify_spotlight_guided_tour.js`

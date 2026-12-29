@@ -422,6 +422,7 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
         const picture = `(d) => d.querySelector('article img')`;
 
         if (!LIVE) await test('pen: a circled formula or diagram is asked about at once', async () => {
+            await ev(`window.SemesteroPenNotes.pick('ask')`);
             await ev(`window.__aiDelay = 50; window.__aiFail = ''; window.SemesteroStudyPanel.close(); window.__ai.length = 0;`);
             // The sample page has neither the styles of the formulas nor the real picture, so give both a size
             await ev(`(() => { const d = ${FRAME}.contentDocument; const s = d.createElement('style'); s.textContent = 'mjx-container{display:block;text-align:center;margin:30px 0} mjx-math{display:inline-block;width:160px;height:44px;overflow:hidden} article img{display:block;width:200px;height:100px;margin:30px auto} article p{margin:30px 0}'; d.head.appendChild(s); })()`);

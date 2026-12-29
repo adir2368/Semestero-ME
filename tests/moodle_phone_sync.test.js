@@ -183,8 +183,7 @@ const moodleCfg = { url: LINK_1, autoSync: true, lastSyncTimestamp: null, lastSy
         assert.equal(await ev('window.capCalls.length'), 1, 'Expected exactly 1 download in the first 10 s');
         assert.deepEqual(await ev('window.bridgeCalls'), [], 'fetchMoodleIcs must never be called');
 
-        const titles = await ev(`gameState.courses['034035'].tasks.map(t => t.title)`);
-        assert(titles.includes('תרגיל בית 1 - התחלה מהירה'), 'Moodle task missing from state: ' + JSON.stringify(titles));
+        await until(`gameState.courses['034035'].tasks.some(t => t.title === 'תרגיל בית 1 - התחלה מהירה')`, 'Moodle task missing from state', 60, 100); // on a busy computer the download has only just ended
         await until(`document.getElementById('notion-tasks-table-body') && document.getElementById('notion-tasks-table-body').innerText.includes('תרגיל בית 1 - התחלה מהירה')`, 'Moodle task did not render in Tasks tab', 40, 100);
     });
 

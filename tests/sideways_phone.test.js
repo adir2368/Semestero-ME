@@ -80,7 +80,8 @@ const SIDEWAYS = [
         const board = await app.height('#planner-semesters-container'); check(board >= phone.height * 0.6, says(`the semesters are ${board} px high`));
         const cards = await app.reachable('#planner-semesters-container .planner-course-card'); check(cards >= 1, says(`${cards} courses can be touched in the planner`));
         const list = await app.drag('#planner-semesters-container .planner-course-list', 0, -80); check(list.y > 40, says('a finger does not scroll the courses of a semester'));
-        const semesters = await app.drag('#planner-semesters-container', 120, 0); check(semesters.x > 40, says('a finger does not scroll to the next semesters'));
+        // More than half a semester: after a slow drag the list settles on the nearest semester, so a shorter one can end where it began
+        const semesters = await app.drag('#planner-semesters-container', 160, 0); check(semesters.x > 40, says('a finger does not scroll to the next semesters'));
         const tools = await app.drag('#planner-header-banner', 150, 0); check(tools.x > 40, says('a finger does not scroll the planner tools'));
         const side = await app.drag('.planner-sidebar', 0, -80); check(side.y > 40, says('a finger does not scroll the course list'));
         const cut = [...await app.cutOff('.planner-mobile-view-tabs'), ...await app.cutOff('.hud-nav-tabs')]; check(!cut.length, says('cut off in the planner: ' + cut));

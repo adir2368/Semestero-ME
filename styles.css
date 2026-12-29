@@ -1915,6 +1915,114 @@ body.a11y-light-mode :is(.notion-status-pill.not_started, .quest-status-select.n
     border-bottom-color: var(--accent-blue);
 }
 
+/* Order and time of the task list */
+.notion-task-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.notion-task-controls label { font-size: 0.8rem; color: var(--text-muted); }
+.notion-task-controls select { min-height: 34px; padding: 4px 10px; margin-inline-end: 8px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-dark); color: var(--text-light); font-family: var(--font-body); font-size: 0.85rem; cursor: pointer; }
+.notion-task-controls select.is-set { border-color: var(--accent-blue); background-color: color-mix(in srgb, var(--accent-blue) 18%, var(--bg-dark)); }
+.notion-empty-time { padding: 40px 20px !important; text-align: center; color: var(--text-light); }
+.notion-empty-time button { margin-top: 14px; min-height: 40px; }
+@media (pointer: coarse) { .notion-task-controls select { min-height: 44px; } }
+
+/* Last-changed timestamp label (shown only in "last_change" sort) */
+.notion-tasks-table .notion-last-changed-label {
+    display: table;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #7dd3fc;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 6px;
+    padding: 2px 6px;
+    margin-bottom: 4px;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+.notion-tasks-table.is-sorted-last-change .notion-task-time-td .time-remaining {
+    display: inline-block;
+    white-space: nowrap;
+}
+.notion-last-changed-label.is-no-time {
+    color: #94a3b8;
+    background: rgba(148, 163, 184, 0.1);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+html.a11y-light-mode .notion-last-changed-label,
+body.a11y-light-mode .notion-last-changed-label {
+    color: #0369a1;
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+}
+html.a11y-light-mode .notion-last-changed-label.is-no-time,
+body.a11y-light-mode .notion-last-changed-label.is-no-time {
+    color: #64748b;
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+}
+.phone-due-cell.is-last-change-cell strong {
+    color: #7dd3fc;
+}
+.phone-due-cell.is-last-change-cell.is-no-time strong {
+    color: var(--row-muted, #94a3b8);
+    font-weight: 500;
+}
+html.a11y-light-mode .phone-due-cell.is-last-change-cell strong,
+body.a11y-light-mode .phone-due-cell.is-last-change-cell strong {
+    color: #0369a1;
+}
+html.a11y-light-mode .phone-due-cell.is-last-change-cell.is-no-time strong,
+body.a11y-light-mode .phone-due-cell.is-last-change-cell.is-no-time strong {
+    color: #64748b;
+}
+
+/* Computer-only floating label for icon-only buttons (.v339-icon-btn) */
+.v339-icon-tooltip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2147483645;
+    pointer-events: none !important;
+    padding: 5px 10px;
+    border-radius: 7px;
+    background: rgba(15, 23, 42, 0.96);
+    color: #f8fafc;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    font-family: var(--font-body, inherit);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.25;
+    direction: rtl;
+    white-space: nowrap;
+    max-width: calc(100vw - 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-sizing: border-box;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.12s ease;
+}
+.v339-icon-tooltip.is-open {
+    opacity: 1;
+    visibility: visible;
+}
+html.a11y-light-mode .v339-icon-tooltip,
+body.a11y-light-mode .v339-icon-tooltip {
+    background: #0f172a;
+    color: #f8fafc;
+    border-color: #334155;
+}
+body.a11y-high-contrast .v339-icon-tooltip {
+    background: #000000;
+    color: #ffffff;
+    border-color: #ffffff;
+}
+@media (prefers-reduced-motion: reduce) {
+    .v339-icon-tooltip { transition: none !important; }
+}
+html.a11y-stop-animations .v339-icon-tooltip,
+body.a11y-stop-animations .v339-icon-tooltip { transition: none !important; }
+
 /* Notion Filter Popover */
 .notion-filter-pill-wrapper {
     position: relative;
@@ -6432,41 +6540,11 @@ html.is-iphone .app-global-footer {
     width: 4px;
 }
 
-.timetable-card-physics {
-    background: linear-gradient(135deg, rgba(8, 145, 178, 0.18) 0%, rgba(14, 116, 144, 0.1) 100%);
-    border-color: rgba(6, 182, 212, 0.35);
+:where(.timetable-card).has-course-accent { /* :where, so the week grid keeps its own background */
+    background: linear-gradient(135deg, color-mix(in srgb, var(--course-accent, #38bdf8) 18%, transparent) 0%, color-mix(in srgb, var(--course-accent, #38bdf8) 10%, transparent) 100%);
+    border-color: color-mix(in srgb, var(--course-accent, #38bdf8) 38%, transparent);
 }
-.timetable-card-physics::before { background: #06b6d4; }
-
-.timetable-card-solids {
-    background: linear-gradient(135deg, rgba(147, 51, 234, 0.18) 0%, rgba(126, 34, 206, 0.1) 100%);
-    border-color: rgba(168, 85, 247, 0.35);
-}
-.timetable-card-solids::before { background: #a855f7; }
-
-.timetable-card-computing {
-    background: linear-gradient(135deg, rgba(219, 39, 119, 0.18) 0%, rgba(190, 24, 93, 0.1) 100%);
-    border-color: rgba(236, 72, 153, 0.35);
-}
-.timetable-card-computing::before { background: #ec4899; }
-
-.timetable-card-thermo {
-    background: linear-gradient(135deg, rgba(234, 88, 12, 0.18) 0%, rgba(194, 65, 12, 0.1) 100%);
-    border-color: rgba(249, 115, 22, 0.35);
-}
-.timetable-card-thermo::before { background: #f97316; }
-
-.timetable-card-pde {
-    background: linear-gradient(135deg, rgba(225, 29, 72, 0.18) 0%, rgba(190, 18, 60, 0.1) 100%);
-    border-color: rgba(244, 63, 94, 0.35);
-}
-.timetable-card-pde::before { background: #f43f5e; }
-
-.timetable-card-yoga {
-    background: linear-gradient(135deg, rgba(101, 163, 13, 0.18) 0%, rgba(77, 124, 15, 0.1) 100%);
-    border-color: rgba(132, 204, 22, 0.35);
-}
-.timetable-card-yoga::before { background: #84cc16; }
+:where(.timetable-card).has-course-accent::before { background: var(--course-accent, #38bdf8); }
 
 .timetable-card-top {
     display: flex;
@@ -9569,6 +9647,12 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     transition: all 0.2s ease;
     user-select: none;
 }
+
+.notif-pref-when { flex-wrap: wrap; align-items: center; gap: 8px; cursor: default; }
+.notif-pref-when[hidden], .notif-pref-when [hidden] { display: none; }
+.notif-pref-when .notif-pref-title { flex: 1 0 100%; }
+.settings-card .notif-pref-when .modal-input { flex: 1; width: auto !important; min-width: 110px; }
+.settings-card .notif-pref-when select { flex: 2; direction: rtl !important; text-align: right !important; }
 
 .notif-pref-card:hover {
     background: rgba(30, 41, 59, 0.85);
@@ -17985,6 +18069,18 @@ input[type="number"] {
     padding: 3px 9px;
 }
 
+/* The whole task is in the color of its course. Finished tasks are calmer than open ones. The strength is set only in the next two lines. */
+#notion-tasks-table-body { --tint: 4%; --tint-done: 2%; }
+#notion-tasks-table-body tr[data-task-id] { --tile: color-mix(in srgb, var(--course-accent) var(--tint), var(--tile-base, #0b1020)); background: var(--tile) !important; }
+#notion-tasks-table-body tr.is-task-done { --tint: var(--tint-done); }
+#notion-tasks-table-body tr[data-task-id]:hover { --tile-base: #1e293b; }
+html.a11y-light-mode #notion-tasks-table-body { --tint: 3%; --tint-done: 1.5%; }
+html.a11y-light-mode #notion-tasks-table-body tr[data-task-id] { --tile-base: #ffffff; }
+html.a11y-light-mode #notion-tasks-table-body tr[data-task-id]:hover { --tile-base: #f1f5f9; }
+#notion-tasks-table-body tr[data-task-id] .time-remaining.normal { color: #cbd5e1; }
+html.a11y-light-mode #notion-tasks-table-body tr[data-task-id] :is(.time-remaining.normal, .notion-date-formatted) { color: #334155; }
+#notion-tasks-table-body tr.is-row-selected { background: color-mix(in srgb, #38bdf8 30%, var(--tile-base, #0b1020)) !important; }
+
 tr.has-course-accent td:first-child {
     box-shadow: inset -3px 0 0 var(--course-accent, #38bdf8);
 }
@@ -18019,41 +18115,6 @@ tr.has-course-accent td:first-child {
 .course-hw-capsule.has-course-accent {
     border-inline-start: 4px solid var(--course-accent, #38bdf8) !important;
     background: color-mix(in srgb, var(--course-accent, #38bdf8) 10%, rgba(15, 23, 42, 0.85)) !important;
-}
-
-.timetable-card.has-course-accent:not(.timetable-card-physics):not(.timetable-card-solids):not(.timetable-card-computing):not(.timetable-card-thermo):not(.timetable-card-pde):not(.timetable-card-yoga) {
-    background: linear-gradient(135deg, color-mix(in srgb, var(--course-accent, #38bdf8) 18%, rgba(15, 23, 42, 0.92)) 0%, rgba(15, 23, 42, 0.88) 100%);
-    border-color: color-mix(in srgb, var(--course-accent, #38bdf8) 38%, transparent);
-}
-
-.timetable-card.has-course-accent:not(.timetable-card-physics):not(.timetable-card-solids):not(.timetable-card-computing):not(.timetable-card-thermo):not(.timetable-card-pde):not(.timetable-card-yoga)::before {
-    background: var(--course-accent, #38bdf8);
-}
-
-/* 14. Horizontal Tab Swipe Feedback Transition */
-@keyframes workspaceSwipeEnterNext {
-    from { opacity: 0.72; transform: translateX(-16px); }
-    to { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes workspaceSwipeEnterPrev {
-    from { opacity: 0.72; transform: translateX(16px); }
-    to { opacity: 1; transform: translateX(0); }
-}
-
-.workspace-swipe-enter-next {
-    animation: workspaceSwipeEnterNext 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.workspace-swipe-enter-prev {
-    animation: workspaceSwipeEnterPrev 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .workspace-swipe-enter-next,
-    .workspace-swipe-enter-prev {
-        animation: none !important;
-    }
 }
 
 /* 15. What's New Card — Show ONLY latest update by default; auto-collapse older updates */
@@ -18717,26 +18778,27 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
     text-overflow: ellipsis;
 }
 
-.cal-now-indicator-line {
+/* The current hour: a calm line behind the text. Between lessons it is in the column; a lesson that is on now has its own piece, over its color and under its text */
+.cal-now-indicator-line,
+.cal-now-in-event {
     position: absolute;
     left: 0;
     right: 0;
     height: 2px;
-    background: #ef4444;
-    box-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
-    z-index: 7;
+    background: rgba(248, 113, 113, 0.5);
     pointer-events: none;
 }
+.cal-now-indicator-line { z-index: 1; }
+.cal-timegrid-event > .cal-now-in-event { z-index: -1; margin: 0 !important; }
 
 .cal-now-indicator-dot {
     position: absolute;
-    right: -4px;
-    top: -4px;
-    width: 10px;
-    height: 10px;
+    right: 0;
+    top: -2.5px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background: #ef4444;
-    box-shadow: 0 0 6px rgba(239, 68, 68, 0.9);
+    background: #f87171;
 }
 
 /* Timetable Prominent Top-Left Sync Button & Time-Grid Cards */
@@ -18932,6 +18994,12 @@ body.is-mobile-view .finals-calendar-grid.is-timegrid-mode {
 .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card.duration-block-1h .timetable-lecturer {
     display: none;
 }
+
+/* The name never shrinks under the time. A one-hour lesson shows its time at the top, where longer ones show how long they are */
+.timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card .timetable-card-title { flex-shrink: 0; }
+#timetable-workspace:not(.fits-week) .timetable-timegrid .duration-block-1h .timetable-duration-pill { display: none; }
+#timetable-workspace:not(.fits-week) .timetable-timegrid .duration-block-1h .timetable-card-time { position: absolute; top: 7px; left: 7px; }
+#timetable-workspace:not(.fits-week) .timetable-timegrid .duration-block-1h .timetable-card-room-bar { flex-shrink: 0; }
 
 .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card .attendance-card-actions {
     margin-top: auto !important;
@@ -19630,7 +19698,10 @@ a.btn:focus-visible {
     /* About three semesters, and the edge of the next one shows that there are more */
     .planner-semester-col { flex-basis: max(236px, calc((100% - 36px) / 3.25)); min-width: 0; }
     /* A long name, or the active semester with its badge, puts the buttons on a second line instead of over the badge */
-    .semester-col-header { flex-wrap: wrap; gap: 4px; padding-block: 6px; }
+    .semester-col-header { flex-wrap: wrap; gap: 4px; padding-block: 3px; }
+    /* "מבחנים" also reacts to a finger around it, mostly under it, because the column cuts off everything above the header */
+    #planner-workspace .semester-col-header button { position: relative; min-width: 56px; min-height: 26px; font-family: inherit; }
+    #planner-workspace .semester-col-header button::after { content: ""; position: absolute; inset: -4px 0 -18px; }
     .semester-col-title { white-space: nowrap; }
     /* Lower cards, so about five courses are visible at once */
     .planner-semester-col .cheesefork-workload-widget { flex-direction: row; justify-content: center; gap: 10px; margin-block: 4px 0; padding-block: 3px; }
@@ -19706,8 +19777,10 @@ a.btn:focus-visible {
     /* Small buttons react to a finger around them (::after). The course cards keep their look and size. */
     #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button { position: relative; }
     #planner-workspace :is(.semester-col-header, .planner-course-card, .planner-pool-item, .planner-add-summer-col-wrap) button::after { content: ""; position: absolute; inset: -8px 0; }
-    .semester-col-header { padding-block: 6px; }
-    .semester-col-header button { min-width: 56px; min-height: 28px; }
+    /* The column cuts off everything above its header, so the finger area of "מבחנים" grows down, over the workload picture */
+    .semester-col-header { padding-block: 4px; }
+    .semester-col-header button { min-width: 56px; min-height: 32px; font-family: inherit; }
+    #planner-workspace .semester-col-header button::after { inset: -8px 0 -13px; }
     #planner-workspace .planner-course-card .btn-course-workload::after { inset: -13px 0 -15px; }
     #planner-workspace .planner-course-card .btn-card-move::after { inset: -12px -18px -14px -2px; }
     #planner-workspace .planner-course-card .btn-card-remove::after { inset: -14px -2px -16px -20px; }
@@ -20154,6 +20227,105 @@ body[data-active-tab="tasks"] .btn-back-to-top {
 }
 .cal-timegrid-hour-label:first-child {
     transform: translateY(2px) !important;
+}
+
+/* On a computer לו״ז ויומן has no top bar, only the row of screens, so the week gets the height (owner's request, 2026-12-29). The other screens keep the bar */
+.is-computer-window .hud-container:has(#tab-timetable.active) {
+    & .hud-header { display: none !important; }
+    & .hud-nav-tabs { min-height: 0 !important; margin: 0 !important; padding: 6px 20px !important; }
+    & .nav-tabs-left { padding: 2px !important; }
+    & .nav-tab:not(.v331-tab-merged-hidden) { display: flex !important; align-items: center; justify-content: center; gap: 7px; height: 30px !important; min-height: 0 !important; padding: 3px 10px !important; }
+}
+
+/* The whole week in the window, on a computer (fitTimetableWeekHeight in app.js sets the height) */
+.fits-week:not(.v331-sched-mode-attendance) .timetable-container {
+    flex-flow: row wrap;
+    align-content: flex-start;
+    gap: 6px 10px;
+}
+.fits-week:not(.v331-sched-mode-attendance) .timetable-container > * { flex: 0 0 100%; min-width: 0; }
+.fits-week:not(.v331-sched-mode-attendance) .timetable-container > .v331-subtabs-bar { flex: 1 1 auto; width: auto; border-bottom: 0; }
+.fits-week:not(.v331-sched-mode-attendance) #timetable-sync-bar { flex: 0 1 auto; padding: 0; border: 0; background: none !important; box-shadow: none !important; }
+.fits-week:not(.v331-sched-mode-attendance) #timetable-today-banner { display: none !important; } /* today's column shows the same lessons */
+.fits-week:not(.v331-sched-mode-attendance) #timetable-day-selector { flex: 1 1 calc(100% - 220px); } /* leaves room for the task button on weekends */
+.fits-week #timetable-day-selector .day-tab-pill { min-height: 28px; padding-block: 2px; }
+.fits-week:not(.v331-sched-mode-attendance) .timetable-weekend-row:has(> :not([hidden])) { display: flex; flex: 0 0 auto; }
+.fits-week .timetable-weekend-row .timetable-weekend-tasks:not([hidden]) { display: flex; min-height: 28px; padding-block: 2px; }
+
+.fits-week .cal-timegrid-day-head { flex-direction: row; justify-content: center; gap: 8px; padding: 3px 6px !important; }
+.fits-week .cal-timegrid-corner { padding: 3px 4px; }
+.fits-week .cal-timegrid-hour-label:first-child { transform: translateY(-50%) !important; }
+.fits-week .cal-timegrid-event { container-type: size; }
+.fits-week .cal-timegrid-col { min-height: 0; }
+.fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event {
+    min-height: 0;
+    padding: 1px 12px 1px 6px !important;
+    gap: 0 !important;
+    font-size: 12px;
+    line-height: 15px;
+}
+.fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event > :not(.attendance-card-actions) {
+    display: block;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+    line-height: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event > :is(.timetable-card-title, .cal-timegrid-event-title, .oh-staff) { font-size: 13px; }
+.fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card > .timetable-card-title { margin-left: 50px; }
+.fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card .timetable-card-room-bar { /* in the line of the time or of the name */
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font: inherit;
+    color: inherit;
+}
+.fits-week .timetable-fit-type { color: #cbd5e1; }
+.fits-week .timetable-fit-place { display: none; color: #7dd3fc; font-weight: 500; }
+.fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card .attendance-card-actions {
+    position: absolute;
+    top: 2px;
+    left: 5px;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0;
+    background: none;
+}
+.fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card .btn-attendance-action {
+    flex: none;
+    width: 20px;
+    height: 18px;
+    min-height: 0;
+    padding: 0;
+    font-size: 12px;
+}
+/* Tall lessons get more air. Short ones drop their last lines, and the shortest show the name and the place in one line */
+@container (min-height: 62px) {
+    .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event > :not(.attendance-card-actions) { margin-top: 2px; font-size: 13px; line-height: 17px; }
+    .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event > :is(.timetable-card-title, .cal-timegrid-event-title, .oh-staff) { font-size: 14px; }
+    .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card .btn-attendance-action { height: 20px; }
+}
+@container (max-height: 77px) {
+    .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card > .timetable-lecturer { display: none; }
+}
+@container (max-height: 44px) {
+    .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event > :is(.timetable-fit-type, .oh-meta) { display: none; }
+}
+@container (max-height: 29.5px) {
+    .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event > :is(.timetable-card-time, .oh-card-top, .cal-timegrid-event-meta) { display: none; }
+    .fits-week .timetable-fit-place { display: inline; }
+}
+/* Two lessons at the same time share the width: only the name and the place, and the buttons show when the mouse is on the lesson */
+@container (max-width: 150px) {
+    .fits-week .timetable-fit-time { display: none; }
+    .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card > .timetable-card-title { margin-left: 0; }
+    .fits-week .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card:not(:hover, :focus-within) .attendance-card-actions { opacity: 0; }
 }
 
 @media (max-width: 768px) {
@@ -20656,11 +20828,6 @@ body[data-active-tab="tasks"] .btn-back-to-top {
 @keyframes uiConfirmCheckDraw {
     from { stroke-dashoffset: 24; }
     to { stroke-dashoffset: 0; }
-}
-
-/* Principle 2: Expand the Same Element (Shared Origin FLIP Morph) */
-.ui-shared-origin-animating {
-    will-change: transform, opacity;
 }
 
 /* Principle 3: Crossfade Icons with Scale + Blur */
@@ -23661,11 +23828,12 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     #notion-tasks-table-body tr[data-task-id] {
         display: grid; grid-template: "select status title due" auto "select status course due" auto / auto 26px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 3px; align-items: center;
         position: relative; min-height: 64px; padding: 11px 14px; box-sizing: border-box; align-content: center;
-        background: var(--row) !important; border: 1px solid var(--row-line); border-bottom-width: 0; touch-action: pan-y pinch-zoom; transition: transform 0.18s ease; -webkit-user-select: none; user-select: none;
+        --tile-base: var(--row) !important; --row-line: color-mix(in srgb, var(--course-accent) 18%, var(--row)); border: 1px solid var(--row-line); border-bottom-width: 0; touch-action: pan-y pinch-zoom; transition: transform 0.18s ease; -webkit-user-select: none; user-select: none;
     }
     #notion-tasks-table-body tr.phone-group-first { border-start-start-radius: 16px; border-start-end-radius: 16px; }
     #notion-tasks-table-body tr.phone-group-last { border-end-start-radius: 16px; border-end-end-radius: 16px; border-bottom-width: 1px; }
-    #notion-tasks-table-body tr.is-row-selected { background: color-mix(in srgb, #38bdf8 16%, var(--row)) !important; }
+    #notion-tasks-table-body tr[data-task-id]:not(.is-task-done) { --row-muted: #cbd5e1; --row-late: #ff8a9b; } /* gray text and circles stay clear on the color */
+    html.a11y-light-mode #notion-tasks-table-body tr[data-task-id]:not(.is-task-done) { --row-muted: #334155; --row-late: #be123c; }
     #notion-tasks-table-body tr.is-swiping { transition: none; z-index: 1; }
     .notion-table-date-cell, .notion-task-time-td, .notion-title-actions, .notion-pin-task-btn:not(.is-pinned) { display: none !important; }
     .notion-table-select-cell { grid-area: select; margin-inline-end: -14px; }
@@ -24014,3 +24182,98 @@ html.a11y-light-mode .notion-hidden-unregistered-line .notion-hidden-show-action
 @media (pointer: coarse) {
     .notion-hidden-unregistered-line { min-height: 44px; border-radius: 12px; }
 }
+
+/* Campus map (campus_map.js): the place on a class card, and the window it opens */
+.timetable-card-room-bar.opens-map { cursor: pointer; }
+.timetable-card-room-bar.opens-map::after { content: '‹'; font-size: 1.25em; line-height: 0.8; }
+span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
+.timetable-card-room-bar.opens-map:hover .room-text { text-decoration: underline; text-underline-offset: 3px; }
+.timetable-card-room-bar.opens-map:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+@media (pointer: coarse) {
+    /* A frame and a bigger area for a finger, where the card is tall enough */
+    .timetable-grid.timetable-timegrid .cal-timegrid-event.timetable-card:not(.duration-block-1h) .timetable-card-room-bar.opens-map {
+        width: fit-content; max-width: 100%; min-height: 34px; margin: 4px 0; padding: 4px 10px; gap: 6px;
+        border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 10px; background: rgba(14, 165, 233, 0.14);
+    }
+}
+.campus-window {
+    --map-ground: #0b1424; --map-garden: #12352b; --map-road: #2f415f; --map-path: #22314a; --map-other: #1a2740; --map-other-line: #2a3a57; --map-text: #f1f5f9;
+    --line: rgba(148, 163, 184, 0.28); --soft: rgba(148, 163, 184, 0.12); --quiet: #a8b5c8;
+    display: flex; flex-direction: column; width: 480px; max-width: 94vw; max-height: 92vh; max-height: 92dvh; padding: 0; overflow: hidden auto; border-radius: 20px;
+}
+.campus-window.is-list { width: 960px; height: 640px; }
+.campus-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 12px; }
+.campus-head h2 { margin: 0; font-size: 1.35rem; font-weight: 800; line-height: 1.25; }
+.campus-close.modal-close { position: static; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; font-size: 1.1rem; }
+.campus-faculty { margin: 4px 0 0; font-weight: 600; font-size: 0.98rem; color: var(--campus); }
+.campus-lesson { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 16px 14px; padding: 9px 12px; border-radius: 12px; background: var(--soft); font-size: 0.92rem; }
+.campus-away { margin: 0 16px 6px; line-height: 1.6; }
+.campus-icon { display: inline-flex; font-size: 1.15em; }
+.campus-map { position: relative; flex: 1 1 auto; height: 380px; min-height: 200px; background: var(--map-ground); overflow: hidden; }
+.campus-map-svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.campus-map-note { margin: 0; padding: 24px 16px; text-align: center; color: var(--quiet); }
+.campus-garden { fill: var(--map-garden); }
+.campus-road, .campus-path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.campus-road { stroke: var(--map-road); stroke-width: var(--campus-road, 3px); }
+.campus-path { stroke: var(--map-path); stroke-width: 1px; }
+.campus-other { fill: var(--map-other); stroke: var(--map-other-line); stroke-width: 0.6px; vector-effect: non-scaling-stroke; }
+.campus-building { fill: var(--campus); fill-opacity: 0.36; stroke: var(--campus); stroke-width: 1.2px; vector-effect: non-scaling-stroke; cursor: pointer; }
+.campus-building:hover { fill-opacity: 0.6; }
+.campus-building.is-chosen { fill: #0ea5e9; fill-opacity: 1; stroke: #e0f2fe; stroke-width: 2px; cursor: inherit; }
+.campus-labels { pointer-events: none; }
+.campus-labels text { fill: var(--map-text); stroke: var(--map-ground); paint-order: stroke; stroke-linejoin: round; font-weight: 700; text-anchor: middle; direction: rtl; }
+.campus-pin path { fill: #f43f5e; stroke: #fff; stroke-width: 1.5; }
+.campus-pin circle { fill: #fff; }
+.campus-credit { position: absolute; left: 8px; bottom: 3px; font-size: 10px; color: var(--quiet); text-decoration: none; }
+.campus-actions { display: grid; gap: 10px; padding: 14px 16px 18px; }
+.campus-action { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.campus-action.is-main { border-color: transparent; background: #0369a1; color: #fff; font-weight: 700; }
+.campus-search { display: flex; align-items: center; gap: 10px; margin: 0 16px 14px; padding: 0 14px; min-height: 48px; flex: none; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.campus-search:focus-within { border-color: #38bdf8; }
+.campus-search input { flex: 1; min-width: 0; height: 46px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 16px; }
+.campus-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.campus-row:hover { background: var(--soft); }
+.campus-row-text { flex: 1; min-width: 0; }
+.campus-row-text strong, .campus-row-text small { display: block; }
+.campus-row-text small { margin-top: 2px; font-size: 0.85rem; color: var(--quiet); }
+.campus-dot { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--campus); }
+.campus-empty { padding: 20px 16px; text-align: center; color: var(--quiet); }
+.campus-color-gray { --campus: #94a3b8; } .campus-color-orange { --campus: #f59e0b; } .campus-color-purple { --campus: #a78bfa; } .campus-color-sky { --campus: #38bdf8; }
+.campus-color-pink { --campus: #f472b6; } .campus-color-green { --campus: #34d399; } .campus-color-red { --campus: #fb923c; } .campus-color-yellow { --campus: #facc15; }
+@media (min-width: 760px) {
+    /* The map beside the list */
+    .campus-window.is-list { display: grid; grid-template: auto auto minmax(0, 1fr) / 330px minmax(0, 1fr); overflow: hidden; }
+    .is-list .campus-head { grid-column: 1 / -1; }
+    .is-list .campus-search { grid-area: 2 / 1; }
+    .is-list .campus-list { grid-area: 3 / 1; overflow-y: auto; }
+    .is-list .campus-map { grid-area: 2 / 2 / span 2; height: auto; }
+}
+@media (max-width: 759px) {
+    #campus-map-modal { align-items: flex-end; }
+    .campus-window.modal-content { width: 100%; max-width: 100%; border-radius: 20px 20px 0 0; }
+    .campus-window.is-building .campus-actions { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+    .campus-window.is-list { height: 100vh; height: 100dvh; max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top); overflow: hidden; }
+    .is-list .campus-map { flex: 0 0 42%; height: auto; }
+    .is-list .campus-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
+}
+@media (max-height: 520px) {
+    .campus-window.is-building .campus-map { height: 220px; flex: none; }
+    @media (max-width: 759px) { .campus-window.is-list { overflow-y: auto; } .is-list .campus-map { flex: 0 0 220px; } .is-list .campus-list { flex: none; overflow: visible; } }
+}
+
+/* A window that grew out of a card, and one on its way back to it (screen_motion.js) */
+.from-card, .from-card > .modal-content { animation: none !important; transition: none !important; }
+#course-modal.is-returning { display: flex !important; z-index: 100050 !important; }
+#task-side-peek.is-returning { transform: none; visibility: visible; }
+.is-returning, .is-returning * { pointer-events: none !important; }
+
+/* The other movements of screen_motion.js */
+.motion-spark { position: fixed; z-index: 100000; width: 6px; height: 6px; border-radius: 3px; pointer-events: none; }
+.is-leaving { pointer-events: none; }
+.is-single-day-grid .cal-timegrid-allday-row { position: relative; }
+.slides-day { overflow: clip; } /* or the grid gets wider for a moment and the hours move */
+.fc-light { fill: none; stroke: #6ee7b7; stroke-width: 4; stroke-linecap: round; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+body.a11y-light-mode .fc-light { stroke: #059669; }
+.settings-group { interpolate-size: allow-keywords; }
+.settings-group:not([open])::details-content { height: 0; }
+.settings-group.unfolds::details-content { overflow: clip; transition: height 0.34s cubic-bezier(.22, 1, .36, 1), content-visibility 0.34s allow-discrete; }
