@@ -10,19 +10,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.wear.watchface.complications.data.ComplicationData;
 import androidx.wear.watchface.complications.data.ComplicationType;
-import androidx.wear.watchface.complications.data.LongTextComplicationData;
-import androidx.wear.watchface.complications.data.PlainComplicationText;
-import androidx.wear.watchface.complications.data.ShortTextComplicationData;
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceService;
 import androidx.wear.watchface.complications.datasource.ComplicationRequest;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Semestero ME • Galaxy Watch 8 Corner / Watch Face Open Tasks Complication Provider.
- * Displays purely: "X משימות פתוחות" or "אין משימות פתוחות" in dial corners without any extra
- * icons, hours, titles, or branding symbols.
- * One tap anywhere on the complication opens MainActivity directly into the Tasks tab.
+ * The number of open tasks on the watch face: "3 משימות פתוחות".
+ * A tap opens the tasks screen.
  */
 public class SemesteroTasksComplicationService extends ComplicationDataSourceService {
 
@@ -32,18 +27,7 @@ public class SemesteroTasksComplicationService extends ComplicationDataSourceSer
     @Override
     public ComplicationData getPreviewData(@NonNull ComplicationType type) {
         PendingIntent tapIntent = getLaunchIntent();
-        PlainComplicationText text = new PlainComplicationText.Builder("3 משימות פתוחות").build();
-
-        if (type == ComplicationType.SHORT_TEXT) {
-            return new ShortTextComplicationData.Builder(text, text)
-                .setTapAction(tapIntent)
-                .build();
-        } else if (type == ComplicationType.LONG_TEXT) {
-            return new LongTextComplicationData.Builder(text, text)
-                .setTapAction(tapIntent)
-                .build();
-        }
-        return null;
+        return SemesteroComplicationService.oneLine(type, "3 משימות פתוחות", tapIntent);
     }
 
     @Override
@@ -53,34 +37,16 @@ public class SemesteroTasksComplicationService extends ComplicationDataSourceSer
 
         PendingIntent tapIntent = getLaunchIntent();
 
-        // Strictly: "X משימות פתוחות" or "אין משימות פתוחות" - nothing else!
         String exactText;
-        if (openTasksCount <= 0) {
+        if (openTasksCount <= 0 && !MainActivity.hasSynced(this)) {
+            exactText = "אין נתונים";
+        } else if (openTasksCount <= 0) {
             exactText = "אין משימות פתוחות";
         } else {
-            exactText = openTasksCount + " משימות פתוחות";
+            exactText = openTasksCount == 1 ? "משימה פתוחה אחת" : openTasksCount + " משימות פתוחות";
         }
 
-        PlainComplicationText complicationText = new PlainComplicationText.Builder(exactText).build();
-
-        ComplicationData data = null;
-        ComplicationType type = request.getComplicationType();
-
-        if (type == ComplicationType.SHORT_TEXT) {
-            data = new ShortTextComplicationData.Builder(
-                complicationText,
-                complicationText
-            )
-            .setTapAction(tapIntent)
-            .build();
-        } else if (type == ComplicationType.LONG_TEXT) {
-            data = new LongTextComplicationData.Builder(
-                complicationText,
-                complicationText
-            )
-            .setTapAction(tapIntent)
-            .build();
-        }
+        ComplicationData data = SemesteroComplicationService.oneLine(request.getComplicationType(), exactText, tapIntent);
 
         try {
             listener.onComplicationData(data);

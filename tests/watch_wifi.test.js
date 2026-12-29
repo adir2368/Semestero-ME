@@ -141,6 +141,10 @@ public class Watch {
     await page(`gameState.courseCustomIcons = { ...gameState.courseCustomIcons, ${JSON.stringify(codes[0])}: { iconKey: 'book', color: '#abc' } }; Object.values(gameState.courses).forEach(c => (c.tasks || []).forEach(t => { if (t.id === 'watch1') t.color = '#123456'; })); true`);
     const chosen = await read(); assert(JSON.parse(chosen.full_timetable_json).flatMap(d => d.classes).filter(c => c.courseId === codes[0]).every(c => c.color === '#aabbcc'), 'the chosen color is missing');
     assert.equal(JSON.parse(chosen.all_tasks_json).find(t => t.title === 'תרגיל לשעון').color, '#123456');
+    // The watch face shows how many tasks it got, so all of them must arrive
+    const open = await page(`(() => { const list = Object.values(gameState.courses).find(c => (c.tasks || []).some(t => t.id === 'watch1')).tasks; for (let i = 1; i <= 20; i++) list.push({ ...list[0], id: 'many' + i, title: 'משימה מספר ' + i }); return getUpcomingPriorityTasks().totalOpen; })()`);
+    assert(open > 20); assert.equal(JSON.parse((await read()).all_tasks_json).length, open, 'the watch must get every open task');
+    await page(`Object.values(gameState.courses).forEach(c => { if (c.tasks) c.tasks = c.tasks.filter(t => !/^many/.test(t.id)); }); true`);
     console.log('ok: the watch gets the course colors of the page');
     const known = fs.readFileSync(path.join(root, 'android/wear/src/main/java/com/technion/semestero/wear/WearDataSyncService.java'), 'utf8');
     for (const name of Object.keys(data)) assert(known.includes(`"${name}"`), 'the watch does not read ' + name);
