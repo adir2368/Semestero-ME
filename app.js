@@ -1435,9 +1435,9 @@ let activeIconPickerSearch = '';
 const COURSE_ACCENT_COLORS = {
     '114052': '#06b6d4', // Physics 2 - Cyan
     '034053': '#a855f7', // Solids 2 - Purple
-    '034056': '#ec4899', // Scientific Computing - Pink
+    '034056': '#f472d0', // Scientific Computing - Pink
     '034035': '#f97316', // Thermodynamics 1 - Orange
-    '104228': '#f43f5e', // PDEs - Rose
+    '104228': '#facc15', // PDEs - Yellow
     '03940805': '#84cc16', // PE / Yoga - Lime
     '3940805': '#84cc16',
     '104041': '#3b82f6', // Calc 1m - Blue
@@ -1457,7 +1457,9 @@ const COURSE_ACCENT_COLORS = {
     '234128': '#60a5fa', // Python - Light Blue
     '125001': '#10b981'  // Chemistry - Green
 };
-const COURSE_FALLBACK_ACCENT_PALETTE = ['#38bdf8', '#f97316', '#a855f7', '#ec4899', '#10b981', '#f43f5e', '#eab308', '#14b8a6'];
+// Colors that are easy to tell apart, best ones first. No red: that is the color of an urgent task.
+const COURSE_COLOR_PALETTE = ['#06b6d4', '#a855f7', '#f97316', '#84cc16', '#f472d0', '#facc15', '#3b82f6', '#a16207', '#5eead4', '#15803d'];
+const COURSE_COLORS_ALIKE = 0.14; // below this distance two colors look almost the same
 
 function normalizeCourseAccentKey(rawCode) {
     if (!rawCode) return '';
@@ -1473,23 +1475,90 @@ function normalizeCourseAccentKey(rawCode) {
     return s;
 }
 
-function getCourseAccentColor(courseCode) {
-    const raw = courseCode ? String(courseCode).trim() : '';
-    const norm = normalizeCourseAccentKey(raw);
-    if (window.gameState && gameState.courseCustomIcons) {
-        const custom = gameState.courseCustomIcons[raw] || gameState.courseCustomIcons[norm];
-        if (custom && custom.color) return custom.color;
+const isHexColor = value => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(value || ''));
+
+// How different two colors look (distance in the OKLab color space)
+const courseColorLab = new Map();
+function getColorLab(hex) {
+    if (!courseColorLab.has(hex)) {
+        const digits = hex.length === 4 ? hex.slice(1).replace(/./g, '$&$&') : hex.slice(1);
+        const [r, g, b] = [0, 2, 4].map(i => parseInt(digits.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        courseColorLab.set(hex, [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]);
     }
-    if (COURSE_ACCENT_COLORS[raw]) return COURSE_ACCENT_COLORS[raw];
-    if (COURSE_ACCENT_COLORS[norm]) return COURSE_ACCENT_COLORS[norm];
-    if (COURSE_NOTION_ICONS[raw] && COURSE_NOTION_ICONS[raw].color) return COURSE_NOTION_ICONS[raw].color;
-    if (COURSE_NOTION_ICONS[norm] && COURSE_NOTION_ICONS[norm].color) return COURSE_NOTION_ICONS[norm].color;
-    const str = norm || raw || '000000';
+    return courseColorLab.get(hex);
+}
+const colorDistance = (a, b) => Math.hypot(...getColorLab(a).map((v, i) => v - getColorLab(b)[i]));
+
+// One key for all spellings of a course code (034053, 34053, 00340053)
+const getCourseColorKey = code => normalizeCourseAccentKey(code).replace(/^0+/, '');
+
+// The color a course gets when no other course of its semester has it: a color from the palette, close to the course's usual one
+function getUsualCourseColor(key) {
+    const known = COURSE_ACCENT_COLORS[key.padStart(6, '0')] || COURSE_ACCENT_COLORS[key];
+    if (known) return COURSE_COLOR_PALETTE.reduce((best, c) => colorDistance(c, known) < colorDistance(best, known) ? c : best);
     let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-        hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
-    }
-    return COURSE_FALLBACK_ACCENT_PALETTE[Math.abs(hash) % COURSE_FALLBACK_ACCENT_PALETTE.length];
+    for (let i = 0; i < key.length; i++) hash = ((hash << 5) - hash + key.charCodeAt(i)) | 0;
+    return COURSE_COLOR_PALETTE[Math.abs(hash) % COURSE_COLOR_PALETTE.length];
+}
+
+// Gives the courses of one semester different colors. The result depends only on the courses and on the colors the student chose,
+// so it is the same every day and on every device, and nothing has to be saved. `keys` come in order of priority.
+function assignCourseColors(keys, chosen) {
+    const colors = new Map();
+    keys.forEach(key => { if (chosen.has(key)) colors.set(key, chosen.get(key)); });
+    const distance = color => Math.min(Infinity, ...[...colors.values()].map(taken => colorDistance(color, taken)));
+    const waiting = keys.filter(key => {
+        if (colors.has(key)) return false;
+        const usual = getUsualCourseColor(key);
+        if (distance(usual) < COURSE_COLORS_ALIKE) return true;
+        colors.set(key, usual);
+        return false;
+    });
+    waiting.forEach(key => {
+        colors.set(key, COURSE_COLOR_PALETTE.find(c => distance(c) >= COURSE_COLORS_ALIKE)
+            || COURSE_COLOR_PALETTE.reduce((best, c) => distance(c) > distance(best) ? c : best));
+    });
+    return colors;
+}
+
+let courseColorsCache = { signature: null, colors: new Map() };
+function getAllCourseColors() {
+    const state = window.gameState || {};
+    const courses = Object.entries(state.courses || {}).filter(([, c]) => c && c.status !== 'exempt');
+    const lessons = ((state.timetable && state.timetable.days) || []).flatMap(day => ((day && day.classes) || []).map(c => c && c.courseId)).filter(Boolean);
+    const current = Number(state.currentActiveSemester || 3);
+    const signature = JSON.stringify([current, courses.map(([code, c]) => [c.code || code, c.status, c.semester]), lessons, state.courseCustomIcons]);
+    if (signature === courseColorsCache.signature) return courseColorsCache.colors;
+
+    const chosen = new Map();
+    Object.entries(state.courseCustomIcons || {}).forEach(([code, icon]) => { if (icon && isHexColor(icon.color)) chosen.set(getCourseColorKey(code), icon.color); });
+
+    // This semester: the courses the student takes now, and after them the ones the plan only suggests
+    const taking = new Set(lessons.map(getCourseColorKey)), suggested = new Set(), others = {};
+    courses.forEach(([code, c]) => {
+        const key = getCourseColorKey(c.code || code), semester = Number(c.semester || 1);
+        if (c.status === 'active' || (semester === current && c.status === 'mastered')) taking.add(key);
+        else if (semester === current) suggested.add(key);
+        else (others[semester] = others[semester] || new Set()).add(key);
+    });
+    const isKnown = key => Boolean(COURSE_ACCENT_COLORS[key.padStart(6, '0')] || COURSE_ACCENT_COLORS[key]);
+    const inOrder = keys => [...keys].sort((a, b) => isKnown(b) - isKnown(a) || (a < b ? -1 : 1));
+    const now = [...inOrder(taking), ...inOrder([...suggested].filter(key => !taking.has(key)))];
+    const colors = new Map();
+    Object.values(others).forEach(keys => assignCourseColors(inOrder([...keys].filter(key => !now.includes(key))), chosen).forEach((color, key) => colors.set(key, color)));
+    assignCourseColors(now, chosen).forEach((color, key) => colors.set(key, color));
+    chosen.forEach((color, key) => colors.set(key, color));
+    courseColorsCache = { signature, colors };
+    return colors;
+}
+
+// The color of a course on every screen: the one the student chose, or one that no other course of the same semester has
+function getCourseAccentColor(courseCode) {
+    const key = getCourseColorKey(courseCode);
+    return getAllCourseColors().get(key) || getUsualCourseColor(key);
 }
 window.getCourseAccentColor = getCourseAccentColor;
 
@@ -1512,6 +1581,7 @@ function getCourseNotionIconHtml(courseCode) {
     if (!courseCode) return `<span class="notion-course-icon">📘</span>`;
     const canonCode = normalizeIconCourseKey(courseCode);
     const safeCourseAttr = escapeHtml(courseCode);
+    const color = getCourseAccentColor(courseCode);
     
     // 1. Check custom user icon in gameState
     const custom = (window.gameState && gameState.courseCustomIcons)
@@ -1520,18 +1590,18 @@ function getCourseNotionIconHtml(courseCode) {
     if (custom) {
         const iconDef = NOTION_ICON_LIBRARY[custom.iconKey];
         if (iconDef) {
-            return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${escapeHtml(custom.color)};"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${escapeHtml(custom.color)}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${iconDef.svg}</svg></span>`;
+            return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${color};"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${iconDef.svg}</svg></span>`;
         }
     }
     
     // 2. Predefined default in COURSE_NOTION_ICONS
     const defaultDef = COURSE_NOTION_ICONS[courseCode] || COURSE_NOTION_ICONS[canonCode];
     if (defaultDef) {
-        return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${defaultDef.color};">${defaultDef.svg}</span>`;
+        return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${color};">${defaultDef.svg.replaceAll(defaultDef.color, color).replace(/fill="rgba\([^"]*\)"/g, `fill="${color}" fill-opacity="0.2"`)}</span>`;
     }
     
     // 3. Fallback generic academic book
-    return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: #3b82f6;"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>`;
+    return `<span class="notion-course-icon" data-course-code="${safeCourseAttr}" title="לחץ לשינוי סמל וצבע הקורס" style="color: ${color};"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>`;
 }
 
 // Find default icon key for existing course
@@ -1581,14 +1651,12 @@ function openCourseIconPicker(courseCode) {
     const defaultIconDef = COURSE_NOTION_ICONS[courseCode] || COURSE_NOTION_ICONS[canonCode];
     if (existingCustom) {
         activeIconPickerKey = existingCustom.iconKey || getDefaultCourseIconKey(courseCode);
-        activeIconPickerColor = existingCustom.color || '#3b82f6';
     } else if (defaultIconDef) {
         activeIconPickerKey = getDefaultCourseIconKey(courseCode);
-        activeIconPickerColor = defaultIconDef.color || '#3b82f6';
     } else {
         activeIconPickerKey = 'book';
-        activeIconPickerColor = '#3b82f6';
     }
+    activeIconPickerColor = getCourseAccentColor(courseCode);
     
     // Set course name / title
     const courseObj = (window.gameState && gameState.courses && (gameState.courses[courseCode] || gameState.courses[canonCode])) || null;
@@ -1638,7 +1706,9 @@ function renderIconPickerPalette() {
     const paletteContainer = document.getElementById('notion-color-palette');
     if (!paletteContainer) return;
     
-    paletteContainer.innerHTML = NOTION_COLORS.map(c => `
+    const isListed = NOTION_COLORS.some(c => c.hex === activeIconPickerColor.toLowerCase());
+    const current = isListed ? [] : [{ hex: activeIconPickerColor, label: 'הצבע הנוכחי' }];
+    paletteContainer.innerHTML = [...current, ...NOTION_COLORS].map(c => `
         <div class="color-circle ${c.hex.toLowerCase() === activeIconPickerColor.toLowerCase() ? 'active' : ''}" 
              data-hex="${c.hex}" 
              title="${c.label}" 
@@ -2092,12 +2162,16 @@ function applySavedUserTaskOverrides(st) {
             foundTask.title = ov.title;
             foundTask.titleUpdatedAt = ov.titleUpdatedAt;
         }
-        if (ov.courseCode && ov.courseCode !== foundCourse.code && st.courses[ov.courseCode]) {
-            const targetCourse = st.courses[ov.courseCode];
-            foundCourse.tasks.splice(foundIdx, 1);
+        // A sync with a device where the task was still in its old course brings that copy back, so only the newest copy stays
+        const targetCourse = ov.courseCode && st.courses[ov.courseCode];
+        if (targetCourse) {
+            const homes = [...new Set([targetCourse, ...Object.values(st.courses)])].filter(c => c && Array.isArray(c.tasks) && c.tasks.some(t => t && t.id === taskId));
+            if (homes.length === 1 && homes[0] === targetCourse) return;
+            const newest = homes.map(c => c.tasks.find(t => t && t.id === taskId)).reduce((best, t) => getTaskLastChangedAt(t) > getTaskLastChangedAt(best) ? t : best);
+            homes.forEach(c => { c.tasks = c.tasks.filter(t => !t || t.id !== taskId); });
+            newest.courseCode = ov.courseCode;
             targetCourse.tasks = Array.isArray(targetCourse.tasks) ? targetCourse.tasks : [];
-            foundTask.courseCode = ov.courseCode;
-            targetCourse.tasks.push(foundTask);
+            targetCourse.tasks.push(newest);
         }
     });
 }
@@ -5226,7 +5300,7 @@ function recalculateCourseStates() {
         }
     });
     
-    // Calculate total open tasks count (1:1 parity with renderTasksReminderBanner sequential eligibility)
+    // The number at the top counts every open task, like the button in the timetable. The reminders show only the urgent ones.
     const deletedIdsSet = new Set(Array.isArray(gameState.deletedTaskIds) ? gameState.deletedTaskIds.map(String) : []);
     // Retired non-existent seed tasks to purge from any legacy cached/cloud state
     const RETIRED_SEED_TASK_IDS = new Set(['114052_ww1', '104228_ww1', '034056_p1']);
@@ -5262,10 +5336,7 @@ function recalculateCourseStates() {
             });
         }
     });
-    const activeOpenTasks = (typeof getActiveOpenTasksList === 'function')
-        ? getActiveOpenTasksList(uniqueCourses, { winterStarted })
-        : [];
-    const openTasksCount = activeOpenTasks.length;
+    const openTasksCount = getUpcomingPriorityTasks().totalOpen;
 
     gameState.credits = totalCredits;
     gameState.completedCourses = completedCount;
@@ -5504,7 +5575,13 @@ function updateHud() {
     }
 
     const charLevel = document.getElementById("char-level");
-    if (charLevel) charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
+    if (charLevel) {
+        charLevel.innerText = `${progressPercent.toFixed(1)}%`;
+        // On a wide screen the percentage stands in brackets after the credits instead (styles.css shows one of the two)
+        const inBrackets = document.getElementById("xp-percent");
+        if (inBrackets) inBrackets.innerText = `(${progressPercent.toFixed(1)}%)`;
+        if (window.ScreenMotion) window.ScreenMotion.percent(inBrackets && matchMedia("(min-width: 1000px)").matches ? inBrackets : charLevel, progressPercent);
+    }
 
     const xpFill = document.getElementById("xp-bar-fill");
     if (xpFill) {
@@ -5512,7 +5589,7 @@ function updateHud() {
         xpFill.style.background = 'linear-gradient(90deg, #0369a1, #0284c7, #059669)';
     }
 
-    const xpText = document.getElementById("xp-text");
+    const xpText = document.getElementById("xp-credits");
     if (xpText) {
         xpText.innerHTML = `<bdi dir="ltr">${earnedCredits} / ${totalDegreeCredits}</bdi> נק״ז`;
     }
@@ -5530,7 +5607,7 @@ function updateHud() {
     if (statSemWeek && window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo === 'function') {
         const weekInfo = window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo(new Date());
         if (weekInfo.phase === 'teaching' && weekInfo.week && weekInfo.totalWeeks) {
-            statSemWeek.innerHTML = `שבוע <bdi dir="ltr">${weekInfo.week}/${weekInfo.totalWeeks}</bdi>`;
+            statSemWeek.innerHTML = `<bdi dir="ltr">${weekInfo.week}/${weekInfo.totalWeeks}</bdi>`;
         } else {
             const rawBadge = String(weekInfo.badgeText || weekInfo.displayShort || '--');
             statSemWeek.innerHTML = rawBadge.replace(/(\d+)\s*\/\s*(\d+)/g, '<bdi dir="ltr">$1/$2</bdi>');
@@ -5545,6 +5622,7 @@ function updateHud() {
             }
         }
         const semWeekBox = document.getElementById("stat-item-completed-courses");
+        if (semWeekBox) semWeekBox.classList.toggle('is-words', !statSemWeek.querySelector('bdi')); // exams or a break: words instead of a week number
         if (semWeekBox && !semWeekBox.dataset.attendanceBound) {
             semWeekBox.dataset.attendanceBound = "true";
             semWeekBox.title = "לחץ לפתיחת דוח וניתוח נוכחות";
@@ -9637,6 +9715,12 @@ function openCourseDetails(code) {
         deleteCourse(course.code);
     });
 
+    // Modal unregister listener: only in the menu, and only for a course the student is registered to
+    const unregisterBtn = document.getElementById("modal-btn-unregister-course");
+    unregisterBtn.style.display = course.status === 'active' ? 'block' : 'none';
+    wireHoldToDelete(unregisterBtn, `לבטל את הרישום לקורס ${course.name}? המשימות והציונים נשמרים.`, () => unregisterCourse(course.code),
+        { title: 'ביטול רישום לקורס', confirmText: 'בטל רישום', cancelText: 'חזרה', hint: 'כדי לבטל את הרישום, החזק את הכפתור לחוץ כשנייה.' });
+
     // Register / Activate trigger panel
     const actionBox = document.getElementById("register-action-box");
     actionBox.innerHTML = "";
@@ -9673,30 +9757,7 @@ function openCourseDetails(code) {
             }
         }
     } else if (course.status === 'active') {
-        actionBox.innerHTML = `
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <p style="color: var(--accent-blue); font-weight: bold; margin: 0;">📚 אתה רשום לקורס זה כעת. השלם את המשימות והמבחן כדי להשלים את הקורס בהצלחה.</p>
-                <button class="btn btn-outline" id="btn-unregister-course" style="border-color: #ef4444; color: #ef4444; padding: 4px 12px; font-size: 0.85rem;" title="בטל רישום והחזר קורס למצב ממתין/פתוח">↩️ בטל רישום לקורס</button>
-            </div>
-        `;
-        const btnUnregister = document.getElementById("btn-unregister-course");
-        if (btnUnregister) {
-            btnUnregister.addEventListener("click", () => {
-                if (confirm(`האם לבטל את הרישום לקורס ${course.name}? המשימות שלו יוסרו מרשימת המשימות הפעילות.`)) {
-                    course.status = 'available';
-                    if (course.tasks) {
-                        course.tasks.forEach(t => {
-                            if (t.status !== 'done') {
-                                t.completed = false;
-                                t.status = 'not_started';
-                            }
-                        });
-                    }
-                    notifyStateChanged();
-                    openCourseDetails(code);
-                }
-            });
-        }
+        actionBox.innerHTML = `<p style="color: var(--accent-blue); font-weight: bold; margin: 0;">📚 אתה רשום לקורס זה כעת. השלם את המשימות והמבחן כדי להשלים את הקורס בהצלחה.</p>`;
     } else if (course.status === 'mastered') {
         actionBox.innerHTML = `<p style="color: var(--color-mastered); font-weight: bold;">🏆 הקורס הושלם בהצלחה! נקודות הזכות (${course.credits} נק״ז) נוספו למדדים שלך.</p>`;
     }
@@ -10784,8 +10845,11 @@ function renderModalTaskList(course) {
                             } else {
                                 alert(`⚠️ נכשל במבחן (ציון ${task.grade} מתוך 100). נדרש מועד ב'!`);
                                 if (task.status !== 'done') {
+                                    const nowTs = Date.now();
                                     task.status = 'done';
                                     task.completed = true;
+                                    task.statusUpdatedAt = nowTs;
+                                    task.completedAt = nowTs;
                                     addXp(task.xp);
                                 }
                                 
@@ -10809,8 +10873,11 @@ function renderModalTaskList(course) {
                             }
                         } else if (task.grade !== null && task.grade >= 55) {
                             if (task.status !== 'done') {
+                                const nowTs = Date.now();
                                 task.status = 'done';
                                 task.completed = true;
+                                task.statusUpdatedAt = nowTs;
+                                task.completedAt = nowTs;
                                 alert(`🔥 עברת את המבחן עם ציון ${task.grade}! שים לב: ציון זה הוא ציון המבחן בלבד. הציון הסופי בקורס מורכב מחלקו של ציון המבחן יחד עם שאר המטלות.`);
                             }
                         }
@@ -10836,11 +10903,30 @@ function renderModalTaskList(course) {
             // Date picker listener
             const datePicker = row.querySelector(".quest-date-picker");
             datePicker.addEventListener("change", (e) => {
-                task.dueDate = e.target.value;
+                const timeMatch = String(task.dueDate || '').match(/\s+(\d{1,2}:\d{2})$/);
+                const nextDue = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+                if (nextDue === String(task.dueDate || '')) return;
+                const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+                task.dueDate = nextDue;
+                task.dueDateUpdatedAt = syncTs;
+                if (task.sapOfficialDueDate) {
+                    task.manualDateLocked = true;
+                    task.sapDateDrifted = !!(e.target.value && e.target.value !== task.sapOfficialDueDate);
+                    gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+                    gameState.userTaskOverrides[task.id] = {
+                        ...(gameState.userTaskOverrides[task.id] || {}),
+                        dueDate: task.dueDate,
+                        dueDateLocked: true,
+                        dueDateUpdatedAt: syncTs,
+                        updatedAt: syncTs
+                    };
+                }
                 const statusSelect = row.querySelector(".quest-status-select");
                 statusSelect.classList.toggle('due-soon', isTaskDueSoon(task));
                 statusSelect.querySelector('option[value="not_started"]').textContent = notStartedLabel(task);
+                autoUpdateTaskStatusesByDueDate();
                 saveState();
+                if (typeof renderNotionTasksTable === 'function') renderNotionTasksTable();
             });
 
             // Delete task listener
@@ -10887,7 +10973,8 @@ function saveQuest() {
         status: 'not_started',
         dueDate: date,
         source: 'manual',
-        dueTimestamp: date ? (Date.parse(date) || 0) : 0
+        dueTimestamp: date ? (Date.parse(date) || 0) : 0,
+        titleUpdatedAt: (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now()
     };
 
     if (!Array.isArray(course.tasks)) course.tasks = [];
@@ -11682,9 +11769,9 @@ async function importFromCheesefork(url) {
 // Puts back only what the deletion removed, so anything changed in the meantime stays as it is.
 const activeAccountId = () => { try { return window.AuthSync.isLoggedIn() ? window.AuthSync.getActiveUser().id : 'guest'; } catch (e) { return 'guest'; } };
 
-function offerUndo(message, restore, restoredMessage) {
+function offerUndo(message, restore, restoredMessage, buttonText = 'ביטול') {
     const account = activeAccountId();
-    showToastNotification(message, 'success', { action: { text: 'ביטול', run: () => {
+    showToastNotification(message, 'success', { action: { text: buttonText, run: () => {
         if (activeAccountId() !== account) return; // never restore into another account
         restore();
         recalculateCourseStates();
@@ -11746,6 +11833,24 @@ function captureCourseBeforeDelete() {
             }
         };
     };
+}
+
+// Only the registration changes: tasks, grades and attendance stay, so registering again continues from the same place
+function unregisterCourse(code) {
+    const course = resolveCourseForTask(code);
+    if (!course || course.status !== 'active') return;
+    course.status = 'available';
+    stampCourseEdit(course);
+    notifyStateChanged();
+    openCourseDetails(code);
+    offerUndo(`הרישום לקורס "${course.name}" בוטל`, () => {
+        const now = resolveCourseForTask(code); // a sync may have replaced the course in the meantime
+        if (!now || now.status === 'active' || now.status === 'mastered') return;
+        now.status = 'active';
+        stampCourseEdit(now);
+        const shown = document.getElementById('modal-course-code').innerText;
+        if (document.getElementById('course-modal').classList.contains('active') && shown === String(now.code).toUpperCase()) openCourseDetails(code);
+    }, `הרישום לקורס "${course.name}" הוחזר`, 'החזר רישום');
 }
 
 function deleteCourse(code) {
@@ -12234,7 +12339,7 @@ function renderTasksReminderBanner() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // 1. Unified Open Tasks & Reminders Eligibility (1:1 with HUD openTasks)
+    // 1. Urgent tasks only: late or due within 14 days, and the next one of each kind in a course
     const openItems = getActiveOpenTasksList(Object.values(gameState.courses || {}), { now: today });
 
     // 4. Sort openItems by urgency: overdue -> today -> tomorrow -> upcoming
@@ -12302,6 +12407,7 @@ function renderTasksReminderBanner() {
 
 // System/Desktop notification for impending tasks
 function triggerDueTasksDesktopNotification() {
+    if (window.PhoneReminders && window.PhoneReminders.active()) return; // the Android app reminds by itself
     if (!("Notification" in window)) return;
     
     const sendNotice = () => {
@@ -12470,6 +12576,7 @@ window.switchTab = function(tabNameOrNumber) {
                 } catch (e) {}
             }
         }
+        const previousTabId = window.currentActiveTab;
         window.currentActiveTab = activeTabId;
         try {
             localStorage.setItem('semestero_last_active_tab', activeTabId);
@@ -12485,6 +12592,7 @@ window.switchTab = function(tabNameOrNumber) {
         if (tabStudy) tabStudy.classList.toggle("active", activeTabId === 'study');
         if (tabSettings) tabSettings.classList.toggle("active", activeTabId === 'settings');
         if (studyWorkspace && activeTabId !== 'study') {
+            if (previousTabId === 'study' && typeof window.leaveStudyWorkspace === 'function') window.leaveStudyWorkspace();
             studyWorkspace.style.display = "none";
             studyWorkspace.classList.remove("v337-fs-mode");
             const readerShell = document.getElementById("v335-reader-shell");
@@ -12579,7 +12687,8 @@ window.switchTab = function(tabNameOrNumber) {
             if (settingsWorkspace) settingsWorkspace.style.display = "none";
             if (studyWorkspace) studyWorkspace.style.display = "flex";
             if (typeof window.renderV331StudyWorkspace === 'function') {
-                window.renderV331StudyWorkspace({ resetToCourses: true });
+                // An open Pangea page stays open while other screens are used. Tapping the tab again leads to the list of courses.
+                window.renderV331StudyWorkspace(previousTabId === 'study' ? { resetToCourses: true } : { resume: true });
             }
         } else if (activeTabId === 'settings') {
             if (curriculumWorkspace) curriculumWorkspace.style.display = "none";
@@ -12599,6 +12708,7 @@ window.switchTab = function(tabNameOrNumber) {
         if (typeof window.updateBackToTopVisibility === 'function') {
             window.updateBackToTopVisibility();
         }
+        if (window.ScreenMotion) window.ScreenMotion.screen(previousTabId, activeTabId);
         const schedulePostTabWork = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => setTimeout(cb, 0);
         schedulePostTabWork(() => {
             if (window.ModalHelp && typeof window.ModalHelp.setupAllModalHelpTriggers === 'function') {
@@ -12655,13 +12765,19 @@ window.switchTab = function(tabNameOrNumber) {
     setupNotionCourseFilterPopover();
     setupNotionFocusToggle();
     setupFlowchartViewMode();
+    const taskSortSelect = document.getElementById("notion-task-sort");
+    const taskTimeSelect = document.getElementById("notion-task-time");
+    if (taskSortSelect) taskSortSelect.addEventListener("change", () => window.setNotionTaskSort(taskSortSelect.value));
+    if (taskTimeSelect) taskTimeSelect.addEventListener("change", () => window.setNotionTaskTime(taskTimeSelect.value));
+    syncNotionTaskControls();
+    initComputerIconButtonNames();
     if (typeof restoreNotionFilterPreferences === 'function') {
         restoreNotionFilterPreferences(true);
     }
 
     try {
         const lastActiveTab = localStorage.getItem('semestero_last_active_tab');
-        if (lastActiveTab && ['curriculum', 'planner', 'tasks', 'calendar', 'timetable', 'settings'].includes(lastActiveTab)) {
+        if (lastActiveTab && ['curriculum', 'planner', 'tasks', 'calendar', 'timetable', 'study', 'settings'].includes(lastActiveTab)) {
             setActiveMainTab(lastActiveTab);
         }
     } catch (e) {}
@@ -12669,11 +12785,10 @@ window.switchTab = function(tabNameOrNumber) {
     // 4. Tasks Collapsible Filters Toggle
     const toggleTaskFiltersBtn = document.getElementById("btn-toggle-task-filters");
     const taskFiltersToolbar = document.getElementById("notion-filters-toolbar");
-    const taskFilterArrow = document.getElementById("task-filter-arrow");
     if (toggleTaskFiltersBtn && taskFiltersToolbar) {
         toggleTaskFiltersBtn.addEventListener("click", () => {
             const isOpen = taskFiltersToolbar.classList.toggle("is-open");
-            if (taskFilterArrow) taskFilterArrow.innerText = isOpen ? "▴" : "▾";
+            toggleTaskFiltersBtn.setAttribute("aria-expanded", String(isOpen));
             toggleTaskFiltersBtn.classList.toggle("active", isOpen);
             if (typeof saveNotionFilterPreferences === 'function') saveNotionFilterPreferences();
         });
@@ -12744,6 +12859,7 @@ window.switchTab = function(tabNameOrNumber) {
         initPhoneTaskMenu();
         initPhonePullToRefresh();
         initSwipeVibrationSetting();
+        initCalendarDirectionSetting();
 
         tableBody.addEventListener("click", (e) => {
             const tr = e.target.closest("tr");
@@ -12864,8 +12980,23 @@ window.switchTab = function(tabNameOrNumber) {
                 const task = course ? (course.tasks || []).find(t => t.id === taskId) : null;
                 if (task) {
                     const timeMatch = String(task.dueDate || '').match(/\s+(\d{1,2}:\d{2})$/);
-                    task.dueDate = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
-                    task.dueDateUpdatedAt = Date.now();
+                    const nextDue = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+                    if (nextDue === String(task.dueDate || '')) return;
+                    const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+                    task.dueDate = nextDue;
+                    task.dueDateUpdatedAt = syncTs;
+                    if (task.sapOfficialDueDate) {
+                        task.manualDateLocked = true;
+                        task.sapDateDrifted = !!(e.target.value && e.target.value !== task.sapOfficialDueDate);
+                        gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+                        gameState.userTaskOverrides[task.id] = {
+                            ...(gameState.userTaskOverrides[task.id] || {}),
+                            dueDate: task.dueDate,
+                            dueDateLocked: true,
+                            dueDateUpdatedAt: syncTs,
+                            updatedAt: syncTs
+                        };
+                    }
                     autoUpdateTaskStatusesByDueDate();
                     notifyStateChanged({ tab: 'tasks' });
                 }
@@ -12887,7 +13018,16 @@ window.switchTab = function(tabNameOrNumber) {
                 if (task) {
                     const newText = e.target.innerText.trim();
                     if (newText && newText !== task.title) {
+                        const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
                         task.title = newText;
+                        task.titleUpdatedAt = syncTs;
+                        gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+                        gameState.userTaskOverrides[task.id] = {
+                            ...(gameState.userTaskOverrides[task.id] || {}),
+                            title: task.title,
+                            titleUpdatedAt: syncTs,
+                            updatedAt: syncTs
+                        };
                         notifyStateChanged({ tab: 'tasks' });
                     } else {
                         e.target.innerText = task.title;
@@ -13327,12 +13467,21 @@ function duplicateSingleTask(courseCode, taskId) {
     const task = course.tasks.find(t => t.id === taskId);
     if (!task) return;
 
+    const nowTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
     const clone = JSON.parse(JSON.stringify(task));
     clone.id = `task-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
     clone.title = clone.title.includes('(העתק)') ? `${clone.title} 2` : `${clone.title} (העתק)`;
     clone.completed = false;
     clone.status = 'not_started';
     clone.pinned = false;
+    delete clone.statusUpdatedAt;
+    delete clone.completedAt;
+    delete clone.gradeUpdatedAt;
+    delete clone.dueDateUpdatedAt;
+    delete clone.pinnedUpdatedAt;
+    delete clone.colorUpdatedAt;
+    delete clone.typeUpdatedAt;
+    clone.titleUpdatedAt = nowTs;
 
     course.tasks.push(clone);
     saveState();
@@ -13347,6 +13496,7 @@ function duplicateSelectedTasks() {
     if (!window.selectedTasksMap || window.selectedTasksMap.size === 0) return;
     const items = Array.from(window.selectedTasksMap.values());
     let duplicatedCount = 0;
+    const nowTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
 
     items.forEach(({ courseCode, taskId }) => {
         const course = resolveCourseForTask(courseCode);
@@ -13360,6 +13510,14 @@ function duplicateSelectedTasks() {
         clone.completed = false;
         clone.status = 'not_started';
         clone.pinned = false;
+        delete clone.statusUpdatedAt;
+        delete clone.completedAt;
+        delete clone.gradeUpdatedAt;
+        delete clone.dueDateUpdatedAt;
+        delete clone.pinnedUpdatedAt;
+        delete clone.colorUpdatedAt;
+        delete clone.typeUpdatedAt;
+        clone.titleUpdatedAt = nowTs;
 
         course.tasks.push(clone);
         duplicatedCount++;
@@ -13378,9 +13536,9 @@ function duplicateSelectedTasks() {
 const HOLD_TO_DELETE_MS = 900;
 
 // For the keyboard and screen readers, where holding a button is not possible
-function askBeforeDelete(question, onDelete) {
+function askBeforeDelete(question, onDelete, { title = 'אישור מחיקה', confirmText = 'מחק', cancelText = 'ביטול' } = {}) {
     if (window.SemesteroDialog && typeof window.SemesteroDialog.confirm === 'function') {
-        window.SemesteroDialog.confirm({ title: 'אישור מחיקה', message: question, confirmText: 'מחק', cancelText: 'ביטול', danger: true })
+        window.SemesteroDialog.confirm({ title, message: question, confirmText, cancelText, danger: true })
             .then(ok => { if (ok) onDelete(); });
     } else if (confirm(question)) {
         onDelete();
@@ -13397,11 +13555,12 @@ function browserIsResponding() {
 }
 
 // Pressing and holding the button deletes; a short press only explains how. Safe to call again on the same button.
-function wireHoldToDelete(btn, question, onDelete) {
+// words: { title, confirmText, cancelText, hint } for a button that does something other than deleting
+function wireHoldToDelete(btn, question, onDelete, words = {}) {
     if (!btn) return;
     btn.onclick = null;
     const firstTime = !btn._holdToDelete;
-    btn._holdToDelete = { question, onDelete };
+    btn._holdToDelete = { question, onDelete, words };
     if (!firstTime) return;
 
     btn.classList.add('hold-to-delete');
@@ -13457,8 +13616,8 @@ function wireHoldToDelete(btn, question, onDelete) {
     btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation(); // keeps an open menu open, so the button can be held
-        if (e.detail === 0) askBeforeDelete(btn._holdToDelete.question, () => btn._holdToDelete.onDelete()); // keyboard or screen reader
-        else showToastNotification('כדי למחוק, החזק את הכפתור לחוץ כשנייה.', 'info');
+        if (e.detail === 0) askBeforeDelete(btn._holdToDelete.question, () => btn._holdToDelete.onDelete(), btn._holdToDelete.words); // keyboard or screen reader
+        else showToastNotification(btn._holdToDelete.words.hint || 'כדי למחוק, החזק את הכפתור לחוץ כשנייה.', 'info');
     });
 }
 
@@ -13687,6 +13846,15 @@ function executeMoveTasksToCourse(targetCourseCode) {
         const idx = srcCourse.tasks.findIndex(t => t.id === taskId);
         if (idx !== -1) {
             const [task] = srcCourse.tasks.splice(idx, 1);
+            const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+            task.courseCode = targetCourseCode;
+            gameState.userTaskOverrides = gameState.userTaskOverrides || {};
+            gameState.userTaskOverrides[task.id] = {
+                ...(gameState.userTaskOverrides[task.id] || {}),
+                courseCode: targetCourseCode,
+                courseUpdatedAt: syncTs,
+                updatedAt: syncTs
+            };
             destCourse.tasks.push(task);
             movedCount++;
         }
@@ -14117,6 +14285,20 @@ function initPhoneTaskMenu() {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); button.focus(); } });
 }
 
+// The days run from right to left, or from left to right as in an English Google Calendar. The choice is part of the saved record,
+// so both screens ask for it each time they are drawn. The class turns the days and arrows (styles.css); swipes and movements ask isCalendarLeftToRight.
+function isCalendarLeftToRight() { return !!(gameState && gameState.calendarLeftToRight); }
+window.isCalendarLeftToRight = isCalendarLeftToRight;
+function applyCalendarDirection() {
+    document.body.classList.toggle('calendar-ltr', isCalendarLeftToRight());
+    const box = document.getElementById('setting-calendar-ltr'); if (box) box.checked = isCalendarLeftToRight();
+}
+function initCalendarDirectionSetting() {
+    const box = document.getElementById('setting-calendar-ltr'); if (!box) return;
+    applyCalendarDirection();
+    box.addEventListener('change', () => { gameState.calendarLeftToRight = box.checked; applyCalendarDirection(); saveState(); });
+}
+
 function initSwipeVibrationSetting() {
     const box = document.getElementById('setting-swipe-vibration'), row = document.getElementById('swipe-vibration-setting-group');
     if (!box || !row) return;
@@ -14124,6 +14306,393 @@ function initSwipeVibrationSetting() {
     box.checked = localStorage.getItem('semestero_swipe_vibration') !== 'off';
     box.addEventListener('change', () => { localStorage.setItem('semestero_swipe_vibration', box.checked ? 'on' : 'off'); if (box.checked) vibrateForSwipe(1); });
 }
+
+// A second sitting of a finished course that has not passed yet. Opening the app clears exam dates of courses that are not active, so one without a date also stays.
+function isPendingLaterSitting(task) {
+    if (!task) return false;
+    const isLaterSitting = task.isMoedB === true || task.type === 'moed_b' || /מועד\s*[בג]|moed\s*[bc]/i.test(task.title || '') || /_ex_[bc]$/i.test(task.id || '');
+    if (!isLaterSitting) return false;
+    const iso = parseDateToIso(String(task.dueDate || '').trim().slice(0, 10));
+    if (!iso) return true;
+    const now = new Date();
+    return iso >= `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+// Display only: why the task list leaves this task out ('completed' or 'unregistered'), or '' when it shows it.
+function getHiddenTaskListReason(course, task, opts) {
+    if (!course || !opts || opts.isAllSemesters || opts.searchQuery || opts.showHidden) return '';
+    if (course.status === 'active') return '';
+    if (Number(course.semester || 1) !== Number(opts.curActiveSem)) return '';
+    const isBinary = (course.isBinaryPass === true || course.grade === 'עובר' || course.grade === 'PASS');
+    const hasPassingGrade = isBinary || (course.grade !== undefined && course.grade !== null && String(course.grade).trim() !== '' && !isNaN(Number(course.grade)) && Number(course.grade) >= 55);
+    const isCompleted = course.status === 'mastered' || course.status === 'completed' || course.isExempt === true || hasPassingGrade;
+    if (isCompleted) return isPendingLaterSitting(task) ? '' : 'completed';
+    return opts.hasExplicitActive ? 'unregistered' : '';
+}
+
+// The order of the task list, and which due dates it shows. The order is remembered; the time filter starts at "all" on every opening
+const NOTION_TASK_SORTS = ['default', 'course', 'last_change'];
+const NOTION_TASK_TIMES = { all: '', late: 'אין משימות באיחור', this_week: 'אין משימות להגשה השבוע', next_week: 'אין משימות להגשה בשבוע הבא' };
+window._notionTaskSort = window._notionTaskSort || 'default';
+window._notionTaskTime = window._notionTaskTime || 'all';
+
+// Weeks run from Sunday to Saturday. Late means open and due before today, as in the list itself
+function isTaskInTimeRange({ task, dueTime }, range, now = new Date()) {
+    if (range === 'all') return true;
+    if (!Number.isFinite(dueTime)) return false;
+    const day = offset => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getTime();
+    if (range === 'late') return dueTime < day(0) && task.status !== 'done' && task.status !== 'submitted';
+    const sunday = (range === 'next_week' ? 7 : 0) - now.getDay();
+    return dueTime >= day(sunday) && dueTime < day(sunday + 7);
+}
+
+// Last change: read only from fields that are already saved and synced; never invent a time
+function getTaskLastChangedAt(task) {
+    if (!task || typeof task !== 'object') return 0;
+    let maxTs = 0;
+    const consider = (val) => {
+        if (val === undefined || val === null || val === '') return;
+        const n = Number(val);
+        if (Number.isFinite(n) && n > maxTs) maxTs = n;
+    };
+    consider(task.statusUpdatedAt);
+    consider(task.completedAt);
+    consider(task.gradeUpdatedAt);
+    consider(task.titleUpdatedAt);
+    consider(task.dueDateUpdatedAt);
+    consider(task.typeUpdatedAt);
+    consider(task.pinnedUpdatedAt);
+    consider(task.colorUpdatedAt);
+    if (Array.isArray(task.comments)) {
+        for (let i = 0; i < task.comments.length; i++) {
+            const c = task.comments[i];
+            if (c && typeof c === 'object' && c.date !== undefined && c.date !== null && c.date !== '') {
+                const parsed = typeof c.date === 'number' ? c.date : Date.parse(String(c.date));
+                consider(parsed);
+            }
+        }
+    }
+    if (typeof gameState !== 'undefined' && gameState && gameState.userTaskOverrides && task.id) {
+        const ov = gameState.userTaskOverrides[task.id];
+        if (ov && typeof ov === 'object') {
+            consider(ov.titleUpdatedAt);
+            consider(ov.dueDateUpdatedAt);
+            consider(ov.typeUpdatedAt);
+            consider(ov.courseUpdatedAt);
+        }
+    }
+    return maxTs > 0 ? maxTs : 0;
+}
+window.getTaskLastChangedAt = getTaskLastChangedAt;
+
+function formatTaskLastChanged(ts, nowMs = Date.now()) {
+    if (!ts || ts <= 0) {
+        return { hasTime: false, desktop: 'ללא שינוי שמור', phoneMain: 'לא שונה', phoneSub: '' };
+    }
+    const d = new Date(ts);
+    const now = new Date(nowMs);
+    const hhmm = d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const ddmm = d.getFullYear() === now.getFullYear()
+        ? `${d.getDate()}/${d.getMonth() + 1}`
+        : `${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(-2)}`;
+    const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffSec < 60) {
+        return { hasTime: true, desktop: `שונה עכשיו (${hhmm})`, phoneMain: 'עכשיו', phoneSub: hhmm };
+    }
+    if (diffMin < 60) {
+        const rel = diffMin === 1 ? 'לפני דקה' : diffMin === 2 ? 'לפני שתי דקות' : `לפני ${diffMin} דק׳`;
+        return { hasTime: true, desktop: `שונה ${rel} (${hhmm})`, phoneMain: rel, phoneSub: hhmm };
+    }
+    const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    if (sameDay(d, now)) {
+        return { hasTime: true, desktop: `שונה היום ב-${hhmm}`, phoneMain: 'היום', phoneSub: hhmm };
+    }
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    if (sameDay(d, yesterday)) {
+        return { hasTime: true, desktop: `שונה אתמול ב-${hhmm}`, phoneMain: 'אתמול', phoneSub: hhmm };
+    }
+    return { hasTime: true, desktop: `שונה ב-${ddmm}, ${hhmm}`, phoneMain: ddmm, phoneSub: hhmm };
+}
+window.formatTaskLastChanged = formatTaskLastChanged;
+
+function syncNotionTaskControls() {
+    [['notion-task-sort', window._notionTaskSort, 'default'], ['notion-task-time', window._notionTaskTime, 'all']].forEach(([id, value, usual]) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        select.value = value;
+        select.classList.toggle('is-set', value !== usual);
+    });
+    const isLastChange = window._notionTaskSort === 'last_change';
+    const thTime = document.getElementById('notion-th-time-col');
+    if (thTime) thTime.textContent = isLastChange ? 'שינוי אחרון וציון' : 'זמן נותר וציון';
+    const tableEl = document.querySelector('.notion-tasks-table');
+    if (tableEl) tableEl.classList.toggle('is-sorted-last-change', isLastChange);
+}
+
+window.setNotionTaskSort = function(mode) {
+    window._notionTaskSort = NOTION_TASK_SORTS.includes(mode) ? mode : 'default';
+    renderNotionTasksTable();
+    saveNotionFilterPreferences();
+};
+
+window.setNotionTaskTime = function(range) {
+    window._notionTaskTime = range in NOTION_TASK_TIMES ? range : 'all';
+    renderNotionTasksTable();
+};
+
+// Computer-only floating Hebrew labels for icon-only buttons (.v339-icon-btn).
+// Does nothing on touch screens. Never intercepts or delays clicks.
+function initComputerIconButtonNames() {
+    if (window._v339IconTooltipBound) return;
+    window._v339IconTooltipBound = true;
+
+    const isComputerPointer = () => {
+        if (typeof window.matchMedia !== 'function') return false;
+        if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) return true;
+        // On a touchscreen Windows laptop, Chrome can report pointer:coarse even when a mouse/trackpad is also attached.
+        if (window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) return true;
+        return false;
+    };
+
+    const isMouseInteraction = (e) => {
+        if (!isComputerPointer()) return false;
+        if (e && e.pointerType && e.pointerType !== 'mouse') return false;
+        return true;
+    };
+
+    let tip = null;
+    let hoveredBtn = null;
+    let focusedBtn = null;
+    let activeBtn = null;
+    let pointerDownBtn = null;
+    let attrObserver = null;
+
+    const ensureTip = () => {
+        if (tip && tip.isConnected) return tip;
+        tip = document.getElementById('v339-icon-tooltip');
+        if (!tip) {
+            tip = document.createElement('div');
+            tip.id = 'v339-icon-tooltip';
+            tip.className = 'v339-icon-tooltip';
+            tip.setAttribute('role', 'tooltip');
+            tip.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(tip);
+        }
+        return tip;
+    };
+
+    const suppressNativeTitle = (btn) => {
+        if (!btn || !btn.hasAttribute || !btn.hasAttribute('title')) return;
+        const t = btn.getAttribute('title');
+        if (t && t.trim()) {
+            btn.dataset.v339SavedTitle = t.trim();
+            if (!btn.getAttribute('aria-label')) {
+                btn.setAttribute('aria-label', t.trim());
+            }
+        }
+        btn.removeAttribute('title');
+    };
+
+    const restoreNativeTitle = (btn) => {
+        if (!btn || !btn.dataset) return;
+        if (!btn.hasAttribute('title') && btn.dataset.v339SavedTitle) {
+            btn.setAttribute('title', btn.dataset.v339SavedTitle);
+        }
+    };
+
+    const getButtonLabel = (btn) => {
+        if (!btn) return '';
+        const aria = (btn.getAttribute('aria-label') || '').trim();
+        if (aria) return aria;
+        const saved = (btn.dataset && btn.dataset.v339SavedTitle || '').trim();
+        if (saved) return saved;
+        return (btn.getAttribute('title') || '').trim();
+    };
+
+    const stopObserving = () => {
+        if (attrObserver) {
+            attrObserver.disconnect();
+            attrObserver = null;
+        }
+    };
+
+    const hideTip = () => {
+        stopObserving();
+        if (activeBtn) {
+            restoreNativeTitle(activeBtn);
+            activeBtn = null;
+        }
+        if (tip) {
+            tip.classList.remove('is-open');
+            tip.setAttribute('aria-hidden', 'true');
+        }
+    };
+
+    const positionTip = (btn) => {
+        if (!btn || !btn.isConnected || !btn.getClientRects || btn.getClientRects().length === 0) {
+            hideTip();
+            return;
+        }
+        suppressNativeTitle(btn);
+        const label = getButtonLabel(btn);
+        if (!label) {
+            hideTip();
+            return;
+        }
+        const el = ensureTip();
+        el.textContent = label;
+        el.style.left = '0px';
+        el.style.top = '0px';
+        el.classList.add('is-open');
+        el.setAttribute('aria-hidden', 'false');
+
+        const r = btn.getBoundingClientRect();
+        const tw = el.offsetWidth;
+        const th = el.offsetHeight;
+        const vw = document.documentElement.clientWidth || window.innerWidth;
+        const vh = document.documentElement.clientHeight || window.innerHeight;
+        const GAP = 6;
+        const EDGE = 8;
+
+        let top = Math.round(r.bottom + GAP);
+        if (top + th > vh - EDGE && r.top - th - GAP >= EDGE) {
+            top = Math.round(r.top - th - GAP);
+        }
+        top = Math.max(EDGE, Math.min(vh - th - EDGE, top));
+
+        let left = Math.round(r.left + (r.width - tw) / 2);
+        left = Math.max(EDGE, Math.min(vw - tw - EDGE, left));
+
+        el.style.top = `${top}px`;
+        el.style.left = `${left}px`;
+    };
+
+    const showFor = (btn) => {
+        if (!isComputerPointer() || !btn || !btn.isConnected || !btn.getClientRects().length) {
+            hideTip();
+            return;
+        }
+        if (activeBtn && activeBtn !== btn) {
+            stopObserving();
+            restoreNativeTitle(activeBtn);
+        }
+        activeBtn = btn;
+        positionTip(btn);
+        if (!activeBtn) return;
+        stopObserving();
+        if (typeof MutationObserver === 'function') {
+            attrObserver = new MutationObserver(() => {
+                if (activeBtn === btn) positionTip(btn);
+            });
+            attrObserver.observe(btn, { attributes: true, attributeFilter: ['aria-label', 'title'] });
+        }
+    };
+
+    const onPointerEnter = (e) => {
+        if (!isMouseInteraction(e)) return;
+        const btn = e.target && e.target.closest ? e.target.closest('.v339-icon-btn') : null;
+        if (!btn) return;
+        if (hoveredBtn === btn && activeBtn === btn) return;
+        hoveredBtn = btn;
+        showFor(btn);
+    };
+
+    const onPointerLeave = (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        if (!hoveredBtn) return;
+        const rel = e.relatedTarget;
+        if (rel && hoveredBtn.contains && hoveredBtn.contains(rel)) return;
+        hoveredBtn = null;
+        const nextBtn = rel && rel.closest ? rel.closest('.v339-icon-btn') : null;
+        if (nextBtn && isMouseInteraction(e)) {
+            hoveredBtn = nextBtn;
+            showFor(nextBtn);
+        } else if (focusedBtn && focusedBtn.isConnected && focusedBtn.getClientRects().length) {
+            showFor(focusedBtn);
+        } else {
+            hideTip();
+        }
+    };
+
+    document.addEventListener('pointerover', onPointerEnter, true);
+    document.addEventListener('mouseover', onPointerEnter, true);
+    document.addEventListener('pointerout', onPointerLeave, true);
+    document.addEventListener('mouseout', onPointerLeave, true);
+
+    document.addEventListener('pointerdown', (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') {
+            hoveredBtn = null;
+            focusedBtn = null;
+            hideTip();
+            return;
+        }
+        pointerDownBtn = e.target && e.target.closest ? e.target.closest('.v339-icon-btn') : null;
+        setTimeout(() => { pointerDownBtn = null; }, 0);
+    }, true);
+
+    document.addEventListener('focusin', (e) => {
+        if (!isComputerPointer()) return;
+        const btn = e.target && e.target.closest ? e.target.closest('.v339-icon-btn') : null;
+        if (!btn) return;
+        if (pointerDownBtn === btn) return;
+        focusedBtn = btn;
+        showFor(btn);
+    }, true);
+
+    document.addEventListener('focusout', (e) => {
+        if (!focusedBtn) return;
+        const rel = e.relatedTarget;
+        if (rel && focusedBtn.contains && focusedBtn.contains(rel)) return;
+        focusedBtn = null;
+        if (hoveredBtn && hoveredBtn.isConnected && hoveredBtn.getClientRects().length) {
+            showFor(hoveredBtn);
+        } else {
+            hideTip();
+        }
+    }, true);
+
+    document.addEventListener('click', () => {
+        if (!activeBtn) return;
+        requestAnimationFrame(() => {
+            if (!activeBtn) return;
+            if (!activeBtn.isConnected || !activeBtn.getClientRects().length) {
+                hoveredBtn = null;
+                focusedBtn = null;
+                hideTip();
+            } else {
+                positionTip(activeBtn);
+            }
+        });
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && (activeBtn || hoveredBtn || focusedBtn)) {
+            hoveredBtn = null;
+            focusedBtn = null;
+            hideTip();
+        }
+    }, true);
+
+    const refreshIfOpen = () => {
+        if (!activeBtn) return;
+        if (!isComputerPointer() || !activeBtn.isConnected || !activeBtn.getClientRects().length) {
+            hoveredBtn = null;
+            focusedBtn = null;
+            hideTip();
+            return;
+        }
+        positionTip(activeBtn);
+    };
+    window.addEventListener('scroll', refreshIfOpen, { capture: true, passive: true });
+    window.addEventListener('resize', refreshIfOpen, { passive: true });
+    window.addEventListener('blur', () => {
+        hoveredBtn = null;
+        focusedBtn = null;
+        hideTip();
+    });
+}
+window.initComputerIconButtonNames = initComputerIconButtonNames;
 
 function renderNotionTasksTable() {
     renderMoodlePolls();
@@ -14135,7 +14704,11 @@ function renderNotionTasksTable() {
     if (!window._notionFiltersRestored && typeof restoreNotionFilterPreferences === 'function') {
         restoreNotionFilterPreferences();
     }
+    const isLastChangeSort = window._notionTaskSort === 'last_change';
+    const isCourseSort = window._notionTaskSort === 'course';
+    syncNotionTaskControls();
     
+    if (window.ScreenMotion) window.ScreenMotion.rows(tableBody); // rows that change places glide there
     tableBody.innerHTML = "";
     
     const courseFilterEl = document.getElementById("filter-course");
@@ -14169,9 +14742,14 @@ function renderNotionTasksTable() {
     let allTasks = [];
     
     // Gather tasks and pre-compute timestamp for high-performance sorting (deduplicated across alias keys)
-    const curActiveSem = (gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 3;
+    const curActiveSem = Number((gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 3);
     const semTotalOpts = document.querySelectorAll("#notion-semester-filter-popover .notion-sem-opt-cb").length || 8;
-    getDeduplicatedCoursesList(gameState.courses).forEach(course => {
+    const deduplicatedCourses = getDeduplicatedCoursesList(gameState.courses);
+    const hasExplicitActive = deduplicatedCourses.some(c => c && c.status === 'active');
+    const isAllSemesters = activeSemesterFilters
+        ? (activeSemesterFilters.size >= semTotalOpts)
+        : (semesterFilter === 'all');
+    deduplicatedCourses.forEach(course => {
         // Course Multi-select Filter (null = all courses checked; Set(0) = user deselected all courses)
         if (activeCourseFilters !== null) {
             if (!activeCourseFilters.has(course.code)) return;
@@ -14180,7 +14758,7 @@ function renderNotionTasksTable() {
         }
         
         // Semester Multi-select Filter (strictly current semester when active/default)
-        const cSem = course.semester || 1;
+        const cSem = Number(course.semester || 1);
         const isCourseActiveNow = (course.status === 'active');
 
         if (activeSemesterFilters) {
@@ -14217,7 +14795,8 @@ function renderNotionTasksTable() {
             allTasks.push({
                 course: course,
                 task: task,
-                dueTime: dueTime
+                dueTime: dueTime,
+                lastChangedAt: getTaskLastChangedAt(task)
             });
         });
     });
@@ -14250,7 +14829,8 @@ function renderNotionTasksTable() {
             if (!matchesTitle && !matchesCourse) return false;
         }
         
-        return true;
+        // 4. Time
+        return isTaskInTimeRange(item, window._notionTaskTime);
     });
     
     // Sequential Task Gating ("Next-Action Focus" / משימה רלוונטית בלבד)
@@ -14298,25 +14878,81 @@ function renderNotionTasksTable() {
             return true;
         });
     }
-    
-    // Sort tasks: Pinned first, then incomplete first, then by pre-computed due date timestamp ascending
-    allTasks.sort((a, b) => {
-        const aPinned = a.task.pinned ? 1 : 0;
-        const bPinned = b.task.pinned ? 1 : 0;
-        if (aPinned !== bPinned) {
-            return bPinned - aPinned; // Pinned first
-        }
-        const aDone = a.task.status === 'done' || a.task.status === 'submitted';
-        const bDone = b.task.status === 'done' || b.task.status === 'submitted';
-        if (aDone !== bDone) {
-            return aDone ? 1 : -1; // Incomplete first
-        }
-        return a.dueTime - b.dueTime;
+
+    // Display-only: hide tasks of completed courses in the current semester, and of unregistered ones
+    // when another course is active (unless searching, viewing all semesters, or student clicked "הצג").
+    const hiddenCounts = { completed: 0, unregistered: 0 };
+    const hideOpts = {
+        hasExplicitActive,
+        curActiveSem,
+        isAllSemesters,
+        searchQuery,
+        showHidden: Boolean(window._showUnregisteredNotionTasks)
+    };
+    allTasks = allTasks.filter(item => {
+        const reason = getHiddenTaskListReason(item.course, item.task, hideOpts);
+        if (reason) hiddenCounts[reason]++;
+        return !reason;
     });
+
+    const hiddenLineEl = document.getElementById("notion-hidden-unregistered-line");
+    if (hiddenLineEl) {
+        const hiddenCount = hiddenCounts.completed + hiddenCounts.unregistered;
+        if (hiddenCount > 0) {
+            const which = !hiddenCounts.completed ? 'שאינך רשום אליהם' : !hiddenCounts.unregistered ? 'שהושלמו' : 'שהושלמו או שאינך רשום אליהם';
+            hiddenLineEl.hidden = false;
+            hiddenLineEl.innerHTML = `<span>${hiddenCount} משימות מקורסים ${which} מוסתרות</span> <span class="notion-hidden-dot" aria-hidden="true">·</span> <span class="notion-hidden-show-action">הצג</span>`;
+            hiddenLineEl.onclick = () => {
+                window._showUnregisteredNotionTasks = true;
+                renderNotionTasksTable();
+            };
+        } else {
+            hiddenLineEl.hidden = true;
+            hiddenLineEl.innerHTML = "";
+            hiddenLineEl.onclick = null;
+        }
+    }
+
+    // Sort tasks: default keeps pinned -> incomplete -> due date, and course does the same inside each course; last_change mixes open and finished newest-first, untimestamped last
+    if (isLastChangeSort) {
+        allTasks.sort((a, b) => {
+            const aHas = a.lastChangedAt > 0 ? 1 : 0;
+            const bHas = b.lastChangedAt > 0 ? 1 : 0;
+            if (aHas !== bHas) return bHas - aHas;
+            if (a.lastChangedAt !== b.lastChangedAt) return b.lastChangedAt - a.lastChangedAt;
+            if (a.dueTime !== b.dueTime) return a.dueTime - b.dueTime;
+            return String(a.task.id || '').localeCompare(String(b.task.id || ''));
+        });
+    } else {
+        allTasks.sort((a, b) => {
+            if (isCourseSort && a.course !== b.course) {
+                return String(a.course.name || '').localeCompare(String(b.course.name || ''), 'he') || String(a.course.code).localeCompare(String(b.course.code));
+            }
+            const aPinned = a.task.pinned ? 1 : 0;
+            const bPinned = b.task.pinned ? 1 : 0;
+            if (aPinned !== bPinned) {
+                return bPinned - aPinned; // Pinned first
+            }
+            const aDone = a.task.status === 'done' || a.task.status === 'submitted';
+            const bDone = b.task.status === 'done' || b.task.status === 'submitted';
+            if (aDone !== bDone) {
+                return aDone ? 1 : -1; // Incomplete first
+            }
+            return a.dueTime - b.dueTime;
+        });
+    }
     
     // Render rows
     if (allTasks.length === 0) {
-        tableBody.innerHTML = `
+        const emptyTime = NOTION_TASK_TIMES[window._notionTaskTime];
+        tableBody.innerHTML = emptyTime ? `
+            <tr>
+                <td colspan="6" class="notion-empty-time">
+                    <div>${emptyTime}</div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="window.setNotionTaskTime('all')">הצג את כל הזמנים</button>
+                </td>
+            </tr>
+        ` : `
             <tr>
                 <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px 20px;">
                     <div style="font-size: 1.15rem; font-weight: 700; color: #cbd5e1; margin-bottom: 8px;">${uiIcon('empty')} לא נמצאו משימות לפי הסינון הנוכחי</div>
@@ -14327,6 +14963,22 @@ function renderNotionTasksTable() {
                 </td>
             </tr>
         `;
+        if (typeof updateTasksBulkToolbar === 'function') updateTasksBulkToolbar();
+        if (typeof gameState !== 'undefined' && gameState) {
+            gameState.openTasks = getUpcomingPriorityTasks().totalOpen;
+            const openTasksEl = document.getElementById("stat-open-tasks");
+            if (openTasksEl) {
+                if (window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.renderOdometerValue === 'function') {
+                    window.UiMotionPromptsSuite.renderOdometerValue(openTasksEl, gameState.openTasks);
+                } else {
+                    openTasksEl.innerText = gameState.openTasks;
+                }
+            }
+            if (!window._insideRenderRemindersBanner && typeof renderTasksReminderBanner === 'function') {
+                window._insideRenderRemindersBanner = true;
+                try { renderTasksReminderBanner(); } finally { window._insideRenderRemindersBanner = false; }
+            }
+        }
         return;
     }
     
@@ -14342,13 +14994,23 @@ function renderNotionTasksTable() {
     let rowsHtml = "";
     let phoneGroup = null;
     const phoneGroupSizes = {};
-    allTasks.forEach(item => { item.phoneDue = phoneTaskDue(item); phoneGroupSizes[item.phoneDue.group] = (phoneGroupSizes[item.phoneDue.group] || 0) + 1; });
+    const nowMsForChange = Date.now();
+    if (!isLastChangeSort) {
+        allTasks.forEach(item => {
+            item.phoneDue = phoneTaskDue(item);
+            if (isCourseSort) item.phoneDue.group = 'course-' + String(item.course.code).replace(/\W/g, '');
+            phoneGroupSizes[item.phoneDue.group] = (phoneGroupSizes[item.phoneDue.group] || 0) + 1;
+        });
+    }
     allTasks.forEach((item, i) => {
-        const due = item.phoneDue, startsGroup = due.group !== phoneGroup, endsGroup = !allTasks[i + 1] || allTasks[i + 1].phoneDue.group !== due.group;
-        if (startsGroup) {
+        const due = isLastChangeSort ? null : item.phoneDue;
+        const startsGroup = isLastChangeSort ? (i === 0) : (due.group !== phoneGroup);
+        const endsGroup = isLastChangeSort ? (i === allTasks.length - 1) : (!allTasks[i + 1] || allTasks[i + 1].phoneDue.group !== due.group);
+        if (!isLastChangeSort && startsGroup) {
             phoneGroup = due.group;
-            rowsHtml += `<tr class="phone-group-row is-${due.group}"><td colspan="7"><h3>${PHONE_TASK_GROUPS[due.group]} <span>${phoneGroupSizes[due.group]}</span></h3></td></tr>`;
+            rowsHtml += `<tr class="phone-group-row is-${due.group}"><td colspan="7"><h3>${isCourseSort ? escapeHtml(item.course.name || item.course.code) : PHONE_TASK_GROUPS[due.group]} <span>${phoneGroupSizes[due.group]}</span></h3></td></tr>`;
         }
+        const changeInfo = isLastChangeSort ? formatTaskLastChanged(item.lastChangedAt, nowMsForChange) : null;
         const c = item.course;
         const t = item.task;
         const isDone = (t.status === 'done' || t.status === 'submitted');
@@ -14419,6 +15081,12 @@ function renderNotionTasksTable() {
                     <input type="number" class="notion-inline-grade-input ${taskGradeTier}" min="0" max="100" step="0.5" value="${escapeHtml(taskGradeVal)}" placeholder="--" title="${t.type === 'exam' ? 'ציון מבחן (0-100)' : 'ציון ש״ב / מטלה (0-100)'}" aria-label="ציון משימה">
                </div>`
             : `<span class="time-remaining ${timeInfo.className}">${escapeHtml(timeInfo.text)}</span>`;
+        const lastChangedDesktopHtml = isLastChangeSort
+            ? `<div class="notion-last-changed-label${changeInfo.hasTime ? '' : ' is-no-time'}">${escapeHtml(changeInfo.desktop)}</div>`
+            : '';
+        const phoneRightCellHtml = isLastChangeSort
+            ? `<td class="phone-due-cell is-last-change-cell${changeInfo.hasTime ? '' : ' is-no-time'}"><strong>${escapeHtml(changeInfo.phoneMain)}</strong>${changeInfo.phoneSub ? `<span>${escapeHtml(changeInfo.phoneSub)}</span>` : ''}</td>`
+            : `<td class="phone-due-cell ${due.tone}"><strong>${escapeHtml(due.text)}</strong><span>${due.date}</span></td>`;
         const isSelected = window.selectedTasksMap && window.selectedTasksMap.has(`${c.code}:::${t.id}`);
         rowsHtml += `
             <tr data-course-code="${safeCourseCodeAttr}" data-task-id="${safeTaskIdAttr}" style="--course-accent: ${taskCustomColor};" class="${isPinned ? 'is-task-pinned' : ''} ${isSelected ? 'is-row-selected' : ''} has-course-accent${startsGroup ? ' phone-group-first' : ''}${endsGroup ? ' phone-group-last' : ''}${isDone ? ' is-task-done' : ''}">
@@ -14455,19 +15123,18 @@ function renderNotionTasksTable() {
                         <input type="date" class="notion-inline-date-input" value="${escapeHtml(toIsoDateOnly(t.dueDate))}" aria-label="עריכת תאריך הגשה">
                     </div>
                 </td>
-                <td class="notion-task-time-td">${timeOrCompletedGradeHtml}</td>
+                <td class="notion-task-time-td">${lastChangedDesktopHtml}${timeOrCompletedGradeHtml}</td>
                 <td class="notion-task-status-td" style="position: relative;">
                     <span class="notion-status-pill ${statusClass}${statusClass === 'not_started' && isTaskDueSoon(t) ? ' due-soon' : ''}" title="שנה סטטוס ישירות מהרשימה">${displayLabel}</span>
                 </td>
-                <td class="phone-due-cell ${due.tone}"><strong>${escapeHtml(due.text)}</strong><span>${due.date}</span></td>
+                ${phoneRightCellHtml}
             </tr>
         `;
     });
     tableBody.innerHTML = rowsHtml;
     if (typeof updateTasksBulkToolbar === 'function') updateTasksBulkToolbar();
-    if (typeof getActiveOpenTasksList === 'function' && typeof gameState !== 'undefined' && gameState) {
-        const syncedOpen = getActiveOpenTasksList(Object.values(gameState.courses || {}));
-        gameState.openTasks = syncedOpen.length;
+    if (typeof gameState !== 'undefined' && gameState) {
+        gameState.openTasks = getUpcomingPriorityTasks().totalOpen;
         const openTasksEl = document.getElementById("stat-open-tasks");
         if (openTasksEl) {
             if (window.UiMotionPromptsSuite && typeof window.UiMotionPromptsSuite.renderOdometerValue === 'function') {
@@ -14809,13 +15476,19 @@ function openTaskSidePeek(courseCode, taskId) {
                 if (!newCode || newCode === course.code) return;
                 const targetCourse = gameState && gameState.courses && gameState.courses[newCode];
                 if (!targetCourse) return;
+                const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
                 const idx = course.tasks.indexOf(task);
                 if (idx >= 0) course.tasks.splice(idx, 1);
                 targetCourse.tasks = Array.isArray(targetCourse.tasks) ? targetCourse.tasks : [];
                 task.courseCode = newCode;
                 targetCourse.tasks.push(task);
                 gameState.userTaskOverrides = gameState.userTaskOverrides || {};
-                gameState.userTaskOverrides[task.id] = { ...(gameState.userTaskOverrides[task.id] || {}), courseCode: newCode };
+                gameState.userTaskOverrides[task.id] = {
+                    ...(gameState.userTaskOverrides[task.id] || {}),
+                    courseCode: newCode,
+                    courseUpdatedAt: syncTs,
+                    updatedAt: syncTs
+                };
                 currentNotionTask = { courseCode: newCode, taskId: task.id };
                 renderNotionTasksTable();
                 renderUI();
@@ -14921,8 +15594,13 @@ function openTaskSidePeek(courseCode, taskId) {
     
     const titleInput = document.getElementById("peek-task-title");
     titleInput.onchange = (e) => {
+        const nextTitle = e.target.value.trim() || "משימה ללא שם";
+        if (nextTitle === task.title) {
+            e.target.value = task.title;
+            return;
+        }
         const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
-        task.title = e.target.value.trim() || "משימה ללא שם";
+        task.title = nextTitle;
         task.titleUpdatedAt = syncTs;
         gameState.userTaskOverrides = gameState.userTaskOverrides || {};
         gameState.userTaskOverrides[task.id] = {
@@ -14994,9 +15672,11 @@ function openTaskSidePeek(courseCode, taskId) {
     };
     renderSapLockBar();
     dateInput.onchange = (e) => {
-        const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
         const timeMatch = String(task.dueDate || '').match(/\s+(\d{1,2}:\d{2})$/);
-        task.dueDate = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+        const nextDue = e.target.value ? (timeMatch ? `${e.target.value} ${timeMatch[1]}` : e.target.value) : '';
+        if (nextDue === String(task.dueDate || '')) return;
+        const syncTs = (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now();
+        task.dueDate = nextDue;
         task.dueDateUpdatedAt = syncTs;
         if (task.sapOfficialDueDate) {
             task.manualDateLocked = true;
@@ -15133,8 +15813,11 @@ function openTaskSidePeek(courseCode, taskId) {
                     } else if (isMoedB && isReservistCourse && !sittingsCapReached) {
                         // Reservist missed Moed A and failed Moed B (<2 sittings taken) -> unlock Moed C
                         if (task.status !== 'done') {
+                            const nowTs = Date.now();
                             task.status = 'done';
                             task.completed = true;
+                            task.statusUpdatedAt = nowTs;
+                            task.completedAt = nowTs;
                             addXp(task.xp);
                         }
                         const hasMoedC = course.tasks.some(t => /מועד\s*ג|moed\s*c/i.test(t.title || ''));
@@ -15154,8 +15837,11 @@ function openTaskSidePeek(courseCode, taskId) {
                     } else {
                         showToastNotification(`⚠️ נכשל במבחן (ציון ${task.grade} מתוך 100). נדרש מועד ב'!`, 'warning');
                         if (task.status !== 'done') {
+                            const nowTs = Date.now();
                             task.status = 'done';
                             task.completed = true;
+                            task.statusUpdatedAt = nowTs;
+                            task.completedAt = nowTs;
                             addXp(task.xp);
                         }
 
@@ -15180,8 +15866,11 @@ function openTaskSidePeek(courseCode, taskId) {
                     }
                 } else if (task.grade !== null && task.grade >= 55) {
                     if (task.status !== 'done') {
+                        const nowTs = Date.now();
                         task.status = 'done';
                         task.completed = true;
+                        task.statusUpdatedAt = nowTs;
+                        task.completedAt = nowTs;
                         addXp(task.xp);
                         showToastNotification(`🔥 עברת את המבחן עם ציון ${task.grade}!`, 'success');
                     }
@@ -15378,6 +16067,7 @@ function handlePeekAddComment() {
     textarea.value = "";
     saveState();
     renderPeekComments(task);
+    if (typeof renderNotionTasksTable === 'function') renderNotionTasksTable();
 }
 
 // ==============================================================================
@@ -16276,7 +16966,8 @@ function handleCreateTaskSubmit() {
         status: "not_started",
         xp: xp,
         dueDate: eventDate,
-        source: "manual"
+        source: "manual",
+        titleUpdatedAt: (typeof window.nextSemesteroSyncTs === 'function') ? window.nextSemesteroSyncTs() : Date.now()
     };
 
     // Auto-reconcile with existing unlinked Moodle task if present
@@ -16357,6 +17048,7 @@ function saveNotionFilterPreferences() {
             hasMidtermTypeV346: true,
             semesters: semFilterObj ? Array.from(semFilterObj) : null,
             courses: courseFilterObj ? Array.from(courseFilterObj) : null,
+            sort: window._notionTaskSort,
             focusMode: focusBtn ? focusBtn.classList.contains("active") : (localStorage.getItem("semestero_notion_focus_mode") === "true"),
             searchQuery: searchInput ? String(searchInput.value || '') : '',
             toolbarOpen: toolbarEl ? toolbarEl.classList.contains("is-open") : false,
@@ -16431,6 +17123,10 @@ function restoreNotionFilterPreferences(forceReapply = false) {
             }
             if (typeof updateCourseFilterSummary === 'function') updateCourseFilterSummary();
         }
+        if (NOTION_TASK_SORTS.includes(prefs.sort)) {
+            window._notionTaskSort = prefs.sort;
+            syncNotionTaskControls();
+        }
         if (typeof prefs.focusMode === 'boolean') {
             const focusBtn = document.getElementById("notion-focus-toggle-btn");
             if (focusBtn) focusBtn.classList.toggle("active", prefs.focusMode);
@@ -16449,10 +17145,9 @@ function restoreNotionFilterPreferences(forceReapply = false) {
         if (typeof prefs.toolbarOpen === 'boolean') {
             const toolbarEl = document.getElementById("notion-filters-toolbar");
             const toggleBtn = document.getElementById("btn-toggle-task-filters");
-            const arrowEl = document.getElementById("task-filter-arrow");
             if (toolbarEl) toolbarEl.classList.toggle("is-open", prefs.toolbarOpen);
             if (toggleBtn) toggleBtn.classList.toggle("active", prefs.toolbarOpen);
-            if (arrowEl) arrowEl.innerText = prefs.toolbarOpen ? "▴" : "▾";
+            if (toggleBtn) toggleBtn.setAttribute("aria-expanded", String(prefs.toolbarOpen));
         }
     } catch (e) {} finally {
         window._isRestoringNotionFilters = false;
@@ -17740,6 +18435,7 @@ function setupFlowchartPanAndWheel() {
 
     scrollWrap.addEventListener("touchstart", (e) => {
         if (e.touches.length === 2) {
+            if (typeof scrollWrap._cancelFcTouchGesture === 'function') scrollWrap._cancelFcTouchGesture();
             touchStartDist = Math.hypot(
                 e.touches[0].pageX - e.touches[1].pageX,
                 e.touches[0].pageY - e.touches[1].pageY
@@ -17780,6 +18476,413 @@ function setupFlowchartPanAndWheel() {
         touchStartDist = 0;
         isTouchPanning = false;
     }, { passive: true });
+
+    setupFlowchartTouchGestures(scrollWrap);
+}
+
+// Course Map touch gestures (phone & tablet):
+// - Single tap on a course pins its prerequisites/dependents highlight
+// - Tap on empty canvas clears the pinned highlight
+// - Second tap on the pinned course opens Course Details
+// - Long press (420 ms) drags a non-completed course to another semester row
+function setupFlowchartTouchGestures(scrollWrap) {
+    if (!scrollWrap || scrollWrap._fcTouchGesturesBound) return;
+    scrollWrap._fcTouchGesturesBound = true;
+
+    const HOLD_MS = 420;
+    const MOVE_CANCEL_PX = 10;
+    const EDGE_ZONE_PX = 56;
+    const EDGE_SCROLL_STEP = 8;
+
+    let active = null;
+    let bgTap = null;
+    let suppressNextTouchend = false;
+
+    const isTouchOrPen = (e) => e.pointerType === 'touch' || e.pointerType === 'pen';
+    const isInsideScrollWrap = (clientX, clientY) => {
+        const wr = scrollWrap.getBoundingClientRect();
+        return clientX >= wr.left && clientX <= wr.right && clientY >= wr.top && clientY <= wr.bottom;
+    };
+    const isCompletedCourse = (course) => Boolean(
+        course && (
+            course.status === 'mastered' ||
+            course.isExempt === true ||
+            (course.grade !== undefined && course.grade !== null && course.grade !== '' && Number(course.grade) >= 55)
+        )
+    );
+    const resolveCourse = (code) => {
+        const courses = (typeof gameState !== 'undefined' && gameState && gameState.courses) || {};
+        if (courses[code]) return courses[code];
+        return Object.values(courses).find(c => c && (c.code === code || c.altCode === code)) || null;
+    };
+    const findSemesterBandAtY = (clientY) => {
+        const bands = scrollWrap.querySelectorAll('.fc-semester-band[data-sem]');
+        for (let i = 0; i < bands.length; i++) {
+            const rect = bands[i].getBoundingClientRect();
+            if (clientY >= rect.top && clientY <= rect.bottom) return bands[i];
+        }
+        return null;
+    };
+    const clearBandHighlights = () => {
+        scrollWrap.querySelectorAll('.fc-drop-target, .fc-drop-target-invalid').forEach(el => {
+            el.classList.remove('fc-drop-target', 'fc-drop-target-invalid');
+        });
+    };
+
+    const cancelGesture = () => {
+        if (active) {
+            if (active.holdTimer) clearTimeout(active.holdTimer);
+            if (active.autoScrollRaf) cancelAnimationFrame(active.autoScrollRaf);
+            if (active.ghostEl && active.ghostEl.parentNode) active.ghostEl.parentNode.removeChild(active.ghostEl);
+            if (active.nodeEl) active.nodeEl.classList.remove('fc-node-dragging');
+            active = null;
+        }
+        scrollWrap.classList.remove('fc-dragging-course');
+        clearBandHighlights();
+        bgTap = null;
+    };
+    scrollWrap._cancelFcTouchGesture = cancelGesture;
+
+    const updateDragPosition = (clientX, clientY) => {
+        if (!active || !active.dragging) return;
+        active.curX = clientX;
+        active.curY = clientY;
+        if (active.ghostEl) {
+            active.ghostEl.style.left = `${clientX}px`;
+            active.ghostEl.style.top = `${clientY}px`;
+        }
+        const band = isInsideScrollWrap(clientX, clientY) ? findSemesterBandAtY(clientY) : null;
+        const sem = band ? parseFloat(band.getAttribute('data-sem')) : null;
+        const semLabel = band ? (band.getAttribute('data-sem-label') || `סמסטר ${sem}`) : '';
+        if (band === active.hoveredBandEl) return;
+
+        clearBandHighlights();
+        active.hoveredBandEl = band;
+        active.hoveredSem = sem;
+
+        const targetEl = active.ghostEl ? active.ghostEl.querySelector('.fc-drag-ghost-target') : null;
+        if (!band || isNaN(sem)) {
+            if (targetEl) {
+                targetEl.textContent = 'גרור לסמסטר יעד';
+                targetEl.classList.remove('valid', 'invalid');
+            }
+            return;
+        }
+        if (Number(sem) === Number(active.sourceSem)) {
+            if (targetEl) {
+                targetEl.textContent = 'אותו סמסטר';
+                targetEl.classList.remove('valid', 'invalid');
+            }
+            return;
+        }
+
+        if (!(sem in active.moveCheckCache)) {
+            active.moveCheckCache[sem] = (window.DegreePlanner && typeof window.DegreePlanner.checkCourseMove === 'function')
+                ? window.DegreePlanner.checkCourseMove(active.code, sem)
+                : { valid: true };
+        }
+        const check = active.moveCheckCache[sem];
+        if (check && check.valid) {
+            band.classList.add('fc-drop-target');
+            if (targetEl) {
+                targetEl.textContent = `← ${semLabel}`;
+                targetEl.classList.add('valid');
+                targetEl.classList.remove('invalid');
+            }
+        } else {
+            band.classList.add('fc-drop-target-invalid');
+            if (targetEl) {
+                targetEl.textContent = `✕ ${semLabel} (לא ניתן)`;
+                targetEl.classList.add('invalid');
+                targetEl.classList.remove('valid');
+            }
+        }
+    };
+
+    const startAutoScrollLoop = () => {
+        const tick = () => {
+            if (!active || !active.dragging) return;
+            const wrapRect = scrollWrap.getBoundingClientRect();
+            let scrolled = false;
+            if (active.curY < wrapRect.top + EDGE_ZONE_PX && scrollWrap.scrollTop > 0) {
+                scrollWrap.scrollTop -= EDGE_SCROLL_STEP;
+                scrolled = true;
+            } else if (active.curY > wrapRect.bottom - EDGE_ZONE_PX) {
+                const prev = scrollWrap.scrollTop;
+                scrollWrap.scrollTop += EDGE_SCROLL_STEP;
+                scrolled = scrollWrap.scrollTop !== prev;
+            }
+            if (scrolled) updateDragPosition(active.curX, active.curY);
+            active.autoScrollRaf = requestAnimationFrame(tick);
+        };
+        active.autoScrollRaf = requestAnimationFrame(tick);
+    };
+
+    const beginCourseDrag = () => {
+        if (!active || active.moved) return;
+        active.holdTimer = null;
+
+        if (isCompletedCourse(active.course)) {
+            active.holdBlocked = true;
+            if (typeof showToastNotification === 'function') {
+                showToastNotification(`הקורס "${active.course.name}" כבר הושלם ואינו ניתן להזזה.`, 'warning');
+            }
+            return;
+        }
+
+        active.dragging = true;
+        window._pinnedFlowchartCode = null;
+        clearFlowchartHighlight();
+
+        scrollWrap.classList.add('fc-dragging-course');
+        if (active.nodeEl) active.nodeEl.classList.add('fc-node-dragging');
+
+        try {
+            if (typeof vibrateForSwipe === 'function') vibrateForSwipe(0.65, 22);
+            else if (navigator.vibrate) navigator.vibrate(22);
+        } catch (_) {}
+
+        const existing = document.getElementById('fc-touch-drag-ghost');
+        if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+        const safeName = typeof escapeHtml === 'function' ? escapeHtml(active.course.name || active.code) : String(active.course.name || active.code);
+        const safeCode = typeof escapeHtml === 'function' ? escapeHtml(active.code) : String(active.code);
+        const credits = active.course.credits !== undefined ? `${active.course.credits} נק״ז` : '';
+        const ghost = document.createElement('div');
+        ghost.id = 'fc-touch-drag-ghost';
+        ghost.className = 'fc-drag-ghost';
+        ghost.innerHTML = `<div class="fc-drag-ghost-title">${safeName}</div><div class="fc-drag-ghost-sub">${safeCode}${credits ? ` • ${credits}` : ''}</div><div class="fc-drag-ghost-target">גרור לסמסטר יעד</div>`;
+        document.body.appendChild(ghost);
+        active.ghostEl = ghost;
+
+        updateDragPosition(active.curX, active.curY);
+        startAutoScrollLoop();
+    };
+
+    scrollWrap.addEventListener('pointerdown', (e) => {
+        if (!isTouchOrPen(e)) return;
+        window._fcLastTouchAt = Date.now();
+        suppressNextTouchend = false;
+
+        if (active) {
+            cancelGesture();
+            return;
+        }
+
+        const nodeEl = e.target.closest('.fc-node-group');
+        if (!nodeEl) {
+            if (!e.target.closest('.fc-sem-add-btn') && !e.target.closest('button')) {
+                bgTap = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+            }
+            return;
+        }
+
+        const code = nodeEl.getAttribute('data-code');
+        const course = resolveCourse(code);
+        if (!course) return;
+        const rawSem = Number(course.semester);
+        const sourceSem = rawSem === 9 ? 2.5 : (rawSem || 1);
+
+        active = {
+            pointerId: e.pointerId,
+            code: course.code,
+            course,
+            sourceSem,
+            nodeEl,
+            startX: e.clientX,
+            startY: e.clientY,
+            curX: e.clientX,
+            curY: e.clientY,
+            moved: false,
+            dragging: false,
+            holdBlocked: false,
+            holdTimer: null,
+            ghostEl: null,
+            hoveredSem: null,
+            hoveredBandEl: null,
+            moveCheckCache: {},
+            autoScrollRaf: null
+        };
+        active.holdTimer = setTimeout(beginCourseDrag, HOLD_MS);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (bgTap && e.pointerId === bgTap.pointerId) {
+            if (Math.hypot(e.clientX - bgTap.startX, e.clientY - bgTap.startY) > MOVE_CANCEL_PX) {
+                bgTap.moved = true;
+            }
+        }
+        if (!active || e.pointerId !== active.pointerId) return;
+        window._fcLastTouchAt = Date.now();
+
+        if (active.dragging) {
+            updateDragPosition(e.clientX, e.clientY);
+            return;
+        }
+        if (Math.hypot(e.clientX - active.startX, e.clientY - active.startY) > MOVE_CANCEL_PX) {
+            active.moved = true;
+            if (active.holdTimer) {
+                clearTimeout(active.holdTimer);
+                active.holdTimer = null;
+            }
+        }
+    });
+
+    scrollWrap.addEventListener('touchmove', (e) => {
+        if (active && active.dragging) {
+            e.preventDefault();
+            if (e.touches && e.touches[0]) {
+                updateDragPosition(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }
+    }, { passive: false });
+
+    const openCourseDetailsWithTapShield = (code) => {
+        const prevShield = document.getElementById('fc-tap-shield');
+        if (prevShield && prevShield.parentNode) prevShield.parentNode.removeChild(prevShield);
+
+        const shield = document.createElement('div');
+        shield.id = 'fc-tap-shield';
+        shield.setAttribute('aria-hidden', 'true');
+        shield.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:transparent;touch-action:none;pointer-events:auto;';
+
+        let activeTouches = 0;
+        let timerDone = false;
+        let removed = false;
+        let removeTimer = null;
+
+        const removeShield = () => {
+            if (removed) return;
+            removed = true;
+            if (removeTimer) { clearTimeout(removeTimer); removeTimer = null; }
+            if (shield.parentNode) shield.parentNode.removeChild(shield);
+        };
+
+        const maybeRemove = () => {
+            if (timerDone && activeTouches <= 0) removeShield();
+        };
+
+        const swallow = (ev) => {
+            ev.stopPropagation();
+            if (ev.cancelable) ev.preventDefault();
+        };
+
+        shield.addEventListener('touchstart', (ev) => {
+            activeTouches = ev.touches ? ev.touches.length : (activeTouches + 1);
+            swallow(ev);
+        }, { passive: false, capture: true });
+        shield.addEventListener('touchmove', swallow, { passive: false, capture: true });
+        shield.addEventListener('touchend', (ev) => {
+            activeTouches = ev.touches ? ev.touches.length : Math.max(0, activeTouches - 1);
+            swallow(ev);
+            maybeRemove();
+        }, { passive: false, capture: true });
+        shield.addEventListener('touchcancel', (ev) => {
+            activeTouches = ev.touches ? ev.touches.length : 0;
+            swallow(ev);
+            maybeRemove();
+        }, { passive: false, capture: true });
+        ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'click'].forEach(evt => {
+            shield.addEventListener(evt, swallow, { capture: true });
+        });
+
+        document.body.appendChild(shield);
+
+        const scheduleRemoval = () => {
+            if (removed) return;
+            removeTimer = setTimeout(() => {
+                timerDone = true;
+                maybeRemove();
+            }, 400);
+        };
+
+        try {
+            openCourseDetails(code);
+        } catch (err) {
+            removeShield();
+            throw err;
+        }
+
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => requestAnimationFrame(scheduleRemoval));
+        } else {
+            scheduleRemoval();
+        }
+        setTimeout(() => {
+            if (!removed && activeTouches <= 0) removeShield();
+        }, 2000);
+    };
+
+    window.addEventListener('pointerup', (e) => {
+        if (bgTap && e.pointerId === bgTap.pointerId) {
+            window._fcLastTouchAt = Date.now();
+            if (!bgTap.moved && window._pinnedFlowchartCode) {
+                window._pinnedFlowchartCode = null;
+                clearFlowchartHighlight();
+                suppressNextTouchend = true;
+            }
+            bgTap = null;
+        }
+        if (!active || e.pointerId !== active.pointerId) return;
+        window._fcLastTouchAt = Date.now();
+
+        const state = active;
+        if (state.dragging) {
+            const bandNow = isInsideScrollWrap(e.clientX, e.clientY) ? findSemesterBandAtY(e.clientY) : null;
+            const targetSem = bandNow ? parseFloat(bandNow.getAttribute('data-sem')) : null;
+            cancelGesture();
+            suppressNextTouchend = true;
+            if (targetSem !== null && !isNaN(targetSem) && Number(targetSem) !== Number(state.sourceSem)) {
+                if (window.DegreePlanner && typeof window.DegreePlanner.setCourseSemester === 'function') {
+                    window.DegreePlanner.setCourseSemester(state.code, targetSem);
+                }
+            }
+            return;
+        }
+
+        if (state.holdBlocked || state.moved) {
+            if (state.holdBlocked) suppressNextTouchend = true;
+            cancelGesture();
+            return;
+        }
+
+        cancelGesture();
+        suppressNextTouchend = true;
+        if (window._pinnedFlowchartCode === state.code) {
+            window._pinnedFlowchartCode = null;
+            clearFlowchartHighlight();
+            openCourseDetailsWithTapShield(state.code);
+        } else {
+            window._pinnedFlowchartCode = state.code;
+            highlightFlowchartPath(state.code);
+        }
+    });
+
+    scrollWrap.addEventListener('touchend', (e) => {
+        if (!suppressNextTouchend) return;
+        suppressNextTouchend = false;
+        if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    scrollWrap.addEventListener('click', (e) => {
+        if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
+        if (!window._pinnedFlowchartCode) return;
+        if (e.target.closest('.fc-node-group') || e.target.closest('.fc-sem-add-btn') || e.target.closest('button')) return;
+        window._pinnedFlowchartCode = null;
+        clearFlowchartHighlight();
+    });
+
+    window.addEventListener('pointercancel', (e) => {
+        if (active && e.pointerId === active.pointerId) cancelGesture();
+        if (bgTap && e.pointerId === bgTap.pointerId) bgTap = null;
+        suppressNextTouchend = false;
+    });
+
+    scrollWrap.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('.fc-node-group') && (window.matchMedia('(pointer: coarse)').matches || Date.now() - (window._fcLastTouchAt || 0) < 1000)) {
+            e.preventDefault();
+        }
+    });
 }
 
 // Renders the clean Mermaid-style Flowchart DAG of courses with aligned tracks & NO arrow heads
@@ -17939,7 +19042,7 @@ function renderFlowchartTree() {
         const altClass = idx % 2 === 0 ? "fc-semester-band" : "fc-semester-band alt";
 
         bgHtml += `
-            <rect x="0" y="${topY}" width="${TOTAL_WIDTH}" height="${h}" rx="10" class="${altClass}" />
+            <rect x="0" y="${topY}" width="${TOTAL_WIDTH}" height="${h}" rx="10" class="${altClass}" data-sem="${row.sem}" data-sem-label="${row.year} • ${row.term}" />
             <line x1="16" y1="${topY}" x2="${TOTAL_WIDTH - 16}" y2="${topY}" class="fc-semester-divider" />
             <line x1="${LEFT_MARGIN - 15}" y1="${topY}" x2="${LEFT_MARGIN - 15}" y2="${topY + h}" class="fc-semester-col-divider" />
             
@@ -18210,16 +19313,20 @@ function renderFlowchartTree() {
             <text x="${pos.x}" y="${badgeY}" text-anchor="middle" direction="rtl" fill="${badgeColor}" style="fill: ${badgeColor} !important; font-weight: 700; direction: rtl; unicode-bidi: isolate; white-space: nowrap;" class="fc-node-badge">${badgeText}</text>
         `;
 
-        // Hover effect: highlight incoming prerequisites AND outgoing dependents
+        // Hover effect (desktop mouse only; touch/pen uses tap-to-pin prerequisites)
         g.addEventListener("mouseenter", () => {
+            if (window._pinnedFlowchartCode) return;
+            if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
             highlightFlowchartPath(course.code);
         });
         g.addEventListener("mouseleave", () => {
+            if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
             clearFlowchartHighlight();
         });
 
-        // Click opens Course Details Modal
+        // Single click opens Course Details Modal on desktop mouse only (touch/pen uses double-tap)
         g.addEventListener("click", () => {
+            if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
             openCourseDetails(course.code);
         });
 
@@ -18228,6 +19335,20 @@ function renderFlowchartTree() {
 
     window.FLOWCHART_SEMESTER_ROWS = SEMESTER_ROWS;
     window.FLOWCHART_ROW_HEIGHT = ROW_HEIGHT;
+
+    if (window._pinnedFlowchartCode) {
+        const pinnedCourse = findCourseObj(window._pinnedFlowchartCode);
+        const pinnedNode = pinnedCourse && nodesGroup.querySelector(`.fc-node-group[data-code="${pinnedCourse.code}"]`);
+        if (pinnedNode) {
+            window._pinnedFlowchartCode = pinnedCourse.code;
+            highlightFlowchartPath(pinnedCourse.code);
+        } else {
+            window._pinnedFlowchartCode = null;
+            clearFlowchartHighlight();
+        }
+    }
+
+    if (window.ScreenMotion) window.ScreenMotion.map(svgEl); // a course that was just passed lights up
 
     if (!window.flowchartInitialZoomDone) {
         window.flowchartInitialZoomDone = true;
@@ -18306,130 +19427,98 @@ function findCourseObj(code) {
     return null;
 }
 
-// Multi-Generational Flowchart Path Tracing:
-// 1. Recursively traces the FULL prerequisite chain backwards (parents, grandparents, great-grandparents to roots)
-// 2. Traces EXACTLY 1 generation forward (direct downstream courses that require this course as a prerequisite)
+// Course chain on the map: a tapped course lights up everything it needs (back) and everything it leads to (ahead).
+// Each step away has its own color and a number on the card. Steps back walk this list from the start and steps ahead
+// from its end, so the two directions share a color only in a chain of more than 7 steps.
+const FLOWCHART_STEP_COLORS = ["#38bdf8", "#a78bfa", "#f472b6", "#f87171", "#fb923c", "#facc15", "#34d399"];
+
+function getFlowchartStepColor(step) {
+    const last = FLOWCHART_STEP_COLORS.length - 1;
+    const index = Math.min(Math.abs(step) - 1, last);
+    return FLOWCHART_STEP_COLORS[step < 0 ? index : last - index];
+}
+
+// How far every course is from the given one: -1 is a direct prerequisite, 1 is a course it opens directly
+function getFlowchartSteps(targetCode, resolveCode) {
+    const needs = new Map();
+    const opens = new Map();
+    Object.values(gameState.courses || {}).forEach(course => {
+        if (!course) return;
+        const prereqs = new Set((course.prerequisites || []).map(resolveCode));
+        prereqs.delete(course.code);
+        needs.set(course.code, prereqs);
+        prereqs.forEach(code => {
+            if (!opens.has(code)) opens.set(code, new Set());
+            opens.get(code).add(course.code);
+        });
+    });
+
+    const steps = new Map([[targetCode, 0]]);
+    [[needs, -1], [opens, 1]].forEach(([links, direction]) => {
+        let current = [targetCode];
+        for (let step = direction; current.length > 0; step += direction) {
+            const next = [];
+            current.forEach(code => (links.get(code) || []).forEach(other => {
+                if (steps.has(other)) return;
+                steps.set(other, step);
+                next.push(other);
+            }));
+            current = next;
+        }
+    });
+    return steps;
+}
+
 function highlightFlowchartPath(rawCode) {
     const svgEl = document.getElementById("flowchart-svg");
     if (!svgEl) return;
+    removeFlowchartHighlight(svgEl);
     svgEl.classList.add("has-highlight");
 
-    const targetCourse = findCourseObj(rawCode);
-    const targetCode = targetCourse ? targetCourse.code : normalizeCourseCodeForFlowchart(rawCode);
+    const resolveCode = code => findCourseObj(code)?.code || normalizeCourseCodeForFlowchart(code);
+    const steps = getFlowchartSteps(resolveCode(rawCode), resolveCode);
 
-    // 1. Ancestors: Traverse backwards recursively through all prerequisites
-    const ancestorNodes = new Set();
-    const ancestorBeams = new Set();
-    const queue = [targetCode];
-    const visited = new Set([targetCode]);
-
-    while (queue.length > 0) {
-        const currCode = queue.shift();
-        const currCourse = findCourseObj(currCode);
-        if (currCourse && currCourse.prerequisites && currCourse.prerequisites.length > 0) {
-            currCourse.prerequisites.forEach(preCode => {
-                const preCourse = findCourseObj(preCode);
-                const resolvedPreCode = preCourse ? preCourse.code : normalizeCourseCodeForFlowchart(preCode);
-                
-                ancestorNodes.add(resolvedPreCode);
-                ancestorBeams.add(`${resolvedPreCode}->${currCourse.code}`);
-                ancestorBeams.add(`${preCode}->${currCourse.code}`);
-                ancestorBeams.add(`${resolvedPreCode}->${currCode}`);
-
-                if (!visited.has(resolvedPreCode)) {
-                    visited.add(resolvedPreCode);
-                    queue.push(resolvedPreCode);
-                }
-            });
-        }
-    }
-
-    // 2. Children: Find courses for which targetCode is a direct prerequisite (Generation +1 ONLY)
-    const childNodes = new Set();
-    const childBeams = new Set();
-
-    Object.values(gameState.courses || {}).forEach(other => {
-        if (!other || !other.prerequisites) return;
-        if (other.code === targetCode) return;
-
-        const isDirectPrereq = other.prerequisites.some(p => {
-            const pCourse = findCourseObj(p);
-            const pResolved = pCourse ? pCourse.code : normalizeCourseCodeForFlowchart(p);
-            return pResolved === targetCode || p === targetCode || (targetCourse && p === targetCourse.altCode);
-        });
-
-        if (isDirectPrereq) {
-            childNodes.add(other.code);
-            childBeams.add(`${targetCode}->${other.code}`);
-            if (targetCourse && targetCourse.altCode) {
-                childBeams.add(`${targetCourse.altCode}->${other.code}`);
-            }
-        }
+    // A line takes the color of its end that is farther from the tapped course
+    svgEl.querySelectorAll(".fc-beam").forEach(b => {
+        const from = steps.get(resolveCode(b.dataset.from));
+        const to = steps.get(resolveCode(b.dataset.to));
+        if (from === undefined || to === undefined) return;
+        const isBack = from < 0 && to <= 0;
+        const isAhead = from >= 0 && to > 0;
+        if (!isBack && !isAhead) return;
+        b.classList.add("highlighted");
+        b.style.setProperty("--fc-step-color", getFlowchartStepColor(isBack ? from : to));
     });
 
-    // 3. Update Beams with distinct ancestor and child glowing classes
-    const beams = document.querySelectorAll(".fc-beam");
-    beams.forEach(b => {
-        const from = b.dataset.from;
-        const to = b.dataset.to;
-        const key = `${from}->${to}`;
+    svgEl.querySelectorAll(".fc-node-group").forEach(ng => {
+        const step = steps.get(resolveCode(ng.getAttribute("data-code")));
+        if (step === undefined) return;
+        ng.classList.add("highlighted-node", step === 0 ? "highlighted-target" : "highlighted-step");
+        if (step === 0) return;
+        ng.style.setProperty("--fc-step-color", getFlowchartStepColor(step));
 
-        b.classList.remove("highlighted", "highlighted-ancestor", "highlighted-child");
-
-        let isAncestor = ancestorBeams.has(key);
-        if (!isAncestor) {
-            const fromResolved = findCourseObj(from)?.code || normalizeCourseCodeForFlowchart(from);
-            const toResolved = findCourseObj(to)?.code || normalizeCourseCodeForFlowchart(to);
-            isAncestor = ancestorBeams.has(`${fromResolved}->${toResolved}`);
-        }
-
-        let isChild = childBeams.has(key);
-        if (!isChild) {
-            const fromResolved = findCourseObj(from)?.code || normalizeCourseCodeForFlowchart(from);
-            const toResolved = findCourseObj(to)?.code || normalizeCourseCodeForFlowchart(to);
-            isChild = childBeams.has(`${fromResolved}->${toResolved}`);
-        }
-
-        if (isAncestor) {
-            b.classList.add("highlighted", "highlighted-ancestor");
-        } else if (isChild) {
-            b.classList.add("highlighted", "highlighted-child");
-        }
+        const rect = ng.querySelector(".fc-node-rect");
+        const badge = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        badge.setAttribute("class", "fc-step-badge");
+        badge.setAttribute("transform", `translate(${Number(rect.getAttribute("x")) + 6}, ${Number(rect.getAttribute("y")) + 4})`);
+        badge.innerHTML = `<circle r="13"></circle><text text-anchor="middle" dy="5.5">${Math.abs(step)}</text>`;
+        ng.appendChild(badge);
     });
+}
 
-    // 4. Update Node Cards with targeted, ancestor, and child styles
-    const nodeGroups = document.querySelectorAll(".fc-node-group");
-    nodeGroups.forEach(ng => {
-        const cCode = ng.getAttribute("data-code");
-        const cCourse = findCourseObj(cCode);
-        const resolvedCode = cCourse ? cCourse.code : normalizeCourseCodeForFlowchart(cCode);
-
-        ng.classList.remove("highlighted-node", "highlighted-target", "highlighted-ancestor", "highlighted-child");
-
-        if (resolvedCode === targetCode || cCode === targetCode) {
-            ng.classList.add("highlighted-node", "highlighted-target");
-        } else if (ancestorNodes.has(resolvedCode) || ancestorNodes.has(cCode)) {
-            ng.classList.add("highlighted-node", "highlighted-ancestor");
-        } else if (childNodes.has(resolvedCode) || childNodes.has(cCode)) {
-            ng.classList.add("highlighted-node", "highlighted-child");
-        }
+function removeFlowchartHighlight(svgEl) {
+    svgEl.classList.remove("has-highlight");
+    svgEl.querySelectorAll(".fc-step-badge").forEach(badge => badge.remove());
+    svgEl.querySelectorAll(".fc-beam, .fc-node-group").forEach(el => {
+        el.classList.remove("highlighted", "highlighted-node", "highlighted-target", "highlighted-step");
+        el.style.removeProperty("--fc-step-color");
     });
 }
 
 function clearFlowchartHighlight() {
     if (window._pinnedFlowchartCode) return; // Keep pinned if active
     const svgEl = document.getElementById("flowchart-svg");
-    if (svgEl) svgEl.classList.remove("has-highlight");
-
-    const beams = document.querySelectorAll(".fc-beam");
-    beams.forEach(b => {
-        b.classList.remove("highlighted", "highlighted-ancestor", "highlighted-child");
-    });
-
-    const nodeGroups = document.querySelectorAll(".fc-node-group");
-    nodeGroups.forEach(ng => {
-        ng.classList.remove("highlighted-node", "highlighted-target", "highlighted-ancestor", "highlighted-child");
-    });
+    if (svgEl) removeFlowchartHighlight(svgEl);
 }
 
 
@@ -18656,57 +19745,38 @@ function setupFinalsMode() {
         renderFinalsCalendar();
     };
 
+    // One month, week or day forward (1) or back (-1), whichever view is open. A swipe goes on where the finger was going:
+    // the next week opens at its first day, the previous one at its last.
+    window.moveCalendar = function(step, bySwipe = false) {
+        if (currentCalendarViewMode === 'day') {
+            currentCalendarDayDate = new Date(currentCalendarDayDate || new Date());
+            currentCalendarDayDate.setDate(currentCalendarDayDate.getDate() + step);
+            currentCalendarMonth = currentCalendarDayDate.getMonth();
+            currentCalendarYear = currentCalendarDayDate.getFullYear();
+            currentCalendarWeekStart = getSundayOfWeek(currentCalendarDayDate);
+        } else if (currentCalendarViewMode === 'week' || currentCalendarViewMode === 'workweek') {
+            if (!currentCalendarWeekStart) currentCalendarWeekStart = getSundayOfWeek(new Date(currentCalendarYear, currentCalendarMonth, 1));
+            currentCalendarWeekStart.setDate(currentCalendarWeekStart.getDate() + 7 * step);
+            currentCalendarMonth = currentCalendarWeekStart.getMonth();
+            currentCalendarYear = currentCalendarWeekStart.getFullYear();
+        } else {
+            const month = new Date(currentCalendarYear, currentCalendarMonth + step, 1);
+            currentCalendarMonth = month.getMonth();
+            currentCalendarYear = month.getFullYear();
+        }
+        renderFinalsCalendar();
+        const grid = document.getElementById("finals-calendar-grid");
+        const days = bySwipe && grid && grid.querySelector('.cal-timegrid-scroll-x');
+        const side = isCalendarLeftToRight() ? -1 : 1; // the later days are on the left (1) or on the right (-1)
+        if (days) days.scrollLeft = step > 0 ? 0 : -side * days.scrollWidth; // 0 is the first day
+        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, step * side);
+    };
+
     const prevBtn = document.getElementById("cal-nav-prev");
     const nextBtn = document.getElementById("cal-nav-next");
     const todayBtn = document.getElementById("cal-nav-today");
-    if (prevBtn) {
-        prevBtn.addEventListener("click", () => {
-            if (currentCalendarViewMode === 'day') {
-                if (!currentCalendarDayDate) currentCalendarDayDate = new Date();
-                currentCalendarDayDate = new Date(currentCalendarDayDate);
-                currentCalendarDayDate.setDate(currentCalendarDayDate.getDate() - 1);
-                currentCalendarMonth = currentCalendarDayDate.getMonth();
-                currentCalendarYear = currentCalendarDayDate.getFullYear();
-                currentCalendarWeekStart = getSundayOfWeek(currentCalendarDayDate);
-            } else if (currentCalendarViewMode === 'week' || currentCalendarViewMode === 'workweek') {
-                if (!currentCalendarWeekStart) currentCalendarWeekStart = getSundayOfWeek(new Date(currentCalendarYear, currentCalendarMonth, 1));
-                currentCalendarWeekStart.setDate(currentCalendarWeekStart.getDate() - 7);
-                currentCalendarMonth = currentCalendarWeekStart.getMonth();
-                currentCalendarYear = currentCalendarWeekStart.getFullYear();
-            } else {
-                currentCalendarMonth--;
-                if (currentCalendarMonth < 0) {
-                    currentCalendarMonth = 11;
-                    currentCalendarYear--;
-                }
-            }
-            renderFinalsCalendar();
-        });
-    }
-    if (nextBtn) {
-        nextBtn.addEventListener("click", () => {
-            if (currentCalendarViewMode === 'day') {
-                if (!currentCalendarDayDate) currentCalendarDayDate = new Date();
-                currentCalendarDayDate = new Date(currentCalendarDayDate);
-                currentCalendarDayDate.setDate(currentCalendarDayDate.getDate() + 1);
-                currentCalendarMonth = currentCalendarDayDate.getMonth();
-                currentCalendarYear = currentCalendarDayDate.getFullYear();
-                currentCalendarWeekStart = getSundayOfWeek(currentCalendarDayDate);
-            } else if (currentCalendarViewMode === 'week' || currentCalendarViewMode === 'workweek') {
-                if (!currentCalendarWeekStart) currentCalendarWeekStart = getSundayOfWeek(new Date(currentCalendarYear, currentCalendarMonth, 1));
-                currentCalendarWeekStart.setDate(currentCalendarWeekStart.getDate() + 7);
-                currentCalendarMonth = currentCalendarWeekStart.getMonth();
-                currentCalendarYear = currentCalendarWeekStart.getFullYear();
-            } else {
-                currentCalendarMonth++;
-                if (currentCalendarMonth > 11) {
-                    currentCalendarMonth = 0;
-                    currentCalendarYear++;
-                }
-            }
-            renderFinalsCalendar();
-        });
-    }
+    if (prevBtn) prevBtn.addEventListener("click", () => window.moveCalendar(-1));
+    if (nextBtn) nextBtn.addEventListener("click", () => window.moveCalendar(1));
     if (todayBtn) {
         todayBtn.addEventListener("click", () => {
             const now = new Date();
@@ -20071,11 +21141,11 @@ function renderGcalManagerClassList() {
                         </div>
                     </div>
                     <div class="gcal-class-edit-actions">
-                        <button type="button" class="btn btn-xs btn-outline gcal-btn-edit" onclick="toggleEditClassForm(${dayIdx}, ${classIdx})" title="ערוך שיעור זה">
-                            ✏️ ערוך
+                        <button type="button" class="btn btn-xs btn-outline gcal-btn-edit icon-only" onclick="toggleEditClassForm(${dayIdx}, ${classIdx})" title="ערוך שיעור זה">
+                            ✏️<span class="sr-only">ערוך</span>
                         </button>
-                        <button type="button" class="btn btn-xs gcal-btn-delete" onclick="deleteClassFromSchedule(${dayIdx}, ${classIdx})" title="מחק שיעור זה">
-                            🗑️ מחק
+                        <button type="button" class="btn btn-xs gcal-btn-delete icon-only" onclick="deleteClassFromSchedule(${dayIdx}, ${classIdx})" title="מחק שיעור זה">
+                            🗑️<span class="sr-only">מחק</span>
                         </button>
                     </div>
                     <!-- Inline Edit Form (Hidden by default) -->
@@ -21052,21 +22122,24 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
         });
     });
 
-    const startHour = Math.max(0, Math.min(8, Math.floor(minMin / 60)));
-    const endHour = Math.min(24, Math.max(20, Math.ceil(maxMin / 60)));
+    // The fitted week goes exactly from its first lesson to its last one. Then every place is a share of the height, so the height can change without drawing again.
+    const range = options.range || null, fit = options.isFitted ? range : null;
+    const startHour = range ? range.startMin / 60 : Math.max(0, Math.min(8, Math.floor(minMin / 60)));
+    const endHour = range ? range.endMin / 60 : Math.min(24, Math.max(20, Math.ceil(maxMin / 60)));
     const hourHeight = options.hourHeight || 56;
     const pxPerMin = hourHeight / 60;
-    const totalHeight = Math.max(320, (endHour - startHour) * hourHeight);
+    const totalHeight = Math.max(range ? 0 : 320, Math.round((endHour - startHour) * hourHeight));
+    const gridHeight = fit ? `var(--tt-fit-height, ${totalHeight}px)` : `${totalHeight}px`;
+    const length = minutes => fit ? `${(minutes / (fit.endMin - fit.startMin) * 100).toFixed(3)}%` : `${Math.round(minutes * pxPerMin)}px`;
     const gridTemplateCols = `56px repeat(${colCount}, minmax(0, 1fr))`;
 
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const showNowLineGlobal = nowMin >= startHour * 60 && nowMin <= endHour * 60;
-    const nowTopPx = Math.round((nowMin - startHour * 60) * pxPerMin);
 
     const hasAnyAllday = visibleColumns.some(c => c.alldayHtml && c.alldayHtml.trim().length > 0);
     const axisHours = [];
-    for (let h = startHour; h <= endHour; h++) {
+    for (let h = Math.ceil(startHour); h <= endHour; h++) {
         axisHours.push(h);
     }
 
@@ -21103,16 +22176,14 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
     let axisLabelsHtml = '';
     axisHours.forEach(h => {
         if (h === endHour) return;
-        const top = (h - startHour) * hourHeight;
         const label = `${String(h).padStart(2, '0')}:00`;
-        axisLabelsHtml += `<div class="cal-timegrid-hour-label" style="top: ${Math.max(8, top)}px;" dir="ltr">${label}</div>`;
+        axisLabelsHtml += `<div class="cal-timegrid-hour-label" style="top: max(8px, ${length((h - startHour) * 60)});" dir="ltr">${label}</div>`;
     });
 
     let hourLinesHtml = '';
     axisHours.forEach(h => {
         if (h === startHour || h === endHour) return;
-        const top = (h - startHour) * hourHeight;
-        hourLinesHtml += `<div class="cal-timegrid-hour-line" style="top: ${top}px;"></div>`;
+        hourLinesHtml += `<div class="cal-timegrid-hour-line" style="top: ${length((h - startHour) * 60)};"></div>`;
     });
 
     let bodyColsHtml = '';
@@ -21120,9 +22191,12 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
         const positioned = computeOverlapLayout(col.timedItems || []);
         let eventsHtml = '';
         positioned.forEach(ev => {
-            const topPx = Math.max(0, Math.round((ev.startMin - startHour * 60) * pxPerMin));
+            const shownStart = Math.max(ev.startMin, startHour * 60); // an event of several days can begin before the fitted week
+            const top = length(shownStart - startHour * 60);
             const minEvHeight = options.isTimetable ? 98 : 32;
-            const heightPx = Math.max(minEvHeight, Math.round((ev.endMin - ev.startMin) * pxPerMin) - 2);
+            const height = fit
+                ? `max(18px, calc(${length(Math.max(0, Math.min(ev.endMin, endHour * 60) - shownStart))} - 2px))`
+                : `${Math.max(minEvHeight, Math.round((Math.min(ev.endMin, endHour * 60) - shownStart) * pxPerMin) - 2)}px`;
             const widthStyle = `right: calc(${ev.rightPct.toFixed(2)}% + 2px); width: calc(${ev.widthPct.toFixed(2)}% - 4px);`;
             const accent = ev.accentColor || '#38bdf8';
             const clsList = `cal-timegrid-event ${ev.extraClasses || ''}`.trim();
@@ -21133,8 +22207,13 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
                 ? `<div class="cal-event-resize-handle" data-pe-id="${escapeHtml(ev.peId || '')}" title="גרור לשינוי אורך"></div>`
                 : '';
 
+            const nowInEvent = (col.isToday && showNowLineGlobal && nowMin > shownStart && nowMin < ev.endMin)
+                ? `<div class="cal-now-in-event" style="top: ${fit ? `${((nowMin - shownStart) / (Math.min(ev.endMin, endHour * 60) - shownStart) * 100).toFixed(2)}%` : length(nowMin - shownStart)};"></div>`
+                : '';
+
             eventsHtml += `
-                <div class="${clsList}" ${attrStr}${onclickStr} style="top: ${topPx}px; height: ${heightPx}px; ${widthStyle} --ev-accent: ${accent}; --course-accent: ${accent};" title="${escapeHtml(ev.tooltip || ev.title || '')}">
+                <div class="${clsList}" ${attrStr}${onclickStr} style="top: ${top}; height: ${height}; ${widthStyle} --ev-accent: ${accent}; --course-accent: ${accent};" title="${escapeHtml(ev.tooltip || ev.title || '')}">
+                    ${nowInEvent}
                     ${ev.innerHtml || `
                         <div class="cal-timegrid-event-title">${ev.titleHtml || escapeHtml(ev.title || '')}</div>
                         ${ev.metaHtml || (ev.timeText ? `<div class="cal-timegrid-event-meta ui-time-ltr" dir="ltr">${escapeHtml(ev.timeText)}</div>` : '')}
@@ -21149,7 +22228,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
             : '';
 
         const nowLineHtml = (col.isToday && showNowLineGlobal)
-            ? `<div class="cal-now-indicator-line" style="top: ${nowTopPx}px;" title="השעה כעת"><span class="cal-now-indicator-dot"></span></div>`
+            ? `<div class="cal-now-indicator-line" style="top: ${length(nowMin - startHour * 60)};" title="השעה כעת"><span class="cal-now-indicator-dot"></span></div>`
             : '';
 
         const colExtraClass = (options.isTimetable ? ' timetable-day-col' : '') + (col.hidden ? ' is-hidden-day-col' : '');
@@ -21157,7 +22236,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
         const colDateAttr = col.dateStr ? ` data-date="${escapeHtml(col.dateStr)}"` : '';
 
         bodyColsHtml += `
-            <div class="cal-timegrid-col${colExtraClass}${col.isToday ? ' is-today' : ''}${positioned.length === 0 ? ' is-free' : ''}"${colDayAttr}${colDateAttr} style="height: ${totalHeight}px;">
+            <div class="cal-timegrid-col${colExtraClass}${col.isToday ? ' is-today' : ''}${positioned.length === 0 ? ' is-free' : ''}"${colDayAttr}${colDateAttr} style="height: ${gridHeight};">
                 ${hourLinesHtml}
                 ${nowLineHtml}
                 ${emptyFreeBadge}
@@ -21175,8 +22254,8 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
                     </div>
                     ${alldayRowHtml}
                     <div class="cal-timegrid-scroll-y">
-                        <div class="cal-timegrid-body" style="grid-template-columns: ${gridTemplateCols}; min-height: ${totalHeight}px;">
-                            <div class="cal-timegrid-axis" style="height: ${totalHeight}px;">
+                        <div class="cal-timegrid-body" style="grid-template-columns: ${gridTemplateCols}; min-height: ${gridHeight};">
+                            <div class="cal-timegrid-axis" style="height: ${gridHeight};">
                                 ${axisLabelsHtml}
                             </div>
                             ${bodyColsHtml}
@@ -21526,6 +22605,7 @@ function renderFinalsCalendar() {
     const grid = document.getElementById("finals-calendar-grid");
     const titleEl = document.getElementById("cal-current-month-title");
     if (!grid) return;
+    applyCalendarDirection();
 
     const calPaneScrollEl = document.getElementById("tasks-calendar-view-pane") || document.getElementById("notion-tasks-workspace");
     const prevCalPaneScrollTop = calPaneScrollEl ? calPaneScrollEl.scrollTop : 0;
@@ -23026,11 +24106,10 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.25-v3.5.25",
-    version: "3.5.25",
-    build: "20261126_04",
-    date: "2026-11-26 18:40",
-    description: "v3.5.25: לוח השנה, הנוכחות ושעות הקבלה נראים כמו מערכת השעות."
+    code: "REV-2026.12.29-v4.1.0",
+    version: "4.1.0",
+    build: "20261229_03",
+    date: "2026-12-29 09:30"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -23064,6 +24143,15 @@ function isSemesteroTabletApkEnvironment() {
     } catch (_) {}
     return false;
 }
+
+// The version of the installed Android app (the site inside it has its own version), or null when the app can't say
+function getInstalledApkVersion() {
+    try {
+        const version = String(window.SemesteroWidgetBridge.getNativeApkVersion()).trim();
+        return /^\d+\.\d+\.\d+/.test(version) && !version.startsWith('0.0.0') ? version : null;
+    } catch (_) { return null; }
+}
+window.getInstalledApkVersion = getInstalledApkVersion;
 
 function getSemesteroApkFilename() {
     return isSemesteroTabletApkEnvironment() ? 'Semestero-ME-Tablet-Clean.apk' : 'Semestero-ME.apk';
@@ -23244,52 +24332,12 @@ function renderSettingsPage() {
         };
     }
 
-    // 2. Populate Section 3: Google Calendar IDs & Sync
-    const calExamsInput = document.getElementById("setting-cal-id-exams");
-    const calHwInput = document.getElementById("setting-cal-id-hw");
-    const calPracticeInput = document.getElementById("setting-cal-id-practice");
-    const webhookInput = document.getElementById("input-apps-script-webhook");
-    const syncFreqSelect = document.getElementById("setting-sync-frequency");
-    const isAdirSettings = (window.AuthSync && typeof window.AuthSync.isAdirActive === 'function' && window.AuthSync.isAdirActive());
-    const defaultCals = {
-        exams: (gameState.calendarIds && gameState.calendarIds.exams) || (isAdirSettings ? (localStorage.getItem('ast_cal_exams') || '') : ''),
-        hw: (gameState.calendarIds && gameState.calendarIds.hw) || (isAdirSettings ? (localStorage.getItem('ast_cal_hw') || '') : ''),
-        practice: (gameState.calendarIds && gameState.calendarIds.practice) || (isAdirSettings ? (localStorage.getItem('ast_cal_practice') || '') : '')
-    };
-
-    if (calExamsInput) calExamsInput.value = (gameState.calendarIds && gameState.calendarIds.exams !== undefined) ? gameState.calendarIds.exams : defaultCals.exams;
-    if (calHwInput) calHwInput.value = (gameState.calendarIds && gameState.calendarIds.hw !== undefined) ? gameState.calendarIds.hw : defaultCals.hw;
-    if (calPracticeInput) calPracticeInput.value = (gameState.calendarIds && gameState.calendarIds.practice !== undefined) ? gameState.calendarIds.practice : defaultCals.practice;
-    
+    // 2. Moodle link and the Google calendar card
     const moodleCalInput = document.getElementById("setting-moodle-calendar-url");
     if (moodleCalInput) {
         moodleCalInput.value = gameState.moodleCalendarUrl || (window.MoodleSync && window.MoodleSync.config.url) || "";
     }
-
-    if (webhookInput) webhookInput.value = gameState.googleAppsScriptWebhookUrl || "";
-    if (syncFreqSelect) syncFreqSelect.value = gameState.syncFrequencyHours || 1;
-
-    // Update settings Google Calendar status badge truthfully
-    const gcalStatusBadge = document.getElementById("settings-gcal-status-badge");
-    const examsVal = calExamsInput ? calExamsInput.value.trim() : "";
-    const hwVal = calHwInput ? calHwInput.value.trim() : "";
-    const practiceVal = calPracticeInput ? calPracticeInput.value.trim() : "";
-    const webhookVal = webhookInput ? webhookInput.value.trim() : "";
-    const isGcalConnected = !!(examsVal || hwVal || practiceVal || webhookVal);
-
-    if (gcalStatusBadge) {
-        if (isGcalConnected) {
-            gcalStatusBadge.innerText = "🟢 מחובר ליומני Google (מזהים או Webhook מוגדרים)";
-            gcalStatusBadge.style.background = "rgba(16, 185, 129, 0.15)";
-            gcalStatusBadge.style.color = "#34d399";
-            gcalStatusBadge.style.borderColor = "rgba(16, 185, 129, 0.4)";
-        } else {
-            gcalStatusBadge.innerText = "⚪ אינו מחובר ליומני Google — הזן מזהי יומן או Webhook לסנכרון";
-            gcalStatusBadge.style.background = "rgba(148, 163, 184, 0.15)";
-            gcalStatusBadge.style.color = "#94a3b8";
-            gcalStatusBadge.style.borderColor = "rgba(148, 163, 184, 0.4)";
-        }
-    }
+    if (window.PhoneCalendar) window.PhoneCalendar.render();
 
     // 3. Populate Section 4: Academic Goals & Reminders
     const degreeCreditsInput = document.getElementById("setting-degree-credits");
@@ -23471,21 +24519,7 @@ function saveRevisionSection() {
     showToastNotification("✅ הגדרות סמסטר נשמרו בהצלחה!", "success");
 }
 
-// Save Section 3: Google Calendars
-function saveCalendarsSection() {
-    const calExamsInput = document.getElementById("setting-cal-id-exams");
-    const calHwInput = document.getElementById("setting-cal-id-hw");
-    const calPracticeInput = document.getElementById("setting-cal-id-practice");
-    const webhookInput = document.getElementById("input-apps-script-webhook");
-    const syncFreqSelect = document.getElementById("setting-sync-frequency");
-
-    if (!gameState.calendarIds) gameState.calendarIds = {};
-    if (calExamsInput) gameState.calendarIds.exams = calExamsInput.value.trim();
-    if (calHwInput) gameState.calendarIds.hw = calHwInput.value.trim();
-    if (calPracticeInput) gameState.calendarIds.practice = calPracticeInput.value.trim();
-    if (webhookInput) gameState.googleAppsScriptWebhookUrl = webhookInput.value.trim();
-    if (syncFreqSelect) gameState.syncFrequencyHours = parseInt(syncFreqSelect.value) || 1;
-
+function saveMoodleLinkSection() {
     const moodleCalInput = document.getElementById("setting-moodle-calendar-url");
     if (moodleCalInput) {
         const val = moodleCalInput.value.trim();
@@ -23497,38 +24531,7 @@ function saveCalendarsSection() {
     }
 
     notifyStateChanged({ tab: 'settings' });
-
-    const isGcalConnected = !!(
-        (gameState.calendarIds && (gameState.calendarIds.exams || gameState.calendarIds.hw || gameState.calendarIds.practice)) ||
-        gameState.googleAppsScriptWebhookUrl
-    );
-
-    const gcalStatusBadge = document.getElementById("settings-gcal-status-badge");
-    if (gcalStatusBadge) {
-        if (isGcalConnected) {
-            gcalStatusBadge.innerText = "🟢 מחובר ליומני Google (מזהים או Webhook מוגדרים)";
-            gcalStatusBadge.style.background = "rgba(16, 185, 129, 0.15)";
-            gcalStatusBadge.style.color = "#34d399";
-            gcalStatusBadge.style.borderColor = "rgba(16, 185, 129, 0.4)";
-        } else {
-            gcalStatusBadge.innerText = "⚪ אינו מחובר ליומני Google — הזן מזהי יומן או Webhook לסנכרון";
-            gcalStatusBadge.style.background = "rgba(148, 163, 184, 0.15)";
-            gcalStatusBadge.style.color = "#94a3b8";
-            gcalStatusBadge.style.borderColor = "rgba(148, 163, 184, 0.4)";
-        }
-    }
-
-    const statusDiv = document.getElementById("webhook-save-status");
-    if (statusDiv) {
-        statusDiv.innerText = isGcalConnected ? "✓ הגדרות יומנים נשמרו!" : "⚠️ נשמר (אינו מחובר ליומני Google)";
-        setTimeout(() => { statusDiv.innerText = ""; }, 3000);
-    }
-
-    if (!isGcalConnected) {
-        showToastNotification("⚠️ הגדרות נשמרו (שימו לב: אינך מחובר ליומני Google — טרם הוגדרו מזהים)", "info");
-    } else {
-        showToastNotification("✅ מחובר! הגדרות יומני Google נשמרו בהצלחה.", "success");
-    }
+    showToastNotification("✅ הקישור למודל נשמר.", "success");
 }
 
 // Save Section 4: Academic Goals
@@ -23567,7 +24570,10 @@ function ensureNotificationPreferencesDefaults() {
         gameState.notificationPreferences = {
             class10Min: true,
             dailyBrief: true,
+            dailyBriefWhen: 'time',
+            dailyBriefTime: '07:30',
             taskDeadlines: true,
+            taskButtons: true,
             academicGrades: false,
             channelPush: true,
             channelPhone: true
@@ -23598,6 +24604,7 @@ function renderPhoneAndNotificationPreferences() {
     const prefGrades = document.getElementById("pref-notif-academic-grades");
     const chanPush = document.getElementById("pref-channel-push");
     const chanPhone = document.getElementById("pref-channel-phone");
+    const prefTaskButtons = document.getElementById("pref-notif-task-buttons");
 
     if (phoneInput && document.activeElement !== phoneInput) phoneInput.value = phone;
     const phoneDesc = document.getElementById("phone-status-desc");
@@ -23621,8 +24628,17 @@ function renderPhoneAndNotificationPreferences() {
 
     if (prefClass) prefClass.checked = prefs.class10Min !== false;
     if (prefBrief) prefBrief.checked = prefs.dailyBrief !== false;
+    const briefWhen = document.getElementById("pref-notif-daily-when"), briefTime = document.getElementById("pref-notif-daily-time");
+    if (briefWhen && briefTime) {
+        briefWhen.value = prefs.dailyBriefWhen === 'before_class' ? 'before_class' : 'time';
+        if (document.activeElement !== briefTime) briefTime.value = prefs.dailyBriefTime || '07:30';
+        briefTime.hidden = briefWhen.value !== 'time';
+        document.getElementById("daily-when-row").hidden = prefs.dailyBrief === false;
+    }
     if (prefTasks) prefTasks.checked = prefs.taskDeadlines !== false;
     if (prefGrades) prefGrades.checked = prefs.academicGrades === true;
+    if (prefTaskButtons) prefTaskButtons.checked = prefs.taskButtons !== false;
+    if (window.PhoneReminders) window.PhoneReminders.render();
     if (chanPush) chanPush.checked = prefs.channelPush !== false;
     if (chanPhone) chanPhone.checked = prefs.channelPhone !== false;
 
@@ -23713,9 +24729,14 @@ function savePhoneAndNotificationPreferences(source = 'settings') {
         const prefGrades = document.getElementById("pref-notif-academic-grades");
         const chanPush = document.getElementById("pref-channel-push");
         const chanPhone = document.getElementById("pref-channel-phone");
+        const prefTaskButtons = document.getElementById("pref-notif-task-buttons");
 
+        if (prefTaskButtons) gameState.notificationPreferences.taskButtons = prefTaskButtons.checked;
         if (prefClass) gameState.notificationPreferences.class10Min = prefClass.checked;
         if (prefBrief) gameState.notificationPreferences.dailyBrief = prefBrief.checked;
+        const briefWhen = document.getElementById("pref-notif-daily-when"), briefTime = document.getElementById("pref-notif-daily-time");
+        if (briefWhen) gameState.notificationPreferences.dailyBriefWhen = briefWhen.value;
+        if (briefTime && briefTime.value) gameState.notificationPreferences.dailyBriefTime = briefTime.value;
         if (prefTasks) gameState.notificationPreferences.taskDeadlines = prefTasks.checked;
         if (prefGrades) gameState.notificationPreferences.academicGrades = prefGrades.checked;
         if (chanPush) gameState.notificationPreferences.channelPush = chanPush.checked;
@@ -23788,7 +24809,7 @@ function saveAllSettings() {
     isStateNotifying = true;
     try {
         saveRevisionSection();
-        saveCalendarsSection();
+        saveMoodleLinkSection();
         saveGoalsSection();
     } finally {
         isStateNotifying = false;
@@ -24057,6 +25078,7 @@ if (typeof window !== "undefined") {
 // Settings are closed groups. This opens the settings screen with one group open, for links from other screens.
 function openSettingsGroup(name) {
     setActiveMainTab('settings');
+    if (window.ScreenMotion) window.ScreenMotion.still(); // it scrolls to the group, so nothing may be on its way
     const group = document.getElementById('settings-group-' + name);
     if (!group) return;
     group.open = true;
@@ -24071,8 +25093,8 @@ function setupSettingsPageButtons() {
     const btnSaveRev = document.getElementById("btn-save-section-revision");
     if (btnSaveRev) btnSaveRev.onclick = saveRevisionSection;
 
-    const btnSaveCals = document.getElementById("btn-save-section-calendars");
-    if (btnSaveCals) btnSaveCals.onclick = saveCalendarsSection;
+    const btnSaveMoodle = document.getElementById("btn-save-section-moodle");
+    if (btnSaveMoodle) btnSaveMoodle.onclick = saveMoodleLinkSection;
 
     const btnSaveGoals = document.getElementById("btn-save-section-goals");
     if (btnSaveGoals) btnSaveGoals.onclick = saveGoalsSection;
@@ -24088,7 +25110,7 @@ function setupSettingsPageButtons() {
     if (phoneInput) {
         phoneInput.addEventListener("change", () => savePhoneAndNotificationPreferences('settings'));
     }
-    ["pref-notif-class-10m", "pref-notif-daily-brief", "pref-notif-task-deadlines", "pref-notif-academic-grades", "pref-channel-push", "pref-channel-phone"].forEach(id => {
+    ["pref-notif-class-10m", "pref-notif-daily-brief", "pref-notif-daily-when", "pref-notif-daily-time", "pref-notif-task-deadlines", "pref-notif-task-buttons", "pref-notif-academic-grades", "pref-channel-push", "pref-channel-phone"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener("change", () => savePhoneAndNotificationPreferences('settings'));
     });
@@ -24149,63 +25171,6 @@ function setupSettingsPageButtons() {
                 }
             };
             reader.readAsText(file, "UTF-8");
-        };
-    }
-
-async function triggerManualCalendarPull() {
-    const webhookInput = document.getElementById("input-apps-script-webhook");
-    const webhookUrl = (webhookInput && webhookInput.value.trim()) || (window.gameState && window.gameState.appsScriptWebhook) || "";
-    const examsInput = document.getElementById("setting-cal-id-exams");
-    const hwInput = document.getElementById("setting-cal-id-hw");
-    const practiceInput = document.getElementById("setting-cal-id-practice");
-    const examsCal = (examsInput && examsInput.value.trim()) || (window.gameState && window.gameState.googleCalendarIds && window.gameState.googleCalendarIds.exams) || "";
-    const hwCal = (hwInput && hwInput.value.trim()) || (window.gameState && window.gameState.googleCalendarIds && window.gameState.googleCalendarIds.hw) || "";
-    const practiceCal = (practiceInput && practiceInput.value.trim()) || (window.gameState && window.gameState.googleCalendarIds && window.gameState.googleCalendarIds.practice) || "";
-    const isGoogleConnected = !!(webhookUrl || examsCal || hwCal || practiceCal);
-
-    if (!isGoogleConnected) {
-        const msg = '⚠️ אינך מחובר ליומני Google! לא הוגדרו מזהי יומן או כתובת Webhook לסנכרון.';
-        if (typeof showToastNotification === 'function') {
-            showToastNotification(msg, 'warning');
-        } else {
-            console.warn('[CalendarPull]', msg);
-        }
-        const statusDiv = document.getElementById("webhook-save-status");
-        if (statusDiv) {
-            statusDiv.style.color = "#f59e0b";
-            statusDiv.innerText = "⚠️ אינו מחובר ליומני Google";
-        }
-        if (webhookInput) webhookInput.focus();
-        return;
-    }
-
-    try {
-        if (typeof showToastNotification === 'function') {
-            showToastNotification('🔄 מרענן יומן ומערכת שעות מ-Google...', 'info');
-        }
-        if (typeof renderFinalsCalendar === 'function') {
-            renderFinalsCalendar();
-        }
-        if (typeof renderTimetableGrid === 'function') {
-            renderTimetableGrid();
-        }
-        if (typeof showToastNotification === 'function') {
-            showToastNotification('✓ לוח השנה ומערכת השעות רועננו בהצלחה מיומני Google', 'success');
-        }
-    } catch (e) {
-        console.warn("[CalendarPull] Error during calendar refresh:", e);
-    }
-}
-
-    const pullBtn = document.getElementById("btn-trigger-manual-calendar-pull");
-    if (pullBtn) {
-        pullBtn.onclick = () => {
-            pullBtn.disabled = true;
-            pullBtn.innerText = "🔄 מושך נתונים...";
-            triggerManualCalendarPull().finally(() => {
-                pullBtn.disabled = false;
-                pullBtn.innerText = "🔄 משוך מיומנים עכשיו";
-            });
         };
     }
 
@@ -24482,7 +25447,7 @@ window.renderAnalyticsCharts = function() {
     if (kpiGpa) kpiGpa.innerText = cumulativeGpa > 0 ? cumulativeGpa.toFixed(2) : "0.00";
 
     const kpiCredits = document.getElementById("analytics-kpi-credits");
-    if (kpiCredits) kpiCredits.innerHTML = `<bdi dir="ltr">${earnedCredits.toFixed(1)} / ${totalDegreeCredits}</bdi>`;
+    if (kpiCredits) kpiCredits.innerHTML = `<bdi dir="ltr">${earnedCredits.toFixed(1)} <small>/ ${totalDegreeCredits}</small></bdi>`;
 
     const kpiCreditsPct = document.getElementById("analytics-kpi-credits-pct");
     const completionPct = Math.min(100, (earnedCredits / totalDegreeCredits) * 100);
@@ -24522,7 +25487,7 @@ window.renderAnalyticsCharts = function() {
     const kpiBestTerm = document.getElementById("analytics-kpi-best-term");
     if (kpiBestTerm) {
         if (bestTerm) {
-            kpiBestTerm.innerHTML = `<span>${bestTerm.name}</span> <span style="font-size: 0.95rem; opacity: 0.9; display: inline-block; direction: ltr; font-weight: 700; color: #fde68a;">(<bdi dir="ltr">${bestTerm.gpa}</bdi>)</span>`;
+            kpiBestTerm.innerHTML = `<span>${bestTerm.name}</span> <span style="font-size: 0.85rem; opacity: 0.9; display: inline-block; direction: ltr; font-weight: 700; color: #fde68a;">(<bdi dir="ltr">${bestTerm.gpa}</bdi>)</span>`;
         } else {
             kpiBestTerm.innerText = semesterData.some(d => d.hasData) ? "-" : "בהמתנה לציונים";
         }
@@ -24591,7 +25556,7 @@ function renderGpaTrajectorySvg(semesterData, cumulativeGpa) {
         const y = getY(yVal);
         svgHtml += `
             <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" class="chart-grid-line" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 4"/>
-            <text x="${padLeft - (isMobile ? 6 : 10)}" y="${y + 4}" class="chart-axis-text" text-anchor="end" fill="#64748b" font-size="${isMobile ? 10 : 11}" font-family="'Rubik', sans-serif">${yVal}</text>
+            <text x="${padLeft - (isMobile ? 6 : 10)}" y="${y + 4}" class="chart-axis-text" text-anchor="end" direction="ltr" fill="#64748b" font-size="${isMobile ? 10 : 11}" font-family="'Rubik', sans-serif">${yVal}</text>
         `;
     });
 
@@ -24766,7 +25731,7 @@ function renderCreditsDonutSvg(earned, active, remaining, total) {
                 transform="rotate(-90 ${cx} ${cy})"
                 stroke-linecap="round"
                 style="transition: stroke-dasharray 0.8s cubic-bezier(0.16, 1, 0.3, 1);"/>
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#fbbf24" stroke-width="${strokeW}"
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#3b82f6" stroke-width="${strokeW}"
                 stroke-dasharray="${activeDash} ${circ - activeDash}"
                 stroke-dashoffset="${-completedDash}"
                 transform="rotate(-90 ${cx} ${cy})"
@@ -25140,7 +26105,11 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
             if (isNativeAndroid) window.VersionWindow.offerNew(remoteVer, currentVer);
 
             // AUTO-UPDATE for background checks only (unattended web browsers / PWA only)
-            if (!isElectron && !isManualCheck && !isNativeAndroid) {
+            // A page that is being used never loads again by itself: the student would lose the screen, the scroll and typed words
+            const isInUse = () => typeof window.isPageInUse === 'function' && window.isPageInUse();
+            if (!isElectron && !isManualCheck && !isNativeAndroid && isInUse()) {
+                window.VersionWindow.offerNew(remoteVer, currentVer);
+            } else if (!isElectron && !isManualCheck && !isNativeAndroid) {
                 const autoUpdateKey = `semestero_auto_updated_to_${remoteVer}`;
                 const lastAutoReloadTs = Number(localStorage.getItem('semestero_last_auto_update_ts') || 0);
                 const timeSinceLastAutoReload = Date.now() - lastAutoReloadTs;
@@ -25161,7 +26130,9 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     showToastNotification(`🚀 מעדכן אוטומטית לגרסה v${remoteVer}...`, 'info');
                 }
                 setTimeout(() => {
-                    if (typeof window.forceAppUpdate === 'function') {
+                    if (isInUse()) {
+                        window.VersionWindow.offerNew(remoteVer, currentVer);
+                    } else if (typeof window.forceAppUpdate === 'function') {
                         window.forceAppUpdate();
                     } else {
                         window.location.reload(true);
@@ -25175,29 +26146,22 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                     if (k.startsWith('semestero_auto_updated_to_')) localStorage.removeItem(k);
                 });
             } catch (e) {}
-            const hasNativeBridge = Boolean(window.SemesteroWidgetBridge);
-            let installedNativeVer = null;
-            if (hasNativeBridge) {
-                try {
-                    installedNativeVer = typeof window.SemesteroWidgetBridge.getNativeApkVersion === 'function'
-                        ? String(window.SemesteroWidgetBridge.getNativeApkVersion() || '0.0.0').trim()
-                        : '0.0.0';
-                } catch (e) {
-                    installedNativeVer = '0.0.0';
-                }
-            }
-            const needsNativeApkUpgrade = Boolean(
-                hasNativeBridge &&
-                installedNativeVer !== null &&
-                compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installedNativeVer) > 0 &&
-                compareSemver(remoteVer, MIN_REQUIRED_NATIVE_APK_VERSION) >= 0
-            );
+            // An app that can't say its version gets no notice: not knowing the version doesn't mean that it is old.
+            const installedApk = getInstalledApkVersion();
+            const openedKey = 'semestero_apk_notice_opened_' + installedApk;
+            let fileWasOpened = false;
+            try { fileWasOpened = Boolean(localStorage.getItem(openedKey)); } catch (e) {}
+            const needsNativeApkUpgrade = Boolean(installedApk) && compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installedApk) > 0 && !fileWasOpened;
             if (needsNativeApkUpgrade) {
                 const device = isSemesteroTabletApkEnvironment() ? 'לטאבלט ' : '';
                 window.VersionWindow.showBanner({
                     version: remoteVer,
                     text: `נדרש עדכון APK ${device}לתיקון תצוגת המקלדת`,
-                    button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl()) }
+                    button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => {
+                        try { localStorage.setItem(openedKey, 'true'); } catch (e) {} // asked once for each installed version
+                        window.VersionWindow.hideBanner();
+                        window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl());
+                    } }
                 });
             } else {
                 window.VersionWindow.hideBanner();
@@ -25375,20 +26339,12 @@ window.closePrivacyPolicyModal = function() {
     }
 };
 
-// Bind overlay click and escape key to close privacy policy modal
+// A click beside the privacy page closes it. The Escape key is handled in ui_enhancements.js.
 if (typeof document !== 'undefined') {
     document.addEventListener("click", function(e) {
         const modal = document.getElementById("privacy-policy-modal");
         if (modal && e.target === modal) {
             window.closePrivacyPolicyModal();
-        }
-    });
-    document.addEventListener("keydown", function(e) {
-        if (e.key === "Escape") {
-            const modal = document.getElementById("privacy-policy-modal");
-            if (modal && modal.classList.contains("active")) {
-                window.closePrivacyPolicyModal();
-            }
         }
     });
 }
@@ -25397,7 +26353,7 @@ window.copySystemDiagnostics = async function() {
     const text = window.getSystemDiagnosticsText();
     const diagBtn = document.getElementById("btn-copy-diagnostics");
     if (diagBtn && typeof window.triggerConfirmPulse === 'function') {
-        window.triggerConfirmPulse(diagBtn, "הועתק!");
+        window.triggerConfirmPulse(diagBtn);
     }
     try {
         await navigator.clipboard.writeText(text);
@@ -26061,11 +27017,62 @@ function renderTimetableWeekendTasks() {
     });
 }
 
+// On a computer the whole week fits in the window without scrolling (owner's choice, 2026-12-28). Phones, tablets, a single day and the cards view stay as they were.
+const timetableFitScreen = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1025px) and (hover: hover) and (pointer: fine)') : null;
+if (timetableFitScreen && timetableFitScreen.addEventListener) {
+    const markComputerWindow = () => document.documentElement.classList.toggle('is-computer-window', timetableFitScreen.matches); // לו״ז ויומן has no top bar there, see styles.css
+    markComputerWindow();
+    timetableFitScreen.addEventListener('change', () => { markComputerWindow(); renderTimetableGrid(); });
+}
+
+function isTimetableWeekFitted() {
+    return !!(timetableFitScreen && timetableFitScreen.matches) && timetableViewMode === 'timegrid' && currentMobileDayFilter === 'all';
+}
+
+// The hours that the timetable shows: from the first lesson to the last one, with no empty hours around them. The fitted week is exact;
+// the tall hours begin half an hour before the first event and end half an hour after the last one. A hidden day does not count.
+function getTimetableRange(columns, isFitted) {
+    const all = columns.filter(col => !col.hidden).flatMap(col => col.timedItems || []), isSlice = it => String(it.extraClasses).includes('is-multiday-slice');
+    const items = all.filter(it => !isSlice(it));
+    let startMin = Math.min(...items.map(it => it.startMin)), endMin = Math.max(...items.map(it => Math.max(it.endMin, it.startMin + 30)));
+    if (items.length === 0) [startMin, endMin] = [8 * 60, isFitted ? 20 * 60 : 12 * 60 + 30];
+    // An event of several days adds an hour only where it would not be seen at all
+    all.filter(isSlice).forEach(it => {
+        if (it.startMin >= endMin) endMin = Math.min(24 * 60, it.startMin + 60);
+        if (it.endMin <= startMin) startMin = Math.max(0, it.endMin - 60);
+    });
+    if (isFitted) return { startMin, endMin };
+    return { startMin: Math.max(0, startMin - 30), endMin: Math.min(24 * 60, Math.max(endMin + 30, startMin + 90)) }; // at least two hours, so that "יום חופשי" has room
+}
+
+let timetableFitObserver = null;
+function setTimetableWeekFitted(isFitted) {
+    const workspace = document.getElementById('timetable-workspace');
+    if (!workspace) return;
+    workspace.classList.toggle('fits-week', isFitted);
+    if (!isFitted || timetableFitObserver || typeof ResizeObserver === 'undefined') return;
+    timetableFitObserver = new ResizeObserver(() => fitTimetableWeekHeight());
+    [workspace, ...['timetable-sync-bar', 'timetable-day-selector'].map(id => document.getElementById(id))].forEach(el => el && timetableFitObserver.observe(el));
+}
+
+// Gives the hours all the height that is left in the window: at least 24 px for an hour, which is one line of text, and at most the usual 104 px
+function fitTimetableWeekHeight() {
+    const workspace = document.getElementById('timetable-workspace');
+    const inner = workspace && workspace.querySelector('.cal-timegrid-inner');
+    const body = inner && inner.querySelector('.cal-timegrid-body');
+    if (!body || !workspace.classList.contains('fits-week') || !body.offsetWidth) return;
+    const hours = Number(inner.dataset.endHour) - Number(inner.dataset.startHour);
+    const above = body.getBoundingClientRect().top - workspace.getBoundingClientRect().top + workspace.scrollTop;
+    const height = Math.min(hours * 104, Math.max(hours * 24, Math.floor(workspace.clientHeight - above - 8)));
+    workspace.style.setProperty('--tt-fit-height', `${height}px`);
+}
+
 function renderTimetableGrid() {
     const container = document.getElementById('timetable-grid-container');
     if (!container) return;
 
     syncTimetableViewModeUI();
+    applyCalendarDirection();
 
     let schedule = getActiveTimetableSchedule();
     renderTimetableWeekendHints(schedule);
@@ -26100,6 +27107,7 @@ function renderTimetableGrid() {
         });
     }
 
+    setTimetableWeekFitted(false); // until there is a week to draw
     const hasAnyOh = Object.keys(officeHoursByDay).length > 0;
     if (!schedule || !schedule.days || schedule.days.length === 0) {
         if (!hasAnyOh) {
@@ -26172,6 +27180,7 @@ function renderTimetableGrid() {
         return null;
     })();
 
+    const isFitted = isTimetableWeekFitted();
     const timeGridCols = schedule.days.map(day => {
         const dayOhList = officeHoursByDay[day.dayIndex] || [];
         const dObj = new Date(activeWeekSun);
@@ -26219,7 +27228,26 @@ function renderTimetableGrid() {
             const resUrls = getCourseResourceUrls(c.courseId);
             const ttCardAccent = getCourseAccentColor(c.courseId);
 
-            const innerHtml = `
+            const room = (c.room && c.room.trim() && c.room !== 'כיתת טכניון') ? c.room : '';
+            const roomBar = 'class="timetable-card-room-bar' + (room && window.CampusMap && window.CampusMap.find(room) ? ' opens-map" role="button" tabindex="0" title="איפה זה? פתיחת מפת הקמפוס"' : '"');
+
+            // In the fitted week a card is as tall as its lesson, so styles.css hides the last lines of short ones. The tooltip has everything.
+            const fittedHtml = () => {
+                const place = room ? `<span ${roomBar}><span class="room-text">${escapeHtml(room)}</span></span>` : '';
+                const mark = (status, sign, label) => `<button type="button" class="btn-attendance-action ${attStatus === status ? (status === 'attended' ? 'is-attended' : 'is-missed') : ''}" onclick="window.handleTimetableAttendance(this, ${day.dayIndex}, ${origIdx}, '${status}')" title="${label} (שבוע ${selectedWeek})" aria-label="${label}" aria-pressed="${attStatus === status}">${sign}</button>`;
+                return `
+                    <div class="timetable-card-title">${escapeHtml(c.courseName)}<span class="timetable-fit-place"> ${room ? '• ' : ''}${place}</span></div>
+                    <div class="timetable-card-time"><span class="timetable-fit-time"><span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span>${room ? ' • ' : ''}</span>${place}</div>
+                    <div class="timetable-fit-type">${escapeHtml(c.type || '')}${isPerpetual ? ' 🚀' : ''}</div>
+                    ${c.lecturer ? `<div class="timetable-lecturer ${instructorClass}"><span>${instructorRole}:</span> <strong>${escapeHtml(c.lecturer)}</strong></div>` : ''}
+                    <div class="attendance-card-actions">${isPerpetual ? `
+                        <a href="${escapeHtml(resUrls.panoptoUrl)}" target="_blank" rel="noopener noreferrer" class="btn-attendance-action btn-perpetual-panopto" title="פנאופטו" aria-label="פנאופטו">📺</a>
+                        <a href="${escapeHtml(resUrls.pangeaUrl)}" data-tt-action="open-pangea" data-pangea-url="${escapeHtml(resUrls.pangeaUrl)}" data-course-name="${escapeHtml(c.courseName || '')}" target="_blank" rel="noopener noreferrer" class="btn-attendance-action btn-perpetual-pangea" title="פנגיאה" aria-label="פנגיאה">📖</a>`
+                        : mark('attended', '✓', 'הייתי') + mark('missed', '✗', 'החסרתי')}</div>
+                `;
+            };
+
+            const innerHtml = isFitted ? fittedHtml() : `
                 <div class="timetable-card-top">
                     <span class="timetable-tag">${escapeHtml(c.type || '')}</span>
                     ${isPerpetual ? `<span class="timetable-perpetual-badge" title="למידה עצמית">🚀</span>` : ''}
@@ -26227,7 +27255,7 @@ function renderTimetableGrid() {
                 </div>
                 <div class="timetable-card-title">${escapeHtml(c.courseName)} <span class="course-code-dim">(${escapeHtml(c.courseId)})</span></div>
                 <div class="timetable-card-time"><span class="ui-time-ltr" dir="ltr">${escapeHtml(c.startTime || '')} - ${escapeHtml(c.endTime || '')}</span></div>
-                ${(c.room && c.room.trim() && c.room !== 'כיתת טכניון') ? `<div class="timetable-card-room-bar"><span class="room-icon">📍</span><span class="room-text">${escapeHtml(c.room)}</span></div>` : ''}
+                ${room ? `<div ${roomBar}><span class="room-icon">📍</span><span class="room-text">${escapeHtml(room)}</span></div>` : ''}
                 ${c.lecturer ? `<div class="timetable-lecturer ${instructorClass}"><span>${instructorRole}:</span> <strong>${escapeHtml(c.lecturer)}</strong></div>` : ''}
                 ${isPerpetual ? `
                     <div class="attendance-card-actions is-perpetual-actions">
@@ -26246,6 +27274,7 @@ function renderTimetableGrid() {
                 startMin: sMin,
                 endMin: eMin,
                 title: c.courseName,
+                tooltip: isFitted ? [`${c.courseName} (${c.courseId})`, c.type, `${c.startTime} - ${c.endTime}`, room, c.lecturer && `${instructorRole}: ${c.lecturer}`].filter(Boolean).join('\n') : '',
                 timeText: `${c.startTime} - ${c.endTime}`,
                 accentColor: ttCardAccent,
                 extraClasses: `timetable-card ${c.cardClass || ''} ${durMeta.blockClass} ${attBorderClass} ${perpetualClass} has-course-accent`,
@@ -26311,6 +27340,7 @@ function renderTimetableGrid() {
         };
     });
 
+    setTimetableWeekFitted(isFitted);
     if (timetableViewMode === 'cards') {
         container.classList.remove('timetable-timegrid');
         container.classList.add('timetable-cards-mode');
@@ -26370,11 +27400,14 @@ function renderTimetableGrid() {
             hourHeight: 104,
             isTimetable: true,
             isSingleDay: isSingleDayNow,
+            isFitted,
+            range: getTimetableRange(timeGridCols, isFitted),
             alldayLabel: 'כל היום'
         });
 
         const nextScrollEl = container.querySelector ? container.querySelector('.cal-timegrid-scroll-x') : null;
         bindAndRestoreTimeGridScroll(nextScrollEl, window.__ttTimeGridScrollState, 'singleDay', isSingleDayNow);
+        if (isFitted) fitTimetableWeekHeight();
     }
     if (!container.dataset.ttDelegatedBound) {
         container.dataset.ttDelegatedBound = 'true';
@@ -26416,8 +27449,9 @@ function renderTimetableGrid() {
                 if (dStr && typeof openCalendarDayModal === 'function') {
                     const innerEl = container.querySelector('.cal-timegrid-inner');
                     const sHour = Number((innerEl && innerEl.dataset && innerEl.dataset.startHour) || 8);
-                    const hHeight = Number((innerEl && innerEl.dataset && innerEl.dataset.hourHeight) || 104);
+                    const eHour = Number((innerEl && innerEl.dataset && innerEl.dataset.endHour) || 20);
                     const rect = emptyCol.getBoundingClientRect();
+                    const hHeight = rect.height / Math.max(1, eHour - sHour);
                     const relY = Math.max(0, Math.min(rect.height - 1, (e.clientY || rect.top) - rect.top));
                     const clickedHour = Math.max(0, Math.min(23, Math.floor(sHour + relY / Math.max(1, hHeight))));
                     const startTime = `${String(clickedHour).padStart(2, '0')}:00`;
@@ -26472,7 +27506,7 @@ function renderTimetableOfficeHoursPanel() {
             <div class="oh-course-box has-course-accent" style="--course-accent: ${ohBoxAccent};">
                 <div class="oh-course-box-header">
                     <span class="oh-course-open-trigger" data-course-code="${escapeHtml(c.code)}" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0;"><span class="course-color-dot" style="background: ${escapeHtml(ohBoxAccent)}; flex-shrink: 0;"></span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)} <span style="color: #94a3b8; font-size: 0.74rem;">(${escapeHtml(c.code)})</span></span></span>
-                    <button type="button" class="btn-sync-action btn-quick-course-oh" data-course-code="${escapeHtml(c.code)}">+ הוסף</button>
+                    <button type="button" class="btn-sync-action btn-quick-course-oh icon-only" data-course-code="${escapeHtml(c.code)}" title="הוסף שעת קבלה" aria-label="הוסף שעת קבלה: ${escapeHtml(c.name)}">+</button>
                 </div>
                 ${rowsHtml}
             </div>
@@ -26773,6 +27807,7 @@ function updateDailyTimetableFocus() {
 function applyTimetableMobileFilter(filter, skipRender = false) {
     currentMobileDayFilter = filter || getDefaultTimetableDayFilter();
     const grid = document.getElementById('timetable-grid-container');
+    const slideDay = grid && !skipRender && window.ScreenMotion && window.ScreenMotion.day(grid);
     if (grid) {
         if (currentMobileDayFilter === 'today') {
             grid.setAttribute('data-mobile-filter', String(getTimetableTodayFocus(getActiveTimetableSchedule()).dayIndex));
@@ -26791,6 +27826,7 @@ function applyTimetableMobileFilter(filter, skipRender = false) {
 
     if (!skipRender && typeof renderTimetableGrid === 'function' && grid) {
         renderTimetableGrid();
+        if (slideDay) slideDay();
     }
 }
 
@@ -27039,6 +28075,7 @@ function getUpcomingPriorityTasks(limit = 15) {
     const coursesList = (typeof getDeduplicatedCoursesList === 'function')
         ? getDeduplicatedCoursesList(gameState.courses)
         : Object.values(gameState.courses);
+    const hasExplicitActive = coursesList.some(c => c && c.status === 'active');
 
     coursesList.forEach(course => {
         if (!course) return;
@@ -27047,13 +28084,13 @@ function getUpcomingPriorityTasks(limit = 15) {
         const cSem = Number(course.semester || 0);
         const isCompletedCourse = course.status === 'mastered' || course.status === 'completed' || hasPassingGrade;
         const isCurrentSemCourse = (course.status === 'active') ||
-            (!isCompletedCourse && (cSem === curActiveSem || (!cSem && course.status === 'available')));
+            (!hasExplicitActive && !isCompletedCourse && (cSem === curActiveSem || (!cSem && course.status === 'available')));
         if (!isCurrentSemCourse || hasPassingGrade) return;
         if (!isWinterSemesterStarted() && (cSem || 1) > Number(gameState.currentActiveSemester || 2)) return;
 
         // Keep 1:1 deduplication parity with renderNotionTasksTable so duplicate Moodle/seed tasks never leak to Widgets or Watch
         if (window.MoodleSync && typeof window.MoodleSync.deduplicateCourseTasks === 'function') {
-            window.MoodleSync.deduplicateCourseTasks(course);
+            window.MoodleSync.deduplicateCourseTasks(course, gameState);
         }
 
         const seenInCourse = new Set();
@@ -27134,6 +28171,7 @@ function getUpcomingPriorityTasks(limit = 15) {
                 courseName: course.name,
                 courseShortName,
                 title: task.title,
+                color: task.color,
                 type: task.type,
                 xp: task.xp || 50,
                 dueDate: task.dueDate,
@@ -27168,11 +28206,15 @@ function getUpcomingPriorityTasks(limit = 15) {
 window.markTaskCompletedById = function(taskId, isDone) {
     if (!taskId || !window.gameState || !window.gameState.courses) return;
     let changed = false;
+    const nowTs = Date.now();
     Object.values(window.gameState.courses).forEach(course => {
         (course.tasks || []).forEach(task => {
             if (task.id === taskId) {
                 task.completed = !!isDone;
-                task.status = isDone ? 'done' : 'todo';
+                task.status = isDone ? 'done' : 'not_started';
+                task.statusUpdatedAt = nowTs;
+                if (isDone) task.completedAt = nowTs;
+                else delete task.completedAt;
                 changed = true;
             }
         });
@@ -27201,10 +28243,42 @@ function scheduleNativeAndroidWidgetsSync(delayMs = 350) {
 }
 window.scheduleNativeAndroidWidgetsSync = scheduleNativeAndroidWidgetsSync;
 
-function syncNativeAndroidWidgets(classData, tasksData) {
-    if (!window.SemesteroWidgetBridge) return;
+// What the phone app sends to the watch (WearSyncManager.java), for a watch that asks this computer over the home Wi-Fi
+function collectWatchData() {
+    const got = {};
+    const keep = name => (...values) => { got[name] = values; };
+    syncNativeAndroidWidgets(null, null, {
+        updateWatchSource: keep('source'), updateClassWidget: keep('nextClass'), updateTasksWidget: keep('tasks'),
+        updateScheduleWidget: keep('week'), updateFinalsGpaWidget: keep('grades')
+    });
+    if (!got.source || !got.nextClass || !got.tasks || !got.week || !got.grades) return null;
+    const [account, changedAt] = got.source, [classTitle, classTime, classDetails, classLecturer, classStatus, classCount, classes] = got.nextClass;
+    const [examDays, examTitle, examSub, task1, task1Id, task2, task2Id, tasksSummary, allTasks] = got.tasks;
+    const [hours, sun, mon, tue, wed, thu, timetable] = got.week, [gpa, , gpaBadge] = got.grades;
+    return {
+        account, changed_at: Number(changedAt), data_at: Date.now(),
+        class_title: classTitle, class_time: classTime, class_details: classDetails, class_lecturer: classLecturer, class_status: classStatus, all_classes_count: classCount, all_classes_json: classes,
+        exam_days: examDays, exam_title: examTitle, exam_sub: examSub, task_1: task1, task_1_id: task1Id, task_2: task2, task_2_id: task2Id, task_3: '', task_3_id: '', tasks_summary: tasksSummary, all_tasks_json: allTasks,
+        gpa_current: gpa, gpa_badge: gpaBadge,
+        sched_total_hours: hours, sched_sun: sun, sched_mon: mon, sched_tue: tue, sched_wed: wed, sched_thu: thu, full_timetable_json: timetable
+    };
+}
+window.collectWatchData = collectWatchData;
+
+function syncNativeAndroidWidgets(classData, tasksData, bridge = window.SemesteroWidgetBridge) {
+    if (!bridge) return;
+    // The course's color for the watch, always as #rrggbb. The watch shows it when its switch for course colors is on
+    const watchColor = (code, own) => {
+        const color = isHexColor(own) ? own : (code ? getCourseAccentColor(code) : '');
+        return color.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
+    };
+    if (bridge === window.SemesteroWidgetBridge && window.PhoneCalendar) window.PhoneCalendar.changed();
+    if (bridge === window.SemesteroWidgetBridge && window.PhoneReminders) window.PhoneReminders.changed();
 
     try {
+        // Whose data this is and when it last changed, so the watch can tell which of the phone and the computer has the newer data
+        if (bridge.updateWatchSource) bridge.updateWatchSource(String(window.AuthSync ? window.AuthSync.getActiveUser().id : ''), String(Number(window.gameState && window.gameState.lastModified) || 0));
+
         const now = new Date();
         const cData = classData || (typeof getRemainingClassesToday === 'function' ? getRemainingClassesToday() : null);
         let classTitle = "אין שיעורים קרובים היום";
@@ -27308,8 +28382,8 @@ function syncNativeAndroidWidgets(classData, tasksData) {
             }
         }
 
-        if (window.SemesteroWidgetBridge.updateClassWidget) {
-            window.SemesteroWidgetBridge.updateClassWidget(
+        if (bridge.updateClassWidget) {
+            bridge.updateClassWidget(
                 classTitle,
                 classTime,
                 classDetails,
@@ -27320,7 +28394,9 @@ function syncNativeAndroidWidgets(classData, tasksData) {
             );
         }
 
-        const tData = tasksData || (typeof getUpcomingPriorityTasks === 'function' ? getUpcomingPriorityTasks(15) : null);
+        // The watch counts the tasks it gets, so it gets all of them (100 at most, to keep the transfer small)
+        const tData = (tasksData && tasksData.tasks && tasksData.tasks.length >= tasksData.totalOpen) ? tasksData
+            : (typeof getUpcomingPriorityTasks === 'function' ? getUpcomingPriorityTasks(100) : tasksData);
         let examDays = "--";
         let examTitle = "אין בחינות קרובות";
         let examSub = "סמסטר חורף תשפ״ז";
@@ -27414,6 +28490,7 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         const allTasksJson = JSON.stringify(tList.map(t => ({
             id: t.id || "",
             course: t.courseShortName || t.courseName || "",
+            color: watchColor(t.courseCode, t.color),
             title: t.title || "",
             dueDate: t.dueDateIso || "",
             due: t.timingText || "להגשה בקרוב",
@@ -27426,8 +28503,8 @@ function syncNativeAndroidWidgets(classData, tasksData) {
             localStorage.setItem('ast_synced_tasks_json', allTasksJson);
         } catch(e) {}
 
-        if (window.SemesteroWidgetBridge.updateTasksWidget) {
-            window.SemesteroWidgetBridge.updateTasksWidget(
+        if (bridge.updateTasksWidget) {
+            bridge.updateTasksWidget(
                 examDays,
                 examTitle,
                 examSub,
@@ -27441,7 +28518,7 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         }
 
         // 3. Update Miluim Rights Tracker Widget (Zero personal default; strictly user's own miluimDays)
-        if (window.SemesteroWidgetBridge.updateMiluimWidget) {
+        if (bridge.updateMiluimWidget) {
             const mDaysNum = (typeof gameState !== 'undefined' && gameState && typeof gameState.miluimDays === 'number') ? gameState.miluimDays : 0;
             const mDays = String(mDaysNum);
             let badge = mDaysNum > 0 ? "🎖️ פעיל תשפ״ז" : "💤 ללא שמ״פ";
@@ -27467,11 +28544,11 @@ function syncNativeAndroidWidgets(classData, tasksData) {
                 r2 = "• ניתן לעדכן ב- + / -";
                 r3 = "• זכויות יחושבו אוטומטית";
             }
-            window.SemesteroWidgetBridge.updateMiluimWidget(mDays, badge, r1, r2, r3);
+            bridge.updateMiluimWidget(mDays, badge, r1, r2, r3);
         }
 
         // 4. Update Weekly Schedule Heatmap Widget (100% Dynamic calculation from active user timetable; neutral nominal defaults)
-        if (window.SemesteroWidgetBridge.updateScheduleWidget) {
+        if (bridge.updateScheduleWidget) {
             const activeSched = (typeof getActiveTimetableSchedule === 'function') ? getActiveTimetableSchedule() : null;
             let totalSchedHours = 0;
             let freeDaysCount = 0;
@@ -27529,6 +28606,7 @@ function syncNativeAndroidWidgets(classData, tasksData) {
                             : Boolean(c.isDitched);
                         return {
                             courseId: c.courseId || '',
+                            color: watchColor(c.courseId),
                             title: c.courseName || c.name || c.title || c.courseId || 'שיעור',
                             startTime: c.startTime || '08:30',
                             endTime: c.endTime || '10:30',
@@ -27541,12 +28619,22 @@ function syncNativeAndroidWidgets(classData, tasksData) {
                             isDitched
                         };
                     }) : [];
-                    fullTimetableDays.push({ dayIndex: dIdx, classes });
+                    // Dates without classes in the next half year, so the watch can skip them while the phone is away
+                    const offDates = {};
+                    const academicCalendar = window.TechnionAcademicCalendar;
+                    if (academicCalendar && typeof academicCalendar.getTermPhaseForDate === 'function') {
+                        for (let week = 0; week < 26; week++) {
+                            const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((dIdx - now.getDay() + 7) % 7) + week * 7);
+                            const phase = academicCalendar.getTermPhaseForDate(date);
+                            if (!phase.isTeachingDay) offDates[phase.ymd] = phase.isExamOrPrep ? 'exams' : (phase.isHoliday ? 'holiday' : 'break');
+                        }
+                    }
+                    fullTimetableDays.push({ dayIndex: dIdx, classes, offDates });
                 }
             }
 
             try {
-                window.SemesteroWidgetBridge.updateScheduleWidget(
+                bridge.updateScheduleWidget(
                     weeklySummary,
                     dayStrings[0] || "אין שיעורים מתוזמנים",
                     dayStrings[1] || "אין שיעורים מתוזמנים",
@@ -27556,7 +28644,7 @@ function syncNativeAndroidWidgets(classData, tasksData) {
                     JSON.stringify(fullTimetableDays)
                 );
             } catch (_schedBridgeErr) {
-                window.SemesteroWidgetBridge.updateScheduleWidget(
+                bridge.updateScheduleWidget(
                     weeklySummary,
                     dayStrings[0] || "אין שיעורים מתוזמנים",
                     dayStrings[1] || "אין שיעורים מתוזמנים",
@@ -27568,14 +28656,15 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         }
 
         // 5. Update Finals Runway & GPA Target Widget (clean neutral academic tracking badge)
-        if (window.SemesteroWidgetBridge.updateFinalsGpaWidget) {
+        if (bridge.updateFinalsGpaWidget) {
             const rawAvg = Number((typeof gameState !== 'undefined' && gameState && (gameState.calculatedAverage || gameState.gpa)) || 0);
             const currentGpa = rawAvg > 0 ? rawAvg.toFixed(1) : "0.0";
             const targetGpaText = (typeof gameState !== 'undefined' && gameState && gameState.targetGpa)
                 ? `יעד סמסטר: ${Number(gameState.targetGpa).toFixed(1)}`
                 : "יעד סמסטר: --";
-            const gpaBadge = rawAvg > 0 ? "📈 במעקב אקדמי" : "✨ מצב התחלתי";
-            window.SemesteroWidgetBridge.updateFinalsGpaWidget(
+            // Never empty: older watch apps then make up an honors label from the average
+            const gpaBadge = rawAvg > 0 ? "📊 ממוצע מצטבר" : "✨ מצב התחלתי";
+            bridge.updateFinalsGpaWidget(
                 currentGpa,
                 targetGpaText,
                 gpaBadge,
@@ -27586,19 +28675,19 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         }
 
         // 5b. Sync Launchpad CheeseFork URL strictly to active user's CheeseFork URL (or generic https://cheesefork.cf/)
-        if (window.SemesteroWidgetBridge.updateLaunchpadCheeseForkUrl) {
+        if (bridge.updateLaunchpadCheeseForkUrl) {
             const activeCfUrl = (typeof gameState !== 'undefined' && gameState && gameState.userProfile && gameState.userProfile.cheeseforkUrl)
                 || localStorage.getItem('ast_cheesefork_url')
                 || 'https://cheesefork.cf/';
-            window.SemesteroWidgetBridge.updateLaunchpadCheeseForkUrl(activeCfUrl);
+            bridge.updateLaunchpadCheeseForkUrl(activeCfUrl);
         }
 
         // 6. Update Pomodoro Focus Timer Widget (Dynamic focus task from active queue)
-        if (window.SemesteroWidgetBridge.updatePomodoroWidget) {
+        if (bridge.updatePomodoroWidget) {
             const focusTaskTitle = (tList.length > 0)
                 ? `🎯 פוקוס: [${tList[0].courseShortName || tList[0].courseName}] ${tList[0].title}`
                 : "🎯 פוקוס: מרתון למידה וחזרות";
-            window.SemesteroWidgetBridge.updatePomodoroWidget(
+            bridge.updatePomodoroWidget(
                 "25:00",
                 "25m",
                 focusTaskTitle,
@@ -27608,17 +28697,20 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         }
 
         // Two-way synchronization: Check if any tasks were marked done directly on the widget
-        if (window.SemesteroWidgetBridge.getPendingCompletedTaskIds) {
-            const completedIdsStr = window.SemesteroWidgetBridge.getPendingCompletedTaskIds();
+        if (bridge.getPendingCompletedTaskIds) {
+            const completedIdsStr = bridge.getPendingCompletedTaskIds();
             if (completedIdsStr) {
                 const completedIds = completedIdsStr.split(',').filter(Boolean);
                 let changed = false;
                 completedIds.forEach(id => {
+                    const nowTs = Date.now();
                     Object.values(gameState.courses || {}).forEach(course => {
                         (course.tasks || []).forEach(task => {
                             if (task.id === id && !task.completed) {
                                 task.completed = true;
                                 task.status = 'done';
+                                task.statusUpdatedAt = nowTs;
+                                task.completedAt = nowTs;
                                 changed = true;
                             }
                         });
@@ -27634,8 +28726,8 @@ function syncNativeAndroidWidgets(classData, tasksData) {
         }
 
         // Two-way synchronization: Check if Miluim days were adjusted directly on the widget
-        if (window.SemesteroWidgetBridge.getPendingMiluimDays) {
-            const pendingDays = window.SemesteroWidgetBridge.getPendingMiluimDays();
+        if (bridge.getPendingMiluimDays) {
+            const pendingDays = bridge.getPendingMiluimDays();
             if (pendingDays >= 0 && typeof gameState !== 'undefined') {
                 if (gameState.miluimDays !== pendingDays) {
                     gameState.miluimDays = pendingDays;
@@ -27921,8 +29013,11 @@ function completeTaskFromNotification(courseCode, taskId) {
     const task = (course.tasks || []).find(t => t.id === taskId);
     if (!task) return;
 
+    const nowTs = Date.now();
     task.completed = true;
     task.status = 'done';
+    task.statusUpdatedAt = nowTs;
+    task.completedAt = nowTs;
     const xpGained = task.xp || 50;
 
     if (typeof addXp === 'function') {
@@ -28310,7 +29405,7 @@ function checkAndTrigger10MinReminders() {
     const isTeachingToday = !(typeof gameState !== 'undefined' && gameState && gameState.isFinalsMode) &&
         !(window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.isTeachingDay === 'function' && !window.TechnionAcademicCalendar.isTeachingDay(now));
 
-    const schedule = isTeachingToday ? getActiveTimetableSchedule() : null;
+    const schedule = isTeachingToday && !(window.PhoneReminders && window.PhoneReminders.active()) ? getActiveTimetableSchedule() : null;
     const dayConfig = (schedule && schedule.days)
         ? schedule.days.find(d => d.dayIndex === dayOfWeek)
         : null;
@@ -28373,6 +29468,7 @@ function checkAndTrigger10MinReminders() {
 
 // 10. Schedule exact timeouts & native alarms for today's classes
 function scheduleTodayClassTimeouts() {
+    if (window.PhoneReminders && window.PhoneReminders.active()) return; // the Android app reminds by itself, for weeks ahead
     ensureNotificationPreferencesDefaults();
     if (gameState.notificationPreferences && gameState.notificationPreferences.class10Min === false) {
         return;
@@ -28628,6 +29724,7 @@ async function triggerMorning730BriefingAlert(isTest = false) {
 }
 
 function scheduleDaily730MorningBriefing() {
+    if (window.PhoneReminders && window.PhoneReminders.active()) return; // the Android app sends the daily message by itself
     ensureNotificationPreferencesDefaults();
     if (gameState.notificationPreferences && gameState.notificationPreferences.dailyBrief === false) {
         return;
@@ -28987,6 +30084,10 @@ function setupMobileNotifications() {
     const test10MinBtn = document.getElementById('btn-test-10min-alert');
     if (test10MinBtn) {
         test10MinBtn.addEventListener('click', async () => {
+            if (window.PhoneReminders && window.PhoneReminders.active()) {
+                if (!window.PhoneReminders.test()) showToastNotification('התזכורות כבויות בהגדרות ההתראות', 'info');
+                return;
+            }
             const remaining = getRemainingClassesToday();
             let targetClass = remaining.nextClass;
             
@@ -29016,6 +30117,10 @@ function setupMobileNotifications() {
     const test730Btn = document.getElementById('btn-test-730-briefing');
     if (test730Btn) {
         test730Btn.addEventListener('click', async () => {
+            if (window.PhoneReminders && window.PhoneReminders.active()) {
+                if (!window.PhoneReminders.testDay()) showToastNotification('אין שיעורים או הגשות בארבעת השבועות הקרובים', 'info');
+                return;
+            }
             await triggerMorning730BriefingAlert(true);
         });
     }
@@ -29205,6 +30310,7 @@ function exportSvgToPng(svgElement, fileName = 'Semestero_ME_Course_Flowchart.pn
         });
 
         // Connector Beams
+        svgClone.querySelectorAll('.fc-step-badge').forEach(badge => badge.remove()); // step numbers belong to the tapped course, not to the picture
         svgClone.querySelectorAll('.fc-beam').forEach(beam => {
             beam.setAttribute('fill', 'none');
             if (beam.classList.contains('mastered')) {
@@ -30129,9 +31235,9 @@ function renderNotionHomeworkPolicyStrip() {
                     <span><i class="hw-legend-dot submitted"></i>הוגש</span>
                     <span>${uiIcon('lock')} טרם נפתח</span>
                 </div>
-                <button type="button" id="btn-toggle-hw-collapse" class="btn-toggle-hw-collapse" aria-expanded="${!isCollapsed}" title="מזער / הרחב מעקב הגשת שיעורי בית לצמצום ויזואלי">
+                <button type="button" id="btn-toggle-hw-collapse" class="btn-toggle-hw-collapse icon-only" aria-expanded="${!isCollapsed}" title="מזער / הרחב מעקב הגשת שיעורי בית לצמצום ויזואלי">
                     <span id="hw-collapse-icon">${isCollapsed ? '▼' : '▲'}</span>
-                    <span id="hw-collapse-text">${isCollapsed ? 'הרחב' : 'מזער'}</span>
+                    <span class="sr-only" id="hw-collapse-text">${isCollapsed ? 'הרחב' : 'מזער'}</span>
                 </button>
             </div>
         </div>
@@ -31024,10 +32130,12 @@ window.resetAllNotionFilters = function() {
     const hiddenCourseSelect = document.getElementById("filter-course");
     if (hiddenCourseSelect) hiddenCourseSelect.value = "all";
 
-    // Disable Focus Mode
+    // Disable Focus Mode, and show every time in the usual order
     const focusBtn = document.getElementById("notion-focus-toggle-btn");
     if (focusBtn) focusBtn.classList.remove("active");
     localStorage.removeItem("semestero_notion_focus_mode");
+    window._notionTaskSort = 'default';
+    window._notionTaskTime = 'all';
 
     try {
         localStorage.removeItem('semestero_tasks_filters_v1');

@@ -1,7 +1,7 @@
 // The phone and the computer sync over the home Wi-Fi while the cloud is down. Real server, real encryption, two simulated devices.
 const assert = require('assert'), net = require('net'), fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 const { createCloudDb } = require('./helpers/cloud_db'); const { device } = require('./helpers/device'); const { createWifiServer, isHomeAddress } = require('../wifi_server');
-const source = fs.readFileSync(path.join(__dirname, '../wifi_sync.js'), 'utf8'), copy = v => JSON.parse(JSON.stringify(v)), wait = ms => new Promise(r => setTimeout(r, ms));
+const source = ['wifi_history', 'wifi_host', 'wifi_sync'].map(f => fs.readFileSync(path.join(__dirname, '../' + f + '.js'), 'utf8')).join('\n'), copy = v => JSON.parse(JSON.stringify(v)), wait = ms => new Promise(r => setTimeout(r, ms));
 const course = (more = {}) => ({ status: 'active', tasks: [], ...more });
 const start = { credits: 7, gpa: 80, lastModified: 1000, currentActiveSemester: 3, courses: { 104031: course({ tasks: [{ id: 'hw', title: 'hw', completed: false }] }), 104032: course() }, customCalendarEvents: [], userSettings: { theme: 'dark', size: 1 }, pastExamsBank: {}, miluimDays: {} };
 const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java does
@@ -13,8 +13,9 @@ const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java
     const cloud = await createCloudDb({ students: ['a', 'b'].map(n => ({ id: 'st_' + n, name: n, email: n + '@x.com', password: 'pass-' + n, state: copy(start) })) }); await cloud.close();
     const login = async n => { const d = device(cloud); assert.equal(await d.A.loginWithPassword(n + '@x.com', 'pass-' + n), true); d.net.status = 402; return d; };
     const tablet = await login('a'), pc = await login('a'), phone = await login('a'), stranger = await login('b');
-    const load = (d, extra) => { Object.assign(d.win, { TextEncoder, TextDecoder, Uint8Array, DataView, Blob, btoa, atob, setInterval: () => 0 }, extra); vm.runInContext(source, d.win); };
-    let server; load(pc, { electronAPI: { wifiStatus: async () => server ? server.status() : { devices: [] } } });
+    const load = (d, extra) => { Object.assign(d.win, { TextEncoder, TextDecoder, Uint8Array, DataView, Blob, btoa, atob, CustomEvent: class {}, setInterval: () => 0 }, extra); d.win.document.dispatchEvent = () => {}; d.win.document.addEventListener = (type, f) => { if (type === 'input') d.typed = f; }; vm.runInContext(source, d.win); };
+    let server; load(pc, { electronAPI: { wifiStatus: async () => server ? server.status() : { devices: [] }, wifiChanged: async () => server.tellDevices() } });
+    pc.win.document.activeElement = { matches: () => pc.win.typing === true }; pc.win.typing = false;
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'wifi-')), file = path.join(folder, 'wifi.dat');
     const probe = net.createServer(); const port = await new Promise(r => probe.listen(0, () => { const p = probe.address().port; probe.close(() => r(p)); }));
     const make = () => createWifiServer({ file, port, account: async () => pc.win.WifiSync.account(), onSync: async q => copy(pc.win.WifiSync.receive(copy(q))) });
@@ -99,11 +100,46 @@ const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java
     const at = pc.win.gameState.lastModified; await sync(); assert.equal(pc.win.gameState.lastModified, at);
     console.log('ok: a lost answer, and a sync with nothing new');
 
+    // The phone lost its list of the last sync, and holds an older value that the computer changed since: the newer one stays, also if the phone saved something else later
+    await edit(pc, s => { s.currentActiveSemester = 7; }); await sync(); await edit(pc, s => { s.currentActiveSemester = 8; });
+    [...phone.mem.keys()].filter(k => k.startsWith('semestero_wifi_base_')).forEach(k => phone.mem.delete(k));
+    await edit(phone, s => { s.pastExamsBank.h = 1; }); await sync(); both(s => s.currentActiveSemester === 8 && s.pastExamsBank.h === 1); same();
+    console.log('ok: a lost list of the last sync');
+
+    // Nobody presses anything: a change on either device reaches the other within seconds, and then it is quiet
+    const soonOn = async (d, check) => { const from = Date.now(); while (!check(d.win.gameState)) { assert(Date.now() - from < 9000, 'the change did not arrive by itself: ' + check); await wait(50); } };
+    await edit(phone, s => { s.pastExamsBank.auto = 1; }); await soonOn(pc, s => s.pastExamsBank.auto === 1);
+    await edit(pc, s => { s.pastExamsBank.auto = 2; }); await soonOn(phone, s => s.pastExamsBank.auto === 2);
+    await wait(300); const before = traffic.filter(m => m.length > 1500).length; await wait(4000); assert.equal(traffic.filter(m => m.length > 1500).length, before, 'the devices keep syncing although nothing changes');
+    // While the person types on the computer, a sync that the phone starts by itself waits
+    pc.win.typing = true; pc.typed(); const busy = copy(pc.win.WifiSync.receive({ uid: 'st_a', deviceId: 'x', auto: true, state: copy(phone.win.gameState) })); pc.win.typing = false; assert.equal(busy.error, 'typing');
+    // The button on the computer says honestly which device answered
+    const closed = server.status().devices.length; assert.equal(closed, 1); let all1 = await server.syncAll(); assert.equal(all1.map(d => d.synced).join(), 'true');
+    phone.win.document.hidden = true; server.tellDevices(); await wait(9500); assert.equal(server.status().devices[0].online, false); all1 = await server.syncAll(); assert.equal(all1.map(d => d.synced).join(), 'false'); phone.win.document.hidden = false;
+    console.log('ok: syncs by itself, and one button for all devices');
+
     // After a restart the pairing is still there
     server.close(); server = make(); server.start(); await wait(100); await edit(pc, s => { s.pastExamsBank.g = 1; }); await sync(); both(s => s.pastExamsBank.g === 1);
 
+    // The AI key passes between approved devices, by itself. The last change wins, a removal too. On a tie of two old keys the computer's stays
+    const KEY = 'semestero_byok_ai_config', keyOn = d => d.win.SemesteroAI.loadConfig().apiKey, setKey = async (d, apiKey) => { await wait(3); d.win.SemesteroAI.saveConfig({ provider: 'gemini', apiKey, model: 'm' }); };
+    phone.mem.set(KEY, JSON.stringify({ provider: 'gemini', apiKey: 'OLD-PHONE-KEY' })); pc.mem.set(KEY, JSON.stringify({ provider: 'openai', apiKey: 'OLD-PC-KEY' }));
+    [phone, pc].forEach(d => { d.win.document.body = null; vm.runInContext(fs.readFileSync(path.join(__dirname, '../ai_assistant.js'), 'utf8'), d.win); });
+    await sync(); assert.deepEqual([keyOn(pc), keyOn(phone), phone.win.SemesteroAI.loadConfig().provider], ['OLD-PC-KEY', 'OLD-PC-KEY', 'openai']);
+    const keysAre = async key => { const from = Date.now(); while (keyOn(pc) !== key || keyOn(phone) !== key) { assert(Date.now() - from < 9000, `the key did not become "${key}": computer "${keyOn(pc)}", phone "${keyOn(phone)}"`); await wait(50); } };
+    await setKey(phone, 'SECRET-FROM-PHONE'); await keysAre('SECRET-FROM-PHONE'); await setKey(pc, 'SECRET-FROM-PC'); await keysAre('SECRET-FROM-PC');
+    await setKey(phone, 'SECRET-1'); await setKey(pc, 'SECRET-2'); await keysAre('SECRET-2');
+    await setKey(phone, ''); await keysAre(''); await sync(); assert.equal(keyOn(pc), '', 'the removed key came back');
+    // A device whose clock is a day ahead does not block a later change
+    pc.mem.set(KEY, JSON.stringify({ provider: 'gemini', apiKey: 'SECRET-AHEAD', model: '', at: Date.now() + 86400000 })); await sync(); assert.equal(keyOn(phone), 'SECRET-AHEAD'); await setKey(phone, 'SECRET-LAST'); await keysAre('SECRET-LAST');
+    [null, 5, { at: 'x' }, { at: Infinity }, { at: 9e14, apiKey: 'x'.repeat(2000) }].forEach(bad => assert.equal(pc.win.SemesteroAI.takeKeyFromDevice(bad), false));
+    // Never in the saved record (cloud and backups), never on a watch, never readable on the network
+    [pc, phone].forEach(d => { assert(!/SECRET-|OLD-PC/.test(JSON.stringify(d.A.getSavedCopy().state))); [...d.mem].forEach(([k, v]) => assert(k === KEY || !/SECRET-|OLD-PC/.test(v), 'the AI key is also in ' + k)); });
+    pc.win.collectWatchData = () => ({ tasks: [] }); assert(!/SECRET-/.test(JSON.stringify(pc.win.WifiSync.forWatch('st_a')))); assert(!/SECRET-|OLD-P/.test(traffic.join('')));
+    console.log('ok: the AI key passes between the devices');
+
     // Someone else on the network
-    const all = traffic.join(''); ['mastered', 'pastExamsBank', 'st_a', JSON.parse(phone.mem.get('semestero_wifi_pair')).key].forEach(t => assert(!all.includes(t), t + ' is readable on the network'));
+    const all = traffic.join(''); ['mastered', 'pastExamsBank', 'st_a', JSON.parse(phone.mem.get('semestero_wifi_pair'))[0].key].forEach(t => assert(!all.includes(t), t + ' is readable on the network'));
     const recorded = traffic.filter(t => t.includes('"from"')).pop(); assert.equal(JSON.parse(await line(port, recorded)).error, 'expired', 'a recorded message must not work again');
     const nonce = JSON.parse(await line(port, '')).nonce, forged = JSON.parse(recorded); assert.equal(JSON.parse(await line(port, JSON.stringify({ ...forged, nonce }))).error, 'unknown');
     code = server.startPairing().code; const guess = async () => JSON.parse(await line(port, JSON.stringify({ from: 'pair', nonce: JSON.parse(await line(port, '')).nonce, iv: crypto.randomBytes(12).toString('base64'), data: crypto.randomBytes(80).toString('base64') }))).error;
@@ -113,8 +149,8 @@ const line = (port, text) => new Promise((done, fail) => { // what WifiSync.java
     console.log('ok: encrypted, no replay, no guessing, disconnecting');
 
     // The cloud returns: what was synced over Wi-Fi reaches it
-    pc.net.status = 0; await pc.A.pullLatestStateFromCloud(false); let row; for (let i = 0; i < 50; i++) { row = (await cloud.db.query("select state_json from public.user_states where user_id='st_a'")).rows[0].state_json; if (row.currentActiveSemester === 6) break; await wait(200); }
-    assert.equal(row.currentActiveSemester, 6); assert.equal(row.miluimDays['2027-01-03'], undefined); assert.equal(row.pastExamsBank.f, 1);
-    phone.net.status = 0; await phone.A.pullLatestStateFromCloud(false); assert.equal(phone.win.gameState.pastExamsBank.g, 1); assert.equal(phone.win.gameState.currentActiveSemester, 6);
+    pc.net.status = 0; await pc.A.pullLatestStateFromCloud(false); let row; for (let i = 0; i < 50; i++) { row = (await cloud.db.query("select state_json from public.user_states where user_id='st_a'")).rows[0].state_json; if (row.currentActiveSemester === 8) break; await wait(200); }
+    assert.equal(row.currentActiveSemester, 8); assert.equal(row.miluimDays['2027-01-03'], undefined); assert.equal(row.pastExamsBank.f, 1);
+    phone.net.status = 0; await phone.A.pullLatestStateFromCloud(false); assert.equal(phone.win.gameState.pastExamsBank.g, 1); assert.equal(phone.win.gameState.currentActiveSemester, 8);
     console.log('Wi-Fi sync test passed'); server.close(); fs.rmSync(folder, { recursive: true, force: true }); process.exit(0);
 })().catch(e => { console.error('✗', e.stack); process.exit(1); });

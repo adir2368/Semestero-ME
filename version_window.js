@@ -141,7 +141,9 @@
 
     function showInstalled(current) {
         opening++; offered = null;
-        open('הגרסה שלך מעודכנת', `מותקנת ${current}`);
+        // In the Android app, also the version of the installed file: it changes only when a new file is installed
+        const file = window.SemesteroWidgetBridge ? ` · קובץ ההתקנה: ${window.getInstalledApkVersion() || 'ישן, לא מדווח גרסה'}` : '';
+        open('הגרסה שלך מעודכנת', `מותקנת ${current}${file}`);
         const entry = readChangelog(document).find(e => e.version === current);
         if (entry) showChanges([entry]); else showMessage('אין פירוט לגרסה הזאת.');
     }

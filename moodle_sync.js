@@ -79,30 +79,47 @@
             }
         },
 
+        _recordAttempt(rawUrl) {
+            const cleanUrl = this.sanitizeUrl(rawUrl);
+            if (!cleanUrl) return;
+            if (!this._lastAttemptByUrl) this._lastAttemptByUrl = Object.create(null);
+            if (this._lastAttemptedUrl && this._lastAttemptedUrl !== cleanUrl) {
+                delete this._lastAttemptByUrl[this._lastAttemptedUrl];
+            }
+            this._lastAttemptedUrl = cleanUrl;
+            this._lastAttemptByUrl[cleanUrl] = Date.now();
+        },
+
         triggerThrottledAutoSync(reason = 'auto', force = false) {
             if (!this.config.url) this.loadConfig();
-            if (!this.config.url || this.config.autoSync === false) return Promise.resolve(null);
-            if (this._activeSyncPromise && this._activeSyncUrl === this.config.url) {
+            const cleanUrl = this.sanitizeUrl(this.config.url);
+            if (!cleanUrl || this.config.autoSync === false) return Promise.resolve(null);
+            if (this._activeSyncPromise && this._activeSyncUrl === cleanUrl) {
                 return this._activeSyncPromise;
             }
-            const now = Date.now();
-            const last = this.config.lastSyncTimestamp ? new Date(this.config.lastSyncTimestamp).getTime() : 0;
-            const bypassThrottle = Boolean(
-                force ||
+            if (!this._lastAttemptByUrl) this._lastAttemptByUrl = Object.create(null);
+            const isOpeningReason = (
                 reason === 'startup' ||
                 reason === 'auth_ready' ||
-                reason === 'app_init' ||
-                this.config.lastSyncCount === 0
+                reason === 'app_init'
             );
-            // Throttle to once every 2 minutes for passive background triggers
-            if (!bypassThrottle && now - last < 2 * 60 * 1000) return Promise.resolve(null);
+            const now = Date.now();
+            const last = this._lastAttemptByUrl[cleanUrl] || 0;
+            // One automatic sync per app opening per calendar link:
+            // 'app_init', 'startup' and 'auth_ready' must not each download.
+            if (isOpeningReason && last > 0) return Promise.resolve(null);
+            const bypassThrottle = Boolean(force && !isOpeningReason);
+            // Throttle passive background triggers to once every 2 minutes per link, also when the last attempt failed.
+            if (!bypassThrottle && last > 0 && now - last < 2 * 60 * 1000) return Promise.resolve(null);
 
             console.log(`[MoodleSync] Triggering background auto-sync (reason: ${reason}, bypass: ${bypassThrottle})...`);
-            this._activeSyncUrl = this.config.url;
+            this._recordAttempt(cleanUrl);
+            this._activeSyncUrl = cleanUrl;
             const p = Promise.resolve(this.sync({ isSilent: true })).catch(err => {
                 console.log(`[MoodleSync] Background auto-sync quiet catch (${reason}):`, err.message);
                 return null;
             }).finally(() => {
+                this._recordAttempt(cleanUrl);
                 if (this._activeSyncPromise === p) {
                     this._activeSyncPromise = null;
                 }
@@ -239,6 +256,7 @@
                 } else {
                     this.config.url = '';
                 }
+                this._lastSavedCleanUrl = this.sanitizeUrl(this.config.url);
             } catch (e) {
                 console.warn('[MoodleSync] Error loading config:', e);
             }
@@ -246,6 +264,12 @@
 
         saveConfig() {
             try {
+                const cleanSaved = this.sanitizeUrl(this.config.url);
+                if (cleanSaved && this._lastSavedCleanUrl && cleanSaved !== this._lastSavedCleanUrl && this._lastAttemptByUrl) {
+                    delete this._lastAttemptByUrl[this._lastSavedCleanUrl];
+                    delete this._lastAttemptByUrl[cleanSaved];
+                }
+                if (cleanSaved) this._lastSavedCleanUrl = cleanSaved;
                 localStorage.setItem(this.getStorageKey(), JSON.stringify(this.config));
                 if (window.gameState) {
                     window.gameState.moodleCalendarUrl = this.config.url;
@@ -429,59 +453,64 @@
                 }
             }
 
-            // Method 1b: Android Native Phone App Bridge (100% reliable on Phone, zero CORS restrictions)
-            if (window.SemesteroWidgetBridge && typeof window.SemesteroWidgetBridge.fetchMoodleIcs === 'function') {
-                console.log('[MoodleSync] Fetching via Android native SemesteroWidgetBridge on phone:', cleanUrl);
-                try {
-                    const icsData = window.SemesteroWidgetBridge.fetchMoodleIcs(cleanUrl);
-                    if (icsData && icsData.includes('BEGIN:VCALENDAR')) {
-                        console.log('[MoodleSync] Android native bridge fetch succeeded! Length:', icsData.length);
-                        return icsData;
-                    }
-                    if (icsData && icsData.startsWith('ERROR:')) {
-                        console.warn('[MoodleSync] Android bridge returned error:', icsData);
-                        if (icsData.includes('401') || icsData.includes('403') || icsData.includes('Invalid authentication')) {
-                            throw new Error('אימות שגוי מול מודל (טוקן פג תוקף). הפק קישור חדש במודל.');
-                        }
-                        throw new Error(icsData);
-                    }
-                } catch (bridgeErr) {
-                    console.warn('[MoodleSync] SemesteroWidgetBridge error, trying CapacitorHttp fallback:', bridgeErr);
-                }
-            }
+            const EXPIRED_LINK_MSG = 'אימות שגוי מול מודל (טוקן פג תוקף). הפק קישור חדש במודל.';
 
-            // Method 1c: Capacitor Native HTTP Plugin (zero CORS on Android/iOS)
+            // Method 1b: Capacitor Native HTTP Plugin (non-blocking background download on Android/iOS)
             const cap = window.Capacitor;
-            if (cap && (
+            const httpPlugin = cap && (
                 (typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) ||
                 (cap.Plugins && cap.Plugins.CapacitorHttp) ||
                 (cap.CapacitorHttp) ||
                 (typeof cap.getPlatform === 'function' && (cap.getPlatform() === 'android' || cap.getPlatform() === 'ios'))
-            )) {
-                const httpPlugin = (cap.Plugins && cap.Plugins.CapacitorHttp) || cap.CapacitorHttp;
-                if (httpPlugin && typeof httpPlugin.get === 'function') {
-                    try {
-                        console.log('[MoodleSync] Fetching via Capacitor native HTTP plugin (zero CORS)...');
-                        const response = await httpPlugin.get({
-                            url: cleanUrl,
-                            headers: {
-                                'Accept': 'text/calendar, text/plain, */*'
-                            },
-                            connectTimeout: 15000,
-                            readTimeout: 20000
-                        });
-                        const data = response && response.data;
-                        if (typeof data === 'string' && data.includes('BEGIN:VCALENDAR')) {
-                            console.log('[MoodleSync] CapacitorHttp fetch succeeded! Length:', data.length);
-                            return data;
-                        }
-                        if (typeof data === 'string' && data.includes('Invalid authentication')) {
-                            throw new Error('אימות שגוי מול מודל (טוקן פג תוקף). הפק קישור חדש במודל.');
-                        }
-                    } catch (capErr) {
-                        console.warn('[MoodleSync] CapacitorHttp.get failed, trying direct fetch:', capErr);
+            ) ? ((cap.Plugins && cap.Plugins.CapacitorHttp) || cap.CapacitorHttp) : null;
+
+            if (httpPlugin && typeof httpPlugin.get === 'function') {
+                console.log('[MoodleSync] Fetching via Capacitor native HTTP plugin (zero CORS)...');
+                let response;
+                try {
+                    response = await httpPlugin.get({
+                        url: cleanUrl,
+                        headers: {
+                            'Accept': 'text/calendar, text/plain, */*'
+                        },
+                        connectTimeout: 15000,
+                        readTimeout: 20000
+                    });
+                } catch (capErr) {
+                    const msg = String((capErr && capErr.message) || capErr || '');
+                    if (/\b(401|403)\b|Invalid authentication/i.test(msg)) {
+                        throw new Error(EXPIRED_LINK_MSG);
                     }
+                    throw (capErr instanceof Error) ? capErr : new Error(msg || 'שגיאת התחברות למודל');
                 }
+                const status = response && Number(response.status);
+                const data = response && response.data;
+                if (status === 401 || status === 403 || (typeof data === 'string' && data.includes('Invalid authentication'))) {
+                    throw new Error(EXPIRED_LINK_MSG);
+                }
+                if (typeof data === 'string' && data.includes('BEGIN:VCALENDAR') && (!status || (status >= 200 && status < 300))) {
+                    console.log('[MoodleSync] CapacitorHttp fetch succeeded! Length:', data.length);
+                    return data;
+                }
+                throw new Error(status ? `HTTP ${status}` : 'תגובת מודל לא תקינה');
+            }
+
+            // Method 1c: Legacy Android Native Phone App Bridge (used only when CapacitorHttp plugin does not exist)
+            if (window.SemesteroWidgetBridge && typeof window.SemesteroWidgetBridge.fetchMoodleIcs === 'function') {
+                console.log('[MoodleSync] Fetching via Android native SemesteroWidgetBridge on phone:', cleanUrl);
+                const icsData = window.SemesteroWidgetBridge.fetchMoodleIcs(cleanUrl);
+                if (icsData && icsData.includes('BEGIN:VCALENDAR')) {
+                    console.log('[MoodleSync] Android native bridge fetch succeeded! Length:', icsData.length);
+                    return icsData;
+                }
+                if (icsData && (icsData.includes('Invalid authentication') || (icsData.startsWith('ERROR:') && (icsData.includes('401') || icsData.includes('403'))))) {
+                    throw new Error(EXPIRED_LINK_MSG);
+                }
+                if (icsData && icsData.startsWith('ERROR:')) {
+                    console.warn('[MoodleSync] Android bridge returned error:', icsData);
+                    throw new Error(icsData);
+                }
+                throw new Error('תגובת מודל לא תקינה');
             }
 
             // Method 1.5: Same-origin local dev server proxy (/api/moodle-ics)
@@ -1464,6 +1493,7 @@
                 }
                 return;
             }
+            this._recordAttempt(url);
 
             const modalSyncBtn = document.getElementById('modal-btn-moodle-sync');
             if (modalSyncBtn) {
@@ -1473,7 +1503,7 @@
             const showStep = async (number, text) => {
                 this.setStatus(`שלב ${number} מתוך 2: ${text}`, 'working');
                 if (typeof options.onStep === 'function') options.onStep(number, text);
-                // Let the screen show the step first: the phone app's download and the check both block it
+                // Let the screen show the step first: checking the events runs on the main thread (the phone app's CapacitorHttp download runs in the background without blocking it)
                 await new Promise(done => setTimeout(done, 50));
             };
 
@@ -1544,6 +1574,7 @@
                     }, 100);
                 }
             } finally {
+                this._recordAttempt(url);
                 if (modalSyncBtn) {
                     modalSyncBtn.disabled = false;
                     modalSyncBtn.innerText = '🔄 סנכרן מטלות ממודל עכשיו';

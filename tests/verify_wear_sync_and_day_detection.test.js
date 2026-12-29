@@ -43,7 +43,7 @@ console.log('▶ Test 3: Verifying Watch Day Detection & Carousel Layout Header.
 const wearActivityXml = fs.readFileSync(path.join(ROOT, 'android', 'wear', 'src', 'main', 'res', 'layout', 'activity_main.xml'), 'utf8');
 assert(wearActivityXml.includes('wear_view_pager'), 'Wear layout must contain wear_view_pager ViewPager2');
 const wearRadarXml = fs.readFileSync(path.join(ROOT, 'android', 'wear', 'src', 'main', 'res', 'layout', 'page_radar.xml'), 'utf8');
-assert(wearRadarXml.includes('radar_day_chip'), 'Wear radar layout must contain radar_day_chip TextView');
+assert(wearRadarXml.includes('radar_course_title'), 'Wear radar layout must contain radar_course_title TextView');
 const wearSyncXml = fs.readFileSync(path.join(ROOT, 'android', 'wear', 'src', 'main', 'res', 'layout', 'page_sync.xml'), 'utf8');
 assert(wearSyncXml.includes('tv_phone_status_text'), 'Wear sync layout must contain tv_phone_status_text TextView');
 
@@ -53,18 +53,28 @@ assert(wearActivitySrc.includes('requestSyncFromPhone'), 'MainActivity must impl
 assert(wearActivitySrc.includes('updateUIFromPrefsAndSchedule'), 'MainActivity must implement updateUIFromPrefsAndSchedule()');
 assert(wearScheduleHelperSrc.includes('HEBREW_DAYS'), 'WearScheduleHelper must define HEBREW_DAYS');
 assert(wearScheduleHelperSrc.includes('יום ראשון'), 'WearScheduleHelper must support Hebrew day calculation');
-assert(wearScheduleHelperSrc.includes('משוואות דיפרנציאליות חלקיות'), 'WearScheduleHelper must resolve Sunday PDE class');
+assert(!wearScheduleHelperSrc.includes('משוואות דיפרנציאליות חלקיות'), 'WearScheduleHelper must show only classes that the phone sent');
 console.log('  ✓ Test 3 passed: Watch Day Detection engine and ViewPager2 header verified.');
 
 // 4. Wear OS Tile Service Hebrew Day Detection
 console.log('▶ Test 4: Verifying Wear OS Tile Service Day Detection...');
 const tileServiceSrc = fs.readFileSync(path.join(ROOT, 'android', 'wear', 'src', 'main', 'java', 'com', 'technion', 'semestero', 'wear', 'SemesteroClassTileService.java'), 'utf8');
-assert(tileServiceSrc.includes('dayHeader'), 'TileService must calculate and display dayHeader');
+assert(tileServiceSrc.includes('tileHeadline'), 'The class tile must say when the class is: in X minutes, now, tomorrow or on which day');
+assert(tileServiceSrc.includes('setValidity') && tileServiceSrc.includes('minute.add(Calendar.MINUTE, 1)'), 'The class tile must carry its next minutes, so the countdown stays right between refreshes');
+for (const name of ['SemesteroClassTileService', 'SemesteroTasksTileService', 'TileParts']) {
+    const source = fs.readFileSync(path.join(ROOT, 'android/wear/src/main/java/com/technion/semestero/wear', name + '.java'), 'utf8');
+    assert(!/\p{Extended_Pictographic}/u.test(source) && !/statusText|lecturerText/.test(source), name + ' must use the line icons and the texts without emoji');
+    assert(!source.includes('LayoutElementBuilders.Row'), name + ' must not use rows: the watch turns them around by its own language');
+}
 assert(tileServiceSrc.includes('WearScheduleHelper.resolve'), 'TileService must delegate schedule resolution to WearScheduleHelper');
 console.log('  ✓ Test 4 passed: Wear OS Tile Service Day Detection verified.');
 
 // 5. Watch Companion Web Controller Day Detection (`watch_companion.js` & `watch.html`)
 console.log('▶ Test 5: Verifying watch_companion.js live day detection...');
+// The switch for course colors starts in the off position, so nobody's watch changes its look by itself
+const courseColorsSrc = fs.readFileSync(path.join(ROOT, 'android/wear/src/main/java/com/technion/semestero/wear/CourseColors.java'), 'utf8');
+assert(courseColorsSrc.includes('getBoolean(KEY, false)'), 'course colors on the watch must be off by default');
+
 const watchJsSrc = fs.readFileSync(path.join(ROOT, 'watch_companion.js'), 'utf8');
 assert(watchJsSrc.includes('w-day-radar'), 'watch_companion.js must bind w-day-radar');
 assert(watchJsSrc.includes('w-timeline-header'), 'watch_companion.js must bind w-timeline-header');

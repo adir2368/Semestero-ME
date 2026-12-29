@@ -6,7 +6,7 @@
 [![Version](https://img.shields.io/badge/version-3.2.1-blue.svg)](https://semestero.me/Semestero-ME/)
 [![Live Web App](https://img.shields.io/badge/Semestero_ME-כניסה_לאפליקציה-brightgreen.svg)](https://semestero.me/Semestero-ME/)
 [![Android APK Download](https://img.shields.io/badge/Android-APK_הורדה_ישירה-success.svg)](https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk)
-[![iOS Safari PWA](https://img.shields.io/badge/iOS_iPhone-התקנה_מהירה-black.svg?logo=apple)](https://semestero.me/Semestero-ME/)
+[![iPhone: website](https://img.shields.io/badge/iPhone-דרך_האתר-black.svg?logo=apple)](https://semestero.me/Semestero-ME/)
 [![Windows Desktop](https://img.shields.io/badge/Windows_x64-Desktop_App-0078D6.svg?logo=windows)](https://github.com/adir2368/Semestero-ME/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Guide](https://img.shields.io/badge/Technion_Tools_Guide-guide.html-0ea5e9.svg)](https://semestero.me/Semestero-ME/guide.html)
@@ -21,9 +21,9 @@
 Unlike single-purpose tools that only build a weekly schedule for one semester (**CheeseFork**) or only check graduation credit totals (**Sogrim**), **Semestero ME** connects long-term degree planning with daily semester execution in one workspace:
 - **8-Semester Drag-and-Drop Degree Planner**: Pre-loaded with the official Mechanical Engineering (`157.5` credits) and Barak Honors (`171.5` credits) curricula plus **2,055+ Technion courses** from the CheeseFork catalog (electives, specialization clusters, CHE/Malag humanities, and sports).
 - **Interactive Prerequisite Flowchart (DAG)**: Forward/backward prerequisite chains, Physics 1/2 track variants (`114051`/`114071`/`114077` & `114052`/`114075`/`114078`), and CHE 2-course English requirement tracking.
-- **Official Technion Weighted GPA & What-If Simulator**: Handles binary-pass courses (`עובר`), 2.0-credit IDF Reserve Duty (`מילואים`) academic exemptions, and target projections for Dean's List (`85.0`) and President's List (`90.0`).
+- **Official Technion Weighted GPA & What-If Simulator**: Handles binary-pass courses (`עובר`) and 2.0-credit IDF Reserve Duty (`מילואים`) academic exemptions.
 - **Zero-Password Technion Moodle & CheeseFork Sync**: Passively syncs homework deadlines from Technion Moodle (`moodle25`/`moodle26.technion.ac.il`) via personal iCal feed with 1-click submission links, imports weekly class timetables directly from CheeseFork share links, and links every course directly to **Pangea**, **ASAT Scans**, and **Panopto**.
-- **Cross-Platform Apps**: Instant Web App, iOS Safari PWA, Windows Desktop (`.exe`), and native Android APK with 7 home-screen widgets.
+- **Cross-Platform Apps**: Instant Web App (also on iPhone, where there is no app), Windows Desktop (`.exe`), and native Android APK with 7 home-screen widgets.
 
 ---
 
@@ -33,7 +33,7 @@ Unlike single-purpose tools that only build a weekly schedule for one semester (
 | :--- | :--- | :--- | :--- |
 | **🌐 דפדפן (כל מכשיר)** | **Live Web App** | [🚀 **https://semestero.me/Semestero-ME/**](https://semestero.me/Semestero-ME/) | כניסה מיידית במצב אורח נקי ופרטי ללא צורך בהתקנה או הרשמה. |
 | **🤖 טלפונים - אנדרואיד (Android)** | **קובץ APK ישיר + 7 ווידג׳טים** | [📲 **הורד Semestero-ME.apk**](https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk) | הורידו ישירות לטלפון והתקינו (כולל ווידג׳טים למערכת שעות, ממוצע, מבחנים ומילואים). |
-| **🍏 טלפונים - אייפון (iOS / iPhone)** | **Web App / PWA** | [🍏 **פתח ב-Safari להתקנה מהירה**](https://semestero.me/Semestero-ME/) | פתחו ב-Safari ➔ כפתור השיתוף ➔ **"הוסף למסך הבית" (Add to Home Screen)**. |
+| **🍏 אייפון: דרך האתר** | **Web** | [פתיחת האתר](https://semestero.me/Semestero-ME/) | אין אפליקציה לאייפון. אפשר להשתמש ב-Semestero בספארי, ולהוסיף קיצור דרך למסך הבית: שיתוף, ואז הוסף למסך הבית. |
 | **💻 מחשב (Windows x64)** | **אפליקציית שולחן עבודה** | [💻 **GitHub Releases (Windows ZIP/EXE)**](https://github.com/adir2368/Semestero-ME/releases/latest) | הורדת גרסת Windows עצמאית (Electron) או הרצה מקומית. |
 
 ---
@@ -55,7 +55,7 @@ Unlike single-purpose tools that only build a weekly schedule for one semester (
 ## 📌 כלים מרכזיים במערכת (Key Workspaces)
 
 - 🎯 **[מחשבון ממוצע ומתכנן תואר (Degree Planner & GPA Simulator)](https://semestero.me/Semestero-ME/?tab=planner)**:  
-  חישוב מדויק של ממוצע סמסטריאלי ומצטבר לפי תקנון הטכניון, סימולציית ציוני יעד (What-If) להצטיינות דיקן (85.0) ונשיא (90.0), חלוקת קורסים בגרירה (Drag & Drop), איזון עומס שבועי וטיפול בפטור מילואים (2 נק״ז).
+  חישוב מדויק של ממוצע סמסטריאלי ומצטבר לפי תקנון הטכניון, סימולציית ציוני יעד (What-If), חלוקת קורסים בגרירה (Drag & Drop), איזון עומס שבועי וטיפול בפטור מילואים (2 נק״ז).
 - 🌳 **[מפת קורסים ודרישות קדם (Curriculum Prerequisite DAG)](https://semestero.me/Semestero-ME/?tab=curriculum)**:  
   גרף תלויות אינטראקטיבי מלא להנדסת מכונות ומסלול ברקים בטכניון. הדגשת שרשראות קדם קדימה ואחורה, חסימת סמסטרים עתידיים ללא קדם, ומעקב זכאות.
 - 📋 **[לוח משימות וסנכרון מודל (Notion Tasks & Moodle Sync)](https://semestero.me/Semestero-ME/?tab=tasks)**:  

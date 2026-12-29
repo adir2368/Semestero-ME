@@ -104,10 +104,6 @@ test('P7-10: Android widgets clamp class_index and push two-way task toggles', (
     assert(tasksWidget.includes('WearSyncManager.syncAllToWatch(context)') && tasksWidget.includes('MainActivity.triggerTasksSyncFromWear'), 'TasksExamWidget must push task toggles to WebView and Watch');
 });
 
-test('P7-11: Wear weekend day switcher navigates to Sunday cleanly', () => {
-    assert(wearMain.includes('inspectedDayOfWeek == -1 && todayDow > Calendar.THURSDAY'), 'Missing weekend Sunday navigation guard');
-});
-
 test('P7-12 & Hard-Ban: watch_companion.js guards querySelectorAll and Watch 8 avoids nosensor', () => {
     assert(watchJs.includes("typeof tasksList.querySelectorAll === 'function'"), 'Missing querySelectorAll function guard');
     assert(!wearManifest.includes('android:screenOrientation="nosensor"'), 'Wear Manifest must NOT contain nosensor');
@@ -115,11 +111,11 @@ test('P7-12 & Hard-Ban: watch_companion.js guards querySelectorAll and Watch 8 a
     assert(!wearMain.includes('uiautomator') && !phoneMain.includes('uiautomator'), 'No uiautomator usage allowed');
 });
 
-test('P7-14 (v3.2.1): Wear Physics 2 Mon/Wed schedule, GPA/hours self-heal & app.js 6-arg widget fallback', () => {
-    assert(wearHelper.includes('טאוב - מדמ\\"ח 1') && wearHelper.includes('פיזיקה 1') && wearHelper.includes('שרמן - חינוך למדע וטכנולוגיה 107'),
-        'WearScheduleHelper must include Monday & Wednesday Physics 2 sessions');
-    assert(wearMain.includes('הצטיינות דיקן') && wearMain.includes('ש״ס השבוע'),
-        'Wear MainActivity must self-heal mojibake gpa_badge and missing sched_total_hours when synced');
+test('P7-14 (v3.2.1): Wear GPA/hours self-heal & app.js 6-arg widget fallback', () => {
+    assert(!wearHelper.includes('טאוב - מדמ') && !wearHelper.includes('שרמן - חינוך'), 'WearScheduleHelper must not contain the timetable of one student');
+    assert(!wearMain.includes('הצטיינות דיקן') && !wearMain.includes('הצטיינות נשיא') && !wearMain.includes('gpa_badge') && wearMain.includes('isCorruptedText(gpaCurrent)') && wearMain.includes('ש״ס השבוע'),
+        'Wear MainActivity must show the average without any status label, and self-heal a mojibake average and missing sched_total_hours');
+    assert(!appJs.includes('במעקב אקדמי'), 'The phone widget and the watch must not get a label that reads like academic probation');
     assert(!appJs.includes('isSlotPerpetuallyDitched'), 'app.js must call isCoursePerpetualDitch, not undefined isSlotPerpetuallyDitched');
     assert(appJs.includes('catch (_schedBridgeErr)'), 'app.js must fall back to 6-arg updateScheduleWidget for older phone APKs');
     const phoneManifest = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');

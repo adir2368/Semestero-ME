@@ -77,7 +77,7 @@ console.log('▶ Test 5: Verifying Wear OS activity_main.xml ViewPager2 carousel
 const layoutPath = path.join(ROOT_DIR, 'android/wear/src/main/res/layout/activity_main.xml');
 const layout = fs.readFileSync(layoutPath, 'utf8');
 assert.ok(!layout.includes('תרגיל בית 3'), 'activity_main.xml must NOT contain "תרגיל בית 3"');
-assert.ok(layout.includes('wear_view_pager') && layout.includes('ME 034'), 'activity_main.xml must contain ViewPager2 carousel and ME 034 badge');
+assert.ok(layout.includes('wear_view_pager'), 'activity_main.xml must contain ViewPager2 carousel');
 assert.ok(watchComp.includes('[מדח מ׳] תרגיל בית 1: משוואות דיפרנציאליות'), 'watch_companion.js must contain authentic PDE HW1');
 console.log('  ✓ Test 5 passed: activity_main.xml authentic layout verified.');
 

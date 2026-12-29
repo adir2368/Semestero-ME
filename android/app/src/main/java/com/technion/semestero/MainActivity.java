@@ -12,6 +12,13 @@ public class MainActivity extends BridgeActivity {
     private static MainActivity instance;
     private long lastRootBackPressMs = 0L;
     private boolean webViewConfigured = false;
+    private final PenButton penButton = new PenButton();
+    private Runnable afterCalendarQuestion;
+    private final androidx.activity.result.ActivityResultLauncher<String[]> calendarQuestion = registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(), answer -> {
+            Runnable next = afterCalendarQuestion; afterCalendarQuestion = null;
+            if (next != null) next.run();
+        });
 
     public static MainActivity getInstance() {
         return instance;
@@ -48,6 +55,13 @@ public class MainActivity extends BridgeActivity {
                 } catch (Exception ignored) {}
             });
         }
+    }
+
+    /** An answer on a notification can now be saved. When the app is closed, the page finds it at the next start. */
+    static void remindersChanged() {
+        MainActivity activity = instance;
+        if (activity == null || activity.getBridge() == null || activity.getBridge().getWebView() == null) return;
+        activity.getBridge().getWebView().evaluateJavascript("window.PhoneReminders && window.PhoneReminders.changed()", null);
     }
 
     public static void requestWidgetRefreshFromWear() {
@@ -98,6 +112,24 @@ public class MainActivity extends BridgeActivity {
                 handleAppBackNavigation();
             }
         });
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        android.view.MotionEvent plain = penButton.read(event);
+        boolean used = super.dispatchTouchEvent(plain);
+        if (plain != event) plain.recycle();
+        return used;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        String movement = PenButton.movementOf(event);
+        if (movement == null || getBridge() == null || getBridge().getWebView() == null) return super.dispatchKeyEvent(event);
+        if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            getBridge().getWebView().evaluateJavascript("window.SemesteroPenNotes && window.SemesteroPenNotes.movement('" + movement + "')", null);
+        }
+        return true;
     }
 
     private void handleAppBackNavigation() {
@@ -219,6 +251,7 @@ public class MainActivity extends BridgeActivity {
             if (webViewConfigured) return;
             webViewConfigured = true;
             webView.addJavascriptInterface(new SemesteroWidgetBridge(this), "SemesteroWidgetBridge");
+            webView.addJavascriptInterface(penButton, "SemesteroPenButton");
 
             webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
                 if (!isAllowedExternalUrl(url)) {
@@ -306,11 +339,25 @@ public class MainActivity extends BridgeActivity {
 
         // Wi-Fi sync with the computer (wifi_sync.js). The work runs in the background; when it is done the page is told, and reads
         // the result once with wifiTake. An empty line only asks for the greeting; an empty host searches the whole Wi-Fi.
-        private final java.util.Map<String, String> wifiResults = new java.util.concurrent.ConcurrentHashMap<>();
+        // Shared, because Android can make a new screen, with a new bridge, while the app runs.
+        private static final java.util.Map<String, String> wifiResults = new java.util.concurrent.ConcurrentHashMap<>();
+
+        private static boolean isRequestId(String id) { return id != null && id.matches("[a-z0-9]{1,40}"); }
+
+        // Tells a page script that the result of its request can be read
+        private static void tellPage(String script, String id) {
+            MainActivity activity = instance;
+            if (activity == null) return;
+            activity.runOnUiThread(() -> {
+                if (activity.getBridge() != null && activity.getBridge().getWebView() != null) {
+                    activity.getBridge().getWebView().evaluateJavascript("window." + script + " && window." + script + ".nativeDone('" + id + "')", null);
+                }
+            });
+        }
 
         @JavascriptInterface
         public void wifiAsk(String id, String host, String line) {
-            if (id == null || !id.matches("[a-z0-9]{1,40}")) return;
+            if (!isRequestId(id)) return;
             new Thread(() -> {
                 String result;
                 try {
@@ -319,13 +366,7 @@ public class MainActivity extends BridgeActivity {
                     result = "";
                 }
                 wifiResults.put(id, result);
-                MainActivity activity = instance;
-                if (activity == null) return;
-                activity.runOnUiThread(() -> {
-                    if (activity.getBridge() != null && activity.getBridge().getWebView() != null) {
-                        activity.getBridge().getWebView().evaluateJavascript("window.WifiSync && window.WifiSync.nativeDone('" + id + "')", null);
-                    }
-                });
+                tellPage("WifiSync", id);
             }, "wifi-sync").start();
         }
 
@@ -334,6 +375,69 @@ public class MainActivity extends BridgeActivity {
             String result = id == null ? null : wifiResults.remove(id);
             return result == null ? "" : result;
         }
+
+        // Another phone or tablet can sync with this one. Its lines reach the page the same way, with ids that start with "in",
+        // and the page answers with wifiReply. An empty line asks for the greeting.
+        private static final WifiListener wifiListener = new WifiListener(wifiResults, id -> tellPage("WifiSync", id));
+        private static final java.util.concurrent.ExecutorService wifiSwitch = java.util.concurrent.Executors.newSingleThreadExecutor(); // on and off, in order
+
+        @JavascriptInterface
+        public void wifiListen(boolean on) {
+            wifiSwitch.execute(() -> {
+                try {
+                    if (on) wifiListener.start(WifiSync.ownAddress(context), WifiSync.PORT);
+                    else wifiListener.stop();
+                } catch (Exception e) {
+                    wifiListener.stop(); // no Wi-Fi now; the page asks again every two minutes
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void wifiReply(String id, String line) { wifiListener.reply(id, line); }
+
+        // The student's Google calendar (phone_calendar.js), read back the same way with calendarTake.
+        // Turning it on or off needs access to the calendar, so Android asks the student first.
+        private final java.util.Map<String, String> calendarResults = new java.util.concurrent.ConcurrentHashMap<>();
+
+        @JavascriptInterface
+        public void calendarAsk(String id, String action, String json) {
+            if (!isRequestId(id) || action == null) return;
+            Runnable work = () -> new Thread(() -> {
+                calendarResults.put(id, CalendarSync.run(context, action, json));
+                tellPage("PhoneCalendar", id);
+            }, "calendar-sync").start();
+            MainActivity activity = instance;
+            if (activity == null || CalendarSync.allowed(context) || !(action.equals("on") || action.equals("off"))) { work.run(); return; }
+            activity.runOnUiThread(() -> { activity.afterCalendarQuestion = work; activity.calendarQuestion.launch(CalendarSync.PERMISSIONS); });
+        }
+
+        @JavascriptInterface
+        public String calendarTake(String id) {
+            String result = id == null ? null : calendarResults.remove(id);
+            return result == null ? "" : result;
+        }
+
+        // After two refusals Android no longer asks, and only its own settings can allow it
+        @JavascriptInterface
+        public void openAppPermissions() {
+            android.content.Intent intent = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.getPackageName(), null));
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+        }
+
+        // Reminders that work while the app is closed (phone_reminders.js, Reminders.java)
+        @JavascriptInterface
+        public void remindersPlan(String json) { Reminders.setPlan(context.getApplicationContext(), json); }
+
+        @JavascriptInterface
+        public String remindersMarks() { return Reminders.marks(context); }
+
+        @JavascriptInterface
+        public void remindersMarksSaved(String idsJson) { Reminders.marksSaved(context, idsJson); }
+
+        @JavascriptInterface
+        public void remindersTest(String itemsJson) { Reminders.test(context, itemsJson); }
 
         @JavascriptInterface
         public void syncAllToWatch() {
@@ -344,6 +448,11 @@ public class MainActivity extends BridgeActivity {
             WearSyncManager.sendTestNotificationToWatch(context, title, message);
         }
 
+
+        @JavascriptInterface
+        public void updateWatchSource(String account, String changedAt) {
+            WearSyncManager.setSource(context, account, changedAt.matches("\\d{1,18}") ? Long.parseLong(changedAt) : 0L);
+        }
 
         @JavascriptInterface
         public void updateClassWidget(String title, String time, String details, String lecturer, String status, int totalClasses, String classesJson) {
@@ -409,6 +518,7 @@ public class MainActivity extends BridgeActivity {
             editor.apply();
 
             SemesteroTasksExamWidget.pushUpdate(context);
+            WearSyncManager.markDataFresh(context);
             WearSyncManager.syncTasksToWatch(context, examDays + " - " + examTitle, tasksSummary, allTasksJson);
         }
 
@@ -463,6 +573,7 @@ public class MainActivity extends BridgeActivity {
             if (fullTimetableJson != null && !fullTimetableJson.trim().isEmpty() && !fullTimetableJson.equals("[]")) {
                 editor.putString("full_timetable_json", fullTimetableJson);
             }
+            WearSyncManager.markDataFresh(context);
             editor.apply();
             SemesteroScheduleWidget.pushUpdate(context);
             WearSyncManager.syncAllToWatch(context);
@@ -500,6 +611,8 @@ public class MainActivity extends BridgeActivity {
         public void clearWidgetData() {
             SharedPreferences prefs = context.getSharedPreferences(SemesteroNextClassWidget.PREFS_NAME, Context.MODE_PRIVATE);
             prefs.edit().clear().apply();
+            WearSyncManager.setSource(context, "", 0L);
+            Reminders.setPlan(context.getApplicationContext(), "{}");
             refreshAllWidgets();
             WearSyncManager.syncAllToWatch(context);
         }

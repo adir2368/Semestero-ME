@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * Semestero ME — Automated Cross-Manifest Version Bumper
- * Usage: node scripts/bump_version.js <new_version> [optional_hebrew_description]
+ * Usage: node scripts/bump_version.js <new_version>
+ * What changed is written once, by hand: a new line at the top of .whats-new-list in index.html. The release tests check that it is there.
+ * Which number to raise: "Version Numbers" in AGENTS.md
  */
 
 const fs = require('fs');
@@ -13,10 +15,9 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
 const oldVer = pkg.version;
 
 const newVer = (process.argv[2] || '').replace(/^v/i, '').trim();
-const customDesc = process.argv[3] || '';
 
 if (!newVer || !/^\d+\.\d+\.\d+$/.test(newVer)) {
-    console.error(`Usage: node scripts/bump_version.js <x.y.z> [description] (current: ${oldVer})`);
+    console.error(`Usage: node scripts/bump_version.js <x.y.z> (current: ${oldVer})`);
     process.exit(1);
 }
 
@@ -47,17 +48,6 @@ appCode = appCode.replace(
     new RegExp(`version:\\s*"${oldVer.replace(/\./g, '\\.')}"`),
     `version: "${newVer}"`
 );
-if (customDesc) {
-    appCode = appCode.replace(
-        /description:\s*"v\d+\.\d+\.\d+:(?:[^"\\]|\\.)*"/,
-        `description: "v${newVer}: ${customDesc.replace(/"/g, '\\"')}"`
-    );
-} else {
-    appCode = appCode.replace(
-        new RegExp(`description:\\s*"v${oldVer.replace(/\./g, '\\.')}:`),
-        `description: "v${newVer}:`
-    );
-}
 fs.writeFileSync(appPath, appCode, 'utf-8');
 console.log(`  ✓ app.js (APP_CURRENT_REVISION) -> v${newVer}`);
 
@@ -112,3 +102,4 @@ for (const auxFile of ['404.html', 'guide.html', 'watch.html', 'widgets.html', '
 }
 
 console.log(`[VersionBump] Successfully updated all manifests to v${newVer}!`);
+console.log(`[VersionBump] Now write what changed in v${newVer} at the top of .whats-new-list in index.html.`);

@@ -91,6 +91,21 @@ public class SemesteroTasksExamWidget extends AppWidgetProvider {
         WearSyncManager.syncAllToWatch(context);
     }
 
+    /** A task was marked, or unmarked, on its notification. The widget and the watch show it before the app is opened. */
+    static void showTaskDone(Context context, String taskId, boolean done) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = prefs.edit();
+        for (int i = 1; i <= 3; i++) if (taskId.equals(prefs.getString("task_" + i + "_id", ""))) editor.putBoolean("task_" + i + "_done", done);
+        try {
+            org.json.JSONArray tasks = new org.json.JSONArray(prefs.getString("all_tasks_json", "[]"));
+            for (int i = 0; i < tasks.length(); i++) if (taskId.equals(tasks.getJSONObject(i).optString("id"))) tasks.getJSONObject(i).put("completed", done);
+            editor.putString("all_tasks_json", tasks.toString());
+        } catch (org.json.JSONException ignored) {}
+        editor.apply();
+        pushUpdate(context);
+        WearSyncManager.syncAllToWatch(context);
+    }
+
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         for (int appWidgetId : appWidgetIds) {

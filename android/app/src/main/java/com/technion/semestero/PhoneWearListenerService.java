@@ -17,6 +17,7 @@ public class PhoneWearListenerService extends WearableListenerService {
     private static final String TAG = "PhoneWearListener";
     public static final String PATH_REQUEST_SYNC = "/semestero/request_sync";
     public static final String PATH_COMPLETE_TASK = "/semestero/complete_task";
+    public static final String PATH_REMINDED = "/semestero/reminded"; // a worn watch has just reminded about a class
 
     @Override
     public void onMessageReceived(MessageEvent messageEvent) {
@@ -25,7 +26,10 @@ public class PhoneWearListenerService extends WearableListenerService {
         String sourceNodeId = messageEvent.getSourceNodeId();
         Log.d(TAG, "Wear OS message received on path: " + path + " from node: " + sourceNodeId);
 
-        if (PATH_REQUEST_SYNC.equals(path)) {
+        if (PATH_REMINDED.equals(path)) {
+            Reminders.watchReminded(this);
+
+        } else if (PATH_REQUEST_SYNC.equals(path)) {
             Log.d(TAG, "Galaxy Watch requested immediate data sync. Pushing full dataset to watch...");
 
             // 1. Request latest webview state refresh if phone app is active
@@ -45,9 +49,6 @@ public class PhoneWearListenerService extends WearableListenerService {
             } catch (Exception e) {
                 Log.e(TAG, "Error building direct sync response: ", e);
             }
-
-            // 3. Also trigger standard DataClient synchronization
-            WearSyncManager.syncAllToWatch(this);
 
         } else if (PATH_COMPLETE_TASK.equals(path)) {
             try {

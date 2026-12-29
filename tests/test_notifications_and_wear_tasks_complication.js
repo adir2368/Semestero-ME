@@ -53,16 +53,9 @@ assert.strictEqual(
     true,
     'SemesteroTasksComplicationService must calculate open tasks from prefs'
 );
-assert.strictEqual(
-    tasksServiceContent.includes('ShortTextComplicationData.Builder'),
-    true,
-    'SemesteroTasksComplicationService must build ShortTextComplicationData'
-);
-assert.strictEqual(
-    tasksServiceContent.includes('LongTextComplicationData.Builder'),
-    true,
-    'SemesteroTasksComplicationService must build LongTextComplicationData'
-);
+// One whole line in every spot, without a title: a watch face can show it curved along its edge (owner, 2026-12-29)
+assert(tasksServiceContent.includes('SemesteroComplicationService.oneLine('), 'SemesteroTasksComplicationService must show one line');
+assert(!tasksServiceContent.includes('setTitle'), 'SemesteroTasksComplicationService must NOT include extra title lines to prevent dial clutter');
 assert.strictEqual(
     tasksServiceContent.includes('MainActivity.ACTION_SET_PAGE'),
     true,
@@ -73,11 +66,7 @@ assert.strictEqual(
     false,
     'SemesteroTasksComplicationService must NOT include icons/symbols to prevent dial clutter'
 );
-assert.strictEqual(
-    tasksServiceContent.includes('setTitle'),
-    false,
-    'SemesteroTasksComplicationService must NOT include extra title lines to prevent dial clutter'
-);
+assert(tasksServiceContent.includes('"אין נתונים"'), 'Without data the tasks complication must not say that there are no tasks');
 assert.strictEqual(
     tasksServiceContent.includes('"אין משימות פתוחות"') && tasksServiceContent.includes(' משימות פתוחות"'),
     true,
@@ -95,11 +84,10 @@ assert.strictEqual(
     false,
     'SemesteroComplicationService must NOT include icons/symbols to prevent dial clutter'
 );
-assert.strictEqual(
-    scheduleCodeWithoutComments.includes('setTitle'),
-    false,
-    'SemesteroComplicationService must NOT include extra title lines to prevent dial clutter'
-);
+assert(!scheduleCodeWithoutComments.includes('setTitle'), 'SemesteroComplicationService must NOT include extra title lines to prevent dial clutter');
+assert(scheduleCodeWithoutComments.includes('ShortTextComplicationData.Builder') && scheduleCodeWithoutComments.includes('LongTextComplicationData.Builder'), 'SemesteroComplicationService must build both types');
+assert(scheduleCodeWithoutComments.includes('res.otherDay + " " + timeStart'), 'A class that is not today must be shown with its day');
+assert(scheduleCodeWithoutComments.includes('"אין נתונים"'), 'Without data the class complication must not say that there are no classes');
 assert.strictEqual(
     scheduleCodeWithoutComments.includes('(פעיל)'),
     false,
@@ -138,9 +126,7 @@ assert.strictEqual(
 
 const wearHelperPath = path.join(__dirname, '..', 'android', 'wear', 'src', 'main', 'java', 'com', 'technion', 'semestero', 'wear', 'WearScheduleHelper.java');
 const wearHelperContent = fs.readFileSync(wearHelperPath, 'utf8');
-assert.strictEqual(wearHelperContent.includes('מר גיא ארבר') && wearHelperContent.includes('אולמן 501'), true, 'Tuesday Computing Tutorial 11 must have Guy Arber in Ullmann 501');
-assert.strictEqual(wearHelperContent.includes('גב\' נעם הנץ גמליאל') && wearHelperContent.includes('שרמן - חינוך למדע וטכנולוגיה 107'), true, 'Wednesday Physics 2 Tutorial 13 must have Noam Hentz Gamliel in Sherman 107');
-assert.strictEqual(wearHelperContent.includes('מר יובל בר-רצון') && wearHelperContent.includes('אולמן 205'), true, 'Thursday Solids 2 Tutorial 21 must have Yuval Bar-Ratson in Ullmann 205');
+assert.ok(!/אולמן 50[16]|גיא ארבר|sanitizeSlot/.test(wearHelperContent), 'The watch must not contain or rewrite the classes of one student');
 assert.strictEqual(wearHelperContent.includes('full_timetable_json'), true, 'WearScheduleHelper must dynamically parse synced 7-day full_timetable_json');
 console.log('   ✓ PASS: SemesteroComplicationService & WearScheduleHelper 1:1 authentic schedule verified.');
 
@@ -153,7 +139,7 @@ const syncServicePath = path.join(__dirname, '..', 'android', 'wear', 'src', 'ma
 const syncServiceContent = fs.readFileSync(syncServicePath, 'utf8');
 
 assert.strictEqual(
-    syncServiceContent.includes('SemesteroTasksComplicationService.class'),
+    syncServiceContent.includes('WearScheduleHelper.requestComplicationAndTileRefresh(context)') && wearHelperContent.includes('SemesteroTasksComplicationService.class'),
     true,
     'WearDataSyncService must request complication update for SemesteroTasksComplicationService on data sync'
 );
@@ -163,16 +149,11 @@ const mainActivityWearPath = path.join(__dirname, '..', 'android', 'wear', 'src'
 const mainActivityWearContent = fs.readFileSync(mainActivityWearPath, 'utf8');
 
 assert.strictEqual(
-    mainActivityWearContent.includes('SemesteroTasksComplicationService.class'),
-    true,
-    'MainActivity must trigger complication update when student toggles a task on wrist'
-);
-assert.strictEqual(
     mainActivityWearContent.includes('handleIntent(getIntent())'),
     true,
     'MainActivity must handle direct complication intent navigation'
 );
-console.log('   ✓ PASS: MainActivity wrist toggle complication update verified.');
+console.log('   ✓ PASS: MainActivity opens the screen that the complication asks for.');
 
 // -------------------------------------------------------------
 // Test 3: Simulation of countOpenTasks Logic

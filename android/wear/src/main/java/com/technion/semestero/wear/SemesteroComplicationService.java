@@ -18,12 +18,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Semestero ME • Galaxy Watch 8 Corner / Watch Face Complication Provider.
- * Ultra-minimalist next lecture/recitation provider:
- * Strictly: [Location] [Course] [Hour]
- * Zero status words ("פעיל", "מחר", "הבא"), zero countdown minutes,
- * zero symbols/icons/bullets ("•"), only the essentials.
- * e.g. "אולמן 506 מד\"ח 11:30" or "אין שיעורים".
+ * The next class on the watch face: place, course and hour, with the day when it is not today.
+ * Every spot gets the same single line, "אולמן 506 מד\"ח 11:30" (owner, 2026-12-29: their watch face shows it curved along the edge).
+ * No status words, countdown or icons.
  */
 public class SemesteroComplicationService extends ComplicationDataSourceService {
 
@@ -33,17 +30,13 @@ public class SemesteroComplicationService extends ComplicationDataSourceService 
     @Override
     public ComplicationData getPreviewData(@NonNull ComplicationType type) {
         PendingIntent tapIntent = getLaunchIntent();
-        PlainComplicationText text = new PlainComplicationText.Builder("אולמן 506 מד\"ח 11:30").build();
+        return oneLine(type, "אולמן 506 מד\"ח 11:30", tapIntent);
+    }
 
-        if (type == ComplicationType.SHORT_TEXT) {
-            return new ShortTextComplicationData.Builder(text, text)
-                .setTapAction(tapIntent)
-                .build();
-        } else if (type == ComplicationType.LONG_TEXT) {
-            return new LongTextComplicationData.Builder(text, text)
-                .setTapAction(tapIntent)
-                .build();
-        }
+    static ComplicationData oneLine(ComplicationType type, String line, PendingIntent tap) {
+        PlainComplicationText text = new PlainComplicationText.Builder(line).build();
+        if (type == ComplicationType.SHORT_TEXT) return new ShortTextComplicationData.Builder(text, text).setTapAction(tap).build();
+        if (type == ComplicationType.LONG_TEXT) return new LongTextComplicationData.Builder(text, text).setTapAction(tap).build();
         return null;
     }
 
@@ -82,29 +75,18 @@ public class SemesteroComplicationService extends ComplicationDataSourceService 
 
         String text;
         if (hasValidClass) {
+            // Without its day, a class of tomorrow looks like one of today
+            if (!res.otherDay.isEmpty()) timeStart = res.otherDay + " " + timeStart;
             if (!shortRoom.isEmpty()) {
                 text = shortRoom + " " + shortName + " " + timeStart;
             } else {
                 text = shortName + " " + timeStart;
             }
         } else {
-            text = "אין שיעורים";
+            text = WearScheduleHelper.hasTimetable(this) ? "אין שיעורים" : (MainActivity.hasSynced(this) ? "אין מערכת" : "אין נתונים");
         }
 
-        ComplicationData data = null;
-        ComplicationType type = request.getComplicationType();
-
-        PlainComplicationText compText = new PlainComplicationText.Builder(text).build();
-
-        if (type == ComplicationType.SHORT_TEXT) {
-            data = new ShortTextComplicationData.Builder(compText, compText)
-                .setTapAction(tapIntent)
-                .build();
-        } else if (type == ComplicationType.LONG_TEXT) {
-            data = new LongTextComplicationData.Builder(compText, compText)
-                .setTapAction(tapIntent)
-                .build();
-        }
+        ComplicationData data = oneLine(request.getComplicationType(), text, tapIntent);
 
         try {
             listener.onComplicationData(data);
@@ -142,10 +124,10 @@ public class SemesteroComplicationService extends ComplicationDataSourceService 
             return "חישוב הנדסי";
         }
         if (t.contains("תרמו") || t.contains("תרמודינמיקה") || t.contains("034035") || t.contains("34035")) {
-            return "תרמו 1";
+            return "תרמו" + courseNumber(title);
         }
         if (t.contains("פיסיקה") || t.contains("פיזיקה") || t.contains("114052")) {
-            return "פיסיקה 2";
+            return "פיסיקה" + courseNumber(title);
         }
         if (t.contains("יוגה") || t.contains("אתלטיקה") || t.contains("גופני") || t.contains("03940805") || t.contains("3940805")) {
             return "יוגה";
@@ -160,13 +142,19 @@ public class SemesteroComplicationService extends ComplicationDataSourceService 
             return "חומרים";
         }
         if (t.contains("זורמים") || t.contains("זרימה") || t.contains("034055") || t.contains("34055")) {
-            return "זרימה 1";
+            return "זרימה" + courseNumber(title);
         }
 
         if (title.length() > 8) {
             return title.substring(0, 8);
         }
         return title;
+    }
+
+    /** " 2" for "פיסיקה 2", or nothing when the name has no number of its own. */
+    private static String courseNumber(String title) {
+        Matcher m = Pattern.compile("(?<!\\d)[1-9](?!\\d)").matcher(title);
+        return m.find() ? " " + m.group() : "";
     }
 
     /**

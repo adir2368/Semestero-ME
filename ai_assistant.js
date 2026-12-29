@@ -18,9 +18,9 @@
     const PROVIDER_PRESET_MODELS = {
         gemini: [
             { id: 'gemini-3.8-flash', label: '✨ Gemini 3.8 Flash (פעיל — מהיר וחינמי)' },
-            { id: 'gemini-4-carbon', label: '🧠 Gemini 4 Carbon (חשיבה מתקדמת)' },
-            { id: 'gemini-helium', label: '⚡ Gemini Helium' },
-            { id: 'gemini-4-hydrogen', label: '🔬 Gemini 4 Hydrogen' }
+            { id: 'gemini-helium', label: '⚡ Gemini Helium (חינמי)' },
+            { id: 'gemini-4-hydrogen', label: '🔬 Gemini 4 Hydrogen (חינמי)' },
+            { id: 'gemini-4-carbon', label: '🧠 Gemini 4 Carbon (חשיבה מתקדמת, בתשלום)' }
         ],
         openai: [
             { id: 'gpt-6.2-sol', label: '✨ GPT-6.2 Sol (מומלץ — מאוזן ומהיר)' },
@@ -36,9 +36,9 @@
         ]
     };
 
-    const RETIRED_GEMINI_RX = /^(?:gemini-1\.|gemini-2\.0|gemini-2\.5-(?:flash|pro)|gemini-3\.0-flash|gemini-3\.8-pro)/i;
+// Models that Google shut down, or that it now answers with another model (checked 2026-12-28, https://ai.google.dev/gemini-api/docs/deprecations)
+    const RETIRED_GEMINI_RX = /^gemini-(?:1\.|2\.|3\.0\b|3-|3\.[57]-flash$|3\.8-pro|4-argon|4-helium)/i;
 
-    let _geminiModelsCache = null;
     const _providerModelsCache = new Map();
 
     const esc = (s) => String(s == null ? '' : s)
@@ -84,16 +84,48 @@
         return { provider: 'gemini', apiKey: '', model: '' };
     }
 
+    // `at` says when the key was last changed, for the sync between devices. A removed key leaves only its time.
+    const readStored = () => { try { return JSON.parse(localStorage.getItem(AI_CONFIG_KEY)) || {}; } catch (_) { return {}; } };
+    const changedAt = (stored) => Number(stored.at) || (stored.apiKey ? 1 : 0); // 1: a key from an older version, its age is unknown
+    const cleanConfig = (cfg) => ({
+        provider: ['gemini', 'openai', 'anthropic'].includes(cfg.provider) ? cfg.provider : 'gemini',
+        apiKey: String(cfg.apiKey || '').trim(),
+        model: String(cfg.model || '').trim()
+    });
+
+    // The Wi-Fi sync (wifi_sync.js) passes the key between approved devices, encrypted. The key is not part of the saved record,
+    // because that one also goes to Supabase and to backup files, and it is never sent to a watch.
+    function keyForDevices() {
+        const stored = readStored();
+        const at = changedAt(stored);
+        if (!at) return null;
+        return stored.apiKey ? { ...cleanConfig(stored), at } : { at };
+    }
+    // The last change wins, also when it was a removal. On a tie (two keys from older versions) the device that asked takes the answer
+    // and counts it as newer, so that three devices end with the same key. Returns whether something changed here.
+    function takeKeyFromDevice(given, isAnswer = false) {
+        const at = given && Number(given.at);
+        if (!(at > 0 && at < 1e15) || String(given.apiKey || '').length > 1000 || String(given.model || '').length > 200) return false;
+        const stored = readStored(), tie = at === changedAt(stored);
+        const clean = cleanConfig(given);
+        const same = clean.apiKey === (stored.apiKey || '') && (!clean.apiKey || clean.provider === stored.provider);
+        if (at < changedAt(stored) || (tie && (same || !isAnswer))) return false;
+        try { localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean.apiKey ? { ...clean, at: at + (tie ? 1 : 0) } : { at: at + (tie ? 1 : 0) })); } catch (_) { return false; }
+        syncConnectedClass();
+        refreshAllSetupWidgets();
+        return !same;
+    }
+
     function saveConfig(cfg) {
-        const clean = {
-            provider: ['gemini', 'openai', 'anthropic'].includes(cfg.provider) ? cfg.provider : 'gemini',
-            apiKey: String(cfg.apiKey || '').trim(),
-            model: String(cfg.model || '').trim()
-        };
+        const clean = cleanConfig(cfg);
+        const before = readStored();
+        const sameKey = clean.apiKey === (before.apiKey || '') && (!clean.apiKey || clean.provider === before.provider); // another model is not another key
+        const at = sameKey ? changedAt(before) : Math.max(Date.now(), changedAt(before) + 1);
+        let stored = true;
         try {
-            if (!clean.apiKey) localStorage.removeItem(AI_CONFIG_KEY);
-            else localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean));
-        } catch (_) {}
+            if (at) localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(clean.apiKey ? { ...clean, at } : { at }));
+        } catch (_) { stored = false; }
+        if (stored && !sameKey && global.WifiSync && global.WifiSync.changed) global.WifiSync.changed(true);
         syncConnectedClass();
         refreshAllSetupWidgets();
         try {
@@ -107,7 +139,7 @@
                 countBadge.innerText = `${cnt}/5 מחוברים`;
             }
         } catch (_) {}
-        return clean;
+        return stored;
     }
 
     function hasKey() {
@@ -124,105 +156,114 @@
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     const NON_TEXT_MODEL_RX = /image|imagen|banana|veo|video|genie|sora|tts|speech|audio|voice|realtime|live|omni|lyria|music|embedding|embed|rerank|aqa|bison|gecko|vision|robotics|computer-use|learnlm|med-|gemma|shield/i;
-    const OUTDATED_GEMINI_RX = /^gemini-(?:1\.|2\.|3\.0\b)|-exp\b|-experimental\b|-\d{4}-\d{2}-\d{2}|-\d{3}$|-8b\b|-preview\b/i;
+    const TEST_VERSION_RX = /-exp\b|-experimental\b|-\d{4}-\d{2}-\d{2}|-\d{3}$|-8b\b|-preview\b/i;
+    // Only paid keys can use these, so the app never moves to them by itself. The student can still choose them.
+    const PAID_GEMINI_RX = /^gemini-.*(?:carbon|neon|pro\b)/i;
+    const KNOWN_GEMINI = ['gemini-3.8-flash', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+    const HOUR = 3600000;
 
-    function buildDiverseGeminiFallbackOrder(discoveredIds, triedSet) {
-        const safeDefaults = ['gemini-3.7-flash', 'gemini-helium', 'gemini-4-helium', 'gemini-3.5-flash', 'gemini-flash-lite-latest'];
-        const combined = [...new Set([...(Array.isArray(discoveredIds) ? discoveredIds : []), ...safeDefaults])]
-            .map(id => String(id || '').trim())
-            .filter(id => id && (!triedSet || !triedSet.has(id)) && !NON_TEXT_MODEL_RX.test(id) && !OUTDATED_GEMINI_RX.test(id));
-        const fastHighAvail = combined.filter(id => /flash|helium|lite/i.test(id));
-        const reasoningOther = combined.filter(id => !/flash|helium|lite/i.test(id));
-        return [...fastHighAvail, ...reasoningOther];
+    // ---------------- Which Gemini models work with this key ----------------
+    // Kept on the device: the list Google gives for the key (for a day), and the models that failed (until they may work again).
+    const GEMINI_MODELS_KEY = 'semestero_ai_gemini_models_v1';
+    const keyMark = (key) => { let h = 5381; for (const c of String(key)) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+    function geminiMemory(apiKey) {
+        const mark = keyMark(apiKey);
+        try {
+            const m = JSON.parse(localStorage.getItem(GEMINI_MODELS_KEY) || 'null');
+            if (m && m.mark === mark) return { mark, at: Number(m.at) || 0, models: Array.isArray(m.models) ? m.models : [], off: m.off && typeof m.off === 'object' ? m.off : {} };
+        } catch (_) {}
+        return { mark, at: 0, models: [], off: {} };
+    }
+    function keepGeminiMemory(memory) {
+        try { localStorage.setItem(GEMINI_MODELS_KEY, JSON.stringify(memory)); } catch (_) {}
+    }
+    function setGeminiOff(apiKey, model, off) {
+        const memory = geminiMemory(apiKey);
+        if (off) memory.off[model] = off;
+        else if (memory.off[model]) delete memory.off[model];
+        else return;
+        keepGeminiMemory(memory);
+    }
+    // The free daily quota starts again at midnight in California
+    function nextQuotaDay() {
+        const now = {};
+        new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+            .formatToParts(new Date()).forEach((p) => { now[p.type] = Number(p.value); });
+        return Date.now() + 24 * HOUR - (now.hour * 3600 + now.minute * 60 + now.second) * 1000;
+    }
+    /** How long a model that failed is left alone: { until, why }, or null when the failure is not about the model. */
+    function geminiFailure(status, body) {
+        const why = String(body || '');
+        if (status === 404) return { until: Date.now() + 7 * 24 * HOUR, why: 'gone' };
+        if (status === 403 && !/api[_ ]?key|has not been used|SERVICE_DISABLED|location/i.test(why)) return { until: Date.now() + 7 * 24 * HOUR, why: 'gone' };
+        if (status === 429) {
+            if (/limit:\s*0\b|"quotaValue":\s*"0"/i.test(why)) return { until: Date.now() + 7 * 24 * HOUR, why: 'gone' }; // not part of this key's plan
+            if (/PerDay/i.test(why)) return { until: nextQuotaDay(), why: 'day' };
+            const wait = Number((/"retryDelay":\s*"(\d+)/.exec(why) || [])[1]) || 60;
+            return { until: Date.now() + Math.min(wait, 3600) * 1000, why: 'busy' };
+        }
+        if (status >= 500) return { until: Date.now() + 2 * 60000, why: 'busy' };
+        return null;
     }
 
+    function readGeminiList(data) {
+        const rank = (id) => { const i = KNOWN_GEMINI.indexOf(id); return PAID_GEMINI_RX.test(id) ? 200 : i >= 0 ? i : /flash|lite/i.test(id) ? 50 : 100; };
+        return (Array.isArray(data && data.models) ? data.models : [])
+            .filter((m) => m && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent') && !m.deprecationDate)
+            .map((m) => ({ id: String(m.name || '').replace(/^models\//, '').trim(), disp: String(m.displayName || '').trim(), desc: String(m.description || '') }))
+            .filter((m) => m.id && !/deprecated|discontinued|legacy/i.test(m.desc) && !NON_TEXT_MODEL_RX.test(`${m.id} ${m.disp}`) && !RETIRED_GEMINI_RX.test(m.id) && !TEST_VERSION_RX.test(m.id))
+            .sort((a, b) => rank(a.id) - rank(b.id) || b.id.localeCompare(a.id))
+            .map(({ id, disp }) => ({ id, label: `${id === DEFAULT_MODELS.gemini ? '✨ ' : ''}${disp && disp !== id ? `${disp} (${id})` : id}` }));
+    }
+    function keepGeminiList(apiKey, list) {
+        if (!list.length) return;
+        const memory = geminiMemory(apiKey);
+        memory.models = list;
+        memory.at = Date.now();
+        keepGeminiMemory(memory);
+    }
     async function discoverGeminiModels(apiKey) {
-        if (_geminiModelsCache && _geminiModelsCache.key === apiKey && _geminiModelsCache.version === 'v346' && _geminiModelsCache.models.length) {
-            return _geminiModelsCache.models;
-        }
+        const memory = geminiMemory(apiKey);
+        if (memory.models.length && Date.now() - memory.at < 24 * HOUR) return memory.models;
         try {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-            if (!res.ok) return [];
-            const data = await res.json();
-            const list = (Array.isArray(data.models) ? data.models : [])
-                .filter(m => {
-                    if (!m || !Array.isArray(m.supportedGenerationMethods) || !m.supportedGenerationMethods.includes('generateContent')) return false;
-                    if (m.deprecationDate) return false;
-                    const id = String(m.name || '').replace(/^models\//, '').trim();
-                    const disp = String(m.displayName || '').trim();
-                    const desc = String(m.description || '').trim();
-                    if (!id) return false;
-                    if (/deprecated|discontinued|legacy/i.test(desc)) return false;
-                    if (NON_TEXT_MODEL_RX.test(`${id} ${disp}`)) return false;
-                    if (OUTDATED_GEMINI_RX.test(id)) return false;
-                    return true;
-                })
-                .map(m => {
-                    const id = String(m.name || '').replace(/^models\//, '').trim();
-                    const disp = String(m.displayName || '').trim();
-                    return { id, label: disp && disp !== id ? `${id === 'gemini-3.8-flash' ? '✨ ' : ''}${disp} (${id})` : `${id === 'gemini-3.8-flash' ? '✨ ' : ''}${id}` };
-                });
-            const score = (n) => {
-                if (n === 'gemini-3.8-flash') return 1;
-                if (/^(?:gemini-3\.7-flash|gemini-helium|gemini-4-helium|gemini-flash-latest)$/i.test(n)) return 2;
-                if (/^gemini-4-(?:carbon|neon|hydrogen|argon)/i.test(n)) return 3;
-                if (/flash-lite|gemini-3\.[56]-flash/i.test(n)) return 4;
-                if (/flash/i.test(n)) return 5;
-                return 6;
-            };
-            list.sort((a, b) => score(a.id) - score(b.id) || b.id.localeCompare(a.id));
-            _geminiModelsCache = { key: apiKey, version: 'v346', models: list };
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(apiKey)}`);
+            if (!res.ok) return memory.models;
+            const list = readGeminiList(await res.json());
+            keepGeminiList(apiKey, list);
             return list;
         } catch (_) {
-            return [];
+            return memory.models;
         }
     }
+    /** The models to move to when the chosen one can't answer: only ones on the key's own list, and none that failed lately. */
+    async function otherGeminiModels(apiKey, tried) {
+        const live = (await discoverGeminiModels(apiKey)).map((m) => m.id);
+        const { off } = geminiMemory(apiKey);
+        return (live.length ? live : KNOWN_GEMINI).filter((id) => !tried.has(id) && !PAID_GEMINI_RX.test(id) && !(off[id] && off[id].until > Date.now()));
+    }
+
+    const refusedKey = (text) => Object.assign(new Error(text), { refused: true });
 
     async function verifyProviderKeyAndModels(provider, apiKey) {
         const prov = ['gemini', 'openai', 'anthropic'].includes(provider) ? provider : 'gemini';
         const key = String(apiKey || '').trim();
         if (!key) throw new Error('לא הוזן מפתח API.');
         if (prov === 'gemini') {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${encodeURIComponent(key)}`);
             if (res.status === 400 || res.status === 401 || res.status === 403) {
-                throw new Error('מפתח ה-API של Google Gemini אינו תקין — ודא שהעתקת את המפתח המלא מ-Google AI Studio.');
+                throw refusedKey('מפתח ה-API של Google Gemini אינו תקין — ודא שהעתקת את המפתח המלא מ-Google AI Studio.');
             }
             if (!res.ok) return { keyValid: false, status: res.status, models: [] };
             const data = await res.json();
-            const list = (Array.isArray(data.models) ? data.models : [])
-                .filter(m => {
-                    if (!m || !Array.isArray(m.supportedGenerationMethods) || !m.supportedGenerationMethods.includes('generateContent')) return false;
-                    if (m.deprecationDate) return false;
-                    const id = String(m.name || '').replace(/^models\//, '').trim();
-                    const disp = String(m.displayName || '').trim();
-                    const desc = String(m.description || '').trim();
-                    if (!id || /deprecated|discontinued|legacy/i.test(desc)) return false;
-                    if (NON_TEXT_MODEL_RX.test(`${id} ${disp}`)) return false;
-                    if (OUTDATED_GEMINI_RX.test(id)) return false;
-                    return true;
-                })
-                .map(m => {
-                    const id = String(m.name || '').replace(/^models\//, '').trim();
-                    const disp = String(m.displayName || '').trim();
-                    return { id, label: disp && disp !== id ? `${id === 'gemini-3.8-flash' ? '✨ ' : ''}${disp} (${id})` : `${id === 'gemini-3.8-flash' ? '✨ ' : ''}${id}` };
-                });
-            const score = (n) => {
-                if (n === 'gemini-3.8-flash') return 1;
-                if (/^(?:gemini-3\.7-flash|gemini-helium|gemini-4-helium|gemini-flash-latest)$/i.test(n)) return 2;
-                if (/^gemini-4-(?:carbon|neon|hydrogen|argon)/i.test(n)) return 3;
-                if (/flash-lite|gemini-3\.[56]-flash/i.test(n)) return 4;
-                if (/flash/i.test(n)) return 5;
-                return 6;
-            };
-            list.sort((a, b) => score(a.id) - score(b.id) || b.id.localeCompare(a.id));
-            _geminiModelsCache = { key, version: 'v346', models: list };
+            const list = readGeminiList(data);
+            keepGeminiList(key, list);
             if (list.length) _providerModelsCache.set(`v346:gemini:${key.slice(0, 12)}:${key.length}`, list);
             return { keyValid: true, status: 200, models: list };
         }
         if (prov === 'openai') {
             const res = await fetch('https://api.openai.com/v1/models', { headers: { 'Authorization': `Bearer ${key}` } });
             if (res.status === 401 || res.status === 403) {
-                throw new Error('מפתח ה-API של OpenAI אינו תקין.');
+                throw refusedKey('מפתח ה-API של OpenAI אינו תקין.');
             }
             const models = res.ok ? await discoverProviderModels('openai', key) : [];
             return { keyValid: res.ok, status: res.status, models };
@@ -235,7 +276,7 @@
             }
         });
         if (res.status === 401 || res.status === 403) {
-            throw new Error('מפתח ה-API של Anthropic אינו תקין.');
+            throw refusedKey('מפתח ה-API של Anthropic אינו תקין.');
         }
         const models = res.ok ? await discoverProviderModels('anthropic', key) : [];
         return { keyValid: res.ok, status: res.status, models };
@@ -363,7 +404,43 @@
         }
     }
 
-    async function callAI({ systemPrompt = '', userPrompt = '', jsonMode = false, configOverride = null, onStatus = null, maxOutputTokens = 0, fastProbe = false, images = [], history = [], signal = null }) {
+    /** Read an answer that arrives in parts. `pick` gives { text, done, error } for one part. */
+    async function readParts(res, pick, onText, onSign) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let waiting = '';
+        let text = '';
+        let ended = false;
+        const take = (line) => {
+            const data = line.startsWith('data:') ? line.slice(5).trim() : '';
+            if (!data) return;
+            if (data === '[DONE]') { ended = true; return; }
+            const part = pick(JSON.parse(data));
+            if (part.error) throw new Error(part.error);
+            if (part.done) ended = true;
+            if (part.text) { text += part.text; onText(text); }
+        };
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (value) onSign();
+            waiting += done ? decoder.decode() : decoder.decode(value, { stream: true });
+            const lines = waiting.split(/\r?\n/);
+            waiting = done ? '' : lines.pop();
+            lines.forEach(take);
+            if (done) break;
+        }
+        if (!ended) throw new Error('החיבור נקטע באמצע התשובה. נסה שוב.');
+        return text;
+    }
+    const inParts = (res) => Boolean(res.body) && /event-stream/i.test(res.headers.get('content-type') || '');
+
+    /**
+     * With `onText` the answer is asked for in parts: onText(all the text so far) runs on every part, and onSign() on every
+     * sign of life. The Android app's own network layer can't do that. It also has no time limit and can't be stopped, so a
+     * lost connection waited forever. Such a request therefore goes through the browser engine (CapacitorWebFetch).
+     */
+    async function callAI({ systemPrompt = '', userPrompt = '', jsonMode = false, configOverride = null, onStatus = null, maxOutputTokens = 0, fastProbe = false, images = [], history = [], signal = null, onText = null, onSign = () => {} }) {
+        const send = onText && global.CapacitorWebFetch ? global.CapacitorWebFetch.bind(global) : (...a) => fetch(...a);
         const cfg = configOverride || loadConfig();
         if (!cfg.apiKey) {
             throw new Error('לא הוגדר מפתח API. פתח הגדרות או מרכז חיבורים והוסף מפתח אישי (חינמי ב-Google AI Studio).');
@@ -373,7 +450,7 @@
 
         if (cfg.provider === 'gemini') {
             const postGemini = async (m) => {
-                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:${onText ? 'streamGenerateContent?alt=sse&' : 'generateContent?'}key=${encodeURIComponent(cfg.apiKey)}`;
                 const body = {
                     contents: [
                         ...history.map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.text }] })),
@@ -386,7 +463,7 @@
                     }
                 };
                 if (systemPrompt) body.systemInstruction = { parts: [{ text: systemPrompt }] };
-                return fetch(endpoint, {
+                return send(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(body),
@@ -394,10 +471,21 @@
                 });
             };
 
+            // A model that failed lately is skipped at once. A check of the settings form tries again.
             const tried = new Set();
-            const queue = [preferredModel];
-            let retriedOverloadOnPrimary = false;
+            const resting = geminiMemory(cfg.apiKey).off[preferredModel];
+            const skip = !fastProbe && resting && resting.until > Date.now();
+            const queue = skip ? [] : [preferredModel];
             let lastStatus = 0;
+            let dayQuota = false;
+            if (skip) tried.add(preferredModel);
+            const addOthers = async () => (await otherGeminiModels(cfg.apiKey, tried)).forEach(m => { if (!queue.includes(m)) queue.push(m); });
+            if (skip) {
+                dayQuota = resting.why === 'day';
+                await addOthers();
+                if (!queue.length) { tried.delete(preferredModel); queue.push(preferredModel); }
+            }
+            let secondChance = !fastProbe;
 
             for (let step = 0; step < 8 && queue.length > 0; step++) {
                 if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -406,47 +494,48 @@
                 tried.add(curModel);
                 const res = await postGemini(curModel);
                 lastStatus = res.status;
+                onSign();
 
                 if (res.ok) {
-                    const data = await res.json();
-                    const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && Array.isArray(data.candidates[0].content.parts)
+                    const data = inParts(res) ? null : await res.json();
+                    const txt = !data ? await readParts(res, (d) => {
+                        const c = (d.candidates || [])[0] || {};
+                        return {
+                            text: ((c.content || {}).parts || []).filter(p => !p.thought).map(p => p.text || '').join(''),
+                            done: Boolean(c.finishReason || (d.promptFeedback || {}).blockReason),
+                            error: d.error && (d.error.message || 'שגיאת Gemini')
+                        };
+                    }, onText, onSign) : data && data.candidates && data.candidates[0] && data.candidates[0].content && Array.isArray(data.candidates[0].content.parts)
                         ? data.candidates[0].content.parts.map(p => p.text || '').join('\n')
                         : '';
                     if (!txt.trim()) throw new Error('Gemini החזיר תשובה ריקה.');
                     callAI.lastUsedModel = curModel;
-                    if (!configOverride && curModel !== preferredModel && !cfg.model) {
-                        saveConfig({ ...cfg, model: curModel });
-                    }
+                    setGeminiOff(cfg.apiKey, curModel, null);
                     return txt.trim();
                 }
 
-                if (res.status === 404) {
-                    if (onStatus) onStatus('⏳ מאתר מודל Gemini פעיל למפתח שלך...');
-                    const disc = (await discoverGeminiModels(cfg.apiKey)).map(x => typeof x === 'string' ? x : x.id);
-                    buildDiverseGeminiFallbackOrder(disc, tried).forEach(m => { if (!queue.includes(m)) queue.push(m); });
-                    continue;
-                }
-
-                if (res.status === 503 || res.status === 429 || res.status === 500 || res.status === 502 || res.status === 504) {
-                    if (!fastProbe && !retriedOverloadOnPrimary) {
-                        retriedOverloadOnPrimary = true;
-                        if (onStatus) onStatus('⏳ עומס זמני במודל — מנסה שוב אוטומטית...');
-                        await sleep(800);
-                        tried.delete(curModel);
-                        queue.unshift(curModel);
-                        continue;
-                    }
-                    if (onStatus) onStatus('⏳ עובר אוטומטית למודל Gemini חלופי פנוי...');
-                    const disc = (await discoverGeminiModels(cfg.apiKey)).map(x => typeof x === 'string' ? x : x.id);
-                    buildDiverseGeminiFallbackOrder(disc, tried).forEach(m => { if (!queue.includes(m)) queue.push(m); });
-                    continue;
-                }
-
                 const errTxt = await res.text().catch(() => '');
-                throw new Error(`שגיאת Gemini (HTTP ${res.status}): ${errTxt.slice(0, 140)}`);
+                const off = geminiFailure(res.status, errTxt);
+                if (!off) throw new Error(`שגיאת Gemini (HTTP ${res.status}): ${errTxt.slice(0, 140)}`);
+                if (res.status >= 500 && secondChance) { // a short overload often passes
+                    secondChance = false;
+                    if (onStatus) onStatus('⏳ עומס זמני במודל, מנסה שוב...');
+                    await sleep(800);
+                    tried.delete(curModel);
+                    queue.unshift(curModel);
+                    continue;
+                }
+                setGeminiOff(cfg.apiKey, curModel, off);
+                if (off.why === 'day') dayQuota = true;
+                if (onStatus) onStatus(`⏳ ${off.why === 'gone' ? 'המודל לא זמין למפתח' : off.why === 'day' ? 'המכסה היומית של המודל נגמרה' : 'המודל עמוס'}, עובר למודל אחר...`);
+                await addOthers();
             }
 
-            if (lastStatus === 503 || lastStatus === 429 || lastStatus === 500 || lastStatus === 502 || lastStatus === 504) {
+            if (dayQuota) {
+                const at = new Date(nextQuotaDay()).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+                throw new Error(`המכסה היומית של Gemini למפתח נגמרה. היא מתחדשת בשעה ${at}.`);
+            }
+            if (lastStatus === 429 || lastStatus >= 500) {
                 throw new Error(`שרתי Google Gemini בעומס גבוה כרגע (HTTP ${lastStatus}). המתן כחצי דקה ונסה שוב, או בחר מודל חלופי בהגדרות.`);
             }
             throw new Error(`לא נמצא מודל Gemini זמין עבור המפתח (HTTP ${lastStatus || 404}).`);
@@ -467,10 +556,11 @@
             const body = {
                 model,
                 messages,
+                ...(onText ? { stream: true } : {}),
                 temperature: jsonMode ? 0.25 : 0.45,
                 ...(jsonMode ? { response_format: { type: 'json_object' } } : {})
             };
-            const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            const res = await send('https://api.openai.com/v1/chat/completions', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -483,6 +573,13 @@
                 const errTxt = await res.text().catch(() => '');
                 throw new Error(`שגיאת OpenAI (HTTP ${res.status}): ${errTxt.slice(0, 180)}`);
             }
+            onSign();
+            if (inParts(res)) {
+                return (await readParts(res, (d) => {
+                    const c = (d.choices || [])[0] || {};
+                    return { text: (c.delta || {}).content || '', done: Boolean(c.finish_reason), error: d.error && (d.error.message || 'שגיאת OpenAI') };
+                }, onText, onSign)).trim();
+            }
             const data = await res.json();
             return String(data?.choices?.[0]?.message?.content || '').trim();
         }
@@ -490,6 +587,7 @@
         // Anthropic Claude
         const body = {
             model,
+            ...(onText ? { stream: true } : {}),
             max_tokens: 8192, // current Claude models reject a custom temperature, so none is sent
             ...(systemPrompt ? { system: systemPrompt } : {}),
             messages: [
@@ -502,7 +600,7 @@
                 }
             ]
         };
-        const res = await fetch('https://api.anthropic.com/v1/messages', {
+        const res = await send('https://api.anthropic.com/v1/messages', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -516,6 +614,14 @@
         if (!res.ok) {
             const errTxt = await res.text().catch(() => '');
             throw new Error(`שגיאת Claude (HTTP ${res.status}): ${errTxt.slice(0, 180)}`);
+        }
+        onSign();
+        if (inParts(res)) {
+            return (await readParts(res, (d) => ({
+                text: d.type === 'content_block_delta' ? (d.delta || {}).text || '' : '',
+                done: d.type === 'message_stop',
+                error: d.type === 'error' && ((d.error || {}).message || 'שגיאת Claude')
+            }), onText, onSign)).trim();
         }
         const data = await res.json();
         const txt = Array.isArray(data?.content) ? data.content.map(c => c.text || '').join('\n') : '';
@@ -551,7 +657,7 @@
                     <span class="v340-ai-status-pill" style="font-size:0.74rem; font-weight:700; padding:2px 9px; border-radius:999px; ${connected ? 'background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.4);' : 'background:rgba(148,163,184,0.14); color:#94a3b8; border:1px solid rgba(148,163,184,0.3);'}">${connected ? 'מחובר ✓' : 'לא מוגדר'}</span>
                 </div>
                 <div style="font-size:0.8rem; color:#cbd5e1; line-height:1.45;">
-                    המפתח נשמר <strong>אך ורק במכשיר הזה</strong> — הוא לעולם לא נשלח לשרתי סמסטרו, ולכן צריך להזין אותו פעם אחת בכל מכשיר (מחשב, טאבלט, טלפון). כשלא מוגדר מפתח, כפתורי ה-AI המשניים נשארים מוסתרים כדי לשמור על ממשק נקי.
+                    המפתח נשמר <strong>אך ורק במכשירים שלך</strong> — הוא לעולם לא נשלח לשרתי סמסטרו, ומפתח שהוזן במסך אחד עובד בכל האפליקציה. מכשירים שחיברת ביניהם ב-Wi-Fi (הגדרות, ״סנכרון וחיבורים״) מקבלים אותו לבד, מוצפן, וגם הסרה של המפתח עוברת ביניהם. בכל מכשיר אחר מזינים אותו פעם אחת. כשלא מוגדר מפתח, כפתורי ה-AI המשניים נשארים מוסתרים כדי לשמור על ממשק נקי.
                 </div>
                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:8px;">
                     <label style="display:flex; flex-direction:column; gap:4px; font-size:0.76rem; color:#cbd5e1;">
@@ -642,7 +748,7 @@
             </div>
         `;
         overlay.addEventListener('click', (e) => {
-            if (e.target === overlay) closeModal(id);
+            if (e.target === overlay) closeWindowByUser(id);
         });
         document.body.appendChild(overlay);
         return overlay;
@@ -987,6 +1093,173 @@
         <input type="text" id="${id}-custom" class="v344-custom-q-input" hidden placeholder="${esc(extraPlaceholder)}">
     `;
 
+    // ---------------- What the planner keeps on this device, for each user ----------------
+    // form: the answers in the window. draft: the last plan. run: a question to the AI that has not ended, or a result nobody has seen yet.
+    const plannerKey = (part, uid) => `semestero_ai_planner_${part}_${uid}`;
+    const readKept = (part, uid = getUid()) => { try { return JSON.parse(localStorage.getItem(plannerKey(part, uid))) || null; } catch (_) { return null; } };
+    const keep = (part, value, uid = getUid()) => {
+        try {
+            if (value) localStorage.setItem(plannerKey(part, uid), JSON.stringify(value));
+            else localStorage.removeItem(plannerKey(part, uid));
+        } catch (_) {} // full: it still stays until the app closes
+    };
+
+    const plannerWindow = () => document.getElementById('v340-ai-planner-modal');
+    const PLANNER_CHOICES = ['v340-ai-elective-timing', 'v340-ai-total-sems', 'v340-ai-chill-sem', 'v343-q-work', 'v343-q-style', 'v343-q-exams', 'v343-q-pace', 'v343-q-track'];
+    // Named one by one, so that the AI key in the same window is never part of it
+    const PLANNER_FIELDS = [...PLANNER_CHOICES, ...PLANNER_CHOICES.map(id => `${id}-custom`), 'v344-skeleton-mode', 'v340-ai-planner-notes', 'v340-ai-max-cr', 'v340-ai-allow-summer', 'v344-quiz-extra-notes', 'v343-ai-refine-input'];
+
+    function keepPlannerForm() {
+        if (!plannerWindow()) return;
+        const fields = { ...((readKept('form') || {}).fields || {}) };
+        PLANNER_FIELDS.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) fields[id] = el.type === 'checkbox' ? el.checked : el.value;
+        });
+        keep('form', {
+            fields,
+            interests: [...document.querySelectorAll('#v340-ai-interest-chips .v340-ai-chip.active')].map(b => b.dataset.aiInterest),
+            clarify: [...document.querySelectorAll('.v343-ai-clarify-input')].map(inp => ({ question: inp.dataset.question || '', answer: inp.value }))
+        });
+    }
+
+    function restorePlannerForm() {
+        const form = readKept('form');
+        if (!form) return;
+        Object.entries(form.fields || {}).forEach(([id, value]) => {
+            const el = PLANNER_FIELDS.includes(id) && document.getElementById(id);
+            if (!el) return;
+            if (el.type === 'checkbox') el.checked = Boolean(value);
+            else if (el.tagName !== 'SELECT' || [...el.options].some(o => o.value === value)) el.value = value; // a semester that has passed is no longer a choice
+        });
+        PLANNER_CHOICES.forEach(id => { document.getElementById(`${id}-custom`).hidden = document.getElementById(id).value !== '__custom__'; });
+        document.getElementById('v340-ai-max-cr-val').textContent = document.getElementById('v340-ai-max-cr').value;
+        document.querySelectorAll('#v340-ai-interest-chips .v340-ai-chip').forEach(b => b.classList.toggle('active', (form.interests || []).includes(b.dataset.aiInterest)));
+        renderClarifyQuestions(form.clarify || []);
+    }
+
+    const planPrint = (futureSems) => JSON.stringify(futureSems.map(s => [s.semester, s.courses.map(c => c.code).sort()]));
+    const planPrintNow = () => planPrint(getManualFutureSkeleton(Number((global.gameState || {}).currentActiveSemester || 3)).manualFutureSems);
+
+    // The courses that are done and the locked semesters are not kept. They are read again, because they can change after the plan was built.
+    function keepDraft(draft, uid = getUid()) {
+        draft.uid = uid;
+        const { lockedSems, doneCodes, electivePool, ...kept } = draft;
+        keep('draft', kept, uid);
+    }
+    function refreshDraft(draft) {
+        const gs = global.gameState || {};
+        const curSem = Number(gs.currentActiveSemester || 3);
+        const lockedSems = JSON.parse(JSON.stringify(getManualFutureSkeleton(curSem).lockedSems));
+        const doneCodes = new Set(Object.values(gs.courses || {}).filter(c => c && c.status === 'mastered').map(c => c.code));
+        lockedSems.forEach(s => (s.courses || []).forEach(c => doneCodes.add(c.code)));
+        const open = (courses) => (Array.isArray(courses) ? courses : []).filter(c => c && c.code && !doneCodes.has(c.code));
+        const passed = draft.propSems.filter(s => Number(s.semester) <= curSem);
+        draft.propSems = draft.propSems.filter(s => Number(s.semester) > curSem);
+        draft.propSems.forEach(s => { s.courses = open(s.courses); });
+        draft.removedPool = open([...(draft.removedPool || []), ...passed.flatMap(s => s.courses || [])]);
+        draft.lockedSems = lockedSems;
+        draft.doneCodes = [...doneCodes];
+        draft.electivePool = getElectivePoolSample(doneCodes, []);
+        return draft;
+    }
+    function openKeptDraft() {
+        const uid = getUid();
+        let draft = global._v340LastAiPlan;
+        if (!draft || (draft.uid && draft.uid !== uid)) draft = readKept('draft', uid);
+        const usable = draft && Array.isArray(draft.propSems) && refreshDraft(draft).propSems.length;
+        global._v340LastAiPlan = usable ? draft : null;
+    }
+    function setDraft(draft, uid) {
+        keepDraft(draft, uid);
+        if (uid === getUid()) global._v340LastAiPlan = draft;
+    }
+
+    // ---------------- A question to the AI that goes on when the planner window is closed ----------------
+    let plannerJob = null;
+    const PLANNER_TICK_MS = 5000, PLANNER_TICKS = 72; // 6 minutes without an answer. Time in which the device sleeps does not count.
+    const pageVisible = () => new Promise(done => {
+        if (!document.hidden) { done(); return; }
+        const seen = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', seen); done(); } };
+        document.addEventListener('visibilitychange', seen);
+    });
+    const setPlannerStatus = (text) => {
+        const el = document.getElementById('v340-ai-planner-status');
+        if (el) el.textContent = text;
+    };
+    function showPlannerBusy() {
+        const busy = Boolean(plannerJob);
+        ['v343-ai-ask-clarify', 'v344-load-manual-to-draft', 'v340-ai-restore-plan'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = busy || el.hasAttribute('data-nothing-to-load');
+        });
+        const run = document.getElementById('v340-ai-run-planner');
+        if (run) run.textContent = busy ? '✕ עצור' : '✨ בנה תוכנית מומלצת';
+        const preview = document.getElementById('v340-ai-planner-preview');
+        if (preview) preview.inert = busy; // an edit now would be lost when the answer arrives
+    }
+
+    // finish(parsed, uid) stores the answer and returns the message for the student
+    async function startPlannerJob(kind, firstStatus, question, finish) {
+        if (plannerJob) return;
+        const uid = getUid();
+        const stopper = new AbortController();
+        const job = plannerJob = { kind, status: firstStatus };
+        const say = (text) => { job.status = text; if (uid === getUid()) setPlannerStatus(text); };
+        let giveUp, ticks = 0, wasHidden = document.hidden;
+        const stopped = new Promise((_, no) => { giveUp = (text) => { stopper.abort(); no(new Error(text)); }; });
+        stopped.catch(() => {});
+        job.stop = () => giveUp('הבנייה נעצרה.');
+        const timer = setInterval(() => { if (++ticks >= PLANNER_TICKS) giveUp('ה-AI לא ענה. אפשר לנסות שוב.'); }, PLANNER_TICK_MS);
+        const watchHidden = () => { if (document.hidden) wasHidden = true; };
+        document.addEventListener('visibilitychange', watchHidden);
+        keep('run', { kind }, uid);
+        say(firstStatus);
+        showPlannerBusy();
+
+        let message, done = false;
+        try {
+            let raw;
+            for (let left = 2; raw === undefined; left--) {
+                try {
+                    raw = await Promise.race([callAI({ ...question, jsonMode: true, signal: stopper.signal, onStatus: say }), stopped]);
+                } catch (err) {
+                    // A phone cuts the connection of an app in the background. Our own messages are in Hebrew, those of the connection are not.
+                    if (!left || !wasHidden || stopper.signal.aborted || /[א-ת]/.test(err.message || '')) throw err;
+                    await Promise.race([pageVisible(), stopped]);
+                    wasHidden = false;
+                    say('⏳ החיבור נקטע ברקע, שואל שוב...');
+                }
+            }
+            message = finish(extractJson(raw), uid);
+            done = true;
+        } catch (err) {
+            message = `❌ ${err.message || 'שגיאה בקריאה ל-AI'}`;
+        }
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', watchHidden);
+        plannerJob = null;
+        keep('run', { message }, uid);
+        showPlannerBusy();
+        if (uid !== getUid()) return;
+        if (plannerWindow()) {
+            setPlannerStatus(message);
+            renderPlannerDraftPreview();
+            keep('run', null, uid);
+            return;
+        }
+        await pageVisible();
+        if (plannerWindow() || uid !== getUid() || typeof global.showToastNotification !== 'function') return;
+        const text = !done ? message : kind === 'clarify' ? 'שאלות המיקוד מה-AI מוכנות' : 'תוכנית התואר מה-AI מוכנה';
+        global.showToastNotification(text, done ? 'success' : 'warning', { action: { text: 'פתח', run: openPlannerBuilder } });
+    }
+
+    // Closing by the student: with ✕, beside the window, Escape or "back"
+    function closeWindowByUser(id) {
+        closeModal(id);
+        if (plannerJob && id === 'v340-ai-planner-modal') notify('ה-AI ממשיך לעבוד ברקע. תופיע הודעה כשהוא יסיים.', 'info');
+    }
+
     // ---------------- Tool 1: Auto Degree-Plan Builder (#4 + #11 + v3.4.5) ----------------
     function openPlannerBuilder() {
         const gs = global.gameState || {};
@@ -1062,7 +1335,7 @@
                     <option value="fresh_mandatory_only">🔄 בנה מאפס (שמור קורסי חובה בלבד והצע קורסי בחירה חדשים)</option>
                 </select>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                    <button type="button" class="btn btn-xs btn-outline" id="v344-load-manual-to-draft" ${skel.manualFutureSems.length ? '' : 'disabled'} style="border-color:rgba(56,189,248,0.55); color:#7dd3fc;">
+                    <button type="button" class="btn btn-xs btn-outline" id="v344-load-manual-to-draft" ${skel.manualFutureSems.length ? '' : 'disabled data-nothing-to-load'} style="border-color:rgba(56,189,248,0.55); color:#7dd3fc;">
                         📥 טען את התכנון הידני שלי לטיוטה לעריכה מיידית
                     </button>
                     <span style="font-size:0.72rem; color:#94a3b8;">טעינה מיידית לטיוטה כולל בדיקת קדמים ללא קריאה ל-AI.</span>
@@ -1184,9 +1457,17 @@
             bodyHtml
         });
         hydrateLiveModelsInDom();
-        if (global._v340LastAiPlan && Array.isArray(global._v340LastAiPlan.propSems) && global._v340LastAiPlan.propSems.length) {
-            renderPlannerDraftPreview();
+        restorePlannerForm();
+        openKeptDraft();
+        if (!plannerJob || plannerJob.kind !== 'plan') renderPlannerDraftPreview();
+        const run = readKept('run');
+        if (plannerJob) setPlannerStatus(plannerJob.status);
+        else if (run) {
+            setPlannerStatus(run.message || '⚠️ הבנייה הקודמת נעצרה כי האפליקציה נסגרה. ההגדרות נשמרו, ואפשר להפעיל אותה שוב.');
+            keep('run', null);
         }
+        showPlannerBusy();
+        if (plannerJob || run) document.getElementById('v340-ai-planner-status').scrollIntoView({ block: 'center', behavior: 'instant' }); // the news, and the plan under it
     }
 
     function collectPlannerPreferences() {
@@ -1250,44 +1531,39 @@
             }));
     }
 
-    async function askClarifyingQuestions() {
-        const statusEl = document.getElementById('v340-ai-planner-status');
+    function renderClarifyQuestions(items) {
         const host = document.getElementById('v343-ai-clarify-container');
+        if (!host) return;
+        host.innerHTML = !items.length ? '' : `
+            <div class="v343-ai-clarify-box">
+                <div style="font-size:0.8rem; font-weight:800; color:#7dd3fc;">🤔 שאלות מיקוד מה-AI (התשובות ייכנסו אוטומטית לבניית התוכנית):</div>
+                ${items.map((item, i) => `
+                    <label class="v343-ai-clarify-item">
+                        <span>${i + 1}. ${esc(item.question)}</span>
+                        <input type="text" class="v343-ai-clarify-input notion-filter-btn" data-question="${esc(item.question)}" value="${esc(item.answer)}" placeholder="תשובה קצרה..." style="padding:6px 9px; font-size:0.78rem;">
+                    </label>
+                `).join('')}
+            </div>
+        `;
+    }
+
+    function askClarifyingQuestions() {
         if (!hasKey()) {
-            if (statusEl) statusEl.textContent = '⚠️ חבר קודם מפתח API בחלק העליון.';
+            setPlannerStatus('⚠️ חבר קודם מפתח API בחלק העליון.');
             return;
         }
         const prefs = collectPlannerPreferences();
-        const gs = global.gameState || {};
-        const curSem = Number(gs.currentActiveSemester || 3);
-        if (statusEl) statusEl.textContent = '⏳ מכין 3 שאלות מיקוד אישיות...';
-        try {
-            const raw = await callAI({
-                systemPrompt: 'You are a Technion ME academic advisor. Return ONLY valid JSON: { "questions": ["q1", "q2", "q3"] }. Write 3 short, specific Hebrew follow-up questions to tailor the student degree plan better.',
-                userPrompt: `Active semester: ${curSem}. Preferences so far: ${JSON.stringify(prefs)}`,
-                jsonMode: true,
-                onStatus: (m) => { if (statusEl) statusEl.textContent = m; }
-            });
-            const parsed = extractJson(raw);
-            const qs = Array.isArray(parsed.questions) ? parsed.questions.slice(0, 3) : [];
-            if (!qs.length) throw new Error('לא חזרו שאלות מה-AI.');
-            if (host) {
-                host.innerHTML = `
-                    <div class="v343-ai-clarify-box">
-                        <div style="font-size:0.8rem; font-weight:800; color:#7dd3fc;">🤔 שאלות מיקוד מה-AI (התשובות ייכנסו אוטומטית לבניית התוכנית):</div>
-                        ${qs.map((q, i) => `
-                            <label class="v343-ai-clarify-item">
-                                <span>${i + 1}. ${esc(q)}</span>
-                                <input type="text" class="v343-ai-clarify-input notion-filter-btn" data-question="${esc(q)}" placeholder="תשובה קצרה..." style="padding:6px 9px; font-size:0.78rem;">
-                            </label>
-                        `).join('')}
-                    </div>
-                `;
-            }
-            if (statusEl) statusEl.textContent = '✓ ענה על השאלות למעלה ולחץ ״בנה תוכנית מומלצת״!';
-        } catch (err) {
-            if (statusEl) statusEl.textContent = `❌ ${err.message || 'שגיאה בקבלת שאלות מה-AI'}`;
-        }
+        const curSem = Number((global.gameState || {}).currentActiveSemester || 3);
+        startPlannerJob('clarify', '⏳ מכין 3 שאלות מיקוד אישיות...', {
+            systemPrompt: 'You are a Technion ME academic advisor. Return ONLY valid JSON: { "questions": ["q1", "q2", "q3"] }. Write 3 short, specific Hebrew follow-up questions to tailor the student degree plan better.',
+            userPrompt: `Active semester: ${curSem}. Preferences so far: ${JSON.stringify(prefs)}`
+        }, (parsed, uid) => {
+            const clarify = (Array.isArray(parsed.questions) ? parsed.questions.slice(0, 3) : []).map(q => ({ question: String(q), answer: '' }));
+            if (!clarify.length) throw new Error('לא חזרו שאלות מה-AI.');
+            keep('form', { ...readKept('form', uid), clarify }, uid);
+            if (uid === getUid()) renderClarifyQuestions(clarify);
+            return '✓ ענה על השאלות למעלה ולחץ ״בנה תוכנית מומלצת״!';
+        });
     }
 
     function renderPlannerDraftPreview() {
@@ -1306,6 +1582,7 @@
             : '';
 
         previewEl.innerHTML = `
+            ${draft.planPrint && draft.planPrint !== planPrintNow() ? '<div class="v345-prereq-banner warn">📝 התכנון הידני שלך השתנה מאז שהטיוטה נבנתה. החלת הטיוטה תחליף את הסמסטרים העתידיים שבו.</div>' : ''}
             <div class="v345-prereq-banner ${prereqAudit.violationCount === 0 ? 'ok' : 'warn'}">
                 ${prereqAudit.violationCount === 0
                     ? '🟢 בדיקת קדמים אוטומטית: כל הקורסים בטיוטה עומדים בדרישות הקדם והצמודים!'
@@ -1387,52 +1664,46 @@
                 <span style="font-size:0.74rem; color:#94a3b8; align-self:center;">(נשמר גיבוי אוטומטי לפני ההחלה לשחזור בלחיצה אחת)</span>
             </div>
         `;
+        document.getElementById('v343-ai-refine-input').value = ((readKept('form') || {}).fields || {})['v343-ai-refine-input'] || '';
+        keepDraft(draft); // every change of the draft ends here
     }
 
-    async function refineAiDraft() {
+    function refineAiDraft() {
         const draft = global._v340LastAiPlan;
-        const inp = document.getElementById('v343-ai-refine-input');
-        const statusEl = document.getElementById('v340-ai-planner-status');
-        const req = (inp?.value || '').trim();
+        const req = (document.getElementById('v343-ai-refine-input')?.value || '').trim();
         if (!draft || !req) {
-            if (statusEl) statusEl.textContent = '⚠️ כתוב מה תרצה לשנות בטיוטה.';
+            setPlannerStatus('⚠️ כתוב מה תרצה לשנות בטיוטה.');
             return;
         }
-        const gs = global.gameState || {};
-        const curSem = Number(gs.currentActiveSemester || 3);
+        const curSem = Number((global.gameState || {}).currentActiveSemester || 3);
         const doneCodes = draft.doneCodes ? new Set(draft.doneCodes) : new Set();
-        if (statusEl) statusEl.textContent = '⏳ מעדכן את הטיוטה לפי הבקשה שלך...';
-        try {
-            const raw = await callAI({
-                systemPrompt: 'You are an expert Technion Mechanical Engineering academic advisor. Modify the provided future degree-plan draft strictly according to the student edit instruction. Respond ONLY with valid JSON matching { "summary": "Hebrew summary of what changed", "semesters": [{ "semester": number, "isSummer": boolean, "title": "string", "rationale": "string", "courses": [{ "code": "...", "name": "...", "credits": number, "type": "...", "list": "" }] }] }.',
-                userPrompt: `Locked semesters: 1..${curSem} (DO NOT touch codes: ${JSON.stringify([...doneCodes])}).\nCurrent draft:\n${JSON.stringify(draft.propSems)}\nRemoved pool:\n${JSON.stringify(draft.removedPool || [])}\nAvailable electives:\n${JSON.stringify((draft.electivePool || []).slice(0, 40))}\nStudent edit request: ${req}`,
-                jsonMode: true,
-                onStatus: (m) => { if (statusEl) statusEl.textContent = m; }
-            });
-            const parsed = extractJson(raw);
+        startPlannerJob('refine', '⏳ מעדכן את הטיוטה לפי הבקשה שלך...', {
+            systemPrompt: 'You are an expert Technion Mechanical Engineering academic advisor. Modify the provided future degree-plan draft strictly according to the student edit instruction. Respond ONLY with valid JSON matching { "summary": "Hebrew summary of what changed", "semesters": [{ "semester": number, "isSummer": boolean, "title": "string", "rationale": "string", "courses": [{ "code": "...", "name": "...", "credits": number, "type": "...", "list": "" }] }] }.',
+            userPrompt: `Locked semesters: 1..${curSem} (DO NOT touch codes: ${JSON.stringify([...doneCodes])}).\nCurrent draft:\n${JSON.stringify(draft.propSems)}\nRemoved pool:\n${JSON.stringify(draft.removedPool || [])}\nAvailable electives:\n${JSON.stringify((draft.electivePool || []).slice(0, 40))}\nStudent edit request: ${req}`
+        }, (parsed, uid) => {
             const nextSems = Array.isArray(parsed.semesters) ? parsed.semesters.filter(s => Number(s.semester) > curSem) : [];
             if (!nextSems.length) throw new Error('לא הוחזרו סמסטרים תקינים מה-AI.');
             nextSems.forEach(s => {
                 s.courses = (Array.isArray(s.courses) ? s.courses : []).filter(c => c && c.code && !doneCodes.has(c.code));
             });
             const repairRes = validateAndRepairDraftPrerequisites(draft.lockedSems || [], nextSems, true);
-            draft.propSems = nextSems;
-            draft.summary = parsed.summary || draft.summary;
-            draft.malagSportAdvice = parsed.malagSportAdvice || draft.malagSportAdvice || '';
-            draft.autoRepairs = repairRes.autoRepairs;
-            draft.removedPool = [];
-            renderPlannerDraftPreview();
-            if (statusEl) statusEl.textContent = repairRes.autoRepairs.length ? `✓ הטיוטה עודכנה ותוקנו אוטומטית ${repairRes.autoRepairs.length} סדרי קדמים!` : '✓ הטיוטה עודכנה! תוכל להמשיך לערוך או להחיל.';
-        } catch (err) {
-            if (statusEl) statusEl.textContent = `❌ ${err.message || 'שגיאה בעדכון הטיוטה'}`;
-        }
+            const form = readKept('form', uid);
+            if (form && form.fields) { form.fields['v343-ai-refine-input'] = ''; keep('form', form, uid); }
+            setDraft({
+                ...draft,
+                propSems: nextSems,
+                summary: parsed.summary || draft.summary,
+                malagSportAdvice: parsed.malagSportAdvice || draft.malagSportAdvice || '',
+                autoRepairs: repairRes.autoRepairs,
+                removedPool: []
+            }, uid);
+            return repairRes.autoRepairs.length ? `✓ הטיוטה עודכנה ותוקנו אוטומטית ${repairRes.autoRepairs.length} סדרי קדמים!` : '✓ הטיוטה עודכנה! תוכל להמשיך לערוך או להחיל.';
+        });
     }
 
-    async function runPlannerBuilder() {
-        const statusEl = document.getElementById('v340-ai-planner-status');
-        const previewEl = document.getElementById('v340-ai-planner-preview');
+    function runPlannerBuilder() {
         if (!hasKey()) {
-            if (statusEl) statusEl.textContent = '⚠️ חבר קודם מפתח API בחלק העליון של החלון.';
+            setPlannerStatus('⚠️ חבר קודם מפתח API בחלק העליון של החלון.');
             return;
         }
         const gs = global.gameState || {};
@@ -1470,8 +1741,8 @@
         });
         const prefs = collectPlannerPreferences();
 
-        if (statusEl) statusEl.textContent = '⏳ מחשב תוכנית, בודק חוסרי מל״ג/ספורט ומוודא קדמים...';
-        if (previewEl) previewEl.innerHTML = '';
+        const print = planPrint(futureExistingSems);
+        document.getElementById('v340-ai-planner-preview').innerHTML = '';
 
         const modeInstruction = prefs.skeletonMode === 'skeleton_strict_courses'
             ? 'STRICT MANUAL SKELETON: Keep the exact courses the student placed in manualFutureSems; reorganize their semesters to satisfy preferences without dropping or replacing chosen courses unless impossible.'
@@ -1519,14 +1790,7 @@ Return JSON strictly in this schema:
   ]
 }`;
 
-        try {
-            const raw = await callAI({
-                systemPrompt,
-                userPrompt,
-                jsonMode: true,
-                onStatus: (m) => { if (statusEl) statusEl.textContent = m; }
-            });
-            const parsed = extractJson(raw);
+        startPlannerJob('plan', '⏳ מחשב תוכנית, בודק חוסרי מל״ג/ספורט ומוודא קדמים... אפשר לסגור את החלון בינתיים.', { systemPrompt, userPrompt }, (parsed, uid) => {
             const propSems = Array.isArray(parsed.semesters) ? parsed.semesters.filter(s => Number(s.semester) > curSem) : [];
             if (!propSems.length) throw new Error('לא הוחזרו סמסטרים עתידיים מה-AI.');
 
@@ -1536,7 +1800,7 @@ Return JSON strictly in this schema:
             });
             const repairRes = validateAndRepairDraftPrerequisites(lockedSems, propSems, true);
 
-            global._v340LastAiPlan = {
+            setDraft({
                 lockedSems,
                 propSems,
                 removedPool: [],
@@ -1545,15 +1809,13 @@ Return JSON strictly in this schema:
                 maxCredits: prefs.maxCredits,
                 summary: parsed.summary || '',
                 malagSportAdvice: parsed.malagSportAdvice || '',
-                autoRepairs: repairRes.autoRepairs
-            };
-            if (statusEl) statusEl.textContent = repairRes.autoRepairs.length
+                autoRepairs: repairRes.autoRepairs,
+                planPrint: print
+            }, uid);
+            return repairRes.autoRepairs.length
                 ? `✓ התוכנית מוכנה! (תוקנו אוטומטית ${repairRes.autoRepairs.length} סדרי קדמים)`
                 : '✓ התוכנית מוכנה ועברה בדיקת קדמים!';
-            renderPlannerDraftPreview();
-        } catch (err) {
-            if (statusEl) statusEl.textContent = `❌ ${err.message || 'שגיאה בקריאה ל-AI'}`;
-        }
+        });
     }
 
     function applyAiPlan() {
@@ -1562,6 +1824,7 @@ Return JSON strictly in this schema:
             notify('לא נמצאה תוכנית להחלה', 'warning');
             return;
         }
+        refreshDraft(draft); // the locked semesters as they are now, not as they were when the plan was built
         const backupKey = AI_BACKUP_PREFIX + getUid();
         try {
             const curPlan = global.DegreePlanner.getCustomPlan() || [];
@@ -1611,6 +1874,8 @@ Return JSON strictly in this schema:
             }))
         ];
         global.DegreePlanner.adoptPlanFromState(merged, []);
+        draft.planPrint = planPrintNow();
+        keepDraft(draft);
         closeModal('v340-ai-planner-modal');
         notify('✓ התוכנית הוחלה על הסמסטרים העתידיים (סמסטרים קיימים נשמרו נעולים + גיבוי נשמר)!', 'success');
     }
@@ -1864,11 +2129,72 @@ Return JSON strictly in this schema:
         }
     }
 
+    // ---------------- Saving a key ----------------
+    // One key for the whole app, from whichever screen it was typed in. It is refused only when the provider says the key is wrong:
+    // a busy provider, a missing model or no internet must not make the student type it again on the next screen.
+    let connecting = '';
+    async function connectTypedKey(prefix) {
+        const val = (part) => (document.getElementById(`${prefix}-${part}`)?.value || '').trim();
+        const say = (text, color) => {
+            const el = document.getElementById(`${prefix}-msg`);
+            if (el) { el.textContent = text; el.style.color = color || ''; }
+        };
+        const picked = val('model-select');
+        const cfg = { provider: val('provider') || 'gemini', apiKey: val('key'), model: picked && picked !== '__custom__' ? picked : val('model') };
+        if (!cfg.apiKey) { say('⚠️ הדבק מפתח API לפני הבדיקה.'); return; }
+        const attempt = JSON.stringify(cfg);
+        if (connecting === attempt) return; // pasting already started this check, and the button was pressed as well
+        connecting = attempt;
+        const save = (model, text) => {
+            if (connecting !== attempt) return; // a newer key was typed meanwhile
+            if (saveConfig({ ...cfg, model })) {
+                say(text, '#34d399');
+                notify('✓ מפתח ה-AI נשמר ועובד בכל האפליקציה', 'success');
+            } else {
+                say('❌ המפתח לא נשמר: האחסון במכשיר מלא.', '#f87171');
+                notify('מפתח ה-AI לא נשמר: האחסון במכשיר מלא', 'error');
+            }
+        };
+        try {
+            say('⏳ מאמת מפתח מול הספק...');
+            let authCheck = { keyValid: false, models: [] };
+            try {
+                authCheck = await verifyProviderKeyAndModels(cfg.provider, cfg.apiKey);
+            } catch (err) {
+                if (!err.refused) { // no answer from the provider
+                    save(cfg.model, '✓ המפתח נשמר, אבל עוד לא נבדק: אין חיבור לספק כרגע.');
+                } else if (connecting === attempt) {
+                    say(`❌ ${err.message}`, '#f87171');
+                    notify('מפתח ה-AI לא נשמר: הספק דחה אותו', 'error');
+                }
+                return;
+            }
+            const chosenModel = cfg.model || (authCheck.models[0] && authCheck.models[0].id) || DEFAULT_MODELS[cfg.provider];
+            say('⏳ בודק זמינות מודל...');
+            try {
+                await callAI({ userPrompt: 'Reply OK', configOverride: { ...cfg, model: chosenModel }, maxOutputTokens: 16, fastProbe: true });
+                const workingModel = callAI.lastUsedModel || chosenModel;
+                save(workingModel, workingModel !== chosenModel
+                    ? `✓ המפתח אומת ונשמר! (${chosenModel} לא זמין כרגע — הוגדר אוטומטית ${workingModel}).`
+                    : `✓ החיבור אומת ונשמר בהצלחה (${workingModel})!`);
+            } catch (err) {
+                if (/\bHTTP 40[013]\b/.test(String(err && err.message)) && !authCheck.keyValid) {
+                    if (connecting === attempt) say(`❌ ${err.message}`, '#f87171');
+                    return;
+                }
+                const bestModel = (authCheck.models.find(m => /flash|helium/i.test(m.id)) || authCheck.models[0] || { id: chosenModel }).id;
+                save(bestModel, `✓ המפתח נשמר, אבל בדיקת המודל נכשלה: ${err.message}`);
+            }
+        } finally {
+            if (connecting === attempt) connecting = '';
+        }
+    }
+
     // ---------------- Global Click & Input Delegation ----------------
     document.addEventListener('click', async (e) => {
         const t = e.target;
         const closeBtn = t.closest('[data-ai-close-modal]');
-        if (closeBtn) { closeModal(closeBtn.dataset.aiCloseModal); return; }
+        if (closeBtn) { closeWindowByUser(closeBtn.dataset.aiCloseModal); return; }
 
         const pwBtn = t.closest('[data-ai-toggle-pw]');
         if (pwBtn) {
@@ -1885,68 +2211,7 @@ Return JSON strictly in this schema:
         }
 
         const saveBtn = t.closest('[data-ai-test-save]');
-        if (saveBtn) {
-            const p = saveBtn.dataset.aiTestSave;
-            const msg = document.getElementById(`${p}-msg`);
-            const selVal = document.getElementById(`${p}-model-select`)?.value || '';
-            const customVal = (document.getElementById(`${p}-model`)?.value || '').trim();
-            const cfg = {
-                provider: document.getElementById(`${p}-provider`)?.value || 'gemini',
-                apiKey: (document.getElementById(`${p}-key`)?.value || '').trim(),
-                model: (selVal && selVal !== '__custom__') ? selVal : customVal
-            };
-            if (!cfg.apiKey) {
-                if (msg) msg.textContent = '⚠️ הדבק מפתח API לפני הבדיקה.';
-                return;
-            }
-            if (msg) msg.textContent = '⏳ מאמת מפתח מול הספק...';
-            let authCheck = { keyValid: false, models: [] };
-            try {
-                authCheck = await verifyProviderKeyAndModels(cfg.provider, cfg.apiKey);
-            } catch (authErr) {
-                if (msg) msg.textContent = `❌ ${authErr.message}`;
-                return;
-            }
-            const chosenModel = cfg.model || (authCheck.models[0] && authCheck.models[0].id) || DEFAULT_MODELS[cfg.provider];
-            if (msg) msg.textContent = '⏳ בודק זמינות מודל...';
-            try {
-                await callAI({
-                    userPrompt: 'Reply OK',
-                    configOverride: { ...cfg, model: chosenModel },
-                    maxOutputTokens: 16,
-                    fastProbe: true
-                });
-                const workingModel = callAI.lastUsedModel || chosenModel;
-                saveConfig({ ...cfg, model: workingModel });
-                const freshMsg = document.getElementById(`${p}-msg`);
-                if (freshMsg) {
-                    freshMsg.style.color = '#34d399';
-                    freshMsg.textContent = (workingModel !== chosenModel)
-                        ? `✓ המפתח אומת ונשמר! (${chosenModel} בעומס זמני 503 — הוגדר אוטומטית ${workingModel} הפנוי).`
-                        : `✓ החיבור אומת ונשמר בהצלחה (${workingModel})!`;
-                }
-                notify('✓ מפתח ה-AI אומת ונשמר בדפדפן המקומי שלך!', 'success');
-            } catch (err) {
-                const isOverload = /\b(429|500|502|503|504)\b/.test(String(err && err.message || ''));
-                if (authCheck.keyValid && isOverload) {
-                    const bestModel = (authCheck.models.find(m => /flash|helium/i.test(m.id)) || authCheck.models[0] || { id: chosenModel }).id;
-                    saveConfig({ ...cfg, model: bestModel });
-                    const freshMsg = document.getElementById(`${p}-msg`);
-                    if (freshMsg) {
-                        freshMsg.style.color = '#34d399';
-                        freshMsg.textContent = '✓ המפתח תקין ונשמר! שרתי הספק בעומס רגעי (503) — נסה להריץ תכנון בעוד כדקה.';
-                    }
-                    notify('✓ המפתח תקין ונשמר! שרתי הספק בעומס רגעי (503).', 'info');
-                } else {
-                    const curMsg = document.getElementById(`${p}-msg`);
-                    if (curMsg) {
-                        curMsg.style.color = '#f87171';
-                        curMsg.textContent = `❌ ${err.message}`;
-                    }
-                }
-            }
-            return;
-        }
+        if (saveBtn) { connectTypedKey(saveBtn.dataset.aiTestSave); return; }
 
         const refBtn = t.closest('[data-ai-refresh-models]');
         if (refBtn) {
@@ -1964,19 +2229,21 @@ Return JSON strictly in this schema:
                     ta.value = cur ? `${cur}\n• ${snippet}` : `• ${snippet}`;
                 }
                 ta.focus();
+                keepPlannerForm();
             }
             return;
         }
 
         const clrBtn = t.closest('[data-ai-clear]');
         if (clrBtn) {
+            connecting = ''; // a check that is still running must not bring the key back
             saveConfig({ provider: 'gemini', apiKey: '', model: '' });
             notify('מפתח ה-AI הוסר מהדפדפן', 'info');
             return;
         }
 
         const chip = t.closest('[data-ai-interest]');
-        if (chip) { chip.classList.toggle('active'); return; }
+        if (chip) { chip.classList.toggle('active'); keepPlannerForm(); return; }
 
         if (t.closest('#v341-toggle-planner-setup')) {
             const box = document.getElementById('v341-planner-inline-setup');
@@ -2008,6 +2275,7 @@ Return JSON strictly in this schema:
                 electivePool,
                 doneCodes: [...doneCodes],
                 maxCredits,
+                planPrint: planPrint(skel.manualFutureSems),
                 summary: `נטענו ${skel.courseCount} קורסים מ-${skel.manualFutureSems.length} סמסטרים עתידיים מהתכנון הידני שלך. תוכל להזיז, להסיר, להוסיף קורסים או לבקש שינויים ממוקדים מה-AI למטה.`
             };
             const statusEl = document.getElementById('v340-ai-planner-status');
@@ -2063,7 +2331,7 @@ Return JSON strictly in this schema:
             return;
         }
 
-        if (t.closest('#v340-ai-run-planner')) { runPlannerBuilder(); return; }
+        if (t.closest('#v340-ai-run-planner')) { if (plannerJob) plannerJob.stop(); else runPlannerBuilder(); return; }
         if (t.closest('#v340-ai-apply-plan')) { applyAiPlan(); return; }
         if (t.closest('#v340-ai-restore-plan')) { restoreBackupPlan(); return; }
         if (t.closest('#v340-ai-pangea-btn')) { openPangeaHelper(); return; }
@@ -2134,7 +2402,10 @@ Return JSON strictly in this schema:
             const prefix = t.dataset.aiProviderSelect;
             const customEl = document.getElementById(`${prefix}-model`);
             if (customEl) customEl.value = DEFAULT_MODELS[t.value] || '';
-            refreshModelDropdownForPrefix(prefix, Boolean(document.getElementById(`${prefix}-key`)?.value.trim()));
+            const typed = document.getElementById(`${prefix}-key`)?.value.trim() || '';
+            const isNew = typed.length >= 16 && typed !== loadConfig().apiKey;
+            refreshModelDropdownForPrefix(prefix, Boolean(typed) && !isNew);
+            if (isNew) connectTypedKey(prefix);
             return;
         }
 
@@ -2150,10 +2421,9 @@ Return JSON strictly in this schema:
         }
 
         if (t.dataset && t.dataset.aiKeyInput) {
-            const prefix = t.dataset.aiKeyInput;
-            if (t.value.trim().length >= 16) {
-                refreshModelDropdownForPrefix(prefix, true);
-            }
+            // Leaving the field saves too: "save all changes" in Settings and leaving the screen used to drop the key silently
+            const typed = t.value.trim();
+            if (typed.length >= 16 && typed !== loadConfig().apiKey) connectTypedKey(t.dataset.aiKeyInput);
             return;
         }
 
@@ -2208,6 +2478,10 @@ Return JSON strictly in this schema:
         }
     });
 
+    ['input', 'change'].forEach(type => document.addEventListener(type, (e) => {
+        if (PLANNER_FIELDS.includes(e.target && e.target.id) || (e.target && e.target.classList && e.target.classList.contains('v343-ai-clarify-input'))) keepPlannerForm();
+    }));
+
     document.addEventListener('input', (e) => {
         if (e.target && e.target.id === 'v340-ai-max-cr') {
             const v = document.getElementById('v340-ai-max-cr-val');
@@ -2222,6 +2496,8 @@ Return JSON strictly in this schema:
         hasKey,
         loadConfig,
         saveConfig,
+        keyForDevices,
+        takeKeyFromDevice,
         callAI,
         discoverGeminiModels,
         discoverProviderModels,

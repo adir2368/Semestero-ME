@@ -498,9 +498,8 @@ body.a11y-light-mode #btn-settings-open-site-analytics {
     border-color: #0284c7 !important;
 }
 
-/* v3.2.2 Polish: Calendar Runway/Month Header, Planner Banner, Timetable Generator & Webhook Inputs */
+/* v3.2.2 Polish: Calendar Runway/Month Header, Planner Banner, Timetable Generator */
 body.a11y-light-mode .planner-header-banner,
-body.a11y-light-mode .sync-cal-box,
 body.a11y-light-mode .planner-stat-pill {
     background: #ffffff !important;
     background-image: none !important;
@@ -1062,7 +1061,8 @@ html.a11y-light-mode body.a11y-light-mode #timetable-workspace .timetable-office
 html.a11y-light-mode body.a11y-light-mode :is(#timetable-grid-container, #finals-calendar-grid) :is(.timetable-card-title, .oh-staff, .timetable-day-title, .day-num) { color: #0f172a !important; }
 html.a11y-light-mode body.a11y-light-mode :is(#timetable-grid-container, #finals-calendar-grid) :is(.timetable-card-time, .timetable-card-room-bar, .timetable-lecturer, .oh-meta, .course-code-dim, .day-name, .cal-timegrid-corner, .cal-timegrid-allday-label, .cal-timegrid-event-meta),
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.timetable-card-time, .timetable-card-room-bar, .timetable-lecturer, .oh-meta) *,
-html.a11y-light-mode body.a11y-light-mode .cal-timegrid-hour-label { color: #334155 !important; }
+html.a11y-light-mode body.a11y-light-mode .cal-timegrid-hour-label,
+html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.timetable-fit-type, .timetable-fit-place) { color: #334155 !important; }
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container :is(.oh-badge, .oh-time) { color: #92400e !important; }
 html.a11y-light-mode body.a11y-light-mode #timetable-grid-container .oh-badge { background: #fde68a !important; }
 
@@ -1120,3 +1120,12 @@ body.a11y-light-mode .settings-group > summary > .settings-group-arrow { color: 
 body.a11y-light-mode .settings-group > summary > .ico:first-child { color: #0369a1; }
 body.a11y-high-contrast .settings-group { background: #000; border: 2px solid #fff; }
 body.a11y-high-contrast .settings-group-text small { color: #fff; }
+
+/* Campus map */
+html.a11y-light-mode .campus-window {
+    --map-ground: #eef2f7; --map-garden: #cfe8d5; --map-road: #ffffff; --map-path: #dbe3ee; --map-other: #dde4ee; --map-other-line: #c3cedd; --map-text: #0f172a; --map-under: #334155;
+    --line: rgba(51, 65, 85, 0.25); --soft: rgba(51, 65, 85, 0.07); --quiet: #475569;
+}
+html.a11y-light-mode .campus-color-gray { --campus: #475569; } html.a11y-light-mode .campus-color-orange { --campus: #b45309; } html.a11y-light-mode .campus-color-purple { --campus: #6d28d9; } html.a11y-light-mode .campus-color-sky { --campus: #0369a1; }
+html.a11y-light-mode .campus-color-pink { --campus: #be185d; } html.a11y-light-mode .campus-color-green { --campus: #047857; } html.a11y-light-mode .campus-color-red { --campus: #c2410c; } html.a11y-light-mode .campus-color-yellow { --campus: #a16207; }
+html.a11y-light-mode body.a11y-light-mode .campus-search input { border: 0 !important; background: none !important; }

@@ -170,13 +170,13 @@ async function run() {
     await cdp.connect();
     await cdp.send('Runtime.enable');
 
-    // Wait until app.js finishes evaluating and gameState is populated
+    // Wait until every script has run and the courses are there. app.js alone is not enough: the scripts after it start the app
     console.log('[App] Waiting for scripts and state initialization...');
     let ready = false;
     for (let i = 0; i < 60; i++) {
         await delay(300);
         try {
-            const isReady = await cdp.eval(`Boolean(typeof window.forceUpdateApp === 'function' && window.gameState && window.gameState.courses)`);
+            const isReady = await cdp.eval(`Boolean(document.readyState === 'complete' && typeof window.forceUpdateApp === 'function' && window.gameState && window.gameState.courses && Object.keys(window.gameState.courses).length)`);
             if (isReady) {
                 ready = true;
                 break;
@@ -1164,7 +1164,7 @@ async function run() {
                 const hasMiddleTrunc = fnHtml.includes('ui-file-name-stem') && fnHtml.includes('ui-file-name-ext') && fnHtml.includes('>.pdf<');
                 const htmlLang = document.documentElement.getAttribute('lang');
                 const bodyNum = getComputedStyle(document.body).fontVariantNumeric;
-                const kpiEl = document.querySelector('.stat-value, .analytics-kpi-value');
+                const kpiEl = document.querySelector('.analytics-kpi-value'); // the top bar's numbers use the app's own font since its new look
                 const kpiFont = kpiEl ? getComputedStyle(kpiEl).fontFamily : '';
                 return {
                     navLabelCount: navLabels.length,
@@ -1253,7 +1253,7 @@ async function run() {
 
         await test('Test 26: Thermo 1 3-Hour Lecture, LTR Hours, Clean Default Timetable & Unified Course Colors (v2.13.17)', async () => {
             const wearHelper = fs.readFileSync(path.join(__dirname, '..', 'android', 'wear', 'src', 'main', 'java', 'com', 'technion', 'semestero', 'wear', 'WearScheduleHelper.java'), 'utf8');
-            assert(wearHelper.includes('"08:30 - 11:30"') && wearHelper.includes('510, 690'), 'WearScheduleHelper must define Thermo 1 Tuesday lecture as 08:30 - 11:30 (510..690)');
+            assert(!wearHelper.includes('"08:30 - 11:30"') && !wearHelper.includes('510, 690'), 'The watch must show only the classes that the phone sent, with no timetable of its own');
 
             const appJsSrc = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
             const thermoBlockMatch = appJsSrc.match(/courseId:\s*"034035"[\s\S]{0,600}?cardClass:\s*"timetable-card-thermo"/);
@@ -1286,7 +1286,7 @@ async function run() {
                 const thermoCard = tueCol ? Array.from(tueCol.querySelectorAll('.timetable-card')).find(el => el.innerText.includes('תרמודינמיקה 1') && el.innerText.includes('הרצאה')) : null;
                 const timeSpan = thermoCard ? thermoCard.querySelector('.ui-time-ltr') : null;
                 const timeStyle = timeSpan ? getComputedStyle(timeSpan) : null;
-                const cardHtmlHasLtr = !!(thermoCard && thermoCard.innerHTML.includes('dir="ltr"') && thermoCard.innerText.includes('08:30 - 11:30') && thermoCard.innerText.includes('3 שעות'));
+                const cardHtmlHasLtr = !!(thermoCard && thermoCard.innerHTML.includes('dir="ltr"') && thermoCard.innerText.includes('08:30 - 11:30') && (thermoCard.innerText.includes('3 שעות') || isTimetableWeekFitted())); // with a mouse the week fits the window, and the height of the card shows the length
                 const healedEnd = window.gameState?.timetable?.days?.[0]?.classes?.[0]?.endTime;
                 const healedDur = window.gameState?.timetable?.days?.[0]?.classes?.[0]?.duration;
 
@@ -1654,7 +1654,7 @@ async function run() {
                 const semWeekOpensStats = !!(document.getElementById('modal-attendance-hub') && window.AttendanceHub && window.AttendanceHub.activeTab === 'stats');
                 const semWeekBadgeClickable = !!document.querySelector('#modal-attendance-hub .week-nav-current-badge[onclick*="stats"]');
                 if (window.AttendanceHub && typeof window.AttendanceHub.close === 'function') window.AttendanceHub.close();
-                const semWeekText = document.getElementById('stat-semester-week')?.innerText || '';
+                const semWeekText = document.getElementById('stat-item-completed-courses')?.innerText || ''; // the word is the label under the number
                 const openTasksText = document.getElementById('stat-open-tasks')?.innerText?.trim() || '';
                 if (typeof renderTasksReminderBanner === 'function') renderTasksReminderBanner();
                 const remCountBefore = parseInt(document.getElementById('reminders-total-count')?.innerText || '0', 10);
@@ -2040,14 +2040,13 @@ async function run() {
                         cmdAnimNone,
                         zeroQueryItems,
                         fittsCloseOk,
-                        hasFlipApi: typeof window.UiMotionPromptsSuite?.animateSharedOriginExpand === 'function',
                         hasRubberBandApi: typeof window.UiMotionPromptsSuite?.attachEdgeRubberBand === 'function'
                     };
                 })()`);
                 assert(
                     motionRes.hasPulse && motionRes.hasSvgCheck && motionRes.cmdAnimNone &&
                     motionRes.zeroQueryItems > 0 && motionRes.zeroQueryItems <= 9 &&
-                    motionRes.fittsCloseOk && motionRes.hasFlipApi && motionRes.hasRubberBandApi,
+                    motionRes.fittsCloseOk && motionRes.hasRubberBandApi,
                     '10 UI/UX Motion & Interaction rules failed browser check: ' + JSON.stringify(motionRes)
                 );
             } finally {

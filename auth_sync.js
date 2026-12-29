@@ -445,8 +445,8 @@
             if (localChanged && !cloudChanged) chosen[k] = l === undefined ? c : l;
             else if (cloudChanged && !localChanged) chosen[k] = c === undefined ? l : c;
             else {
-                const time = (state, v) => Number((v && v.updatedAt) || state.lastModified) || 0;
-                chosen[k] = time(local, l) > time(cloud, c) ? combineFieldVersions(c, l) : combineFieldVersions(l, c);
+                const time = (state, v) => Number((v && v.updatedAt) || state.lastModified) || 0, known = base && base.newer && base.newer[k];
+                chosen[k] = (known ? known === 'mine' : time(local, l) > time(cloud, c)) ? combineFieldVersions(c, l) : combineFieldVersions(l, c);
             }
         });
         Object.keys(chosen).forEach(k => { if (chosen[k] !== undefined) target[k] = JSON.parse(JSON.stringify(chosen[k])); });
@@ -525,7 +525,9 @@
             if (Date.now() - Number(localStorage.getItem(OUTAGE_NOTICE_KEY) || 0) < 24 * 60 * 60 * 1000) return;
             localStorage.setItem(OUTAGE_NOTICE_KEY, String(Date.now()));
         } catch (e) { return; }
-        window.AuthSync._notifyFeedback('הענן של Semestero לא זמין כרגע. אפשר להמשיך כרגיל: השינויים נשמרים במכשיר הזה ויעלו כשהענן יחזור. עד אז, אל תתנתק ואל תמחק את נתוני הדפדפן.', 'warning');
+        // The cloud is expected back on 14 January 2027; from the 15th the notice no longer names a date
+        const backOn = Date.now() < new Date(2027, 0, 15).getTime() ? ', והסנכרון צפוי לחזור ב-14.1' : '';
+        window.AuthSync._notifyFeedback(`הענן של Semestero לא זמין כרגע${backOn}. אפשר להמשיך כרגיל: השינויים נשמרים במכשיר הזה ויעלו כשהענן יחזור. עד אז, אל תתנתק ואל תמחק את נתוני הדפדפן.`, 'warning');
     }
 
     function problemFrom(status) {
@@ -785,7 +787,7 @@
                         if (isAnyDone) {
                             rt.completed = true;
                             rt.status = (rt.status === 'submitted' || matchedLocal.status === 'submitted') ? 'submitted' : 'done';
-                            rt.completedAt = rt.completedAt || matchedLocal.completedAt || Date.now();
+                            // Neither copy knows when it was finished, so no time is written: "now" would beat real changes and sort as the newest
                         } else if (rt.status === 'in_progress' || matchedLocal.status === 'in_progress') {
                             rt.status = 'in_progress';
                             rt.completed = false;
@@ -1139,28 +1141,30 @@
             if (ob && !oa) { merged[taskId] = JSON.parse(JSON.stringify(ob)); return; }
             if (!oa || typeof oa !== 'object' || !ob || typeof ob !== 'object') return;
             const out = JSON.parse(JSON.stringify(ob));
-            const aTypeTs = Number(oa.typeUpdatedAt || oa.updatedAt || 0);
-            const bTypeTs = Number(ob.typeUpdatedAt || ob.updatedAt || 0);
+            // updatedAt belongs to whichever field changed last. It may stand in for a field's own time only in old records that have none
+            const timeOf = (o, field) => Number(o[field] || (o.typeUpdatedAt || o.dueDateUpdatedAt || o.titleUpdatedAt || o.courseUpdatedAt ? 0 : o.updatedAt) || 0);
+            const aTypeTs = timeOf(oa, 'typeUpdatedAt');
+            const bTypeTs = timeOf(ob, 'typeUpdatedAt');
             if (aTypeTs > bTypeTs || (aTypeTs === bTypeTs && oa.type && !ob.type)) {
                 if (oa.type !== undefined) out.type = oa.type;
                 if (oa.quizExplicitNonMidterm !== undefined) out.quizExplicitNonMidterm = oa.quizExplicitNonMidterm;
                 if (aTypeTs > 0) out.typeUpdatedAt = aTypeTs;
             }
-            const aDueTs = Number(oa.dueDateUpdatedAt || oa.updatedAt || 0);
-            const bDueTs = Number(ob.dueDateUpdatedAt || ob.updatedAt || 0);
+            const aDueTs = timeOf(oa, 'dueDateUpdatedAt');
+            const bDueTs = timeOf(ob, 'dueDateUpdatedAt');
             if (aDueTs > bDueTs) {
                 if (oa.dueDate !== undefined) out.dueDate = oa.dueDate; else delete out.dueDate;
                 if (oa.dueDateLocked !== undefined) out.dueDateLocked = !!oa.dueDateLocked; else delete out.dueDateLocked;
                 out.dueDateUpdatedAt = aDueTs;
             }
-            const aTitleTs = Number(oa.titleUpdatedAt || oa.updatedAt || 0);
-            const bTitleTs = Number(ob.titleUpdatedAt || ob.updatedAt || 0);
+            const aTitleTs = timeOf(oa, 'titleUpdatedAt');
+            const bTitleTs = timeOf(ob, 'titleUpdatedAt');
             if (aTitleTs > bTitleTs && oa.title !== undefined) {
                 out.title = oa.title;
                 out.titleUpdatedAt = aTitleTs;
             }
-            const aCourseTs = Number(oa.courseUpdatedAt || oa.updatedAt || 0);
-            const bCourseTs = Number(ob.courseUpdatedAt || ob.updatedAt || 0);
+            const aCourseTs = timeOf(oa, 'courseUpdatedAt');
+            const bCourseTs = timeOf(ob, 'courseUpdatedAt');
             if (aCourseTs > bCourseTs && oa.courseCode !== undefined) {
                 out.courseCode = oa.courseCode;
                 out.courseUpdatedAt = aCourseTs;
@@ -1314,6 +1318,9 @@
         mergeCustomCalendarState(remoteState, localBased, localBased);
         mergeDegreePlanState(remoteState, localBased, localBased);
         mergeStudyTrackingState(remoteState, localBased, localBased);
+        localBased.migrationsApplied = Object.assign({}, remoteState.migrationsApplied || {}, localBased.migrationsApplied || {});
+        const filterTime = state => Number(state.taskFilterPreferences && state.taskFilterPreferences.updatedAt) || 0;
+        if (filterTime(remoteState) > filterTime(localBased)) localBased.taskFilterPreferences = JSON.parse(JSON.stringify(remoteState.taskFilterPreferences));
         mergeRemainingFields(localState, remoteState, localBased, cloudUnchanged, base);
         return localBased;
     }
@@ -1973,6 +1980,7 @@
                 if (!skipCloud && this.isLoggedIn()) {
                     this.triggerDebouncedCloudSync(state);
                 }
+                if (window.WifiSync) window.WifiSync.changed();
             } catch (e) {
                 console.error('[AuthSync] Failed to save state locally:', e);
                 if (!this.goBackAfterFailedTap(key, user.id)) this.warnSaveFailed();
@@ -2668,6 +2676,7 @@
 
             const chosenAvatar = sanitizeAvatarSymbol(params.avatar || user.avatar || '🎓');
             state.avatar = chosenAvatar;
+            if (params.useSymbol && window.OwnPhoto) window.OwnPhoto.remove(user.id);
 
             const isIntl = params.isInternationalStudent !== undefined 
                 ? Boolean(params.isInternationalStudent) 
@@ -2780,12 +2789,14 @@
             localStorage.setItem(SESSION_USER_KEY, 'guest');
             localStorage.removeItem('ast_profile_' + user.id);
             localStorage.removeItem(this.getUserStorageKey(user.id));
+            if (window.OwnPhoto) window.OwnPhoto.remove(user.id);
             localStorage.removeItem(getScopedPhoneKey(user.id));
             localStorage.removeItem(getScopedCheeseForkKey(user.id));
             localStorage.removeItem(getScopedMoodleKey(user.id));
             localStorage.removeItem(`atlas_me_custom_degree_plan_v2_${user.id}`);
             localStorage.removeItem(`atlas_me_custom_degree_plan_v1_${user.id}`);
             localStorage.removeItem(`atlas_me_moodle_sync_${user.id}`);
+            ['form', 'draft', 'run'].forEach(part => localStorage.removeItem(`semestero_ai_planner_${part}_${user.id}`)); // ai_assistant.js
             this.syncScopedIntegrationKeys('guest', null);
 
             // 4. Reset gameState to clean template
@@ -2871,6 +2882,9 @@
             if (dot) dot.className = 'login-status-dot is-' + status.state;
             const chip = document.getElementById('btn-hud-user-chip');
             if (chip) chip.title = status.text;
+            // The picture in the top bar gets a small dot only for a problem, and not while the cloud is known to be down (until 14 January 2027)
+            const picture = document.getElementById('hud-char-avatar');
+            if (picture) picture.classList.toggle('has-sync-problem', ['offline', 'down'].includes(status.state) && Date.now() >= new Date(2027, 0, 15).getTime());
             const pill = document.getElementById('account-sync-status');
             if (pill) { pill.className = 'cloud-status-pill is-' + status.state; pill.textContent = status.text; }
         },
@@ -2893,7 +2907,8 @@
                 const safeUserName = escapeAuthHtml(user.name);
                 const safeAvatarSym = sanitizeAvatarSymbol(user.avatar);
                 const safeAvatarImg = user.avatarImg ? escapeAuthHtml(user.avatarImg) : '';
-                const avatarHtml = isDev
+                const ownPhoto = window.OwnPhoto ? window.OwnPhoto.html(user.id) : '';
+                const avatarHtml = ownPhoto ? ownPhoto : isDev
                     ? `<picture><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" class="hud-user-avatar-img" alt="Adir Moshe" width="34" height="34"></picture>`
                     : (safeAvatarImg ? `<img src="${safeAvatarImg}" class="hud-user-avatar-img" alt="${safeUserName}">` : escapeAuthHtml(safeAvatarSym));
                 container.innerHTML = `
@@ -2906,7 +2921,9 @@
                 this.updateSyncStatus();
                 const hudCharAvatar = document.getElementById('hud-char-avatar');
                 if (hudCharAvatar) {
-                    if (isDev) {
+                    if (ownPhoto) {
+                        hudCharAvatar.innerHTML = ownPhoto;
+                    } else if (isDev) {
                         hudCharAvatar.innerHTML = `<picture><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" class="char-avatar-img" width="40" height="40" style="width: 100%; height: 100%; object-fit: contain; padding: 2px; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));"></picture>`;
                     } else {
                         hudCharAvatar.textContent = safeAvatarSym;
@@ -2930,6 +2947,54 @@
                     hudCharAvatar.textContent = sanitizeAvatarSymbol(guestUser.avatar);
                 }
             }
+        },
+
+        // The picture in the account window: the student's own photo, or the symbol
+        accountPictureHtml(user, large) {
+            const photo = window.OwnPhoto ? window.OwnPhoto.html(user.id) : '';
+            if (photo) return `<span class="account-photo${large ? ' is-large' : ''}">${photo}</span>`;
+            if (user.id === 'adir_moshe') return large
+                ? `<div style="width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, rgba(15, 23, 42, 0.95) 100%); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); flex-shrink: 0; overflow: hidden;"><picture style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;"><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="48" height="48" style="width: 100%; height: 100%; object-fit: contain; padding: 3px;"></picture></div>`
+                : `<picture><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="28" height="28" style="width: 28px; height: 28px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));"></picture>`;
+            const symbol = escapeAuthHtml(sanitizeAvatarSymbol(user.avatar));
+            return large ? `<div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(56, 189, 248, 0.15); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0;">${symbol}</div>` : `<span>${symbol}</span>`;
+        },
+
+        ownPhotoRowHtml(user) {
+            const photo = window.OwnPhoto ? window.OwnPhoto.html(user.id) : '';
+            return `
+                ${photo ? `<span class="account-photo is-large">${photo}</span>` : ''}
+                <button type="button" class="btn btn-sm btn-outline" id="btn-choose-own-photo" onclick="document.getElementById('own-photo-file').click()">${photo ? 'החלף תמונה' : 'הוסף תמונה שלך'}</button>
+                ${photo ? '<button type="button" class="btn btn-sm btn-outline" id="btn-remove-own-photo" onclick="AuthSync.removeOwnPhoto()">חזרה לסמל</button>' : ''}`;
+        },
+
+        // Only the pictures are drawn again, so what the student typed in the form and didn't save yet stays
+        showAccountPicture() {
+            const user = this.getActiveUser();
+            const parts = { 'account-picture-small': () => this.accountPictureHtml(user, false), 'account-picture-large': () => this.accountPictureHtml(user, true), 'own-photo-row': () => this.ownPhotoRowHtml(user) };
+            for (const id in parts) { const place = document.getElementById(id); if (place) place.innerHTML = parts[id](); }
+            this.updateHudAuthControls();
+        },
+
+        async chooseOwnPhoto(input) {
+            const file = input.files && input.files[0], user = this.getActiveUser();
+            input.value = ''; // the same photo can be chosen again
+            if (!file || !this.isLoggedIn()) return;
+            try {
+                await window.OwnPhoto.save(user.id, file);
+            } catch (e) {
+                this._notifyFeedback(e.message === 'full' ? 'התמונה לא נשמרה: שטח האחסון בדפדפן מלא או חסום.' : 'אי אפשר לפתוח את הקובץ הזה כתמונה. נסה תמונה אחרת, למשל JPG או PNG.', 'error');
+                return;
+            }
+            this._symbolPicked = false;
+            this.showAccountPicture();
+        },
+
+        removeOwnPhoto() {
+            const uid = this.getActiveUser().id, photo = window.OwnPhoto.of(uid);
+            window.OwnPhoto.remove(uid);
+            this.showAccountPicture();
+            if (photo && typeof offerUndo === 'function') offerUndo('התמונה הוסרה', () => { try { window.OwnPhoto.put(uid, photo); } catch (e) {} this.showAccountPicture(); }, 'התמונה חזרה');
         },
 
         // Open Auth & Profile Modal
@@ -3556,11 +3621,10 @@
                 const safeUserAvatar = escapeAuthHtml(sanitizeAvatarSymbol(user.avatar));
                 const safeUserName = escapeAuthHtml(user.name);
                 const safeUserId = escapeAuthHtml(user.id);
+                this._symbolPicked = false; // a symbol tapped in the form replaces the photo when the form is saved
                 const safeUserEmail = escapeAuthHtml(user.email || '');
                 const currentSem = (window.gameState && window.gameState.currentActiveSemester) ? window.gameState.currentActiveSemester : (user.startingSemester || 1);
-                const headerAvatar = isDev 
-                    ? `<picture><source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp"><img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="28" height="28" style="width: 28px; height: 28px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45));"></picture>` 
-                    : `<span>${safeUserAvatar}</span>`;
+                const headerAvatar = `<span id="account-picture-small">${this.accountPictureHtml(user, false)}</span>`;
 
                 const hasCheeseFork = !!(localStorage.getItem('ast_cheesefork_url') || (window.gameState && window.gameState.userProfile && window.gameState.userProfile.cheeseforkUrl));
                 const cfUrl = localStorage.getItem('ast_cheesefork_url') || (window.gameState && window.gameState.userProfile && window.gameState.userProfile.cheeseforkUrl) || '';
@@ -3615,15 +3679,7 @@
                         <!-- Overview Card -->
                         <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
                             <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 10px;">
-                                ${isDev 
-                                    ? `<div style="width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, rgba(15, 23, 42, 0.95) 100%); border: 1.5px solid #38bdf8; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); flex-shrink: 0; overflow: hidden;">
-                                         <picture style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
-                                             <source srcset="adir_avatar_small.webp?v=2.3.1" type="image/webp">
-                                             <img src="adir_avatar_small.png?v=2.3.1" alt="Adir Moshe" width="48" height="48" style="width: 100%; height: 100%; object-fit: contain; padding: 3px;">
-                                         </picture>
-                                       </div>` 
-                                    : `<div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(56, 189, 248, 0.15); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0;">${safeUserAvatar}</div>`
-                                }
+                                <span id="account-picture-large" style="flex-shrink: 0;">${this.accountPictureHtml(user, true)}</span>
                                 <div style="flex: 1;">
                                     <div style="display: flex; justify-content: space-between; align-items: center;">
                                         <strong style="font-size: 1.05rem; color: #f8fafc;">${safeUserName}</strong>
@@ -3690,7 +3746,7 @@
                             <h3 style="font-size: 0.9rem; color: #38bdf8; margin: 0 0 10px 0; display: flex; align-items: center; gap: 6px;">
                                 ✏️ עריכת פרטי חשבון
                             </h3>
-                            <form onsubmit="event.preventDefault(); const n = document.getElementById('edit-profile-name').value; const e = document.getElementById('edit-profile-email').value; const ph = document.getElementById('edit-profile-phone').value; const s = document.getElementById('edit-profile-sem').value; const p = document.getElementById('edit-profile-pass').value; const a = (document.getElementById('edit-profile-avatar') ? document.getElementById('edit-profile-avatar').value : ''); const isIntl = (document.getElementById('edit-profile-intl') ? document.getElementById('edit-profile-intl').checked : false); AuthSync.updateUserProfile({ name: n, email: e, phone: ph, semester: s, password: p, passwordRepeat: document.getElementById('edit-profile-pass-repeat').value, avatar: a, isInternationalStudent: isIntl });">
+                            <form onsubmit="event.preventDefault(); const n = document.getElementById('edit-profile-name').value; const e = document.getElementById('edit-profile-email').value; const ph = document.getElementById('edit-profile-phone').value; const s = document.getElementById('edit-profile-sem').value; const p = document.getElementById('edit-profile-pass').value; const a = (document.getElementById('edit-profile-avatar') ? document.getElementById('edit-profile-avatar').value : ''); const isIntl = (document.getElementById('edit-profile-intl') ? document.getElementById('edit-profile-intl').checked : false); AuthSync.updateUserProfile({ name: n, email: e, phone: ph, semester: s, password: p, passwordRepeat: document.getElementById('edit-profile-pass-repeat').value, avatar: a, useSymbol: AuthSync._symbolPicked, isInternationalStudent: isIntl });">
                                 <div class="form-group" style="margin-bottom: 8px;">
                                     <label style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">שם מלא / כינוי:</label>
                                     <input type="text" id="edit-profile-name" class="form-input" style="width: 100%; padding: 6px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.86rem;" value="${safeUserName}" required>
@@ -3708,16 +3764,19 @@
                                     <span style="display: block; font-size: 0.72rem; color: #64748b; margin-top: 2px;">לקבלת תזכורות לשיעורים (10 דק׳ מראש), סקירה יומית ודדליינים</span>
                                 </div>
                                 <div class="form-group" style="margin-bottom: 8px;">
-                                    <label style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">סמל אישי (Avatar Icon):</label>
+                                    <label style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">תמונה או סמל אישי:</label>
+                                    <div id="own-photo-row" class="own-photo-row">${this.ownPhotoRowHtml(user)}</div>
+                                    <input type="file" id="own-photo-file" accept="image/*" onchange="AuthSync.chooseOwnPhoto(this)" aria-label="בחירת תמונה" hidden>
+                                    <span style="display: block; font-size: 0.72rem; color: #94a3b8; margin-bottom: 8px;">התמונה נשמרת רק במכשיר הזה. במכשירים אחרים יופיע הסמל שלך.</span>
                                     <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
                                         ${['🎓', '⚡', '⚙️', '🚀', '🔬', '🤖', '🦁', '🦉', '🦅', '💻', '📐', '🛠️', '🏎️', '🪐', '🎯', '💡'].map(sym => `
-                                            <button type="button" class="btn-avatar-pick-item" data-keep-emoji onclick="document.getElementById('edit-profile-avatar').value='${sym}'; document.querySelectorAll('.btn-avatar-pick-item').forEach(b => b.style.borderColor='rgba(255,255,255,0.12)'); this.style.borderColor='#38bdf8';" style="width: 34px; height: 34px; border-radius: 6px; border: 1.5px solid ${(user.avatar === sym || (!user.avatar && sym === '🎓')) ? '#38bdf8' : 'rgba(255,255,255,0.12)'}; background: rgba(15,23,42,0.85); font-size: 1.15rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s;">
+                                            <button type="button" class="btn-avatar-pick-item" data-keep-emoji onclick="AuthSync._symbolPicked = true; document.getElementById('edit-profile-avatar').value='${sym}'; document.querySelectorAll('.btn-avatar-pick-item').forEach(b => b.style.borderColor='rgba(255,255,255,0.12)'); this.style.borderColor='#38bdf8';" style="width: 34px; height: 34px; border-radius: 6px; border: 1.5px solid ${(user.avatar === sym || (!user.avatar && sym === '🎓')) ? '#38bdf8' : 'rgba(255,255,255,0.12)'}; background: rgba(15,23,42,0.85); font-size: 1.15rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s;">
                                                 ${sym}
                                             </button>
                                         `).join('')}
                                     </div>
                                     <div style="display: flex; align-items: center; gap: 8px;">
-                                        <input type="text" id="edit-profile-avatar" class="form-input" style="width: 60px; text-align: center; font-size: 1.1rem; padding: 4px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff;" value="${safeUserAvatar || '🎓'}" maxlength="4" placeholder="סמל">
+                                        <input type="text" id="edit-profile-avatar" oninput="AuthSync._symbolPicked = true" class="form-input" style="width: 60px; text-align: center; font-size: 1.1rem; padding: 4px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff;" value="${safeUserAvatar || '🎓'}" maxlength="4" placeholder="סמל">
                                         <span style="font-size: 0.72rem; color: #64748b;">בחר מהרשימה או הזן אימוג'י/אות לבחירתך</span>
                                     </div>
                                 </div>
@@ -4261,8 +4320,9 @@
         fingerprintsOf(state) { return stateFingerprints(state); },
 
         // Joins another device's copy of this account into this device. fields: fingerprints of what both devices last had in common, or null.
+        // decided: { take, newer } by field, 'mine' or 'theirs' (wifi_history.js), or null. take: one side only has an older value, so the other is used as it is.
         // Returns the joined record, or null if it could not be used or stored.
-        mergeCopyFromDevice(copy, fields) {
+        mergeCopyFromDevice(copy, fields, decided) {
             const { uid, state: localState } = this.getSavedCopy();
             if (!copy || typeof copy !== 'object' || !copy.courses || !Object.keys(copy.courses).length || isApplyingRemoteUpdate) return null;
             const other = sanitizeInboundState(JSON.parse(JSON.stringify(copy)), uid);
@@ -4277,7 +4337,11 @@
             }
             const content = state => canonicalStateForDiff(Object.assign({}, state, { degreePlanUpdatedAt: 0 }));
             const before = content(localState);
-            const joined = mergeTwoCopies(localState, other, { base: fields ? { fields } : null, localFirst: localTime > otherTime });
+            const joined = mergeTwoCopies(localState, other, { base: fields || decided ? { fields: fields || {}, newer: decided && decided.newer } : null, localFirst: localTime > otherTime });
+            Object.entries((decided && decided.take) || {}).forEach(([k, side]) => {
+                const value = (side === 'mine' ? localState : other)[k];
+                if (value === undefined) delete joined[k]; else joined[k] = JSON.parse(JSON.stringify(value));
+            });
             if (content(joined) === before) return localState;
             joined.lastModified = Math.max(Date.now(), localTime, otherTime);
             const json = JSON.stringify(joined);

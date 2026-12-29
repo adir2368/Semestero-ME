@@ -21,7 +21,7 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     const ws = new WebSocket(version.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const pending = {};
     ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { pending[d.id](d.result || { failed: d.error }); delete pending[d.id]; } };
     const command = (method, params = {}, sessionId) => new Promise(r => { pending[++id] = r; ws.send(JSON.stringify({ id, method, params, sessionId })); });
-    closeBrowser = () => command('Browser.close');
+    closeBrowser = () => Promise.race([command('Browser.close'), new Promise(r => setTimeout(r, 3000))]); // a browser that is already gone never answers
     const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }); const send = (method, params) => command(method, params, sessionId);
     const ev = async e => {
@@ -36,14 +36,16 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     await size(390, 844); await send('Network.enable'); await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*gist.github*'] }); await send('Network.setBypassServiceWorker', { bypass: true });
     const visit = async (stored, dismissedLogin = true) => {
         await send('Page.navigate', { url: site + '/blank' }); for (let i = 0; i < 50 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
-        if (stored) await ev(`(() => { localStorage.clear(); sessionStorage.clear(); const s = ${JSON.stringify(stored)}; Object.keys(s).forEach(k => localStorage.setItem(k, s[k])); })()`);
+        // The blank page is outside the app, so it also deletes the second copy of the storage (safe_storage.js)
+        if (stored) await ev(`(async () => { await new Promise(r => { const all = indexedDB.deleteDatabase('semestero_storage'); all.onsuccess = all.onerror = r; }); localStorage.clear(); sessionStorage.clear(); const s = ${JSON.stringify(stored)}; Object.keys(s).forEach(k => localStorage.setItem(k, s[k])); })()`);
         await ev(dismissedLogin ? `sessionStorage.setItem('ast_auth_prompt_dismissed', 'true')` : `sessionStorage.removeItem('ast_auth_prompt_dismissed')`);
         await send('Page.navigate', { url: site + '/index.html' }); let ready = false;
         for (let i = 0; i < 200 && !ready; i++) { await wait(200); ready = await ev(`location.pathname === '/index.html' && document.readyState === 'complete' && !!window.WhatsNew && !!getGlobalGameState().courses`).catch(() => false); }
         assert(ready, 'The app did not start');
     };
     const isOpen = () => ev(`document.getElementById('whats-new-modal').classList.contains('active')`), seen = () => ev(`localStorage.getItem('ast_whats_new_seen')`);
-    const opens = async (ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(200)) if (await isOpen()) return true; return false; };
+    // On a busy computer the first start takes long. The short times below are for when it must stay closed
+    const opens = async (ms = 30000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(200)) if (await isOpen()) return true; return false; };
     const release = require('../package.json').version, student = extra => ({ ast_user_state_guest: JSON.stringify({ ...state, ...extra }) });
     const problems = [], step = async (what, fn) => { try { await fn(); console.log('✓', what); } catch (e) { problems.push(what); console.error('✗', what, '\n   ', String(e.message).slice(0, 500)); } };
 
@@ -70,7 +72,7 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     await step('it waits for the login window and for typing', async () => {
         await visit(student(), false); assert.equal(await opens(5000), false, 'over the login window'); assert(await ev(`document.getElementById('auth-modal').classList.contains('active')`));
         await ev(`AuthSync.closeAuthModal(); const i = document.createElement('input'); i.id = 'typing'; document.body.append(i); i.focus()`); assert.equal(await opens(3000), false, 'while typing');
-        await ev(`document.getElementById('typing').blur()`); assert(await opens(4000), 'did not open afterwards'); await ev(`WhatsNew.close()`);
+        await ev(`document.getElementById('typing').blur()`); assert(await opens(), 'did not open afterwards'); await ev(`WhatsNew.close()`);
     });
     await step('the card in the notifications panel shows the same announcement and opens the window', async () => {
         await ev(`openNotificationDrawer()`); await wait(500); await picture('card');

@@ -1,5 +1,5 @@
 // Changes made on a device while the cloud is unavailable must reach the cloud when it returns, whatever the order of events.
-const assert = require('assert'); const { createCloudDb } = require('./helpers/cloud_db'); const { device } = require('./helpers/device');
+const assert = require('assert'); const vm = require('vm'); const { createCloudDb } = require('./helpers/cloud_db'); const { device } = require('./helpers/device');
 const wait = ms => new Promise(r => setTimeout(r, ms)); const copy = v => JSON.parse(JSON.stringify(v));
 const start = { credits: 7, gpa: 80, lastModified: 1000, currentActiveSemester: 3, courses: { 104031: { status: 'active', tasks: [{ id: 'hw', title: 'hw', completed: false }] }, 104032: { status: 'active', tasks: [] } }, customCalendarEvents: [], attendance: { records: {}, updatedAt: 1 }, examPrep: { updatedAt: 1 }, userSettings: { theme: 'dark', size: 1 }, pastExamsBank: {}, miluimDays: {}, degreePlan: [{ id: 1, courses: ['104031'] }], degreePlanUpdatedAt: 1, courseGradeSimulators: {} };
 // field: [change, check]
@@ -17,7 +17,7 @@ const changeAll = s => Object.values(changes).forEach(([change]) => change(s));
 const missing = s => Object.keys(changes).filter(k => { try { return !changes[k][1](s); } catch (e) { return true; } });
 
 (async () => {
-    const names = ['undo', 'open', 'restart', 'oldver', 'order', 'both', 'quiet', 'restore', 'remote'];
+    const names = ['undo', 'open', 'restart', 'oldver', 'order', 'both', 'quiet', 'restore', 'remote', 'date'];
     const cloud = await createCloudDb({ students: names.map(n => ({ id: 'st_' + n, name: 'S ' + n, email: n + '@x.com', password: 'pass-' + n, state: copy(start) })) }); await cloud.close();
     const row = async n => (await cloud.db.query('select state_json, updated_at from public.user_states where user_id=$1', ['st_' + n])).rows[0];
     const login = async n => { const d = device(cloud); assert.equal(await d.A.loginWithPassword(n + '@x.com', 'pass-' + n), true); return d; };
@@ -39,6 +39,13 @@ const missing = s => Object.keys(changes).filter(k => { try { return !changes[k]
             const d = await login('open'); assert.equal(d.A.getSyncStatus().state, 'synced'); d.net.status = 402; await d.edit(changeAll); const s = d.A.getSyncStatus(); assert.equal(s.state, 'down'); assert.equal(s.waiting, true); assert.equal(d.A.isLoggedIn(), true); assert(d.A.getCloudToken());
             assert.equal(d.messages.filter(m => /לא זמין כרגע/.test(m)).length, 1, 'one notice'); await d.A.syncNow(); assert(!/סונכרנו/.test(d.messages.at(-1)));
             d.net.status = 0; await d.A.pullLatestStateFromCloud(false); await arrives('open'); await settled('open'); assert.equal(d.A.getSyncStatus().state, 'synced');
+        },
+        async 'the notice says when the sync returns, until that day has passed'() {
+            const d = await login('date'); d.net.status = 402;
+            const noticeOn = async (...day) => { const at = new Date(...day).getTime(); vm.runInContext('Date', d.win).now = () => at; d.mem.delete('ast_outage_notice_at'); d.messages.length = 0; await d.A.pullLatestStateFromCloud(false); return d.messages.filter(m => /לא זמין כרגע/.test(m)).join(); };
+            const rest = '. אפשר להמשיך כרגיל: השינויים נשמרים במכשיר הזה ויעלו כשהענן יחזור. עד אז, אל תתנתק ואל תמחק את נתוני הדפדפן.';
+            for (const day of [[2026, 11, 26, 12], [2027, 0, 14, 23, 59]]) assert.equal(await noticeOn(...day), 'הענן של Semestero לא זמין כרגע, והסנכרון צפוי לחזור ב-14.1' + rest);
+            assert.equal(await noticeOn(2027, 0, 15), 'הענן של Semestero לא זמין כרגע' + rest);
         },
         async 'app restarted after the cloud returns'() { const d = await login('restart'); d.net.status = 402; await d.edit(changeAll); const n = restart(d); await arrives('restart'); assert.deepEqual(missing(n.win.gameState), []); },
         async 'changes made on a version without fingerprints are kept too'() { const d = await login('oldver'); d.net.status = 402; await d.edit(changeAll); const n = restart(d, m => Object.keys(m).filter(k => k.startsWith('ast_sync_base')).forEach(k => delete m[k])); await arrives('oldver'); assert.deepEqual(missing(n.win.gameState), []); },

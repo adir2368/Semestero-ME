@@ -1,11 +1,12 @@
-// Service Worker for Academic Skill Tree (Semestero ME) - v3.5.25
-const CACHE_NAME = 'semestero-me-v3.5.25';
+// Service Worker for Academic Skill Tree (Semestero ME) - v4.1.0
+const CACHE_NAME = 'semestero-me-v4.1.0';
 
 const STATIC_ASSETS = [
     './',
     './index.html',
     './sentry_logger.js',
     './utils.js',
+    './safe_storage.js',
     './tap_feedback.js',
     './styles.css',
     './accessibility.css',
@@ -18,6 +19,7 @@ const STATIC_ASSETS = [
     './technion_academic_calendar.js',
     './sap_sync_engine.js',
     './timetable_generator.js',
+    './own_photo.js',
     './auth_sync.js',
     './site_analytics.js',
     './pangea_knowledge_hub.js',
@@ -29,14 +31,23 @@ const STATIC_ASSETS = [
     './modal_help.js',
     './interactive_tour.js',
     './moodle_sync.js',
+    './campus_map.js',
+    './campus_map_data.js',
     './app.js',
     './whats_new.js',
     './version_window.js',
+    './wifi_history.js',
+    './wifi_host.js',
     './wifi_sync.js',
+    './phone_calendar.js',
+    './phone_reminders.js',
     './icons.js',
     './whats_new_picture.webp',
     './ai_render.js',
     './ai_assistant.js',
+    './pen_circle.js',
+    './pen_notes.js',
+    './screen_motion.js',
     './ai_study_panel.js',
     './manifest.json',
     './llms.txt',
@@ -170,6 +181,9 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('message', (event) => {
     if (event.data && event.data.action === 'skipWaiting') {
         self.skipWaiting();
+    }
+    if (event.data && event.data.action === 'version' && event.ports[0]) {
+        event.ports[0].postMessage(CACHE_NAME.replace('semestero-me-v', ''));
     }
 });
 
