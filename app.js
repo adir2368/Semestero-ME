@@ -22103,12 +22103,12 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
     });
 
     // The fitted week goes exactly from its first lesson to its last one. Then every place is a share of the height, so the height can change without drawing again.
-    const fit = options.fitRange || null;
-    const startHour = fit ? fit.startMin / 60 : Math.max(0, Math.min(8, Math.floor(minMin / 60)));
-    const endHour = fit ? fit.endMin / 60 : Math.min(24, Math.max(20, Math.ceil(maxMin / 60)));
+    const range = options.range || null, fit = options.isFitted ? range : null;
+    const startHour = range ? range.startMin / 60 : Math.max(0, Math.min(8, Math.floor(minMin / 60)));
+    const endHour = range ? range.endMin / 60 : Math.min(24, Math.max(20, Math.ceil(maxMin / 60)));
     const hourHeight = options.hourHeight || 56;
     const pxPerMin = hourHeight / 60;
-    const totalHeight = Math.max(320, (endHour - startHour) * hourHeight);
+    const totalHeight = Math.max(range ? 0 : 320, Math.round((endHour - startHour) * hourHeight));
     const gridHeight = fit ? `var(--tt-fit-height, ${totalHeight}px)` : `${totalHeight}px`;
     const length = minutes => fit ? `${(minutes / (fit.endMin - fit.startMin) * 100).toFixed(3)}%` : `${Math.round(minutes * pxPerMin)}px`;
     const gridTemplateCols = `56px repeat(${colCount}, minmax(0, 1fr))`;
@@ -22176,7 +22176,7 @@ function buildGoogleCalendarTimeGridHtml(columns, options = {}) {
             const minEvHeight = options.isTimetable ? 98 : 32;
             const height = fit
                 ? `max(18px, calc(${length(Math.max(0, Math.min(ev.endMin, endHour * 60) - shownStart))} - 2px))`
-                : `${Math.max(minEvHeight, Math.round((ev.endMin - ev.startMin) * pxPerMin) - 2)}px`;
+                : `${Math.max(minEvHeight, Math.round((Math.min(ev.endMin, endHour * 60) - shownStart) * pxPerMin) - 2)}px`;
             const widthStyle = `right: calc(${ev.rightPct.toFixed(2)}% + 2px); width: calc(${ev.widthPct.toFixed(2)}% - 4px);`;
             const accent = ev.accentColor || '#38bdf8';
             const clsList = `cal-timegrid-event ${ev.extraClasses || ''}`.trim();
@@ -24085,11 +24085,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.29-v4.0.2",
-    version: "4.0.2",
+    code: "REV-2026.12.29-v4.0.3",
+    version: "4.0.3",
     build: "20261229_03",
     date: "2026-12-29 09:30",
-    description: "v4.0.2: העמוד בפנגיה נשאר פתוח, כפתורי העט בסרגל העליון וכפתורים נקיים יותר"
+    description: "v4.0.3: העמוד בפנגיה נשאר פתוח, כפתורי העט בסרגל העליון וכפתורים נקיים יותר"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -26274,20 +26274,12 @@ window.closePrivacyPolicyModal = function() {
     }
 };
 
-// Bind overlay click and escape key to close privacy policy modal
+// A click beside the privacy page closes it. The Escape key is handled in ui_enhancements.js.
 if (typeof document !== 'undefined') {
     document.addEventListener("click", function(e) {
         const modal = document.getElementById("privacy-policy-modal");
         if (modal && e.target === modal) {
             window.closePrivacyPolicyModal();
-        }
-    });
-    document.addEventListener("keydown", function(e) {
-        if (e.key === "Escape") {
-            const modal = document.getElementById("privacy-policy-modal");
-            if (modal && modal.classList.contains("active")) {
-                window.closePrivacyPolicyModal();
-            }
         }
     });
 }
@@ -26944,11 +26936,20 @@ function isTimetableWeekFitted() {
     return !!(timetableFitScreen && timetableFitScreen.matches) && timetableViewMode === 'timegrid' && currentMobileDayFilter === 'all';
 }
 
-// From the first lesson of the week to the end of the last one. An event of several days does not stretch it.
-function getTimetableWeekRange(columns) {
-    const items = columns.flatMap(col => col.timedItems).filter(it => !String(it.extraClasses).includes('is-multiday-slice'));
-    if (items.length === 0) return { startMin: 8 * 60, endMin: 20 * 60 };
-    return { startMin: Math.min(...items.map(it => it.startMin)), endMin: Math.max(...items.map(it => Math.max(it.endMin, it.startMin + 30))) };
+// The hours that the timetable shows: from the first lesson to the last one, with no empty hours around them. The fitted week is exact;
+// the tall hours begin half an hour before the first event and end half an hour after the last one. A hidden day does not count.
+function getTimetableRange(columns, isFitted) {
+    const all = columns.filter(col => !col.hidden).flatMap(col => col.timedItems || []), isSlice = it => String(it.extraClasses).includes('is-multiday-slice');
+    const items = all.filter(it => !isSlice(it));
+    let startMin = Math.min(...items.map(it => it.startMin)), endMin = Math.max(...items.map(it => Math.max(it.endMin, it.startMin + 30)));
+    if (items.length === 0) [startMin, endMin] = [8 * 60, isFitted ? 20 * 60 : 12 * 60 + 30];
+    // An event of several days adds an hour only where it would not be seen at all
+    all.filter(isSlice).forEach(it => {
+        if (it.startMin >= endMin) endMin = Math.min(24 * 60, it.startMin + 60);
+        if (it.endMin <= startMin) startMin = Math.max(0, it.endMin - 60);
+    });
+    if (isFitted) return { startMin, endMin };
+    return { startMin: Math.max(0, startMin - 30), endMin: Math.min(24 * 60, Math.max(endMin + 30, startMin + 90)) }; // at least two hours, so that "יום חופשי" has room
 }
 
 let timetableFitObserver = null;
@@ -27305,7 +27306,8 @@ function renderTimetableGrid() {
             hourHeight: 104,
             isTimetable: true,
             isSingleDay: isSingleDayNow,
-            fitRange: isFitted ? getTimetableWeekRange(timeGridCols) : null,
+            isFitted,
+            range: getTimetableRange(timeGridCols, isFitted),
             alldayLabel: 'כל היום'
         });
 

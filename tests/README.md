@@ -59,7 +59,6 @@ They expect an old version number, a certain weekday, a screen that has since mo
 - `verify_v2413_gear_badge.js`
 - `verify_v2414_flask_gear.js`
 - `verify_v2415_miluim_disclaimer.js`
-- `verify_v262_back_to_top.js`
 
 ## Log in to the live server (3)
 
