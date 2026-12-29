@@ -325,7 +325,7 @@ async function runBrowserQA() {
         console.log('▶ Step 3: Simulating rotary bezel turn (CW) -> Screen 1 (Timeline)...');
         await cdp.eval('window.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }))');
         await delay(400);
-        const screen1Active = await cdp.eval('document.getElementById("screen-timeline").classList.contains("active")');
+        await waitFor('document.getElementById("screen-timeline").classList.contains("active")'); const screen1Active = await cdp.eval('document.getElementById("screen-timeline").classList.contains("active")');
         assert(screen1Active, 'Screen 1 (Timeline) should be active after rotating bezel');
         const timelineItemsCount = await cdp.eval('document.querySelectorAll(".timeline-item").length');
         assert(timelineItemsCount >= 2, `Expected >=2 timeline items, found: ${timelineItemsCount}`);
@@ -335,13 +335,14 @@ async function runBrowserQA() {
         console.log('▶ Step 4: Simulating rotary bezel turn (CW) -> Screen 2 (Tasks) & 1-tap checkoff...');
         await cdp.eval('window.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }))');
         await delay(400);
-        const screen2Active = await cdp.eval('document.getElementById("screen-tasks").classList.contains("active")');
+        await waitFor('document.getElementById("screen-tasks").classList.contains("active")'); const screen2Active = await cdp.eval('document.getElementById("screen-tasks").classList.contains("active")');
         assert(screen2Active, 'Screen 2 (Tasks) should be active after rotating bezel');
 
         // 1-Tap Task Checkoff
+        await waitFor('!!document.getElementById("task-item-t1")');
         await cdp.eval('window.toggleWatchTask("t1")');
         await delay(200);
-        const t1Done = await cdp.eval('document.getElementById("task-item-t1").classList.contains("completed")');
+        await waitFor('document.getElementById("task-item-t1").classList.contains("completed")'); const t1Done = await cdp.eval('document.getElementById("task-item-t1").classList.contains("completed")');
         const t1Chk = await cdp.eval('document.getElementById("task-chk-t1").innerText');
         assert(t1Done && t1Chk === '✓', 'Task t1 should be marked completed with checkmark');
         console.log('  ✓ Screen 2 active & 1-tap haptic task checkoff verified.');
@@ -350,7 +351,7 @@ async function runBrowserQA() {
         console.log('▶ Step 5: Simulating rotary bezel turn (CW) -> Screen 3 (Stats)...');
         await cdp.eval('window.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }))');
         await delay(400);
-        const screen3Active = await cdp.eval('document.getElementById("screen-stats").classList.contains("active")');
+        await waitFor('document.getElementById("screen-stats").classList.contains("active")'); const screen3Active = await cdp.eval('document.getElementById("screen-stats").classList.contains("active")');
         assert(screen3Active, 'Screen 3 (Stats) should be active after rotating bezel');
         const gpaVal = await cdp.eval('document.getElementById("w-gpa-val").innerText');
         const honorsElExists = await cdp.eval('Boolean(document.getElementById("w-honors-pill"))');
@@ -364,7 +365,7 @@ async function runBrowserQA() {
         console.log('▶ Step 6: Verifying Ambient AOD mode toggle...');
         await cdp.eval('document.getElementById("watch-container").classList.add("ambient-mode")');
         await delay(200);
-        const hasAmbient = await cdp.eval('document.getElementById("watch-container").classList.contains("ambient-mode")');
+        await waitFor('document.getElementById("watch-container").classList.contains("ambient-mode")'); const hasAmbient = await cdp.eval('document.getElementById("watch-container").classList.contains("ambient-mode")');
         assert(hasAmbient, 'Ambient mode class must be present on container');
         await cdp.eval('document.getElementById("watch-container").classList.remove("ambient-mode")');
         await delay(200);
@@ -373,7 +374,7 @@ async function runBrowserQA() {
         // Return to Screen 0 for hero screenshot
         await cdp.eval('window.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }))');
         await delay(400);
-        const backToRadar = await cdp.eval('document.getElementById("screen-radar").classList.contains("active")');
+        await waitFor('document.getElementById("screen-radar").classList.contains("active")'); const backToRadar = await cdp.eval('document.getElementById("screen-radar").classList.contains("active")');
         assert(backToRadar, 'Should wrap around back to Screen 0');
 
         // Capture screenshot
@@ -383,7 +384,7 @@ async function runBrowserQA() {
         console.log('🎉 ALL BROWSER QA CHECKS PASSED FOR GALAXY WATCH 8 COMPANION!');
     } finally {
         if (cdp) {
-            try { await cdp.send('Browser.close'); } catch (e) {}
+            try { await Promise.race([cdp.send('Browser.close'), delay(3000)]); } catch (e) {} // a browser that is already gone never answers
             cdp.close();
         }
         try { chrome.kill(); } catch (e) {}
