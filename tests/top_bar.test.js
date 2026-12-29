@@ -1,4 +1,4 @@
-// The top bar: one row of tiles with one height, centered, in the agreed order, with nothing cut or on top of each other. On a phone the numbers have their own row. Every part still opens what it should.
+// The top bar: one row of tiles with one height, centered, in the agreed order, with nothing cut or on top of each other. On a phone the numbers have their own row, on a wide screen they stand in the middle. Every part still opens what it should.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = process.env.APP_ROOT || path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(p => p && fs.existsSync(p));
@@ -25,7 +25,7 @@ const student = fs.readFileSync(path.join(__dirname, 'fixtures/sample_student_st
     // The buttons from the left, the numbers from the left
     const buttons = ['#btn-open-command-palette', '#btn-global-sync', '#btn-open-grade-sheet', '#btn-open-analytics', '#btn-notification-bell'], numbers = ['#stat-item-gpa', '#stat-item-open-tasks', '#stat-item-completed-courses', '.char-info'];
     const taps = { '#stat-item-gpa': 'openAnalyticsModal', '.char-info': 'openAnalyticsModal', '#btn-open-analytics': 'openAnalyticsModal', '#stat-item-open-tasks': 'setActiveMainTab', '#stat-item-completed-courses': 'AttendanceHub.openModal', '#btn-open-command-palette': 'openCommandPalette', '#btn-open-grade-sheet': 'openGradeSheetModal', '#hud-char-avatar': 'AuthSync.openAuthModal', '#btn-hud-login-top': 'AuthSync.openAuthModal' };
-    for (const [name, width, height, mobile, unit, highest] of [['tablet', 876, 1300, true, 46, 70], ['narrow tablet', 800, 1280, true, 46, 70], ['tablet on its side', 1340, 800, true, 46, 70], ['phone', 384, 800, true, 42, 115], ['narrow phone', 360, 780, true, 42, 115], ['small phone', 340, 700, true, 42, 115], ['computer', 1440, 900, false, 46, 70], ['small window', 780, 800, false, 46, 70]]) {
+    for (const [name, width, height, mobile, unit, highest] of [['tablet', 876, 1300, true, 46, 70], ['narrow tablet', 800, 1280, true, 46, 70], ['tablet on its side', 1340, 800, true, 46, 70], ['phone', 384, 800, true, 44, 115], ['narrow phone', 360, 780, true, 44, 115], ['small phone', 340, 700, true, 44, 115], ['computer', 1440, 900, false, 46, 70], ['small window', 780, 800, false, 46, 70]]) {
         const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
         const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }); const send = (method, params) => command(method, params, sessionId);
         const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.failed || r.exceptionDetails) throw new Error(JSON.stringify(r)); return r.result.value; };
@@ -51,6 +51,7 @@ const student = fs.readFileSync(path.join(__dirname, 'fixtures/sample_student_st
         assert(seen.high <= highest, `${label}: the top is ${seen.high} px high`); assert(p[account].right <= seen.right, label + ': the account is cut');
         for (const list of row ? [row] : [['.hud-logo', ...buttons, account], numbers]) { inOrder(list); const middle = s => (p[s].top + p[s].bottom) / 2; for (const s of list) assert(Math.abs(middle(s) - middle(list[1])) <= 1, `${label}: ${s} is not centered`); }
         const above = Math.min(...Object.values(p).map(b => b.top)) - seen.top, below = seen.bottom - Math.max(...Object.values(p).map(b => b.bottom)); assert(Math.abs(above - below) <= 2, `${label}: ${above} px above and ${below} px below`);
+        if (width >= 1240) assert(Math.abs((p['#stat-item-gpa'].left + p['.char-info'].right) / 2 - width / 2) <= 3, label + ': the numbers are not in the middle');
         for (const [s, opens] of Object.entries(taps)) { if (!p[s]) continue; // a real press in the middle of the part
             await ev(`(() => { window.opened = []; for (const n of ${JSON.stringify([...new Set(Object.values(taps))])}) { const [a, b] = n.split('.'), owner = b ? window[a] : window; owner[b || a] = () => { opened.push(n); }; } })()`);
             const x = (p[s].left + p[s].right) / 2, y = (p[s].top + p[s].bottom) / 2; for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await wait(60);

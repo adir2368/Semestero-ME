@@ -24257,25 +24257,55 @@ html.a11y-light-mode :is(#btn-back-grade-sheet, #btn-planner-more) { color: #036
 #top-bar .hud-auth-controls .btn-outline { display: none !important; }
 #top-bar:not(:has(#btn-hud-login-top)) .hud-auth-controls { display: none !important; }
 #top-bar #btn-hud-login-top { height: var(--hud-unit); margin: 0; border-radius: 12px; white-space: nowrap; }
-@media (min-width: 1181px) { #top-bar .hud-card-actions { margin-left: auto !important; } #top-bar .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 46px !important; } }
+@media (min-width: 1000px) { #top-bar .hud-card-actions { margin-left: auto !important; } }
+@media (min-width: 1240px) { /* room to spare: the numbers stand in the exact middle */
+    #top-bar .hud-logo { flex: 1 1 0; }
+    #top-bar .hud-card-actions { flex: 1 1 0; justify-content: flex-end; margin: 0 !important; }
+    #top-bar:not(:has(#btn-hud-login-top)) .hud-logo { margin-right: 62px !important; } /* as wide as the picture */
+    #top-bar:has(#btn-hud-login-top) .hud-logo { margin-right: 109px !important; } /* as wide as the login button */
+    #top-bar .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 46px !important; }
+    #top-bar .stat-item { flex: 0 0 104px !important; }
+    #top-bar .char-info { flex: 0 0 220px !important; }
+}
+@media (min-width: 1000px) { /* a computer: the percentage in words stands above a thick bar that holds the credits */
+    html:not(.is-mobile-device) #top-bar .char-info { flex-direction: column !important; align-items: stretch !important; justify-content: center !important; gap: 3px !important; direction: rtl; }
+    html:not(.is-mobile-device) #top-bar .char-name-row { order: 0; margin: 0 !important; text-align: center; }
+    html:not(.is-mobile-device) #top-bar .char-level { color: #fbbf24 !important; font-size: 0.8rem !important; font-weight: 700 !important; line-height: 16px !important; }
+    html:not(.is-mobile-device) #top-bar .char-level::after { content: ' הושלמו'; }
+    html:not(.is-mobile-device) #top-bar .xp-bar-container { flex: none !important; box-sizing: border-box; height: 19px !important; margin: 0 !important; border: 1px solid rgba(56, 189, 248, 0.28) !important; border-radius: 999px !important; background: rgba(15, 23, 42, 0.92) !important; }
+    html:not(.is-mobile-device) #top-bar .xp-bar-fill { border-radius: 999px !important; }
+    html:not(.is-mobile-device) #top-bar .xp-text { inset: auto 9px 2.5px !important; height: 19px !important; color: #f8fafc !important; font-size: 0.75rem !important; font-weight: 700 !important; line-height: 19px !important; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.8) !important; }
+    html.a11y-light-mode:not(.is-mobile-device) #top-bar .char-info .char-name-row .char-level { color: #b45309 !important; }
+    html.a11y-light-mode:not(.is-mobile-device) #top-bar .char-info .xp-bar-container .xp-text { color: #f8fafc !important; }
+}
 @media (max-width: 799px) { #top-bar .hud-logo-text-col { display: none !important; } }
 @media (max-width: 860px) { #top-bar:has(#btn-hud-login-top) .hud-logo-text-col { display: none !important; } }
-@media (max-width: 768px) {
-    #top-bar { --hud-unit: 42px; flex-wrap: wrap !important; padding: 7px 8px !important; }
-    #top-bar .hud-logo-text-col { display: none !important; }
-    #top-bar .hud-logo { order: -4; margin-right: auto !important; }
-    #top-bar .hud-card-actions { order: -3; margin: 0 !important; }
-    #top-bar .char-avatar { order: -2; width: 44px !important; height: 44px !important; margin: 0 0 0 5px !important; font-size: 24px !important; }
-    #top-bar .hud-auth-controls { order: -2; }
-    #top-bar #btn-hud-login-top { padding: 0 8px; }
+@media (max-width: 768px) { /* a phone: the buttons have no boxes, and the numbers share one panel in a row of their own */
+    #top-bar { --hud-unit: 44px; flex-wrap: wrap !important; column-gap: 0 !important; row-gap: 5px !important; padding: 7px 10px 8px !important; }
+    #top-bar .hud-logo { order: -4; min-height: 30px; gap: 7px !important; margin: 0 auto 0 0 !important; }
+    #top-bar .hud-logo .degree-title-text { font-size: 0.98rem !important; }
+    #top-bar .hud-brand-logo-img { width: 30px !important; height: 30px !important; border-radius: 7px !important; }
+    #top-bar .hud-card-actions { order: -3; gap: 0 !important; margin: 0 !important; }
+    #top-bar .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 34px !important; border: 0 !important; box-shadow: none !important; background: none !important; }
+    #top-bar .hud-card-actions #btn-global-sync { background: none !important; }
+    #top-bar .bell-badge { top: 1px !important; left: -1px !important; transform: scale(0.8); }
+    #top-bar .char-avatar { order: -2; width: 40px !important; height: 40px !important; margin: 0 0 0 4px !important; font-size: 22px !important; }
+    #top-bar .hud-auth-controls { order: -2; margin: 0 0 0 4px !important; }
+    #top-bar #btn-hud-login-top { height: 40px; padding: 0 8px; }
     #top-bar #btn-hud-login-top .login-icon { display: none; }
     #top-bar::after { content: '' !important; position: static !important; display: block !important; order: -1; flex: 0 0 100%; height: 0 !important; margin-top: -5px; background: none !important; } /* the numbers start a new row */
     #top-bar .stat-item { flex: 1 1 0 !important; max-width: none; }
     #top-bar .char-info { flex: 0 0 124px !important; }
-    #top-bar .xp-text { inset: 4px 2px auto !important; font-size: 0.8rem !important; }
+    #top-bar .xp-text { inset: 5px 2px auto !important; font-size: 0.8rem !important; }
+    #top-bar :is(.stat-item, .char-info) { border-width: 1px 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+    #top-bar #stat-item-gpa { border-left-width: 1px !important; border-radius: 12px 0 0 12px !important; }
+    #top-bar .char-info { border-right-width: 1px !important; border-radius: 0 12px 12px 0 !important; }
+    #top-bar .stat-item::after { content: '' !important; position: absolute; inset: 11px 0 11px auto; width: 1px; height: auto; background: rgba(148, 163, 184, 0.22) !important; }
 }
-@media (max-width: 389px) { #top-bar:has(#btn-hud-login-top) .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 36px !important; } }
-@media (max-width: 359px) { #top-bar .hud-card-actions { gap: 3px !important; } #top-bar .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 38px !important; } #top-bar .xp-text { font-size: 0.78rem !important; } #top-bar .stat-value { font-size: 0.95rem !important; } #top-bar:has(#btn-hud-login-top) .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 33px !important; } #top-bar #btn-hud-login-top { padding: 0 4px; } }
+@media (min-width: 430px) and (max-width: 768px) { #top-bar .hud-card-actions :is(.btn-hud-bell, .v331-global-sync-btn) { width: 42px !important; } }
+@media (max-width: 768px) { #top-bar:not(:has(#btn-hud-login-top)) .hud-logo-text-col { display: flex !important; } }
+@media (max-width: 383px) { #top-bar:not(:has(#btn-hud-login-top)) .hud-logo picture { display: none; } } /* a narrow phone keeps the name and the wide buttons */
+@media (max-width: 359px) { #top-bar .hud-logo .degree-title-text { font-size: 0.86rem !important; } #top-bar .stat-value { font-size: 0.95rem !important; } }
 html.a11y-light-mode #top-bar { --hud-tile: #ffffff; --hud-edge: rgba(2, 132, 199, 0.35); }
 html.a11y-light-mode #top-bar :is(.stat-item, .char-info, .btn-hud-bell, .v331-global-sync-btn) { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12) !important; }
 html.a11y-light-mode #top-bar :is(.stat-value, .char-level, .xp-text, .hud-card-actions .btn-hud-bell) { color: #0f172a !important; }
