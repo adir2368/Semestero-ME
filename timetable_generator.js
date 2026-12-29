@@ -2255,7 +2255,7 @@
                             }
 
                             classesHtml += `
-                                <div class="timetable-card ${escHtml(c.cardClass)}" style="margin-bottom: 8px;">
+                                <div class="timetable-card ${escHtml(c.cardClass)} has-course-accent" style="--course-accent: ${global.getCourseAccentColor(c.courseId)}; margin-bottom: 8px;">
                                     <!-- שורה 1: סוג/קבוצה ושעה -->
                                     <div class="timetable-card-top">
                                         <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">

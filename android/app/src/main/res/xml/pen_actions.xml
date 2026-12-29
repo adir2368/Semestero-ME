@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pen's movements in the air for the book reader. They arrive as these keys, see PenButton.java.
+     https://developer.samsung.com/galaxy-spen-remote/air-actions.html -->
+<remote-actions version="1.2">
+    <action id="single" label="@string/pen_single" priority="1" trigger_key="F7">
+        <preference name="gesture" value="click" />
+    </action>
+    <action id="double" label="@string/pen_double" priority="2" trigger_key="F8">
+        <preference name="gesture" value="double_click" />
+    </action>
+    <action id="left" label="@string/pen_left" priority="3" trigger_key="F9">
+        <preference name="gesture" value="swipe_left" />
+    </action>
+    <action id="right" label="@string/pen_right" priority="4" trigger_key="F10">
+        <preference name="gesture" value="swipe_right" />
+    </action>
+    <action id="up" label="@string/pen_up" priority="5" trigger_key="F11">
+        <preference name="gesture" value="swipe_up" />
+    </action>
+    <action id="circle" label="@string/pen_circle" priority="6" trigger_key="F12">
+        <preference name="gesture" value="circle_cw" />
+    </action>
+    <action id="circle_back" label="@string/pen_circle" priority="7" trigger_key="F6">
+        <preference name="gesture" value="circle_ccw" />
+    </action>
+</remote-actions>

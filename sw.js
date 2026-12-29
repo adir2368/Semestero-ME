@@ -1,5 +1,5 @@
-// Service Worker for Academic Skill Tree (Semestero ME) - v3.10.0
-const CACHE_NAME = 'semestero-me-v3.10.0';
+// Service Worker for Academic Skill Tree (Semestero ME) - v4.0.0
+const CACHE_NAME = 'semestero-me-v4.0.0';
 
 const STATIC_ASSETS = [
     './',
@@ -32,16 +32,23 @@ const STATIC_ASSETS = [
     './moodle_sync.js',
     './bug_report_extras.js',
     './bug_report.js',
+    './campus_map.js',
+    './campus_map_data.js',
     './app.js',
     './whats_new.js',
     './version_window.js',
+    './wifi_history.js',
+    './wifi_host.js',
     './wifi_sync.js',
     './phone_calendar.js',
+    './phone_reminders.js',
     './icons.js',
     './whats_new_picture.webp',
     './ai_render.js',
     './ai_assistant.js',
     './pen_circle.js',
+    './pen_notes.js',
+    './screen_motion.js',
     './ai_study_panel.js',
     './manifest.json',
     './llms.txt',

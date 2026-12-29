@@ -20,7 +20,10 @@ public class WearNotificationReceiver extends BroadcastReceiver {
             WearNotificationHelper.sendTestNotification(context);
             return;
         }
-        WearAlarms.remindIfDue(context);
+        if (WearAlarms.remindIfDue(context)) {
+            PendingResult result = goAsync();
+            WearAlarms.tellPhone(context, () -> { if (result != null) result.finish(); });
+        }
         WearScheduleHelper.requestComplicationAndTileRefresh(context);
         WearAlarms.schedule(context);
     }

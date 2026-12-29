@@ -57,7 +57,7 @@ assert.ok(!widgetsHtml.includes("viewParam.includes('s')"), 'P6-4: widgets.html 
 
 // P6-5: Runtime fixes (ModalHelp IDs, swipe wsMap, Miluim Tour, TipKit guard, site_analytics zeroes)
 assert.ok(!uiJs.includes("setupTriggerForModal('command-palette-modal');\n        const input = document.getElementById('faq-search-input')"), 'P6-5: openFaqModal must target academic-faq-modal');
-assert.ok(uiJs.includes("curriculum: 'curriculum-tree-workspace'") && uiJs.includes("tasks: 'notion-tasks-workspace'") && uiJs.includes("calendar: 'tasks-calendar-view-pane'"), 'P6-5: HorizontalTabSwipeManager wsMap must match real workspace IDs');
+['curriculum-tree-workspace', 'planner-workspace', 'notion-tasks-workspace', 'timetable-workspace', 'study-workspace', 'settings-workspace'].forEach(id => assert.ok(read('screen_motion.js').includes(`'${id}'`) && indexHtml.includes(`id="${id}"`), `P6-5: screen_motion.js must match the real workspace ID ${id}`));
 assert.ok(tourJs.includes('MiluimRightsAdvisor.openModal'), 'P6-5: interactive_tour must call MiluimRightsAdvisor.openModal()');
 assert.ok(tourJs.includes('.modal-overlay.active'), 'P6-5: TipKit must guard against open .modal-overlay.active modals');
 assert.ok(!siteJs.includes('|| 12;') && !siteJs.includes('|| 254;'), 'P6-5: site_analytics must not fake 0 stats with 12/18/142/254');

@@ -1943,6 +1943,7 @@
 
         isElementVisible: function(el) {
             if (!el || el.hidden) return false;
+            if (el.classList && el.classList.contains('is-returning')) return false; // closed, only its movement still plays (screen_motion.js)
             if (el.style && el.style.display === 'none') return false;
             if (el.classList && el.classList.contains('active')) return true;
             if (el.style && (el.style.display === 'flex' || el.style.display === 'block' || el.style.display === 'grid')) return true;
@@ -2030,6 +2031,12 @@
                     cmdModal.classList.remove('active');
                     cmdModal.style.display = 'none';
                 }
+                return true;
+            }
+
+            // E2. Campus map: from a building back to the list it was opened from, then close
+            if (window.CampusMap && window.CampusMap.isOpen()) {
+                window.CampusMap.goBack();
                 return true;
             }
 
@@ -2215,10 +2222,30 @@
             return false;
         },
 
-        handleSwipe: function(dx, dy, targetEl) {
+        // Anywhere on the calendar screen a sideways swipe turns the month, week or day, and never leaves the screen. A week that is wider than the screen scrolls first,
+        // and turns only when the finger started with the last (or first) day already in view. Returns null on the other screens.
+        calendarTurns: function(target) {
+            if (!target || typeof target.closest !== 'function' || window.currentActiveTab !== 'calendar') return null;
+            if (target.closest('.cal-timegrid-personal, .cal-event-resize-handle')) return { next: false, prev: false }; // these are dragged to another time
+            const days = target.closest('.cal-timegrid-scroll-x'), hidden = days ? days.scrollWidth - days.clientWidth : 0;
+            if (!days && this.isBlockedTarget(target)) return { next: false, prev: false }; // a row that scrolls sideways by itself
+            if (hidden <= 80) return { next: true, prev: true }; // only part of one day is out of view, as on a tablet
+            const fromStart = Math.abs(days.scrollLeft);
+            return { next: hidden - fromStart <= 8, prev: fromStart <= 8 };
+        },
+
+        turnCalendar: function(dx, turns) {
+            const step = dx > 0 ? 1 : -1; // right to left, as with the screens: what comes next is on the left
+            if (!(step > 0 ? turns.next : turns.prev) || typeof window.moveCalendar !== 'function' || this.hasBlockingOverlay()) return false;
+            window.moveCalendar(step, true);
+            return true;
+        },
+
+        handleSwipe: function(dx, dy, targetEl, turns = this.calendarTurns(targetEl)) {
             const absX = Math.abs(dx || 0);
             const absY = Math.abs(dy || 0);
             if (absX < 68 || absX < absY * 1.45) return false;
+            if (turns) return this.turnCalendar(dx, turns);
 
             const now = Date.now();
             if (now - this._lastSwitchMs < 420) return false;
@@ -2242,24 +2269,6 @@
             this._lastSwitchMs = now;
             window.setActiveMainTab(nextTab);
 
-            // Subtle directional enter class on newly active workspace
-            const wsMap = {
-                curriculum: 'curriculum-tree-workspace',
-                planner: 'planner-workspace',
-                tasks: 'notion-tasks-workspace',
-                calendar: 'tasks-calendar-view-pane',
-                timetable: 'timetable-workspace',
-                settings: 'settings-workspace'
-            };
-            const wsEl = document.getElementById(wsMap[nextTab]);
-            if (wsEl && !UiMotionPromptsSuite.getReducedMotion()) {
-                wsEl.classList.remove('workspace-swipe-enter-next', 'workspace-swipe-enter-prev');
-                void wsEl.offsetWidth;
-                wsEl.classList.add(step > 0 ? 'workspace-swipe-enter-next' : 'workspace-swipe-enter-prev');
-                setTimeout(() => {
-                    wsEl.classList.remove('workspace-swipe-enter-next', 'workspace-swipe-enter-prev');
-                }, 260);
-            }
             return true;
         },
 
@@ -2276,6 +2285,7 @@
                 this._touchStartY = t.clientY;
                 this._touchStartTime = Date.now();
                 this._touchStartTarget = e.target;
+                this._touchTurns = this.calendarTurns(e.target); // now, before the finger scrolls the week
                 this._touchActive = true;
             }, { passive: true });
 
@@ -2287,16 +2297,32 @@
                 const t = e.changedTouches[0];
                 const dx = t.clientX - this._touchStartX;
                 const dy = t.clientY - this._touchStartY;
-                this.handleSwipe(dx, dy, this._touchStartTarget);
+                this.handleSwipe(dx, dy, this._touchStartTarget, this._touchTurns);
             }, { passive: true });
 
             document.addEventListener('touchcancel', () => {
                 this._touchActive = false;
             }, { passive: true });
 
+            // A swipe that turns the calendar belongs to the calendar alone. Without this, Chrome on a touch computer could also take a quick one as "back" and leave the app
+            const calendar = document.getElementById('tasks-calendar-view-pane');
+            if (calendar) calendar.addEventListener('touchmove', (e) => {
+                if (!this._touchActive || !this._touchTurns || !e.cancelable || e.touches.length !== 1) return;
+                const dx = e.touches[0].clientX - this._touchStartX, dy = e.touches[0].clientY - this._touchStartY;
+                if (Math.abs(dx) > Math.abs(dy) && (dx > 0 ? this._touchTurns.next : this._touchTurns.prev)) e.preventDefault();
+            }, { passive: false });
+
             // Desktop trackpad two-finger horizontal swipe / horizontal scroll wheel
             document.addEventListener('wheel', (e) => {
                 if (!e || e.ctrlKey || e.metaKey) return;
+                // One movement of the fingers sends many small steps and goes on after they left: together they turn the calendar once
+                const now = Date.now(), wheel = this._wheel && now - this._wheel.at < 180 ? this._wheel : (this._wheel = { x: 0, y: 0, turns: this.calendarTurns(e.target) });
+                wheel.at = now;
+                if (wheel.turns) {
+                    wheel.x += e.deltaX; wheel.y += e.deltaY;
+                    if (!wheel.done && Math.abs(wheel.x) >= 68) wheel.done = this.handleSwipe(-wheel.x, wheel.y, e.target, wheel.turns);
+                    return;
+                }
                 if (Math.abs(e.deltaX) >= 52 && Math.abs(e.deltaY) <= 18) {
                     // Trackpad swipe right pushes deltaX positive in natural/reversed scrolling; normalize directly
                     const dx = -e.deltaX;
@@ -2659,66 +2685,6 @@
             }
         },
 
-        // Principle 2: Expand the same element (FLIP Spatial Origin Morph)
-        _lastOriginRect: null,
-        _lastOriginTs: 0,
-
-        captureOriginElement(el) {
-            if (!el || typeof el.getBoundingClientRect !== 'function') return;
-            const rect = el.getBoundingClientRect();
-            if (!rect || rect.width <= 0 || rect.height <= 0) return;
-            this._lastOriginRect = rect;
-            this._lastOriginTs = Date.now();
-        },
-
-        observeOriginClicks(rootDoc = document) {
-            if (!rootDoc || typeof rootDoc.addEventListener !== 'function') return;
-            if (rootDoc._uiMotionOriginBound) return;
-            rootDoc._uiMotionOriginBound = true;
-            rootDoc.addEventListener('click', (e) => {
-                const target = e.target && typeof e.target.closest === 'function'
-                    ? e.target.closest('.course-node, .planner-course-card, .course-card, .notion-task-row, .kanban-card, .cal-event-pill')
-                    : null;
-                if (target) {
-                    this.captureOriginElement(target);
-                }
-            }, { capture: true, passive: true });
-        },
-
-        animateSharedOriginExpand(targetEl, sourceEl) {
-            if (!targetEl || this.getReducedMotion() || typeof targetEl.getBoundingClientRect !== 'function') return;
-            let srcRect = null;
-            if (sourceEl && typeof sourceEl.getBoundingClientRect === 'function') {
-                srcRect = sourceEl.getBoundingClientRect();
-            } else if (this._lastOriginRect && (Date.now() - this._lastOriginTs) < 800) {
-                srcRect = this._lastOriginRect;
-                this._lastOriginRect = null;
-            }
-            if (!srcRect || srcRect.width <= 0 || srcRect.height <= 0) return;
-            const dstRect = targetEl.getBoundingClientRect();
-            if (!dstRect || dstRect.width <= 0 || dstRect.height <= 0) return;
-
-            const dx = (srcRect.left + srcRect.width / 2) - (dstRect.left + dstRect.width / 2);
-            const dy = (srcRect.top + srcRect.height / 2) - (dstRect.top + dstRect.height / 2);
-            const sx = Math.max(0.35, Math.min(1.25, srcRect.width / dstRect.width));
-            const sy = Math.max(0.35, Math.min(1.25, srcRect.height / dstRect.height));
-
-            targetEl.classList.add('ui-shared-origin-animating');
-            targetEl.style.transition = 'none';
-            targetEl.style.transformOrigin = 'center center';
-            targetEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
-            void targetEl.offsetWidth;
-            targetEl.style.transition = 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
-            targetEl.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
-            if (targetEl._uiFlipTimer) clearTimeout(targetEl._uiFlipTimer);
-            targetEl._uiFlipTimer = setTimeout(() => {
-                targetEl.style.transition = '';
-                targetEl.style.transform = '';
-                targetEl.style.transformOrigin = '';
-                targetEl.classList.remove('ui-shared-origin-animating');
-            }, 280);
-        },
-
         // Principle 4: Rubber-band past scroll edges (Touch + Wheel overscroll spring-back, RTL-safe)
         attachEdgeRubberBand(el, axis = 'x') {
             if (!el || typeof el.addEventListener !== 'function') return;
@@ -2922,7 +2888,6 @@
         init(rootDoc = document) {
             this.observeTabs(rootDoc);
             this.observeBadge(rootDoc);
-            this.observeOriginClicks(rootDoc);
             this.initEdgeRubberBand(rootDoc);
         }
     };
@@ -3885,6 +3850,12 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
   };
 
   window.addEventListener('click', (e) => {
+    // A pen line that was drawn over a link (pen_notes.js)
+    if (Date.now() - (document.semesteroPenDrewAt || 0) < 60 && e.target.closest && e.target.closest('article')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const target = e.target;
     const a = target && target.closest ? target.closest('a[href]') : null;
@@ -5841,7 +5812,7 @@ ${closeTag}`;
             }
         }
 
-        // Monitor any opening modals to attach reading progress bar & FLIP shared-origin expand
+        // Monitor any opening modals to attach reading progress bar
         let modalObserverRaf = null;
         const isModalContainer = (el) => {
             if (!el || el.nodeType !== 1) return false;
@@ -5857,16 +5828,6 @@ ${closeTag}`;
                 if (m.type === 'attributes') {
                     if (isModalContainer(m.target)) {
                         relevant = true;
-                        // Trigger shared-origin FLIP expand on transition from closed -> active
-                        if ((m.target.id === 'course-modal' || m.target.id === 'task-side-peek') && m.target.classList && m.target.classList.contains('active')) {
-                            if (!m.target.dataset.uiFlipActive) {
-                                m.target.dataset.uiFlipActive = '1';
-                                const flipTarget = m.target.id === 'course-modal' ? (m.target.querySelector('.modal-content') || m.target) : m.target;
-                                UiMotionPromptsSuite.animateSharedOriginExpand(flipTarget);
-                            }
-                        } else if (m.target.dataset && m.target.dataset.uiFlipActive && (!m.target.classList || !m.target.classList.contains('active'))) {
-                            delete m.target.dataset.uiFlipActive;
-                        }
                     }
                 } else if (m.addedNodes && m.addedNodes.length) {
                     for (let j = 0; j < m.addedNodes.length; j++) {
