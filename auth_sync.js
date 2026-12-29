@@ -2880,6 +2880,9 @@
             if (dot) dot.className = 'login-status-dot is-' + status.state;
             const chip = document.getElementById('btn-hud-user-chip');
             if (chip) chip.title = status.text;
+            // The picture in the top bar gets a small dot only for a problem, and not while the cloud is known to be down (until 14 January 2027)
+            const picture = document.getElementById('hud-char-avatar');
+            if (picture) picture.classList.toggle('has-sync-problem', ['offline', 'down'].includes(status.state) && Date.now() >= new Date(2027, 0, 15).getTime());
             const pill = document.getElementById('account-sync-status');
             if (pill) { pill.className = 'cloud-status-pill is-' + status.state; pill.textContent = status.text; }
         },

@@ -5576,7 +5576,7 @@ function updateHud() {
 
     const charLevel = document.getElementById("char-level");
     if (charLevel) {
-        charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
+        charLevel.innerText = `${progressPercent.toFixed(1)}%`;
         if (window.ScreenMotion) window.ScreenMotion.percent(charLevel, progressPercent);
     }
 
@@ -5604,7 +5604,7 @@ function updateHud() {
     if (statSemWeek && window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo === 'function') {
         const weekInfo = window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo(new Date());
         if (weekInfo.phase === 'teaching' && weekInfo.week && weekInfo.totalWeeks) {
-            statSemWeek.innerHTML = `שבוע <bdi dir="ltr">${weekInfo.week}/${weekInfo.totalWeeks}</bdi>`;
+            statSemWeek.innerHTML = `<bdi dir="ltr">${weekInfo.week}/${weekInfo.totalWeeks}</bdi>`;
         } else {
             const rawBadge = String(weekInfo.badgeText || weekInfo.displayShort || '--');
             statSemWeek.innerHTML = rawBadge.replace(/(\d+)\s*\/\s*(\d+)/g, '<bdi dir="ltr">$1/$2</bdi>');
@@ -5619,6 +5619,7 @@ function updateHud() {
             }
         }
         const semWeekBox = document.getElementById("stat-item-completed-courses");
+        if (semWeekBox) semWeekBox.classList.toggle('is-words', !statSemWeek.querySelector('bdi')); // exams or a break: words instead of a week number
         if (semWeekBox && !semWeekBox.dataset.attendanceBound) {
             semWeekBox.dataset.attendanceBound = "true";
             semWeekBox.title = "לחץ לפתיחת דוח וניתוח נוכחות";
