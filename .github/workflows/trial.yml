@@ -1,4 +1,4 @@
-name: Trial of 4.0.0, where the first opening freezes (publishes nothing)
+name: Trial of 4.0.0, the student window alone and four at once (publishes nothing)
 
 on:
   push:
@@ -10,14 +10,14 @@ permissions:
 
 jobs:
   test:
-    name: Freeze at the first opening
+    name: Student window
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { app: new, net: live }
-          - { app: new, net: blocked }
-          - { app: old, net: live }
+          - { app: new, copies: 1 }
+          - { app: new, copies: 4 }
+          - { app: old, copies: 4 }
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,4 +26,15 @@ jobs:
         with: { path: old, ref: v3.10.0 }
       - uses: actions/setup-node@v7
         with: { node-version: '22' }
-      - run: node new/.github/trial/freeze.js ${{ matrix.app }} 20010 ${{ matrix.net }}
+      - shell: bash
+        run: |
+          cp new/tests/whats_new.test.js old/tests/whats_new.test.js
+          cd ${{ matrix.app }}; bad=0
+          for round in 1 2; do
+            pids=()
+            for i in $(seq 1 ${{ matrix.copies }}); do TEST_PORT=$((20000 + i * 10)) node tests/whats_new.test.js > "out$i.txt" 2>&1 & pids+=($!); done
+            for p in ${pids[@]}; do wait $p || bad=$((bad + 1)); done
+            grep -A1 "✗" out*.txt | cut -c1-160 || true
+          done
+          echo "RESULT ${{ matrix.app }} x${{ matrix.copies }}: $bad failed"
+          test $bad = 0
