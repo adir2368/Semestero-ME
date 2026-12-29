@@ -471,7 +471,7 @@
         @media (max-width:420px){[data-semestero-ui="pen-bar"] .tools{gap:2px}[data-semestero-ui="pen-bar"] .tools button{padding:0 9px}[data-semestero-ui="pen-bar"] .tools svg{display:none}}`;
     const HINT = `<p><strong>כפתור העט</strong></p>
         <p>החזק אותו ועבור על מה שכתבת, וזה יימחק.</p>
-        <p>בעט עם Bluetooth, לחיצה באוויר תחליף בין כתיבה לשאלת AI. לחיצה כפולה תפתח את ה-AI. תנועה עם הכפתור לחוץ: שמאלה לפרק הבא, ימינה לקודם, למעלה לסימנייה, למטה לחזרה לרשימת הפרקים, ועיגול לסימון כהושלם.</p>
+        <p>בעט עם Bluetooth, לחיצה באוויר תחליף בין כתיבה לשאלת AI. לחיצה כפולה תפתח את ה-AI. תנועה עם הכפתור לחוץ: שמאלה לפרק הבא, ימינה לקודם, למעלה לסימנייה, למטה לחזרה לרשימת הפרקים, עיגול עם כיוון השעון לסימון כהושלם, ונגד כיוון השעון לבחירה מהעמוד לשאלת AI.</p>
         <p>כדי שזה יעבוד, הפעל את Semestero ME בהגדרות המכשיר:<br><bdi dir="ltr">Advanced features › S Pen › Air actions</bdi></p>
         <button type="button" data-pen="hint">הבנתי</button>`;
     const hintSeen = () => { try { return Boolean(localStorage.getItem(HINT_KEY)); } catch (_) { return true; } };
@@ -555,6 +555,7 @@
         else if (name === 'up') press('v335-study-bookmark-btn', 'אין כאן סימנייה', 'העמוד כבר בסימניות');
         else if (name === 'down') goBack();
         else if (name === 'circle') press('v338-study-mark-done-btn', 'העמוד הזה לא ברשימת הפרקים', 'הפרק כבר סומן כהושלם');
+        else if (name === 'pick') global.SemesteroStudyPanel.pick();
     }
 
     /** Lets the pen write on an open page. canAsk(): whether an AI is connected. busy(): whether the pen is needed for something else. */

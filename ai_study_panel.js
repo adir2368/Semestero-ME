@@ -737,7 +737,7 @@
         if (!list) return;
         list.after($('#sm-ai-thinking')); // it may stand inside the list, under the conversation it belongs to
         const entries = entriesFor(page.url);
-        list.innerHTML = entries.length ? '' : (pending || !ai().hasKey() ? '' : '<div class="sm-ai-empty">אפשר לשאול כל שאלה על העמוד, לסמן בו טקסט, או לבחור נוסחה ותרשים.<br>יש לך עט? הקף משהו בעמוד ותקבל הסבר מיד.<br>השאלות נשמרות כאן לכל עמוד, במכשיר הזה.</div>');
+        list.innerHTML = entries.length ? '' : (pending || !ai().hasKey() ? '' : '<div class="sm-ai-empty">אפשר לשאול כל שאלה על העמוד, לסמן בו טקסט, או לבחור נוסחה ותרשים.<br>יש לך עט? בחר בו "שאלת AI", הקף משהו בעמוד ותקבל הסבר מיד.<br>השאלות נשמרות כאן לכל עמוד, במכשיר הזה.</div>');
         entries.forEach((e) => {
             const isOpen = e.id === expandedId;
             const card = document.createElement('section');
@@ -952,5 +952,12 @@
         }
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 
-    global.SemesteroStudyPanel = { open: openPanel, close: closePanel, toggle: () => (open ? closePanel() : openPanel()), isOpen: () => open, quietSeconds: 90 };
+    /** Starts "בחר מהעמוד", or stops it. Without an AI the panel opens on its setup. */
+    function togglePicking() {
+        if (picking) { stopPicking(); return; }
+        openPanel();
+        if (ai().hasKey()) startPicking();
+    }
+
+    global.SemesteroStudyPanel = { pick: togglePicking, open: openPanel, close: closePanel, toggle: () => (open ? closePanel() : openPanel()), isOpen: () => open, quietSeconds: 90 };
 })(window);
