@@ -416,9 +416,12 @@ const ANSWER = '### הסבר\n**נוסחת הגזירה** היא $\\tau = \\frac
         });
         if (!LIVE) await test('tablet: the panel tells about the pen', async () => {
             await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 1280, screenWidth: 800, screenHeight: 1280, deviceScaleFactor: 1, mobile: true }); await delay(400);
+            // The release machine runs Windows, where the app waits for a real pen, so the tablet says here that it is one
+            await ev(`Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Linux; Android 16; SM-X920)', configurable: true })`);
             const p = await penWords(true);
             assert(/עט/.test(p.text), p.text);
             await p.close();
+            await ev(`delete navigator.userAgent`);
             await send('Emulation.setTouchEmulationEnabled', { enabled: false });
             await openChapter(seven); await delay(300);
         });

@@ -10,12 +10,11 @@ permissions:
 
 jobs:
   test:
-    name: Try ${{ matrix.try }}, part ${{ matrix.part }}
+    name: Try ${{ matrix.try }}
     strategy:
       fail-fast: false
       matrix:
         try: [1, 2]
-        part: ['1/2', '2/2']
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -24,6 +23,7 @@ jobs:
           node-version: '22'
           cache: 'npm'
       - run: npm install --no-audit --no-fund
-      - run: npm test
-        env:
-          TEST_PART: ${{ matrix.part }}
+      - run: |
+          $jobs = @(@('ai_study_panel', 25100), @('moodle_polls', 25200)) | ForEach-Object { Start-Process node -ArgumentList "tests/$($_[0]).test.js" -Environment @{ TEST_PORT = "$($_[1])" } -NoNewWindow -PassThru }
+          $jobs | ForEach-Object { $null = $_.Handle; $_.WaitForExit(); if ($_.ExitCode -ne 0) { $bad = 1 } }
+          exit [int]$bad
