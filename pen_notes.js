@@ -18,6 +18,9 @@
     const NS = 'http://www.w3.org/2000/svg';
 
     let mode = 'write'; // write, ask or erase; stays when another page opens
+    let penSeen = false;
+    /** Whether to tell about the pen: on a tablet, or once a pen touched the page. A phone and a computer have none. */
+    const hasPen = () => penSeen || (navigator.maxTouchPoints > 0 && !/Windows/.test(navigator.userAgent) && Math.min(screen.width, screen.height) >= 600);
     let view = null; // the open page: { doc, svg, page, bar, line, ... }
     let options = {};
     const pages = new Map(); // key -> { key, url, title, notes, undo }, so that undo survives drawing the reader again
@@ -607,6 +610,7 @@
         const writes = (e) => e.pointerType === 'pen' && e.isPrimary && !(busy && busy()) && Boolean(e.target.closest && e.target.closest('article'));
         doc.addEventListener('pointerdown', (e) => {
             if (!writes(e)) return;
+            penSeen = true;
             finish(v);
             showBar(v);
             if (!v.page) { if (v.failed) toast('אי אפשר לכתוב כאן: אין גישה לאחסון במכשיר', 'error'); return; }
@@ -636,5 +640,5 @@
         doc.addEventListener('dragstart', (e) => { if (v.line) e.preventDefault(); });
     }
 
-    global.SemesteroPenNotes = { attach, movement, pick, picture, mode: () => mode, held, saved: () => (view && view.page && view.page.saving) || Promise.resolve() };
+    global.SemesteroPenNotes = { attach, hasPen, movement, pick, picture, mode: () => mode, held, saved: () => (view && view.page && view.page.saving) || Promise.resolve() };
 })(window);
