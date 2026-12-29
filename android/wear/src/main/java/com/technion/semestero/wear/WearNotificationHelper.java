@@ -53,7 +53,7 @@ public class WearNotificationHelper {
 
         Intent screen = new Intent(context, ReminderActivity.class)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putExtra("when", when).putExtra("name", name).putExtra("room", room).putExtra("start", start);
+            .putExtra("when", when).putExtra("name", name).putExtra("room", room).putExtra("start", start).putExtra("color", slot.color);
         PendingIntent fullScreen = PendingIntent.getActivity(context, 1, screen,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 

@@ -1123,7 +1123,7 @@ body.a11y-high-contrast .settings-group-text small { color: #fff; }
 
 /* Campus map */
 html.a11y-light-mode .campus-window {
-    --map-ground: #eef2f7; --map-garden: #cfe8d5; --map-road: #ffffff; --map-path: #dbe3ee; --map-other: #dde4ee; --map-other-line: #c3cedd; --map-text: #0f172a;
+    --map-ground: #eef2f7; --map-garden: #cfe8d5; --map-road: #ffffff; --map-path: #dbe3ee; --map-other: #dde4ee; --map-other-line: #c3cedd; --map-text: #0f172a; --map-under: #334155;
     --line: rgba(51, 65, 85, 0.25); --soft: rgba(51, 65, 85, 0.07); --quiet: #475569;
 }
 html.a11y-light-mode .campus-color-gray { --campus: #475569; } html.a11y-light-mode .campus-color-orange { --campus: #b45309; } html.a11y-light-mode .campus-color-purple { --campus: #6d28d9; } html.a11y-light-mode .campus-color-sky { --campus: #0369a1; }

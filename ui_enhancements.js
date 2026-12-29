@@ -1964,6 +1964,13 @@
                 return true;
             }
 
+            // A2. An AI window lies above every other window
+            const aiWindow = document.querySelector('.v340-ai-modal-overlay [data-ai-close-modal]');
+            if (aiWindow) {
+                aiWindow.click();
+                return true;
+            }
+
             // B. Check Pangea QuickPeek Reader
             const pangeaReader = document.getElementById('pangea-reader-modal');
             if (pangeaReader && this.isElementVisible(pangeaReader)) {
@@ -2190,7 +2197,7 @@
                 const el = document.getElementById(overlayIds[i]);
                 if (el && MobileBackNavigationManager.isElementVisible(el)) return true;
             }
-            const activeOverlays = document.querySelectorAll('.modal-overlay.active, .modal.active, .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"]');
+            const activeOverlays = document.querySelectorAll('.v340-ai-modal-overlay, .modal-overlay.active, .modal.active, .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"]');
             for (let i = 0; i < activeOverlays.length; i++) {
                 if (MobileBackNavigationManager.isElementVisible(activeOverlays[i])) return true;
             }
@@ -3301,7 +3308,7 @@
                     closeAllV331Menus();
                     const openAiModal = document.querySelector('.v340-ai-modal-overlay');
                     if (openAiModal) {
-                        openAiModal.remove();
+                        openAiModal.querySelector('[data-ai-close-modal]').click(); // like its ✕
                         return;
                     }
                     const sideDrawer = document.getElementById('v340-reader-side-checklist');

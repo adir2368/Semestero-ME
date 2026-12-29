@@ -90,6 +90,30 @@
                 android:textColor="#7DD3FC"
                 android:textSize="14sp"
                 android:textStyle="bold" />
+            <Switch
+                android:id="@+id/switch_course_colors"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/card_row"
+                android:minHeight="48dp"
+                android:paddingHorizontal="16dp"
+                android:switchMinWidth="44dp"
+                android:text="צבעי הקורסים"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:thumb="@drawable/switch_thumb"
+                android:track="@drawable/switch_track" />
+            <TextView
+                android:id="@+id/tv_course_colors_missing"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:gravity="center"
+                android:text=""
+                android:textColor="#B6C2D4"
+                android:textSize="12.5sp" />
             <TextView
                 android:id="@+id/btn_test_notification"
                 android:layout_width="match_parent"

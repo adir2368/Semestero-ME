@@ -24123,7 +24123,7 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
     }
 }
 .campus-window {
-    --map-ground: #0b1424; --map-garden: #12352b; --map-road: #2f415f; --map-path: #22314a; --map-other: #1a2740; --map-other-line: #2a3a57; --map-text: #f1f5f9;
+    --map-ground: #0b1424; --map-garden: #12352b; --map-road: #2f415f; --map-path: #22314a; --map-other: #1a2740; --map-other-line: #2a3a57; --map-text: #f1f5f9; --map-under: #b9c7da;
     --line: rgba(148, 163, 184, 0.28); --soft: rgba(148, 163, 184, 0.12); --quiet: #a8b5c8;
     display: flex; flex-direction: column; width: 480px; max-width: 94vw; max-height: 92vh; max-height: 92dvh; padding: 0; overflow: hidden auto; border-radius: 20px;
 }
@@ -24148,6 +24148,8 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
 .campus-building.is-chosen { fill: #0ea5e9; fill-opacity: 1; stroke: #e0f2fe; stroke-width: 2px; cursor: inherit; }
 .campus-labels { pointer-events: none; }
 .campus-labels text { fill: var(--map-text); stroke: var(--map-ground); paint-order: stroke; stroke-linejoin: round; font-weight: 700; text-anchor: middle; direction: rtl; }
+.campus-labels .campus-under { font-weight: 500; fill: var(--map-under); }
+.campus-to-building { fill: none; stroke: var(--map-under); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .campus-pin path { fill: #f43f5e; stroke: #fff; stroke-width: 1.5; }
 .campus-pin circle { fill: #fff; }
 .campus-credit { position: absolute; left: 8px; bottom: 3px; font-size: 10px; color: var(--quiet); text-decoration: none; }
@@ -24179,7 +24181,7 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
     .campus-window.modal-content { width: 100%; max-width: 100%; border-radius: 20px 20px 0 0; }
     .campus-window.is-building .campus-actions { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
     .campus-window.is-list { height: 100vh; height: 100dvh; max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top); overflow: hidden; }
-    .is-list .campus-map { flex: 0 0 42%; height: auto; }
+    .is-list .campus-map { flex: 0 0 46%; height: auto; }
     .is-list .campus-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
 }
 @media (max-height: 520px) {

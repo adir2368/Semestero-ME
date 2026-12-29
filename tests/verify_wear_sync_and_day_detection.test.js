@@ -71,6 +71,10 @@ console.log('  ✓ Test 4 passed: Wear OS Tile Service Day Detection verified.')
 
 // 5. Watch Companion Web Controller Day Detection (`watch_companion.js` & `watch.html`)
 console.log('▶ Test 5: Verifying watch_companion.js live day detection...');
+// The switch for course colors starts in the off position, so nobody's watch changes its look by itself
+const courseColorsSrc = fs.readFileSync(path.join(ROOT, 'android/wear/src/main/java/com/technion/semestero/wear/CourseColors.java'), 'utf8');
+assert(courseColorsSrc.includes('getBoolean(KEY, false)'), 'course colors on the watch must be off by default');
+
 const watchJsSrc = fs.readFileSync(path.join(ROOT, 'watch_companion.js'), 'utf8');
 assert(watchJsSrc.includes('w-day-radar'), 'watch_companion.js must bind w-day-radar');
 assert(watchJsSrc.includes('w-timeline-header'), 'watch_companion.js must bind w-timeline-header');

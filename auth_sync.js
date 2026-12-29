@@ -2794,6 +2794,7 @@
             localStorage.removeItem(`atlas_me_custom_degree_plan_v2_${user.id}`);
             localStorage.removeItem(`atlas_me_custom_degree_plan_v1_${user.id}`);
             localStorage.removeItem(`atlas_me_moodle_sync_${user.id}`);
+            ['form', 'draft', 'run'].forEach(part => localStorage.removeItem(`semestero_ai_planner_${part}_${user.id}`)); // ai_assistant.js
             this.syncScopedIntegrationKeys('guest', null);
 
             // 4. Reset gameState to clean template

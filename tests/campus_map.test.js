@@ -81,7 +81,18 @@ tuesday.classes[0].room = 'דן קאהן- מכונות 217'; tuesday.classes[1].
     assert.deepEqual((await type('חשמל')).sort(), ['fishbach', 'meyer', 'nano']); assert.deepEqual(await type('קרסו'), []); assert.deepEqual((await type('טאוב')).sort(), ['taub-cs', 'taub-humanities']);
     await tap(row('הומניסטיים')); assert.equal(await title(), 'בניין טאוב ללימודים הומניסטיים'); await ev(`handleMobileBackAction()`); assert.equal(await title(), 'מפת הקמפוס'); assert.equal(await ev(`document.querySelectorAll('.campus-row').length`), 2, 'the search was lost');
     await type('רפואה'); await tap(row('רפפורט')); assert(await ev(`!document.querySelector('.campus-map') && document.querySelector('.campus-away').textContent.includes('רמב״ם') && !document.querySelector('.campus-action.is-main').href.includes('walking')`), 'medicine is on another campus');
-    await ev(`handleMobileBackAction()`); await type(''); await until(`document.querySelectorAll('.campus-labels text').length > 20`, 'names are missing on the map');
+    await ev(`handleMobileBackAction()`); await type(''); await until(`document.querySelectorAll('.campus-labels [data-name]').length > 0`, 'no names on the map');
+
+    // Every building on the map has its name and under it its faculty. Nothing is cut off or covers another name, also on a small phone and on a computer
+    const inRange = BUILDINGS.filter(b => !b.away); inRange.forEach(b => assert(b.onMap && b.onMap.length === 2 && b.onMap.every(Boolean), 'two lines for ' + b.id));
+    for (const [width, height] of [[360, 640], [390, 844], [876, 1180], [1440, 820]]) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 900 }); await wait(300); await ev(`CampusMap.close(); CampusMap.open()`); await wait(500);
+        const words = await ev(`(() => { const m = document.querySelector('.campus-map').getBoundingClientRect(); return [...document.querySelectorAll('.campus-labels [data-name]')].map(g => { const [a, b] = [...g.children].map(t => t.getBoundingClientRect()); return { id: g.dataset.name, lines: [...g.children].map(t => t.textContent), under: b.y > a.y + 5 && Math.abs(a.x + a.width / 2 - b.x - b.width / 2) < 2, box: [Math.min(a.x, b.x) - m.x, a.y - m.y, Math.max(a.right, b.right) - m.x, b.bottom - m.y], map: [m.width, m.height] }; }); })()`);
+        assert.deepEqual(words.map(w => w.id).sort(), inRange.map(b => b.id).sort(), `names are missing at ${width}x${height}`);
+        words.forEach(w => { assert.deepEqual(w.lines, inRange.find(b => b.id === w.id).onMap); assert(w.under, w.id + ': the faculty is not under the name'); assert(w.box[0] > -1 && w.box[1] > -4 && w.box[2] < w.map[0] + 1 && w.box[3] < w.map[1] + 4, `${w.id} is cut off at ${width}x${height}`); });
+        words.forEach((w, i) => words.slice(i + 1).forEach(o => assert(w.box[2] < o.box[0] + 3 || o.box[2] < w.box[0] + 3 || w.box[3] < o.box[1] + 5 || o.box[3] < w.box[1] + 5, `${w.id} covers ${o.id} at ${width}x${height}`)));
+    }
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await wait(300); await ev(`CampusMap.close(); CampusMap.open()`); await wait(500);
 
     // A finger moves the map and does not open a building. A tap on a building opens it
     const viewOf = () => ev(`document.querySelector('.campus-map-svg').getAttribute('viewBox').split(' ').map(Number)`), before = await viewOf(), [x, y] = await ev(`(() => { const r = document.querySelector('[data-building=ullmann]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
