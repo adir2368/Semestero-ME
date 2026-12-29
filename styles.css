@@ -24245,3 +24245,15 @@ header.hud-header { --hud-unit: 36px; }
 @media (min-width: 769px) and (max-width: 1180px) { html.is-mobile-device .hud-header .hud-top-right-bar { order: 1; flex: 1 0 100%; } }
 @media (max-width: 359px) { .hud-header .hud-card-actions { gap: 4px; } .hud-header .xp-text { font-size: 0.6rem !important; } }
 html.a11y-light-mode .hud-header .char-level { color: #b45309 !important; }
+
+/* Calendar from left to right (a choice in Settings, applyCalendarDirection in app.js). Only the order of the days turns: inside a day everything stays right to left */
+.calendar-ltr :is(#finals-calendar-grid, #timetable-grid-container, #timetable-day-selector, .runway-track-nodes-row) {
+    direction: ltr;
+    & > * { direction: rtl; }
+    & .cal-timegrid-wrapper, & .cal-timegrid-scroll-x { direction: ltr; }
+    & :is(.cal-timegrid-corner, .cal-timegrid-day-head, .cal-timegrid-allday-label, .cal-timegrid-allday-cell, .cal-timegrid-axis, .cal-timegrid-col) { direction: rtl; border-left: 0; border-right: 1px solid rgba(148, 163, 184, 0.12); }
+    & :is(.cal-timegrid-corner, .cal-timegrid-allday-label, .cal-timegrid-axis) { right: auto !important; left: 0 !important; box-shadow: 4px 0 10px rgba(2, 6, 23, 0.42); }
+}
+/* The arrows change places, so each still points to where it leads */
+.calendar-ltr #cal-nav-next { order: -1; }
+.calendar-ltr :is(#cal-nav-prev, #cal-nav-next) .ico { transform: scaleX(-1); }
