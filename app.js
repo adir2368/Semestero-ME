@@ -5577,7 +5577,10 @@ function updateHud() {
     const charLevel = document.getElementById("char-level");
     if (charLevel) {
         charLevel.innerText = `${progressPercent.toFixed(1)}%`;
-        if (window.ScreenMotion) window.ScreenMotion.percent(charLevel, progressPercent);
+        // On a computer the percentage stands in brackets after the credits instead (styles.css shows one of the two)
+        const inBrackets = document.getElementById("xp-percent");
+        if (inBrackets) inBrackets.innerText = `(${progressPercent.toFixed(1)}%)`;
+        if (window.ScreenMotion) window.ScreenMotion.percent(inBrackets && inBrackets.offsetWidth ? inBrackets : charLevel, progressPercent);
     }
 
     const xpFill = document.getElementById("xp-bar-fill");
@@ -5586,7 +5589,7 @@ function updateHud() {
         xpFill.style.background = 'linear-gradient(90deg, #0369a1, #0284c7, #059669)';
     }
 
-    const xpText = document.getElementById("xp-text");
+    const xpText = document.getElementById("xp-credits");
     if (xpText) {
         xpText.innerHTML = `<bdi dir="ltr">${earnedCredits} / ${totalDegreeCredits}</bdi> נק״ז`;
     }
