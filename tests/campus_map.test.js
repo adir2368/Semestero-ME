@@ -3,7 +3,7 @@
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'); const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeout(r, ms));
 global.window = {}; global.document = { addEventListener() {} }; require('../campus_map.js'); require('../campus_map_data.js');
-const { find, BUILDINGS } = window.CampusMap, shapes = window.CAMPUS_MAP_SHAPES, idOf = place => { const f = find(place); return f ? f.building.id + (f.room ? ':' + f.room : '') : null; };
+const { find, BUILDINGS, MORE } = window.CampusMap, shapes = window.CAMPUS_MAP_SHAPES, idOf = place => { const f = find(place); return f ? f.building.id + (f.room ? ':' + f.room : '') : null; };
 
 // 1. Names. The four that could not be confirmed must stay plain text
 const UNCONFIRMED = ['מרכז קרסו לחדשנות בטכנולוגיות מזון', 'ביולוגיה אגף חדש', "מרכז להנ' חקלאית", 'סמינר ב 60'];
@@ -15,11 +15,15 @@ UNCONFIRMED.forEach(name => assert.equal(idOf(name + ' 7'), null, name));
 assert.equal(idOf('אולמן 506'), 'ullmann:506'); assert.equal(idOf('בניין אולמן, חדר 506'), 'ullmann:506'); assert.equal(idOf('טאוב- מדמ"ח 2'), 'taub-cs:2'); assert.equal(idOf('טאוב-הומניסטים 11'), 'taub-humanities:11');
 assert.equal(idOf('הנדסה כימית 1'), 'chemical:1'); assert.equal(idOf('כימיה 3'), 'chemistry:3'); assert.equal(idOf("בית צ׳רצ׳יל"), 'churchill');
 ['טאוב 2', 'מרכז הספורט', 'כימיה פיזיקלית', 'זום', '', null, '<b>'].forEach(place => assert.equal(idOf(place), null, String(place)));
-assert.deepEqual(Object.keys(shapes.buildings).sort(), BUILDINGS.filter(b => !b.away).map(b => b.id).sort(), 'shapes and list differ');
+const ALL = [...BUILDINGS, ...MORE]; assert.equal(new Set(ALL.map(b => b.id)).size, ALL.length, 'the same id twice');
+assert.deepEqual(Object.keys(shapes.buildings).sort(), ALL.filter(b => b.osm && !b.area).map(b => b.id).sort(), 'shapes and list differ'); assert.deepEqual(Object.keys(shapes.areas).sort(), MORE.filter(b => b.area).map(b => b.id).sort(), 'grounds and list differ');
+MORE.forEach(b => assert(b.name && b.short && b.faculty && b.onMap.every(Boolean) && b.at.length === 2 && (b.osm || b.sign) && ['study', 'dorms', 'services', 'transport', 'gardens'].includes(b.kind), 'something is missing for ' + b.id));
+// Confirmed on none of the Technion's pages, or not known where: these stay out until they are checked
+assert.deepEqual(ALL.filter(b => /קרסו|שער קנדה|השער הצפוני/.test(b.name)), []); assert(shapes.parking.length > 5, 'parking');
 // The marked spot is inside the building's own shape
-BUILDINGS.filter(b => !b.away).forEach(b => {
+ALL.filter(b => b.osm).forEach(b => {
     const X = (b.at[1] - 35.0243) * 2 * 111320 * Math.cos(32.7768 * Math.PI / 180), Y = (32.7768 - b.at[0]) * 2 * 110900; let inside = false;
-    shapes.buildings[b.id].split('z').filter(Boolean).forEach(ring => {
+    (shapes.buildings[b.id] || shapes.areas[b.id]).split('z').filter(Boolean).forEach(ring => {
         const n = ring.match(/-?\d+/g).map(Number), points = [[n[0], n[1]]]; for (let i = 2; i < n.length; i += 2) points.push([points.at(-1)[0] + n[i], points.at(-1)[1] + n[i + 1]]);
         points.forEach(([x, y], i) => { const [p, q] = points[(i || points.length) - 1]; if ((y > Y) !== (q > Y) && X < (p - x) * (Y - y) / (q - y) + x) inside = !inside; });
     });
@@ -76,10 +80,10 @@ tuesday.classes[0].room = 'דן קאהן- מכונות 217'; tuesday.classes[1].
 
     // The list: from the menu, search by faculty, open one, back to the same search
     await tap(`document.getElementById('btn-tt-overflow-toggle')`); await tap(`[...document.querySelectorAll('#v331-tt-overflow-menu button')].find(b => b.textContent.includes('מפת הקמפוס'))`); assert.equal(await title(), 'מפת הקמפוס');
-    assert.equal(await ev(`document.querySelectorAll('.campus-row').length`), BUILDINGS.length); assert(await ev(`document.querySelector('.campus-window').scrollWidth <= innerWidth && document.querySelector('.campus-list').scrollHeight > document.querySelector('.campus-list').clientHeight`), 'the list does not scroll by itself');
+    assert.equal(await ev(`document.querySelectorAll('.campus-row').length`), ALL.length); assert(await ev(`document.querySelector('.campus-window').scrollWidth <= innerWidth && document.querySelector('.campus-list').scrollHeight > document.querySelector('.campus-list').clientHeight`), 'the list does not scroll by itself');
     const type = text => ev(`(() => { const i = document.querySelector('.campus-search input'); i.value = '${text}'; i.dispatchEvent(new Event('input')); return [...document.querySelectorAll('.campus-row')].map(r => r.dataset.building); })()`);
-    assert.deepEqual((await type('חשמל')).sort(), ['fishbach', 'meyer', 'nano']); assert.deepEqual(await type('קרסו'), []); assert.deepEqual((await type('טאוב')).sort(), ['taub-cs', 'taub-humanities']);
-    await tap(row('הומניסטיים')); assert.equal(await title(), 'בניין טאוב ללימודים הומניסטיים'); await ev(`handleMobileBackAction()`); assert.equal(await title(), 'מפת הקמפוס'); assert.equal(await ev(`document.querySelectorAll('.campus-row').length`), 2, 'the search was lost');
+    assert.deepEqual((await type('חשמל')).sort(), ['fishbach', 'meyer', 'nano', 'zisapel']); assert.deepEqual(await type('קרסו'), []); assert.deepEqual((await type('טאוב')).sort(), ['computer-center', 'taub-cs', 'taub-humanities']);
+    await tap(row('הומניסטיים')); assert.equal(await title(), 'בניין טאוב ללימודים הומניסטיים'); await ev(`handleMobileBackAction()`); assert.equal(await title(), 'מפת הקמפוס'); assert.equal(await ev(`document.querySelectorAll('.campus-row').length`), 3, 'the search was lost');
     await type('רפואה'); await tap(row('רפפורט')); assert(await ev(`!document.querySelector('.campus-map') && document.querySelector('.campus-away').textContent.includes('רמב״ם') && !document.querySelector('.campus-action.is-main').href.includes('walking')`), 'medicine is on another campus');
     await ev(`handleMobileBackAction()`); await type(''); await until(`document.querySelectorAll('.campus-labels [data-name]').length > 0`, 'no names on the map');
 
@@ -88,11 +92,20 @@ tuesday.classes[0].room = 'דן קאהן- מכונות 217'; tuesday.classes[1].
     for (const [width, height] of [[360, 640], [390, 844], [876, 1180], [1440, 820]]) {
         await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 900 }); await wait(300); await ev(`CampusMap.close(); CampusMap.open()`); await wait(500);
         const words = await ev(`(() => { const m = document.querySelector('.campus-map').getBoundingClientRect(); return [...document.querySelectorAll('.campus-labels [data-name]')].map(g => { const [a, b] = [...g.children].map(t => t.getBoundingClientRect()); return { id: g.dataset.name, lines: [...g.children].map(t => t.textContent), under: b.y > a.y + 5 && Math.abs(a.x + a.width / 2 - b.x - b.width / 2) < 2, box: [Math.min(a.x, b.x) - m.x, a.y - m.y, Math.max(a.right, b.right) - m.x, b.bottom - m.y], map: [m.width, m.height] }; }); })()`);
-        assert.deepEqual(words.map(w => w.id).sort(), inRange.map(b => b.id).sort(), `names are missing at ${width}x${height}`);
-        words.forEach(w => { assert.deepEqual(w.lines, inRange.find(b => b.id === w.id).onMap); assert(w.under, w.id + ': the faculty is not under the name'); assert(w.box[0] > -1 && w.box[1] > -4 && w.box[2] < w.map[0] + 1 && w.box[3] < w.map[1] + 4, `${w.id} is cut off at ${width}x${height}`); });
+        assert.deepEqual(inRange.map(b => b.id).filter(id => !words.some(w => w.id === id)), [], `names are missing at ${width}x${height}`);
+        words.forEach(w => { assert.deepEqual(w.lines, ALL.find(b => b.id === w.id).onMap); assert(w.under, w.id + ': the faculty is not under the name'); if (inRange.some(b => b.id === w.id)) assert(w.box[0] > -1 && w.box[1] > -4 && w.box[2] < w.map[0] + 1 && w.box[3] < w.map[1] + 4, `${w.id} is cut off at ${width}x${height}`); });
         words.forEach((w, i) => words.slice(i + 1).forEach(o => assert(w.box[2] < o.box[0] + 3 || o.box[2] < w.box[0] + 3 || w.box[3] < o.box[1] + 5 || o.box[3] < w.box[1] + 5, `${w.id} covers ${o.id} at ${width}x${height}`)));
     }
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await wait(300); await ev(`CampusMap.close(); CampusMap.open()`); await wait(500);
+
+    // Every button above the list shows its own places, on the map and in the list, and a place that is not a building of a course opens too
+    for (const kind of ['dorms', 'gardens', 'services', 'transport']) {
+        await tap(`document.querySelector('.campus-kind[data-kind=${kind}]')`); const ids = MORE.filter(b => b.kind === kind).map(b => b.id).sort();
+        assert.deepEqual(await ev(`[...document.querySelectorAll('.campus-row')].map(r => r.dataset.building).sort()`), ids, kind + ' in the list'); assert.deepEqual(await ev(`[...document.querySelectorAll('.campus-labels [data-name]')].map(g => g.dataset.name).sort()`), ids, kind + ' on the map');
+    }
+    await tap(`document.querySelector('.campus-sign.is-gate[data-building=gate-west] circle')`); assert.equal(await title(), 'שער וילסטין (מערב)'); await ev(`handleMobileBackAction()`);
+    assert.equal(await ev(`document.querySelector('.campus-kind[aria-pressed=true]').dataset.kind + document.querySelectorAll('.campus-row').length`), 'transport' + MORE.filter(b => b.kind === 'transport').length, 'the chosen button was lost');
+    await tap(`document.querySelector('.campus-kind[data-kind=dorms]')`); await tap(row('ריפקין')); assert(await ev(`document.querySelector('.campus-area.is-chosen').dataset.building === 'dorm-rifkin'`), 'the grounds of the dormitories'); await ev(`CampusMap.close(); CampusMap.open()`); await wait(500); assert.equal(await ev(`document.querySelectorAll('.campus-row').length`), ALL.length);
 
     // A finger moves the map and does not open a building. A tap on a building opens it
     const viewOf = () => ev(`document.querySelector('.campus-map-svg').getAttribute('viewBox').split(' ').map(Number)`), before = await viewOf(), [x, y] = await ev(`(() => { const r = document.querySelector('[data-building=ullmann]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
