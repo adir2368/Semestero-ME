@@ -24004,17 +24004,10 @@ ico-text > .ico.is-sign { width: 0.95em; height: 0.95em; margin-block: 0; vertic
 
     /* As on an upright phone, the header shows only above the course map */
     html:root body:not([data-active-tab="curriculum"]) .hud-header { display: none !important; }
-    html:root body .hud-header {
-        flex-flow: row nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: 8px !important; min-height: 0 !important;
+    html:root body #top-bar {
+        flex-wrap: nowrap !important;
         padding: max(4px, env(safe-area-inset-top, 0px), var(--status-bar-room, 0px)) var(--side-start) 4px var(--side-end) !important;
     }
-    html:root body .hud-top-right-bar { order: 0 !important; width: auto !important; flex: 0 0 auto !important; margin: 0 !important; padding: 0 !important; border: none !important; }
-    html:root body .hud-logo-text-col { display: none !important; }
-    html:root body .character-card { order: 1 !important; flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; padding: 3px 8px !important; }
-    html:root body .char-info { min-width: 0 !important; }
-    html:root body .hud-stats { order: 2 !important; display: flex !important; flex: 0 0 auto !important; width: auto !important; gap: 4px !important; }
-    html:root body .stat-item { min-width: 0 !important; min-height: 40px !important; padding: 2px 6px !important; }
-    html:root body .stat-gpa-sub { display: none !important; }
     html:root body #global-sync-popover { max-height: calc(100dvh - 72px) !important; overflow-y: auto !important; } /* its last button is below the screen otherwise */
 
     html:root body :is(.hud-workspace, #planner-workspace) { padding: 4px var(--side-start) calc(var(--menu) + 4px) var(--side-end) !important; }
@@ -24055,8 +24048,9 @@ ico-text > .ico.is-sign { width: 0.95em; height: 0.95em; margin-block: 0; vertic
     html:root body :is(.planner-wrapper[data-mobile-view="board"] .planner-sidebar, .planner-wrapper[data-mobile-view="catalog"] .planner-board-area) { display: none !important; }
 }
 /* The smallest phones: the buttons stay, the figures and the colour key give way */
-@media (pointer: coarse) and (min-width: 561px) and (max-width: 799px) and (max-height: 500px) and (max-device-height: 599px), (pointer: coarse) and (min-width: 561px) and (max-width: 799px) and (max-height: 500px) and (max-device-width: 599px) {
-    html:root body :is(.hud-stats, .hud-logo, .flowchart-toolbar .tree-legend) { display: none !important; }
+@media (pointer: coarse) and (min-width: 561px) and (max-width: 768px) and (max-height: 500px) and (max-device-height: 599px), (pointer: coarse) and (min-width: 561px) and (max-width: 768px) and (max-height: 500px) and (max-device-width: 599px) {
+    html:root body #top-bar { --hud-unit: 40px; }
+    html:root body :is(#top-bar .stat-item, #top-bar .char-info, .flowchart-toolbar .tree-legend) { display: none !important; }
 }
 
 /* Settings: one closed row per topic, opened with a tap */

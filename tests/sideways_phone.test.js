@@ -76,6 +76,9 @@ const SIDEWAYS = [
         const mapDrag = await app.drag('#flowchart-scroll-wrapper', 0, -100); check(mapDrag.y > 40, says('a finger does not scroll the map'));
         for (const area of ['.hud-header', '.hud-nav-tabs', '.flowchart-toolbar']) { const cut = await app.cutOff(area); check(!cut.length, says(`cut off in ${area}: ${cut}`)); }
 
+        const onTop = await app.ev(`(() => { const [a, b] = ['#xp-text', '#char-level'].map(q => { const words = document.createRange(); words.selectNodeContents(document.querySelector(q)); return words.getBoundingClientRect(); }); return a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top + 3 < b.bottom && b.top + 3 < a.bottom; })()`);
+        check(!onTop, says('the credits and the percentage are on top of each other'));
+
         await app.tab('planner'); await app.picture(phone.name + '-planner');
         const board = await app.height('#planner-semesters-container'); check(board >= phone.height * 0.6, says(`the semesters are ${board} px high`));
         const cards = await app.reachable('#planner-semesters-container .planner-course-card'); check(cards >= 1, says(`${cards} courses can be touched in the planner`));
