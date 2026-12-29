@@ -24175,6 +24175,7 @@ html.a11y-light-mode :is(#btn-back-grade-sheet, #btn-planner-more) { color: #036
 #top-bar :is(.hud-top-right-bar, .character-card, .hud-stats)::before, #top-bar :is(.hud-top-right-bar, .character-card, .hud-stats)::after { content: none !important; }
 #top-bar :is(.hud-logo, .stat-item, .hud-card-actions, .char-avatar, .hud-auth-controls) { position: relative; }
 #top-bar.hud-header::before { display: none !important; } /* no shine */
+html:is(.is-mobile-device, .is-iphone) #top-bar { border-bottom: 1px solid var(--border-color) !important; } /* the row of screens is at the bottom here, so the bar needs its own edge */
 #top-bar .hud-logo { order: 1; flex: none; direction: ltr; gap: 10px !important; margin: 0 5px 0 0 !important; padding: 0 !important; width: auto !important; }
 #top-bar .hud-brand-logo-img { width: 36px !important; height: 36px !important; }
 #top-bar .hud-logo .degree-title-text { white-space: nowrap; }
