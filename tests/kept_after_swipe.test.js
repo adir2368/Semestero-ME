@@ -63,8 +63,9 @@ const stop = async code => { await kill(); try { fs.rmSync(profile, { recursive:
     await ev(`localStorage.setItem('kept_test', 'b')`); await wait(500); await ev(`location.reload()`).catch(() => {}); await wait(2500);
     await settled(ev, 'the last value', `localStorage.getItem('kept_test')`, 'b'); await settled(ev, 'the state', grade, 87.5);
 
-    // 4. Erasing everything on the device erases the second copy too, also after another swipe
-    await save(ev, KEY); await ev(`window.SemesteroDialog.confirm = async () => true; confirmAndWipeLocalData()`).catch(() => {}); await wait(3500);
+    // 4. Erasing everything on the device erases the second copy too, also after another swipe, and also when the page starts over before the second copy knows of it
+    await save(ev, KEY); await ev(`window.SemesteroDialog.confirm = async () => true; localStorage.setItem('kept_big', 'x'); setTimeout(() => { IDBDatabase.prototype.transaction = () => { throw new Error('the page is gone'); }; confirmAndWipeLocalData(); }, 1000); 0`).catch(() => {}); await wait(4500);
+    await settled(ev, 'the second copy still holds what was erased', `new Promise(r => { const o = indexedDB.open('semestero_storage', 1); o.onsuccess = () => { const all = o.result.transaction('changes').objectStore('changes').getAllKeys(); all.onsuccess = () => { o.result.close(); r(all.result.filter(k => /^kept_/.test(k)).join()); }; }; })`, '');
     await until(ev, 'the key came back after erasing', ''); await kill();
     ev = await openApp(); await wait(1500); await until(ev, 'the key came back after erasing and closing', ''); assert.equal(await ev(`localStorage.getItem('kept_test')`), null);
 

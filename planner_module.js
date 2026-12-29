@@ -968,7 +968,7 @@
         }
     }
 
-    // Upright phone: the action buttons and the program choice are behind "⋯ עוד". Other screens always show them.
+    // Upright phone: the action buttons and the program choice are behind the ⋯ button. Other screens always show them.
     function setPlannerPhoneMenu(open) {
         const banner = document.getElementById('planner-header-banner'), more = document.getElementById('btn-planner-more');
         if (!banner || !more) return;

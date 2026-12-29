@@ -47,7 +47,7 @@ public class SemesteroClassTileService extends TileService {
     }
 
     private static String stateOf(WearScheduleHelper.ScheduleResolution res) {
-        return res.tileHeadline + "|" + res.courseTitle + "|" + res.timeText + "|" + res.roomText + "|" + res.screenDetail + "|" + res.ringLeft;
+        return res.tileHeadline + "|" + res.courseTitle + "|" + res.timeText + "|" + res.roomText + "|" + res.screenDetail + "|" + res.ringLeft + "|" + res.color;
     }
 
     private TimelineBuilders.TimelineEntry entry(WearScheduleHelper.ScheduleResolution res, long from, long until) {
@@ -61,21 +61,21 @@ public class SemesteroClassTileService extends TileService {
         int color = res.isActive ? TileParts.GREEN : (res.isStartingSoon ? TileParts.AMBER : TileParts.BLUE);
         LayoutElementBuilders.Column.Builder column = TileParts.column();
         if (res.isFreeDay) {
-            column.addContent(TileParts.title(this, res.courseTitle, 2)).addContent(TileParts.gap(4))
+            column.addContent(TileParts.title(this, res.courseTitle, 2, TileParts.WHITE)).addContent(TileParts.gap(4))
                 .addContent(new LayoutElementBuilders.Box.Builder()
                     .setWidth(DimensionBuilders.dp(180))
                     .addContent(TileParts.text(this, res.screenDetail, 14, TileParts.SOFT, false, 3))
                     .build());
         } else {
             column.addContent(TileParts.text(this, res.tileHeadline, 15, color, true, 1)).addContent(TileParts.gap(2))
-                .addContent(TileParts.title(this, res.courseTitle, 2)).addContent(TileParts.gap(3));
+                .addContent(TileParts.title(this, res.courseTitle, 2, CourseColors.text(res.color, TileParts.WHITE))).addContent(TileParts.gap(3));
             if (!res.roomText.isEmpty()) {
                 column.addContent(TileParts.room(this, res.roomText, WearScheduleHelper.screenRoomName(res.roomText))).addContent(TileParts.gap(3));
             }
             // The mark at the start keeps the hours in the order "10:30 - 14:30" also when the watch is in Hebrew
             column.addContent(TileParts.text(this, "\u200E" + res.timeText, 16, TileParts.WHITE, true, 1));
         }
-        return TileParts.root(0, TileParts.ring(res.ringLeft, color), column.build());
+        return TileParts.root(0, TileParts.ring(res.ringLeft, CourseColors.text(res.color, color)), column.build());
     }
 
     @Override

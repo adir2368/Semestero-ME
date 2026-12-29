@@ -748,7 +748,7 @@
             </div>
         `;
         overlay.addEventListener('click', (e) => {
-            if (e.target === overlay) closeModal(id);
+            if (e.target === overlay) closeWindowByUser(id);
         });
         document.body.appendChild(overlay);
         return overlay;
@@ -1093,6 +1093,173 @@
         <input type="text" id="${id}-custom" class="v344-custom-q-input" hidden placeholder="${esc(extraPlaceholder)}">
     `;
 
+    // ---------------- What the planner keeps on this device, for each user ----------------
+    // form: the answers in the window. draft: the last plan. run: a question to the AI that has not ended, or a result nobody has seen yet.
+    const plannerKey = (part, uid) => `semestero_ai_planner_${part}_${uid}`;
+    const readKept = (part, uid = getUid()) => { try { return JSON.parse(localStorage.getItem(plannerKey(part, uid))) || null; } catch (_) { return null; } };
+    const keep = (part, value, uid = getUid()) => {
+        try {
+            if (value) localStorage.setItem(plannerKey(part, uid), JSON.stringify(value));
+            else localStorage.removeItem(plannerKey(part, uid));
+        } catch (_) {} // full: it still stays until the app closes
+    };
+
+    const plannerWindow = () => document.getElementById('v340-ai-planner-modal');
+    const PLANNER_CHOICES = ['v340-ai-elective-timing', 'v340-ai-total-sems', 'v340-ai-chill-sem', 'v343-q-work', 'v343-q-style', 'v343-q-exams', 'v343-q-pace', 'v343-q-track'];
+    // Named one by one, so that the AI key in the same window is never part of it
+    const PLANNER_FIELDS = [...PLANNER_CHOICES, ...PLANNER_CHOICES.map(id => `${id}-custom`), 'v344-skeleton-mode', 'v340-ai-planner-notes', 'v340-ai-max-cr', 'v340-ai-allow-summer', 'v344-quiz-extra-notes', 'v343-ai-refine-input'];
+
+    function keepPlannerForm() {
+        if (!plannerWindow()) return;
+        const fields = { ...((readKept('form') || {}).fields || {}) };
+        PLANNER_FIELDS.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) fields[id] = el.type === 'checkbox' ? el.checked : el.value;
+        });
+        keep('form', {
+            fields,
+            interests: [...document.querySelectorAll('#v340-ai-interest-chips .v340-ai-chip.active')].map(b => b.dataset.aiInterest),
+            clarify: [...document.querySelectorAll('.v343-ai-clarify-input')].map(inp => ({ question: inp.dataset.question || '', answer: inp.value }))
+        });
+    }
+
+    function restorePlannerForm() {
+        const form = readKept('form');
+        if (!form) return;
+        Object.entries(form.fields || {}).forEach(([id, value]) => {
+            const el = PLANNER_FIELDS.includes(id) && document.getElementById(id);
+            if (!el) return;
+            if (el.type === 'checkbox') el.checked = Boolean(value);
+            else if (el.tagName !== 'SELECT' || [...el.options].some(o => o.value === value)) el.value = value; // a semester that has passed is no longer a choice
+        });
+        PLANNER_CHOICES.forEach(id => { document.getElementById(`${id}-custom`).hidden = document.getElementById(id).value !== '__custom__'; });
+        document.getElementById('v340-ai-max-cr-val').textContent = document.getElementById('v340-ai-max-cr').value;
+        document.querySelectorAll('#v340-ai-interest-chips .v340-ai-chip').forEach(b => b.classList.toggle('active', (form.interests || []).includes(b.dataset.aiInterest)));
+        renderClarifyQuestions(form.clarify || []);
+    }
+
+    const planPrint = (futureSems) => JSON.stringify(futureSems.map(s => [s.semester, s.courses.map(c => c.code).sort()]));
+    const planPrintNow = () => planPrint(getManualFutureSkeleton(Number((global.gameState || {}).currentActiveSemester || 3)).manualFutureSems);
+
+    // The courses that are done and the locked semesters are not kept. They are read again, because they can change after the plan was built.
+    function keepDraft(draft, uid = getUid()) {
+        draft.uid = uid;
+        const { lockedSems, doneCodes, electivePool, ...kept } = draft;
+        keep('draft', kept, uid);
+    }
+    function refreshDraft(draft) {
+        const gs = global.gameState || {};
+        const curSem = Number(gs.currentActiveSemester || 3);
+        const lockedSems = JSON.parse(JSON.stringify(getManualFutureSkeleton(curSem).lockedSems));
+        const doneCodes = new Set(Object.values(gs.courses || {}).filter(c => c && c.status === 'mastered').map(c => c.code));
+        lockedSems.forEach(s => (s.courses || []).forEach(c => doneCodes.add(c.code)));
+        const open = (courses) => (Array.isArray(courses) ? courses : []).filter(c => c && c.code && !doneCodes.has(c.code));
+        const passed = draft.propSems.filter(s => Number(s.semester) <= curSem);
+        draft.propSems = draft.propSems.filter(s => Number(s.semester) > curSem);
+        draft.propSems.forEach(s => { s.courses = open(s.courses); });
+        draft.removedPool = open([...(draft.removedPool || []), ...passed.flatMap(s => s.courses || [])]);
+        draft.lockedSems = lockedSems;
+        draft.doneCodes = [...doneCodes];
+        draft.electivePool = getElectivePoolSample(doneCodes, []);
+        return draft;
+    }
+    function openKeptDraft() {
+        const uid = getUid();
+        let draft = global._v340LastAiPlan;
+        if (!draft || (draft.uid && draft.uid !== uid)) draft = readKept('draft', uid);
+        const usable = draft && Array.isArray(draft.propSems) && refreshDraft(draft).propSems.length;
+        global._v340LastAiPlan = usable ? draft : null;
+    }
+    function setDraft(draft, uid) {
+        keepDraft(draft, uid);
+        if (uid === getUid()) global._v340LastAiPlan = draft;
+    }
+
+    // ---------------- A question to the AI that goes on when the planner window is closed ----------------
+    let plannerJob = null;
+    const PLANNER_TICK_MS = 5000, PLANNER_TICKS = 72; // 6 minutes without an answer. Time in which the device sleeps does not count.
+    const pageVisible = () => new Promise(done => {
+        if (!document.hidden) { done(); return; }
+        const seen = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', seen); done(); } };
+        document.addEventListener('visibilitychange', seen);
+    });
+    const setPlannerStatus = (text) => {
+        const el = document.getElementById('v340-ai-planner-status');
+        if (el) el.textContent = text;
+    };
+    function showPlannerBusy() {
+        const busy = Boolean(plannerJob);
+        ['v343-ai-ask-clarify', 'v344-load-manual-to-draft', 'v340-ai-restore-plan'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = busy || el.hasAttribute('data-nothing-to-load');
+        });
+        const run = document.getElementById('v340-ai-run-planner');
+        if (run) run.textContent = busy ? '✕ עצור' : '✨ בנה תוכנית מומלצת';
+        const preview = document.getElementById('v340-ai-planner-preview');
+        if (preview) preview.inert = busy; // an edit now would be lost when the answer arrives
+    }
+
+    // finish(parsed, uid) stores the answer and returns the message for the student
+    async function startPlannerJob(kind, firstStatus, question, finish) {
+        if (plannerJob) return;
+        const uid = getUid();
+        const stopper = new AbortController();
+        const job = plannerJob = { kind, status: firstStatus };
+        const say = (text) => { job.status = text; if (uid === getUid()) setPlannerStatus(text); };
+        let giveUp, ticks = 0, wasHidden = document.hidden;
+        const stopped = new Promise((_, no) => { giveUp = (text) => { stopper.abort(); no(new Error(text)); }; });
+        stopped.catch(() => {});
+        job.stop = () => giveUp('הבנייה נעצרה.');
+        const timer = setInterval(() => { if (++ticks >= PLANNER_TICKS) giveUp('ה-AI לא ענה. אפשר לנסות שוב.'); }, PLANNER_TICK_MS);
+        const watchHidden = () => { if (document.hidden) wasHidden = true; };
+        document.addEventListener('visibilitychange', watchHidden);
+        keep('run', { kind }, uid);
+        say(firstStatus);
+        showPlannerBusy();
+
+        let message, done = false;
+        try {
+            let raw;
+            for (let left = 2; raw === undefined; left--) {
+                try {
+                    raw = await Promise.race([callAI({ ...question, jsonMode: true, signal: stopper.signal, onStatus: say }), stopped]);
+                } catch (err) {
+                    // A phone cuts the connection of an app in the background. Our own messages are in Hebrew, those of the connection are not.
+                    if (!left || !wasHidden || stopper.signal.aborted || /[א-ת]/.test(err.message || '')) throw err;
+                    await Promise.race([pageVisible(), stopped]);
+                    wasHidden = false;
+                    say('⏳ החיבור נקטע ברקע, שואל שוב...');
+                }
+            }
+            message = finish(extractJson(raw), uid);
+            done = true;
+        } catch (err) {
+            message = `❌ ${err.message || 'שגיאה בקריאה ל-AI'}`;
+        }
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', watchHidden);
+        plannerJob = null;
+        keep('run', { message }, uid);
+        showPlannerBusy();
+        if (uid !== getUid()) return;
+        if (plannerWindow()) {
+            setPlannerStatus(message);
+            renderPlannerDraftPreview();
+            keep('run', null, uid);
+            return;
+        }
+        await pageVisible();
+        if (plannerWindow() || uid !== getUid() || typeof global.showToastNotification !== 'function') return;
+        const text = !done ? message : kind === 'clarify' ? 'שאלות המיקוד מה-AI מוכנות' : 'תוכנית התואר מה-AI מוכנה';
+        global.showToastNotification(text, done ? 'success' : 'warning', { action: { text: 'פתח', run: openPlannerBuilder } });
+    }
+
+    // Closing by the student: with ✕, beside the window, Escape or "back"
+    function closeWindowByUser(id) {
+        closeModal(id);
+        if (plannerJob && id === 'v340-ai-planner-modal') notify('ה-AI ממשיך לעבוד ברקע. תופיע הודעה כשהוא יסיים.', 'info');
+    }
+
     // ---------------- Tool 1: Auto Degree-Plan Builder (#4 + #11 + v3.4.5) ----------------
     function openPlannerBuilder() {
         const gs = global.gameState || {};
@@ -1168,7 +1335,7 @@
                     <option value="fresh_mandatory_only">🔄 בנה מאפס (שמור קורסי חובה בלבד והצע קורסי בחירה חדשים)</option>
                 </select>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                    <button type="button" class="btn btn-xs btn-outline" id="v344-load-manual-to-draft" ${skel.manualFutureSems.length ? '' : 'disabled'} style="border-color:rgba(56,189,248,0.55); color:#7dd3fc;">
+                    <button type="button" class="btn btn-xs btn-outline" id="v344-load-manual-to-draft" ${skel.manualFutureSems.length ? '' : 'disabled data-nothing-to-load'} style="border-color:rgba(56,189,248,0.55); color:#7dd3fc;">
                         📥 טען את התכנון הידני שלי לטיוטה לעריכה מיידית
                     </button>
                     <span style="font-size:0.72rem; color:#94a3b8;">טעינה מיידית לטיוטה כולל בדיקת קדמים ללא קריאה ל-AI.</span>
@@ -1290,9 +1457,17 @@
             bodyHtml
         });
         hydrateLiveModelsInDom();
-        if (global._v340LastAiPlan && Array.isArray(global._v340LastAiPlan.propSems) && global._v340LastAiPlan.propSems.length) {
-            renderPlannerDraftPreview();
+        restorePlannerForm();
+        openKeptDraft();
+        if (!plannerJob || plannerJob.kind !== 'plan') renderPlannerDraftPreview();
+        const run = readKept('run');
+        if (plannerJob) setPlannerStatus(plannerJob.status);
+        else if (run) {
+            setPlannerStatus(run.message || '⚠️ הבנייה הקודמת נעצרה כי האפליקציה נסגרה. ההגדרות נשמרו, ואפשר להפעיל אותה שוב.');
+            keep('run', null);
         }
+        showPlannerBusy();
+        if (plannerJob || run) document.getElementById('v340-ai-planner-status').scrollIntoView({ block: 'center', behavior: 'instant' }); // the news, and the plan under it
     }
 
     function collectPlannerPreferences() {
@@ -1356,44 +1531,39 @@
             }));
     }
 
-    async function askClarifyingQuestions() {
-        const statusEl = document.getElementById('v340-ai-planner-status');
+    function renderClarifyQuestions(items) {
         const host = document.getElementById('v343-ai-clarify-container');
+        if (!host) return;
+        host.innerHTML = !items.length ? '' : `
+            <div class="v343-ai-clarify-box">
+                <div style="font-size:0.8rem; font-weight:800; color:#7dd3fc;">🤔 שאלות מיקוד מה-AI (התשובות ייכנסו אוטומטית לבניית התוכנית):</div>
+                ${items.map((item, i) => `
+                    <label class="v343-ai-clarify-item">
+                        <span>${i + 1}. ${esc(item.question)}</span>
+                        <input type="text" class="v343-ai-clarify-input notion-filter-btn" data-question="${esc(item.question)}" value="${esc(item.answer)}" placeholder="תשובה קצרה..." style="padding:6px 9px; font-size:0.78rem;">
+                    </label>
+                `).join('')}
+            </div>
+        `;
+    }
+
+    function askClarifyingQuestions() {
         if (!hasKey()) {
-            if (statusEl) statusEl.textContent = '⚠️ חבר קודם מפתח API בחלק העליון.';
+            setPlannerStatus('⚠️ חבר קודם מפתח API בחלק העליון.');
             return;
         }
         const prefs = collectPlannerPreferences();
-        const gs = global.gameState || {};
-        const curSem = Number(gs.currentActiveSemester || 3);
-        if (statusEl) statusEl.textContent = '⏳ מכין 3 שאלות מיקוד אישיות...';
-        try {
-            const raw = await callAI({
-                systemPrompt: 'You are a Technion ME academic advisor. Return ONLY valid JSON: { "questions": ["q1", "q2", "q3"] }. Write 3 short, specific Hebrew follow-up questions to tailor the student degree plan better.',
-                userPrompt: `Active semester: ${curSem}. Preferences so far: ${JSON.stringify(prefs)}`,
-                jsonMode: true,
-                onStatus: (m) => { if (statusEl) statusEl.textContent = m; }
-            });
-            const parsed = extractJson(raw);
-            const qs = Array.isArray(parsed.questions) ? parsed.questions.slice(0, 3) : [];
-            if (!qs.length) throw new Error('לא חזרו שאלות מה-AI.');
-            if (host) {
-                host.innerHTML = `
-                    <div class="v343-ai-clarify-box">
-                        <div style="font-size:0.8rem; font-weight:800; color:#7dd3fc;">🤔 שאלות מיקוד מה-AI (התשובות ייכנסו אוטומטית לבניית התוכנית):</div>
-                        ${qs.map((q, i) => `
-                            <label class="v343-ai-clarify-item">
-                                <span>${i + 1}. ${esc(q)}</span>
-                                <input type="text" class="v343-ai-clarify-input notion-filter-btn" data-question="${esc(q)}" placeholder="תשובה קצרה..." style="padding:6px 9px; font-size:0.78rem;">
-                            </label>
-                        `).join('')}
-                    </div>
-                `;
-            }
-            if (statusEl) statusEl.textContent = '✓ ענה על השאלות למעלה ולחץ ״בנה תוכנית מומלצת״!';
-        } catch (err) {
-            if (statusEl) statusEl.textContent = `❌ ${err.message || 'שגיאה בקבלת שאלות מה-AI'}`;
-        }
+        const curSem = Number((global.gameState || {}).currentActiveSemester || 3);
+        startPlannerJob('clarify', '⏳ מכין 3 שאלות מיקוד אישיות...', {
+            systemPrompt: 'You are a Technion ME academic advisor. Return ONLY valid JSON: { "questions": ["q1", "q2", "q3"] }. Write 3 short, specific Hebrew follow-up questions to tailor the student degree plan better.',
+            userPrompt: `Active semester: ${curSem}. Preferences so far: ${JSON.stringify(prefs)}`
+        }, (parsed, uid) => {
+            const clarify = (Array.isArray(parsed.questions) ? parsed.questions.slice(0, 3) : []).map(q => ({ question: String(q), answer: '' }));
+            if (!clarify.length) throw new Error('לא חזרו שאלות מה-AI.');
+            keep('form', { ...readKept('form', uid), clarify }, uid);
+            if (uid === getUid()) renderClarifyQuestions(clarify);
+            return '✓ ענה על השאלות למעלה ולחץ ״בנה תוכנית מומלצת״!';
+        });
     }
 
     function renderPlannerDraftPreview() {
@@ -1412,6 +1582,7 @@
             : '';
 
         previewEl.innerHTML = `
+            ${draft.planPrint && draft.planPrint !== planPrintNow() ? '<div class="v345-prereq-banner warn">📝 התכנון הידני שלך השתנה מאז שהטיוטה נבנתה. החלת הטיוטה תחליף את הסמסטרים העתידיים שבו.</div>' : ''}
             <div class="v345-prereq-banner ${prereqAudit.violationCount === 0 ? 'ok' : 'warn'}">
                 ${prereqAudit.violationCount === 0
                     ? '🟢 בדיקת קדמים אוטומטית: כל הקורסים בטיוטה עומדים בדרישות הקדם והצמודים!'
@@ -1493,52 +1664,46 @@
                 <span style="font-size:0.74rem; color:#94a3b8; align-self:center;">(נשמר גיבוי אוטומטי לפני ההחלה לשחזור בלחיצה אחת)</span>
             </div>
         `;
+        document.getElementById('v343-ai-refine-input').value = ((readKept('form') || {}).fields || {})['v343-ai-refine-input'] || '';
+        keepDraft(draft); // every change of the draft ends here
     }
 
-    async function refineAiDraft() {
+    function refineAiDraft() {
         const draft = global._v340LastAiPlan;
-        const inp = document.getElementById('v343-ai-refine-input');
-        const statusEl = document.getElementById('v340-ai-planner-status');
-        const req = (inp?.value || '').trim();
+        const req = (document.getElementById('v343-ai-refine-input')?.value || '').trim();
         if (!draft || !req) {
-            if (statusEl) statusEl.textContent = '⚠️ כתוב מה תרצה לשנות בטיוטה.';
+            setPlannerStatus('⚠️ כתוב מה תרצה לשנות בטיוטה.');
             return;
         }
-        const gs = global.gameState || {};
-        const curSem = Number(gs.currentActiveSemester || 3);
+        const curSem = Number((global.gameState || {}).currentActiveSemester || 3);
         const doneCodes = draft.doneCodes ? new Set(draft.doneCodes) : new Set();
-        if (statusEl) statusEl.textContent = '⏳ מעדכן את הטיוטה לפי הבקשה שלך...';
-        try {
-            const raw = await callAI({
-                systemPrompt: 'You are an expert Technion Mechanical Engineering academic advisor. Modify the provided future degree-plan draft strictly according to the student edit instruction. Respond ONLY with valid JSON matching { "summary": "Hebrew summary of what changed", "semesters": [{ "semester": number, "isSummer": boolean, "title": "string", "rationale": "string", "courses": [{ "code": "...", "name": "...", "credits": number, "type": "...", "list": "" }] }] }.',
-                userPrompt: `Locked semesters: 1..${curSem} (DO NOT touch codes: ${JSON.stringify([...doneCodes])}).\nCurrent draft:\n${JSON.stringify(draft.propSems)}\nRemoved pool:\n${JSON.stringify(draft.removedPool || [])}\nAvailable electives:\n${JSON.stringify((draft.electivePool || []).slice(0, 40))}\nStudent edit request: ${req}`,
-                jsonMode: true,
-                onStatus: (m) => { if (statusEl) statusEl.textContent = m; }
-            });
-            const parsed = extractJson(raw);
+        startPlannerJob('refine', '⏳ מעדכן את הטיוטה לפי הבקשה שלך...', {
+            systemPrompt: 'You are an expert Technion Mechanical Engineering academic advisor. Modify the provided future degree-plan draft strictly according to the student edit instruction. Respond ONLY with valid JSON matching { "summary": "Hebrew summary of what changed", "semesters": [{ "semester": number, "isSummer": boolean, "title": "string", "rationale": "string", "courses": [{ "code": "...", "name": "...", "credits": number, "type": "...", "list": "" }] }] }.',
+            userPrompt: `Locked semesters: 1..${curSem} (DO NOT touch codes: ${JSON.stringify([...doneCodes])}).\nCurrent draft:\n${JSON.stringify(draft.propSems)}\nRemoved pool:\n${JSON.stringify(draft.removedPool || [])}\nAvailable electives:\n${JSON.stringify((draft.electivePool || []).slice(0, 40))}\nStudent edit request: ${req}`
+        }, (parsed, uid) => {
             const nextSems = Array.isArray(parsed.semesters) ? parsed.semesters.filter(s => Number(s.semester) > curSem) : [];
             if (!nextSems.length) throw new Error('לא הוחזרו סמסטרים תקינים מה-AI.');
             nextSems.forEach(s => {
                 s.courses = (Array.isArray(s.courses) ? s.courses : []).filter(c => c && c.code && !doneCodes.has(c.code));
             });
             const repairRes = validateAndRepairDraftPrerequisites(draft.lockedSems || [], nextSems, true);
-            draft.propSems = nextSems;
-            draft.summary = parsed.summary || draft.summary;
-            draft.malagSportAdvice = parsed.malagSportAdvice || draft.malagSportAdvice || '';
-            draft.autoRepairs = repairRes.autoRepairs;
-            draft.removedPool = [];
-            renderPlannerDraftPreview();
-            if (statusEl) statusEl.textContent = repairRes.autoRepairs.length ? `✓ הטיוטה עודכנה ותוקנו אוטומטית ${repairRes.autoRepairs.length} סדרי קדמים!` : '✓ הטיוטה עודכנה! תוכל להמשיך לערוך או להחיל.';
-        } catch (err) {
-            if (statusEl) statusEl.textContent = `❌ ${err.message || 'שגיאה בעדכון הטיוטה'}`;
-        }
+            const form = readKept('form', uid);
+            if (form && form.fields) { form.fields['v343-ai-refine-input'] = ''; keep('form', form, uid); }
+            setDraft({
+                ...draft,
+                propSems: nextSems,
+                summary: parsed.summary || draft.summary,
+                malagSportAdvice: parsed.malagSportAdvice || draft.malagSportAdvice || '',
+                autoRepairs: repairRes.autoRepairs,
+                removedPool: []
+            }, uid);
+            return repairRes.autoRepairs.length ? `✓ הטיוטה עודכנה ותוקנו אוטומטית ${repairRes.autoRepairs.length} סדרי קדמים!` : '✓ הטיוטה עודכנה! תוכל להמשיך לערוך או להחיל.';
+        });
     }
 
-    async function runPlannerBuilder() {
-        const statusEl = document.getElementById('v340-ai-planner-status');
-        const previewEl = document.getElementById('v340-ai-planner-preview');
+    function runPlannerBuilder() {
         if (!hasKey()) {
-            if (statusEl) statusEl.textContent = '⚠️ חבר קודם מפתח API בחלק העליון של החלון.';
+            setPlannerStatus('⚠️ חבר קודם מפתח API בחלק העליון של החלון.');
             return;
         }
         const gs = global.gameState || {};
@@ -1576,8 +1741,8 @@
         });
         const prefs = collectPlannerPreferences();
 
-        if (statusEl) statusEl.textContent = '⏳ מחשב תוכנית, בודק חוסרי מל״ג/ספורט ומוודא קדמים...';
-        if (previewEl) previewEl.innerHTML = '';
+        const print = planPrint(futureExistingSems);
+        document.getElementById('v340-ai-planner-preview').innerHTML = '';
 
         const modeInstruction = prefs.skeletonMode === 'skeleton_strict_courses'
             ? 'STRICT MANUAL SKELETON: Keep the exact courses the student placed in manualFutureSems; reorganize their semesters to satisfy preferences without dropping or replacing chosen courses unless impossible.'
@@ -1625,14 +1790,7 @@ Return JSON strictly in this schema:
   ]
 }`;
 
-        try {
-            const raw = await callAI({
-                systemPrompt,
-                userPrompt,
-                jsonMode: true,
-                onStatus: (m) => { if (statusEl) statusEl.textContent = m; }
-            });
-            const parsed = extractJson(raw);
+        startPlannerJob('plan', '⏳ מחשב תוכנית, בודק חוסרי מל״ג/ספורט ומוודא קדמים... אפשר לסגור את החלון בינתיים.', { systemPrompt, userPrompt }, (parsed, uid) => {
             const propSems = Array.isArray(parsed.semesters) ? parsed.semesters.filter(s => Number(s.semester) > curSem) : [];
             if (!propSems.length) throw new Error('לא הוחזרו סמסטרים עתידיים מה-AI.');
 
@@ -1642,7 +1800,7 @@ Return JSON strictly in this schema:
             });
             const repairRes = validateAndRepairDraftPrerequisites(lockedSems, propSems, true);
 
-            global._v340LastAiPlan = {
+            setDraft({
                 lockedSems,
                 propSems,
                 removedPool: [],
@@ -1651,15 +1809,13 @@ Return JSON strictly in this schema:
                 maxCredits: prefs.maxCredits,
                 summary: parsed.summary || '',
                 malagSportAdvice: parsed.malagSportAdvice || '',
-                autoRepairs: repairRes.autoRepairs
-            };
-            if (statusEl) statusEl.textContent = repairRes.autoRepairs.length
+                autoRepairs: repairRes.autoRepairs,
+                planPrint: print
+            }, uid);
+            return repairRes.autoRepairs.length
                 ? `✓ התוכנית מוכנה! (תוקנו אוטומטית ${repairRes.autoRepairs.length} סדרי קדמים)`
                 : '✓ התוכנית מוכנה ועברה בדיקת קדמים!';
-            renderPlannerDraftPreview();
-        } catch (err) {
-            if (statusEl) statusEl.textContent = `❌ ${err.message || 'שגיאה בקריאה ל-AI'}`;
-        }
+        });
     }
 
     function applyAiPlan() {
@@ -1668,6 +1824,7 @@ Return JSON strictly in this schema:
             notify('לא נמצאה תוכנית להחלה', 'warning');
             return;
         }
+        refreshDraft(draft); // the locked semesters as they are now, not as they were when the plan was built
         const backupKey = AI_BACKUP_PREFIX + getUid();
         try {
             const curPlan = global.DegreePlanner.getCustomPlan() || [];
@@ -1717,6 +1874,8 @@ Return JSON strictly in this schema:
             }))
         ];
         global.DegreePlanner.adoptPlanFromState(merged, []);
+        draft.planPrint = planPrintNow();
+        keepDraft(draft);
         closeModal('v340-ai-planner-modal');
         notify('✓ התוכנית הוחלה על הסמסטרים העתידיים (סמסטרים קיימים נשמרו נעולים + גיבוי נשמר)!', 'success');
     }
@@ -2035,7 +2194,7 @@ Return JSON strictly in this schema:
     document.addEventListener('click', async (e) => {
         const t = e.target;
         const closeBtn = t.closest('[data-ai-close-modal]');
-        if (closeBtn) { closeModal(closeBtn.dataset.aiCloseModal); return; }
+        if (closeBtn) { closeWindowByUser(closeBtn.dataset.aiCloseModal); return; }
 
         const pwBtn = t.closest('[data-ai-toggle-pw]');
         if (pwBtn) {
@@ -2070,6 +2229,7 @@ Return JSON strictly in this schema:
                     ta.value = cur ? `${cur}\n• ${snippet}` : `• ${snippet}`;
                 }
                 ta.focus();
+                keepPlannerForm();
             }
             return;
         }
@@ -2083,7 +2243,7 @@ Return JSON strictly in this schema:
         }
 
         const chip = t.closest('[data-ai-interest]');
-        if (chip) { chip.classList.toggle('active'); return; }
+        if (chip) { chip.classList.toggle('active'); keepPlannerForm(); return; }
 
         if (t.closest('#v341-toggle-planner-setup')) {
             const box = document.getElementById('v341-planner-inline-setup');
@@ -2115,6 +2275,7 @@ Return JSON strictly in this schema:
                 electivePool,
                 doneCodes: [...doneCodes],
                 maxCredits,
+                planPrint: planPrint(skel.manualFutureSems),
                 summary: `נטענו ${skel.courseCount} קורסים מ-${skel.manualFutureSems.length} סמסטרים עתידיים מהתכנון הידני שלך. תוכל להזיז, להסיר, להוסיף קורסים או לבקש שינויים ממוקדים מה-AI למטה.`
             };
             const statusEl = document.getElementById('v340-ai-planner-status');
@@ -2170,7 +2331,7 @@ Return JSON strictly in this schema:
             return;
         }
 
-        if (t.closest('#v340-ai-run-planner')) { runPlannerBuilder(); return; }
+        if (t.closest('#v340-ai-run-planner')) { if (plannerJob) plannerJob.stop(); else runPlannerBuilder(); return; }
         if (t.closest('#v340-ai-apply-plan')) { applyAiPlan(); return; }
         if (t.closest('#v340-ai-restore-plan')) { restoreBackupPlan(); return; }
         if (t.closest('#v340-ai-pangea-btn')) { openPangeaHelper(); return; }
@@ -2316,6 +2477,10 @@ Return JSON strictly in this schema:
             }
         }
     });
+
+    ['input', 'change'].forEach(type => document.addEventListener(type, (e) => {
+        if (PLANNER_FIELDS.includes(e.target && e.target.id) || (e.target && e.target.classList && e.target.classList.contains('v343-ai-clarify-input'))) keepPlannerForm();
+    }));
 
     document.addEventListener('input', (e) => {
         if (e.target && e.target.id === 'v340-ai-max-cr') {

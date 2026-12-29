@@ -10450,7 +10450,7 @@ textarea.bug-report-field { resize: vertical; min-height: 110px; }
 .bug-report-extras .btn { flex: 1 1 180px; min-height: 44px; justify-content: center; }
 .bug-report-place { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 4px 10px; border: 1px solid #475569; border-radius: 8px; }
 .bug-report-place-text { min-width: 0; margin: 6px 0; font-size: 0.82rem; overflow-wrap: anywhere; }
-.bug-report-place button, .bug-report-picture button { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(15, 23, 42, 0.85); color: #f8fafc; cursor: pointer; }
+.bug-report-place button, .bug-report-picture button { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(15, 23, 42, 0.85); color: #f8fafc; cursor: pointer; }
 .bug-report-pictures { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
 .bug-report-picture { position: relative; }
 .bug-report-picture img { display: block; width: 104px; height: 104px; object-fit: cover; border: 1px solid #475569; border-radius: 8px; }
@@ -13471,6 +13471,7 @@ tr.is-task-pinned {
 }
 
 .faq-card {
+    flex-shrink: 0; /* or the list on a phone cuts the answers instead of scrolling */
     background: rgba(15, 23, 42, 0.7);
     border: 1px solid rgba(148, 163, 184, 0.15);
     border-radius: 10px;
@@ -22212,6 +22213,43 @@ body.a11y-light-mode #v335-reader-shell .v340-reader-side-checklist {
     height: 20px;
     display: block;
 }
+/* The pen's buttons in the middle of the chapter bar, only while the pen is in use (pen_notes.js) */
+.v331-study-reader-bar.has-pen-tools {
+    position: relative;
+}
+.v331-study-reader-bar.has-pen-tools:not(.pen-tools-below) {
+    flex-wrap: nowrap;
+}
+.v331-study-reader-bar.has-pen-tools:not(.pen-tools-below) > :first-child {
+    flex: 0 1 auto !important;
+}
+#sm-pen-tools {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    margin: 0 auto;
+    padding: 0 6px;
+}
+.pen-tools-below > #sm-pen-tools {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px;
+    background: #1a1e28;
+    border: 1px solid rgba(238, 240, 245, 0.14);
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+#sm-pen-tools > [aria-pressed="true"] {
+    background: #a78bfa !important;
+    border-color: #a78bfa !important;
+    color: #12091f !important;
+}
+#sm-pen-tools > :disabled {
+    opacity: 0.4;
+}
 
 /* v3.3.13 Reader Body + Toggleable Quick-Notes Drawer */
 .v3313-reader-body {
@@ -23839,7 +23877,7 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     .notion-tasks-header h2 { font-size: 1.35rem !important; text-align: start !important; }
     .notion-tasks-header h2 .ico { display: none; }
     .notion-tasks-header-actions { flex-wrap: wrap !important; justify-content: flex-end; }
-    #btn-toggle-tasks-select-mode, #btn-refresh-tasks, #task-filter-arrow { display: none !important; }
+    #btn-toggle-tasks-select-mode, #btn-refresh-tasks { display: none !important; }
     #btn-refresh-tasks:disabled { display: inline-flex !important; order: -1; min-height: 44px; border: none; } /* shows how far a refresh got */
     #btn-toggle-task-filters, #btn-tasks-more, #btn-add-custom-task { width: 44px; height: 44px; padding: 0 !important; justify-content: center; align-items: center; gap: 0 !important; border-radius: 12px; font-size: 0 !important; }
     #btn-add-custom-task { order: 3; display: inline-flex; }
@@ -24169,7 +24207,7 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
     }
 }
 .campus-window {
-    --map-ground: #0b1424; --map-garden: #12352b; --map-road: #2f415f; --map-path: #22314a; --map-other: #1a2740; --map-other-line: #2a3a57; --map-text: #f1f5f9;
+    --map-ground: #0b1424; --map-garden: #12352b; --map-road: #2f415f; --map-path: #22314a; --map-other: #1a2740; --map-other-line: #2a3a57; --map-text: #f1f5f9; --map-under: #b9c7da;
     --line: rgba(148, 163, 184, 0.28); --soft: rgba(148, 163, 184, 0.12); --quiet: #a8b5c8;
     display: flex; flex-direction: column; width: 480px; max-width: 94vw; max-height: 92vh; max-height: 92dvh; padding: 0; overflow: hidden auto; border-radius: 20px;
 }
@@ -24194,6 +24232,8 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
 .campus-building.is-chosen { fill: #0ea5e9; fill-opacity: 1; stroke: #e0f2fe; stroke-width: 2px; cursor: inherit; }
 .campus-labels { pointer-events: none; }
 .campus-labels text { fill: var(--map-text); stroke: var(--map-ground); paint-order: stroke; stroke-linejoin: round; font-weight: 700; text-anchor: middle; direction: rtl; }
+.campus-labels .campus-under { font-weight: 500; fill: var(--map-under); }
+.campus-to-building { fill: none; stroke: var(--map-under); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .campus-pin path { fill: #f43f5e; stroke: #fff; stroke-width: 1.5; }
 .campus-pin circle { fill: #fff; }
 .campus-credit { position: absolute; left: 8px; bottom: 3px; font-size: 10px; color: var(--quiet); text-decoration: none; }
@@ -24225,7 +24265,7 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
     .campus-window.modal-content { width: 100%; max-width: 100%; border-radius: 20px 20px 0 0; }
     .campus-window.is-building .campus-actions { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
     .campus-window.is-list { height: 100vh; height: 100dvh; max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top); overflow: hidden; }
-    .is-list .campus-map { flex: 0 0 42%; height: auto; }
+    .is-list .campus-map { flex: 0 0 46%; height: auto; }
     .is-list .campus-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
 }
 @media (max-height: 520px) {
@@ -24249,3 +24289,17 @@ body.a11y-light-mode .fc-light { stroke: #059669; }
 .settings-group { interpolate-size: allow-keywords; }
 .settings-group:not([open])::details-content { height: 0; }
 .settings-group.unfolds::details-content { overflow: clip; transition: height 0.34s cubic-bezier(.22, 1, .36, 1), content-visibility 0.34s allow-discrete; }
+
+/* A button with a well-known symbol and no visible text. Its name stays in an .sr-only span or aria-label, and in the title. */
+.icon-only { position: relative; flex: none !important; width: 32px; min-width: 32px !important; min-height: 28px; padding: 0 !important; gap: 0 !important; justify-content: center !important; align-items: center; text-align: center; }
+.icon-only:not(.btn-planner-more) { display: inline-flex; }
+.icon-only .ico { width: 18px; height: 18px; font-size: 1rem; }
+.icon-only .btn-icon { width: auto; height: auto; padding: 0; border: 0; background: none; box-shadow: none; }
+.grade-sheet-tool-btn.icon-only { width: 40px; min-height: 40px; }
+#btn-cheesefork-search { width: 44px; }
+@media (pointer: coarse) {
+    .icon-only { width: 40px; min-height: 32px; }
+    .btn-planner-more.icon-only { width: 48px; min-height: 46px; }
+    .icon-only::after { content: ''; position: absolute; inset: -5px 0; } /* a finger can miss a low button a little */
+}
+html.a11y-light-mode :is(#btn-back-grade-sheet, #btn-planner-more) { color: #0369a1 !important; }

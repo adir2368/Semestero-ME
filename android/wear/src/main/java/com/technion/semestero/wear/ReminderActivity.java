@@ -35,6 +35,7 @@ public class ReminderActivity extends Activity {
     private void show(Intent intent) {
         setText(R.id.reminder_when, intent.getStringExtra("when"));
         setText(R.id.reminder_name, intent.getStringExtra("name"));
+        ((TextView) findViewById(R.id.reminder_name)).setTextColor(CourseColors.text(intent.getIntExtra("color", 0), TileParts.WHITE));
         setText(R.id.reminder_room, intent.getStringExtra("room"));
         setText(R.id.reminder_start, intent.getStringExtra("start"));
         handler.removeCallbacksAndMessages(null);

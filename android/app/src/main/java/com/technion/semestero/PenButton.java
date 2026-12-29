@@ -32,8 +32,9 @@ public final class PenButton {
             case KeyEvent.KEYCODE_F9: return "left";
             case KeyEvent.KEYCODE_F10: return "right";
             case KeyEvent.KEYCODE_F11: return "up";
-            case KeyEvent.KEYCODE_F12:
-            case KeyEvent.KEYCODE_F6: return "circle";
+            case KeyEvent.KEYCODE_F5: return "down";
+            case KeyEvent.KEYCODE_F12: return "circle"; // clockwise
+            case KeyEvent.KEYCODE_F6: return "pick"; // the other way
             default: return null;
         }
     }

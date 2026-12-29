@@ -243,7 +243,8 @@
             picture.alt = `תמונה ${i + 1}`;
             const remove = el('button', '', '✕');
             remove.type = 'button';
-            remove.setAttribute('aria-label', `הסר תמונה ${i + 1}`);
+            remove.title = `הסר תמונה ${i + 1}`;
+            remove.setAttribute('aria-label', remove.title);
             remove.onclick = () => { draft.pictures = draft.pictures.filter(p => p !== data); renderExtras(); };
             item.append(picture, remove);
             return item;

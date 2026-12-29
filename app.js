@@ -12588,6 +12588,7 @@ window.switchTab = function(tabNameOrNumber) {
         if (tabStudy) tabStudy.classList.toggle("active", activeTabId === 'study');
         if (tabSettings) tabSettings.classList.toggle("active", activeTabId === 'settings');
         if (studyWorkspace && activeTabId !== 'study') {
+            if (previousTabId === 'study' && typeof window.leaveStudyWorkspace === 'function') window.leaveStudyWorkspace();
             studyWorkspace.style.display = "none";
             studyWorkspace.classList.remove("v337-fs-mode");
             const readerShell = document.getElementById("v335-reader-shell");
@@ -12682,7 +12683,8 @@ window.switchTab = function(tabNameOrNumber) {
             if (settingsWorkspace) settingsWorkspace.style.display = "none";
             if (studyWorkspace) studyWorkspace.style.display = "flex";
             if (typeof window.renderV331StudyWorkspace === 'function') {
-                window.renderV331StudyWorkspace({ resetToCourses: true });
+                // An open Pangea page stays open while other screens are used. Tapping the tab again leads to the list of courses.
+                window.renderV331StudyWorkspace(previousTabId === 'study' ? { resetToCourses: true } : { resume: true });
             }
         } else if (activeTabId === 'settings') {
             if (curriculumWorkspace) curriculumWorkspace.style.display = "none";
@@ -12779,11 +12781,10 @@ window.switchTab = function(tabNameOrNumber) {
     // 4. Tasks Collapsible Filters Toggle
     const toggleTaskFiltersBtn = document.getElementById("btn-toggle-task-filters");
     const taskFiltersToolbar = document.getElementById("notion-filters-toolbar");
-    const taskFilterArrow = document.getElementById("task-filter-arrow");
     if (toggleTaskFiltersBtn && taskFiltersToolbar) {
         toggleTaskFiltersBtn.addEventListener("click", () => {
             const isOpen = taskFiltersToolbar.classList.toggle("is-open");
-            if (taskFilterArrow) taskFilterArrow.innerText = isOpen ? "▴" : "▾";
+            toggleTaskFiltersBtn.setAttribute("aria-expanded", String(isOpen));
             toggleTaskFiltersBtn.classList.toggle("active", isOpen);
             if (typeof saveNotionFilterPreferences === 'function') saveNotionFilterPreferences();
         });
@@ -17125,10 +17126,9 @@ function restoreNotionFilterPreferences(forceReapply = false) {
         if (typeof prefs.toolbarOpen === 'boolean') {
             const toolbarEl = document.getElementById("notion-filters-toolbar");
             const toggleBtn = document.getElementById("btn-toggle-task-filters");
-            const arrowEl = document.getElementById("task-filter-arrow");
             if (toolbarEl) toolbarEl.classList.toggle("is-open", prefs.toolbarOpen);
             if (toggleBtn) toggleBtn.classList.toggle("active", prefs.toolbarOpen);
-            if (arrowEl) arrowEl.innerText = prefs.toolbarOpen ? "▴" : "▾";
+            if (toggleBtn) toggleBtn.setAttribute("aria-expanded", String(prefs.toolbarOpen));
         }
     } catch (e) {} finally {
         window._isRestoringNotionFilters = false;
@@ -21121,11 +21121,11 @@ function renderGcalManagerClassList() {
                         </div>
                     </div>
                     <div class="gcal-class-edit-actions">
-                        <button type="button" class="btn btn-xs btn-outline gcal-btn-edit" onclick="toggleEditClassForm(${dayIdx}, ${classIdx})" title="ערוך שיעור זה">
-                            ✏️ ערוך
+                        <button type="button" class="btn btn-xs btn-outline gcal-btn-edit icon-only" onclick="toggleEditClassForm(${dayIdx}, ${classIdx})" title="ערוך שיעור זה">
+                            ✏️<span class="sr-only">ערוך</span>
                         </button>
-                        <button type="button" class="btn btn-xs gcal-btn-delete" onclick="deleteClassFromSchedule(${dayIdx}, ${classIdx})" title="מחק שיעור זה">
-                            🗑️ מחק
+                        <button type="button" class="btn btn-xs gcal-btn-delete icon-only" onclick="deleteClassFromSchedule(${dayIdx}, ${classIdx})" title="מחק שיעור זה">
+                            🗑️<span class="sr-only">מחק</span>
                         </button>
                     </div>
                     <!-- Inline Edit Form (Hidden by default) -->
@@ -24085,11 +24085,11 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.29-v4.0.0",
-    version: "4.0.0",
-    build: "20261229_01",
-    date: "2026-12-29 00:30",
-    description: "v4.0.0: מפת קמפוס, צבע לכל קורס, סדר חדש למשימות ומסכים חיים יותר"
+    code: "REV-2026.12.29-v4.0.2",
+    version: "4.0.2",
+    build: "20261229_03",
+    date: "2026-12-29 09:30",
+    description: "v4.0.2: העמוד בפנגיה נשאר פתוח, כפתורי העט בסרגל העליון וכפתורים נקיים יותר"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -27410,7 +27410,7 @@ function renderTimetableOfficeHoursPanel() {
             <div class="oh-course-box has-course-accent" style="--course-accent: ${ohBoxAccent};">
                 <div class="oh-course-box-header">
                     <span class="oh-course-open-trigger" data-course-code="${escapeHtml(c.code)}" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0;"><span class="course-color-dot" style="background: ${escapeHtml(ohBoxAccent)}; flex-shrink: 0;"></span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)} <span style="color: #94a3b8; font-size: 0.74rem;">(${escapeHtml(c.code)})</span></span></span>
-                    <button type="button" class="btn-sync-action btn-quick-course-oh" data-course-code="${escapeHtml(c.code)}">+ הוסף</button>
+                    <button type="button" class="btn-sync-action btn-quick-course-oh icon-only" data-course-code="${escapeHtml(c.code)}" title="הוסף שעת קבלה" aria-label="הוסף שעת קבלה: ${escapeHtml(c.name)}">+</button>
                 </div>
                 ${rowsHtml}
             </div>
@@ -28075,6 +28075,7 @@ function getUpcomingPriorityTasks(limit = 15) {
                 courseName: course.name,
                 courseShortName,
                 title: task.title,
+                color: task.color,
                 type: task.type,
                 xp: task.xp || 50,
                 dueDate: task.dueDate,
@@ -28170,6 +28171,11 @@ window.collectWatchData = collectWatchData;
 
 function syncNativeAndroidWidgets(classData, tasksData, bridge = window.SemesteroWidgetBridge) {
     if (!bridge) return;
+    // The course's color for the watch, always as #rrggbb. The watch shows it when its switch for course colors is on
+    const watchColor = (code, own) => {
+        const color = isHexColor(own) ? own : (code ? getCourseAccentColor(code) : '');
+        return color.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
+    };
     if (bridge === window.SemesteroWidgetBridge && window.PhoneCalendar) window.PhoneCalendar.changed();
     if (bridge === window.SemesteroWidgetBridge && window.PhoneReminders) window.PhoneReminders.changed();
 
@@ -28292,7 +28298,9 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
             );
         }
 
-        const tData = tasksData || (typeof getUpcomingPriorityTasks === 'function' ? getUpcomingPriorityTasks(15) : null);
+        // The watch counts the tasks it gets, so it gets all of them (100 at most, to keep the transfer small)
+        const tData = (tasksData && tasksData.tasks && tasksData.tasks.length >= tasksData.totalOpen) ? tasksData
+            : (typeof getUpcomingPriorityTasks === 'function' ? getUpcomingPriorityTasks(100) : tasksData);
         let examDays = "--";
         let examTitle = "אין בחינות קרובות";
         let examSub = "סמסטר חורף תשפ״ז";
@@ -28386,6 +28394,7 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
         const allTasksJson = JSON.stringify(tList.map(t => ({
             id: t.id || "",
             course: t.courseShortName || t.courseName || "",
+            color: watchColor(t.courseCode, t.color),
             title: t.title || "",
             dueDate: t.dueDateIso || "",
             due: t.timingText || "להגשה בקרוב",
@@ -28501,6 +28510,7 @@ function syncNativeAndroidWidgets(classData, tasksData, bridge = window.Semester
                             : Boolean(c.isDitched);
                         return {
                             courseId: c.courseId || '',
+                            color: watchColor(c.courseId),
                             title: c.courseName || c.name || c.title || c.courseId || 'שיעור',
                             startTime: c.startTime || '08:30',
                             endTime: c.endTime || '10:30',
@@ -31129,9 +31139,9 @@ function renderNotionHomeworkPolicyStrip() {
                     <span><i class="hw-legend-dot submitted"></i>הוגש</span>
                     <span>${uiIcon('lock')} טרם נפתח</span>
                 </div>
-                <button type="button" id="btn-toggle-hw-collapse" class="btn-toggle-hw-collapse" aria-expanded="${!isCollapsed}" title="מזער / הרחב מעקב הגשת שיעורי בית לצמצום ויזואלי">
+                <button type="button" id="btn-toggle-hw-collapse" class="btn-toggle-hw-collapse icon-only" aria-expanded="${!isCollapsed}" title="מזער / הרחב מעקב הגשת שיעורי בית לצמצום ויזואלי">
                     <span id="hw-collapse-icon">${isCollapsed ? '▼' : '▲'}</span>
-                    <span id="hw-collapse-text">${isCollapsed ? 'הרחב' : 'מזער'}</span>
+                    <span class="sr-only" id="hw-collapse-text">${isCollapsed ? 'הרחב' : 'מזער'}</span>
                 </button>
             </div>
         </div>

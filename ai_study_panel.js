@@ -737,7 +737,7 @@
         if (!list) return;
         list.after($('#sm-ai-thinking')); // it may stand inside the list, under the conversation it belongs to
         const entries = entriesFor(page.url);
-        list.innerHTML = entries.length ? '' : (pending || !ai().hasKey() ? '' : '<div class="sm-ai-empty">אפשר לשאול כל שאלה על העמוד, לסמן בו טקסט, או לבחור נוסחה ותרשים.<br>יש לך עט? הקף משהו בעמוד ותקבל הסבר מיד.<br>השאלות נשמרות כאן לכל עמוד, במכשיר הזה.</div>');
+        list.innerHTML = entries.length ? '' : (pending || !ai().hasKey() ? '' : '<div class="sm-ai-empty">אפשר לשאול כל שאלה על העמוד, לסמן בו טקסט, או לבחור נוסחה ותרשים.<br>יש לך עט? בחר בו "שאלת AI", הקף משהו בעמוד ותקבל הסבר מיד.<br>השאלות נשמרות כאן לכל עמוד, במכשיר הזה.</div>');
         entries.forEach((e) => {
             const isOpen = e.id === expandedId;
             const card = document.createElement('section');
@@ -879,7 +879,7 @@
     function place() {
         if (!panel || !open) return;
         const body = document.querySelector('.v3313-reader-body');
-        if (!body) { panel.remove(); return; }
+        if (!body || !body.getClientRects().length) { if (!body || panel.parentNode === document.body) panel.remove(); return; } // no reader, or another screen is shown
         const host = isPhone() ? document.body : body; // phones: full screen above the reader
         if (panel.parentNode !== host || (host === body && panel !== body.lastElementChild)) host.appendChild(panel);
         const btn = document.getElementById('v340-ai-pangea-btn');
@@ -944,13 +944,21 @@
             if (panel) renderPageState();
         }
     }, true);
-    // Leaving the reader on a phone must not leave the full-screen panel behind
+    // Leaving the reader on a phone must not leave the full-screen panel behind. While another screen is shown it only waits.
     new MutationObserver(() => {
         if (open && panel && panel.parentNode === document.body) {
             const reader = document.querySelector('.v3313-reader-body');
-            if (!reader || !reader.getClientRects().length) closePanel();
+            if (!reader) closePanel();
+            else if (!reader.getClientRects().length) panel.remove();
         }
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 
-    global.SemesteroStudyPanel = { open: openPanel, close: closePanel, toggle: () => (open ? closePanel() : openPanel()), isOpen: () => open, quietSeconds: 90 };
+    /** Starts "בחר מהעמוד", or stops it. Without an AI the panel opens on its setup. */
+    function togglePicking() {
+        if (picking) { stopPicking(); return; }
+        openPanel();
+        if (ai().hasKey()) startPicking();
+    }
+
+    global.SemesteroStudyPanel = { pick: togglePicking, open: openPanel, close: closePanel, toggle: () => (open ? closePanel() : openPanel()), isOpen: () => open, quietSeconds: 90 };
 })(window);

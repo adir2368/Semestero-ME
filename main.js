@@ -21,6 +21,7 @@ let idleCloseMinutes = DEFAULT_IDLE_CLOSE_MINUTES;
 let lastAppActivityAt = Date.now();
 let isPomodoroActive = false;
 let isQuittingOnIdle = false;
+let isAppQuitting = false;
 let trayExplained = false;
 let idleWatchdogInterval = null;
 let heartbeatWatchdogInterval = null;
@@ -104,6 +105,7 @@ async function gracefulIdleQuit(reason) {
             if (mainWindow && !mainWindow.isDestroyed()) {
                 mainWindow.destroy();
             }
+            if (tray) { tray.destroy(); tray = null; }
         } catch (_) {}
         if (app && typeof app.quit === 'function') {
             app.quit();
@@ -111,7 +113,7 @@ async function gracefulIdleQuit(reason) {
     }
 }
 
-// While a phone or a tablet syncs with this computer, a long pause hides the window instead of closing the app, and the sync goes on.
+// While a phone or a tablet syncs with this computer, the X button or a long pause hides the window instead of closing the app, and the sync goes on.
 // Without one, the app closes as before: a window left open for long could turn black, and it holds memory.
 function restAfterIdle(reason) {
     if (isQuittingOnIdle || tray) return;
@@ -131,7 +133,7 @@ function restAfterIdle(reason) {
     mainWindow.hide();
     if (!trayExplained) {
         trayExplained = true; saveElectronSettings();
-        notifyOutside('Semestero ממשיך לסנכרן', 'החלון נסגר, והסמל נשאר ליד השעון. לחיצה עליו פותחת את Semestero.');
+        notifyOutside('Semestero ממשיך לסנכרן', 'החלון נסגר, והסמל נשאר ליד השעון. לחיצה עליו פותחת את Semestero. כדי לסגור לגמרי, לחץ עליו לחיצה ימנית.');
     }
 }
 
@@ -344,6 +346,13 @@ function createWindow() {
         heartbeatWatchdogInterval.unref();
     }
 
+    // The X button. When the app itself closes, the window is destroyed and doesn't ask
+    mainWindow.on('close', (event) => {
+        if (isQuittingOnIdle || isAppQuitting) return;
+        event.preventDefault();
+        restAfterIdle('window-closed');
+    });
+
     mainWindow.on('closed', () => {
         clearWindowWatchdogs();
         mainWindow = null;
@@ -428,9 +437,20 @@ ipcMain.handle('wifi-changed', () => wifiServer.tellDevices());
 ipcMain.handle('wifi-sync-all', () => wifiServer.syncAll());
 ipcMain.handle('wifi-forget', (_event, id) => wifiServer.forget(String(id)));
 
-// Opening Semestero again while it is running shows the running one: two at once would fight over the same data and the same port
-const isOnlyInstance = typeof app.requestSingleInstanceLock !== 'function' || app.requestSingleInstanceLock();
-if (isOnlyInstance) app.on('second-instance', showFromTray); else app.quit();
+// Opening Semestero again while it is running shows the running one: two at once would fight over the same data and the same port.
+// "Semestero ME.exe" --quit closes the running one completely, for an update (scripts/update_electron_from_release.ps1). It opens no window,
+// and ends only once the running one is gone: with 0, or with 1 if that took longer than 20 seconds.
+const QUIT = '--quit', QUIT_WAIT_MS = 20000;
+const isQuitCommand = process.argv.includes(QUIT);
+const getLock = () => typeof app.requestSingleInstanceLock !== 'function' || app.requestSingleInstanceLock();
+const isOnlyInstance = getLock() && !isQuitCommand;
+if (isOnlyInstance) {
+    app.on('second-instance', (_event, argv) => { if (Array.isArray(argv) && argv.includes(QUIT)) gracefulIdleQuit('quit-command'); else if (!isQuittingOnIdle) showFromTray(); });
+    app.on('before-quit', () => { isAppQuitting = true; });
+} else if (isQuitCommand) {
+    const from = Date.now(), check = () => { if (getLock()) app.exit(0); else if (Date.now() - from > QUIT_WAIT_MS) app.exit(1); else setTimeout(check, 300); };
+    check();
+} else app.quit();
 
 // App lifecycle listeners
 app.whenReady().then(() => {
