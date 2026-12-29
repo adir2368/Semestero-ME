@@ -79,6 +79,7 @@ try {
         throw
     }
     Copy-Item -Path (Join-Path $TargetDir "Semestero ME.exe") -Destination (Join-Path $RepoDir "Semestero-ME.exe") -Force
+    try { & (Join-Path $PSScriptRoot "refresh_windows_icons.ps1") -Exe (Join-Path $TargetDir "Semestero ME.exe") } catch { Write-Host "The icons were not refreshed: $($_.Exception.Message)" }
     Write-Host "Semestero ME is now $($Release.tag_name)." -ForegroundColor Green
     if (Test-Path $OldDir) { Write-Host "The version before it is in $OldDir" }
 } catch {
