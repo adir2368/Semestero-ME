@@ -375,13 +375,10 @@
             this.returnTarget = (options && options.returnTarget) ? options.returnTarget : null;
             const backBtn = document.getElementById('btn-back-grade-sheet');
             if (backBtn) {
-                if (this.returnTarget && typeof this.returnTarget.restore === 'function') {
-                    backBtn.style.display = 'inline-flex';
-                    backBtn.innerText = `→ ${this.returnTarget.label || 'חזרה למרכז ביצועים'}`;
-                } else {
-                    backBtn.style.display = 'inline-flex';
-                    backBtn.innerText = '→ חזרה';
-                }
+                const words = this.returnTarget && typeof this.returnTarget.restore === 'function' ? this.returnTarget.label || 'חזרה למרכז ביצועים' : 'חזרה';
+                backBtn.style.display = 'inline-flex';
+                backBtn.title = words;
+                document.getElementById('btn-back-grade-sheet-label').textContent = words;
             }
 
             // Populate issue date

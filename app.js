@@ -12779,11 +12779,10 @@ window.switchTab = function(tabNameOrNumber) {
     // 4. Tasks Collapsible Filters Toggle
     const toggleTaskFiltersBtn = document.getElementById("btn-toggle-task-filters");
     const taskFiltersToolbar = document.getElementById("notion-filters-toolbar");
-    const taskFilterArrow = document.getElementById("task-filter-arrow");
     if (toggleTaskFiltersBtn && taskFiltersToolbar) {
         toggleTaskFiltersBtn.addEventListener("click", () => {
             const isOpen = taskFiltersToolbar.classList.toggle("is-open");
-            if (taskFilterArrow) taskFilterArrow.innerText = isOpen ? "▴" : "▾";
+            toggleTaskFiltersBtn.setAttribute("aria-expanded", String(isOpen));
             toggleTaskFiltersBtn.classList.toggle("active", isOpen);
             if (typeof saveNotionFilterPreferences === 'function') saveNotionFilterPreferences();
         });
@@ -17125,10 +17124,9 @@ function restoreNotionFilterPreferences(forceReapply = false) {
         if (typeof prefs.toolbarOpen === 'boolean') {
             const toolbarEl = document.getElementById("notion-filters-toolbar");
             const toggleBtn = document.getElementById("btn-toggle-task-filters");
-            const arrowEl = document.getElementById("task-filter-arrow");
             if (toolbarEl) toolbarEl.classList.toggle("is-open", prefs.toolbarOpen);
             if (toggleBtn) toggleBtn.classList.toggle("active", prefs.toolbarOpen);
-            if (arrowEl) arrowEl.innerText = prefs.toolbarOpen ? "▴" : "▾";
+            if (toggleBtn) toggleBtn.setAttribute("aria-expanded", String(prefs.toolbarOpen));
         }
     } catch (e) {} finally {
         window._isRestoringNotionFilters = false;
@@ -21121,11 +21119,11 @@ function renderGcalManagerClassList() {
                         </div>
                     </div>
                     <div class="gcal-class-edit-actions">
-                        <button type="button" class="btn btn-xs btn-outline gcal-btn-edit" onclick="toggleEditClassForm(${dayIdx}, ${classIdx})" title="ערוך שיעור זה">
-                            ✏️ ערוך
+                        <button type="button" class="btn btn-xs btn-outline gcal-btn-edit icon-only" onclick="toggleEditClassForm(${dayIdx}, ${classIdx})" title="ערוך שיעור זה">
+                            ✏️<span class="sr-only">ערוך</span>
                         </button>
-                        <button type="button" class="btn btn-xs gcal-btn-delete" onclick="deleteClassFromSchedule(${dayIdx}, ${classIdx})" title="מחק שיעור זה">
-                            🗑️ מחק
+                        <button type="button" class="btn btn-xs gcal-btn-delete icon-only" onclick="deleteClassFromSchedule(${dayIdx}, ${classIdx})" title="מחק שיעור זה">
+                            🗑️<span class="sr-only">מחק</span>
                         </button>
                     </div>
                     <!-- Inline Edit Form (Hidden by default) -->
@@ -26341,7 +26339,7 @@ window.copySystemDiagnostics = async function() {
     const text = window.getSystemDiagnosticsText();
     const diagBtn = document.getElementById("btn-copy-diagnostics");
     if (diagBtn && typeof window.triggerConfirmPulse === 'function') {
-        window.triggerConfirmPulse(diagBtn, "הועתק!");
+        window.triggerConfirmPulse(diagBtn);
     }
     try {
         await navigator.clipboard.writeText(text);
@@ -27483,7 +27481,7 @@ function renderTimetableOfficeHoursPanel() {
             <div class="oh-course-box has-course-accent" style="--course-accent: ${ohBoxAccent};">
                 <div class="oh-course-box-header">
                     <span class="oh-course-open-trigger" data-course-code="${escapeHtml(c.code)}" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0;"><span class="course-color-dot" style="background: ${escapeHtml(ohBoxAccent)}; flex-shrink: 0;"></span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)} <span style="color: #94a3b8; font-size: 0.74rem;">(${escapeHtml(c.code)})</span></span></span>
-                    <button type="button" class="btn-sync-action btn-quick-course-oh" data-course-code="${escapeHtml(c.code)}">+ הוסף</button>
+                    <button type="button" class="btn-sync-action btn-quick-course-oh icon-only" data-course-code="${escapeHtml(c.code)}" title="הוסף שעת קבלה" aria-label="הוסף שעת קבלה: ${escapeHtml(c.name)}">+</button>
                 </div>
                 ${rowsHtml}
             </div>
@@ -31212,9 +31210,9 @@ function renderNotionHomeworkPolicyStrip() {
                     <span><i class="hw-legend-dot submitted"></i>הוגש</span>
                     <span>${uiIcon('lock')} טרם נפתח</span>
                 </div>
-                <button type="button" id="btn-toggle-hw-collapse" class="btn-toggle-hw-collapse" aria-expanded="${!isCollapsed}" title="מזער / הרחב מעקב הגשת שיעורי בית לצמצום ויזואלי">
+                <button type="button" id="btn-toggle-hw-collapse" class="btn-toggle-hw-collapse icon-only" aria-expanded="${!isCollapsed}" title="מזער / הרחב מעקב הגשת שיעורי בית לצמצום ויזואלי">
                     <span id="hw-collapse-icon">${isCollapsed ? '▼' : '▲'}</span>
-                    <span id="hw-collapse-text">${isCollapsed ? 'הרחב' : 'מזער'}</span>
+                    <span class="sr-only" id="hw-collapse-text">${isCollapsed ? 'הרחב' : 'מזער'}</span>
                 </button>
             </div>
         </div>
