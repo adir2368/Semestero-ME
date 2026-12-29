@@ -601,6 +601,7 @@
             layout(v);
             new win.ResizeObserver(() => layoutSoon(v)).observe(doc.querySelector('article'));
             for (const type of ['load', 'toggle']) doc.addEventListener(type, () => layoutSoon(v), true); // a picture that loaded, a part that opened
+            doc.addEventListener('scroll', (e) => { if (e.target !== doc) layoutSoon(v); }, true); // a wide formula that was moved sideways takes its notes along
             if (doc.fonts) doc.fonts.ready.then(() => layoutSoon(v));
         }).catch(() => { v.failed = true; });
 
