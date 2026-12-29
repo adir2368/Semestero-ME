@@ -127,8 +127,8 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
         const count = async (n, what) => { const got = (await ink()).length; assert.strictEqual(got, n, `${what}: ${got} lines instead of ${n}`); };
         const loop = (x, y, r = 12) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i / 2.6) * r, y + Math.sin(i / 2.6) * r]);
         const scribble = (l, t, r, b, turns = 9) => Array.from({ length: turns * 6 + 1 }, (_, i) => { const k = i / 6, side = Math.floor(k) % 2 ? 1 - (k % 1) : k % 1; return [l + (r - l) * side, t + ((b - t) * i) / (turns * 6)]; });
-        const press = (name) => ev((n) => { document.getElementById('v331-study-iframe').contentDocument.querySelector(`[data-pen="${n}"]`).click(); }, name);
-        const barShown = `(() => { const b = ${DOC}.querySelector('[data-semestero-ui="pen-bar"]'); return Boolean(b) && !b.hidden; })()`;
+        const press = (name) => ev((n) => { (n === 'hint' ? document.getElementById('v331-study-iframe').contentDocument : document).querySelector(`[data-pen="${n}"]`).click(); }, name);
+        const barShown = `Boolean(document.getElementById('sm-pen-tools'))`;
         const mode = () => ev(`${NOTES}.mode()`);
         const top = (y = 0) => ev((y) => { document.getElementById('v331-study-iframe').contentWindow.scrollTo({ top: y, behavior: 'instant' }); }, y);
         const reload = async (extra = '') => { await ev((x) => { window.__extra = x; window._v342PangeaHtmlCache.clear(); }, extra); await openChapter(eight); await delay(300); await openChapter(seven); await delay(700); await top(); };
@@ -148,7 +148,29 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             assert.strictEqual(await ev(`${DOC}.querySelector('[data-semestero-ui="ink"]').style.getPropertyValue('--ink')`), '#fff');
             assert.strictEqual(await ev(`${DOC}.getSelection().toString()`), '');
             assert.strictEqual(await ev(`window.__ai.length`), 0);
-            assert(await ev(`Array.from(${DOC}.querySelectorAll('[data-pen]')).every((b) => b.getBoundingClientRect().height >= 44 && b.textContent.trim())`), 'small or unnamed buttons');
+            assert.deepStrictEqual(await ev(`Array.from(document.querySelectorAll('#sm-pen-tools button')).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((b) => b.dataset.pen)`), ['undo', 'erase', 'write', 'ask']);
+            assert(await ev(`Array.from(document.querySelectorAll('#sm-pen-tools button')).every((b) => b.getAttribute('aria-label') && b.title && !b.textContent.trim() && b.querySelector('svg').getBoundingClientRect().width === 20)`), 'text on a button, or a missing name or icon');
+        });
+
+        await test('the buttons fit the bar with a long title, stay when the reader is drawn again, and never move the page', async () => {
+            const look = () => ev(`(() => { const R = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }; const bar = document.querySelector('.v331-study-reader-bar'); return { tools: R(document.getElementById('sm-pen-tools')), bar: R(bar), title: R(document.getElementById('v3313-study-cur-title')), left: R(bar.lastElementChild), page: R(${FRAME}), below: bar.classList.contains('pen-tools-below') }; })()`);
+            const without = async () => { await ev(`document.getElementById('sm-pen-tools').style.display = 'none'`); const t = await ev(`${FRAME}.getBoundingClientRect().top`); await ev(`document.getElementById('sm-pen-tools').style.display = ''`); return t; };
+            await ev(`window.__title = document.getElementById('v3313-study-cur-title').textContent; document.getElementById('v3313-study-cur-title').textContent = 'פרק 12: שם ארוך מאוד של פרק שלא נכנס בשורה אחת של הסרגל, גם לא בטאבלט רחב '.repeat(3)`);
+            for (const [w, h, below] of [[1180, 820, false], [820, 1180, false], [600, 900, true], [390, 800, true]]) {
+                await size(w, h, true); await delay(350);
+                const p = await look();
+                assert.strictEqual(p.below, below, `${w} wide`);
+                assert(p.tools.l >= 0 && p.tools.r <= w, `${w}: outside the screen`);
+                if (below) assert(p.tools.t >= p.bar.b, `${w}: over the bar`);
+                else assert(p.tools.r <= p.title.l && p.tools.l >= p.left.r && p.tools.t >= p.bar.t && p.tools.b <= p.bar.b, `${w}: ${JSON.stringify(p)}`);
+                assert(Math.abs(p.page.t - await without()) < 1, `${w}: the page moved`);
+                await shot(`pen_bar_${w}`);
+            }
+            await size(1180, 820, true); await delay(350);
+            await ev(`document.getElementById('v3313-study-cur-title').textContent = window.__title`);
+            await ev(`window.renderV331StudyWorkspace()`); await until('drawn again', article); await delay(500);
+            assert(await ev(barShown), 'the buttons left');
+            assert(!await ev(`document.querySelector('[data-pen="undo"]').disabled`), 'undo was lost');
         });
 
         await test('undo, the eraser button and undo after erasing', async () => {
@@ -193,7 +215,7 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
         });
 
         await test('notes stay by their word when the width, the text above and the page change', async () => {
-            await ev(`(async () => { while (!${DOC}.querySelector('[data-pen="undo"]').disabled) { ${DOC}.querySelector('[data-pen="undo"]').click(); } })()`);
+            await ev(`(async () => { while (!document.querySelector('[data-pen="undo"]').disabled) { document.querySelector('[data-pen="undo"]').click(); } })()`);
             await count(0, 'start');
             const w = await rect('#two', 14);
             await draw(loop(w.x, w.y, 9));
@@ -238,6 +260,9 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             await ev(`${DOC}.querySelector('#pic').scrollIntoView({ block: 'center', behavior: 'instant' })`);
             h = await rect('#pic');
             await draw(loop(h.x, h.y, 40));
+            await delay(100);
+            const edges = () => ev(`Array.from(${DOC}.querySelectorAll('[data-semestero-ui="ink"] g')).map((g) => getComputedStyle(g).filter !== 'none')`);
+            assert((await edges()).pop() === true && (await edges())[0] === false, 'white ink on a picture needs an edge, and only there');
             const wide = (await ink()).pop();
             await ev(`${DOC}.querySelector('#pic').style.width = '200px'`); await delay(300);
             const small = (await ink()).pop(), q = await rect('#pic');
@@ -307,6 +332,20 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             const one = await done(); assert.notStrictEqual(one, none, 'marked as read');
             await move('circle'); await delay(400);
             assert.strictEqual(await done(), one, 'a second time must not unmark it');
+            const picking = () => ev(`document.getElementById('v331-study-iframe').contentDocument.documentElement.classList.contains('semestero-picking')`);
+            await move('pick'); await delay(400);
+            assert(await picking() && await ev(`window.SemesteroStudyPanel.isOpen()`), 'the other circle picks from the page');
+            const lines = (await ink()).length;
+            const at = await rect('#two', 12);
+            await draw([[at.x, at.y], [at.x, at.y]]);
+            await until('the paragraph is added to the question', `Boolean(document.querySelector('.sm-ai-att'))`);
+            assert(!await picking(), 'picking goes on');
+            await count(lines, 'picking writes nothing');
+            await ev(`document.querySelector('[data-remove-att]').click()`);
+            await move('pick'); await move('pick');
+            assert(!await picking(), 'a second circle stops it');
+            assert.strictEqual(await done(), one, 'picking changed the marked chapters');
+            await ev(`window.SemesteroStudyPanel.close()`); await delay(300);
             const title = `document.getElementById('v3313-study-cur-title').textContent.trim()`;
             const seventh = await ev(title);
             await move('left'); await until('next chapter', `${title} !== ${JSON.stringify(seventh)}`); await until('loaded', article); await delay(400);

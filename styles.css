@@ -22166,6 +22166,43 @@ body.a11y-light-mode #v335-reader-shell .v340-reader-side-checklist {
     height: 20px;
     display: block;
 }
+/* The pen's buttons in the middle of the chapter bar, only while the pen is in use (pen_notes.js) */
+.v331-study-reader-bar.has-pen-tools {
+    position: relative;
+}
+.v331-study-reader-bar.has-pen-tools:not(.pen-tools-below) {
+    flex-wrap: nowrap;
+}
+.v331-study-reader-bar.has-pen-tools:not(.pen-tools-below) > :first-child {
+    flex: 0 1 auto !important;
+}
+#sm-pen-tools {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    margin: 0 auto;
+    padding: 0 6px;
+}
+.pen-tools-below > #sm-pen-tools {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px;
+    background: #1a1e28;
+    border: 1px solid rgba(238, 240, 245, 0.14);
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+#sm-pen-tools > [aria-pressed="true"] {
+    background: #a78bfa !important;
+    border-color: #a78bfa !important;
+    color: #12091f !important;
+}
+#sm-pen-tools > :disabled {
+    opacity: 0.4;
+}
 
 /* v3.3.13 Reader Body + Toggleable Quick-Notes Drawer */
 .v3313-reader-body {
