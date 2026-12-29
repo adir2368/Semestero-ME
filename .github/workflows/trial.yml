@@ -1,4 +1,4 @@
-name: Trial of 4.0.0, only the window for students (publishes nothing)
+name: Trial of 4.0.0, where the first opening freezes (publishes nothing)
 
 on:
   push:
@@ -10,21 +10,20 @@ permissions:
 
 jobs:
   test:
-    name: The test that failed, eight times, four at once
+    name: Freeze at the first opening
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: new, net: live }
+          - { app: new, net: blocked }
+          - { app: old, net: live }
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+        with: { path: new }
+      - uses: actions/checkout@v7
+        with: { path: old, ref: v3.10.0 }
       - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-      - name: Test
-        shell: bash
-        run: |
-          bad=0
-          for round in 1 2; do
-            pids=()
-            for i in 1 2 3 4; do TEST_PORT=$((20000 + i * 10)) node tests/whats_new.test.js > "out$i.txt" 2>&1 & pids+=($!); done
-            for i in 0 1 2 3; do wait ${pids[$i]} && echo "round $round, copy $i: ok" || { bad=1; echo "round $round, copy $i: FAILED"; }; done
-            cat out*.txt
-          done
-          exit $bad
+        with: { node-version: '22' }
+      - run: node new/.github/trial/freeze.js ${{ matrix.app }} 20010 ${{ matrix.net }}
