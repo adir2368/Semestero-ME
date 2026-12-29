@@ -17131,6 +17131,14 @@ window.getSavedTaskFilterPreferences = getSavedTaskFilterPreferences;
 window.saveNotionFilterPreferences = saveNotionFilterPreferences;
 window.restoreNotionFilterPreferences = restoreNotionFilterPreferences;
 
+// A filter menu opens from the right edge of its button. Under a button near the left edge it would leave the screen, so it moves right.
+function keepFilterMenuOnScreen(popover) {
+    popover.style.right = '';
+    const missing = 8 - popover.getBoundingClientRect().left;
+    if (popover.classList.contains('show') && missing > 0) popover.style.right = `${-missing}px`;
+}
+window.addEventListener('resize', () => document.querySelectorAll('.notion-filter-popover.show').forEach(keepFilterMenuOnScreen));
+
 // Setup Notion Filter Popover listeners
 function setupNotionFilterPopover() {
     const btn = document.getElementById("notion-status-filter-btn");
@@ -17144,6 +17152,7 @@ function setupNotionFilterPopover() {
         e.stopPropagation();
         popover.classList.toggle("show");
         btn.classList.toggle("active", popover.classList.contains("show"));
+        keepFilterMenuOnScreen(popover);
     });
     
     // Close on outside click
@@ -17213,6 +17222,7 @@ function setupNotionSemesterFilterPopover() {
         e.stopPropagation();
         popover.classList.toggle("show");
         btn.classList.toggle("active", popover.classList.contains("show"));
+        keepFilterMenuOnScreen(popover);
     });
     
     document.addEventListener("mousedown", (e) => {
@@ -17302,6 +17312,7 @@ function setupNotionCourseFilterPopover() {
         e.stopPropagation();
         popover.classList.toggle("show");
         btn.classList.toggle("active", popover.classList.contains("show"));
+        keepFilterMenuOnScreen(popover);
     });
     
     document.addEventListener("mousedown", (e) => {
@@ -17375,6 +17386,7 @@ function setupNotionTypeFilterPopover() {
         e.stopPropagation();
         popover.classList.toggle("show");
         btn.classList.toggle("active", popover.classList.contains("show"));
+        keepFilterMenuOnScreen(popover);
     });
     
     document.addEventListener("mousedown", (e) => {
