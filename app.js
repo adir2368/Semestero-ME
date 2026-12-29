@@ -5576,8 +5576,11 @@ function updateHud() {
 
     const charLevel = document.getElementById("char-level");
     if (charLevel) {
-        charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
-        if (window.ScreenMotion) window.ScreenMotion.percent(charLevel, progressPercent);
+        charLevel.innerText = `${progressPercent.toFixed(1)}%`;
+        // On a wide screen the percentage stands in brackets after the credits instead (styles.css shows one of the two)
+        const inBrackets = document.getElementById("xp-percent");
+        if (inBrackets) inBrackets.innerText = `(${progressPercent.toFixed(1)}%)`;
+        if (window.ScreenMotion) window.ScreenMotion.percent(inBrackets && matchMedia("(min-width: 1000px)").matches ? inBrackets : charLevel, progressPercent);
     }
 
     const xpFill = document.getElementById("xp-bar-fill");
@@ -5586,7 +5589,7 @@ function updateHud() {
         xpFill.style.background = 'linear-gradient(90deg, #0369a1, #0284c7, #059669)';
     }
 
-    const xpText = document.getElementById("xp-text");
+    const xpText = document.getElementById("xp-credits");
     if (xpText) {
         xpText.innerHTML = `<bdi dir="ltr">${earnedCredits} / ${totalDegreeCredits}</bdi> נק״ז`;
     }
@@ -5604,7 +5607,7 @@ function updateHud() {
     if (statSemWeek && window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo === 'function') {
         const weekInfo = window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo(new Date());
         if (weekInfo.phase === 'teaching' && weekInfo.week && weekInfo.totalWeeks) {
-            statSemWeek.innerHTML = `שבוע <bdi dir="ltr">${weekInfo.week}/${weekInfo.totalWeeks}</bdi>`;
+            statSemWeek.innerHTML = `<bdi dir="ltr">${weekInfo.week}/${weekInfo.totalWeeks}</bdi>`;
         } else {
             const rawBadge = String(weekInfo.badgeText || weekInfo.displayShort || '--');
             statSemWeek.innerHTML = rawBadge.replace(/(\d+)\s*\/\s*(\d+)/g, '<bdi dir="ltr">$1/$2</bdi>');
@@ -5619,6 +5622,7 @@ function updateHud() {
             }
         }
         const semWeekBox = document.getElementById("stat-item-completed-courses");
+        if (semWeekBox) semWeekBox.classList.toggle('is-words', !statSemWeek.querySelector('bdi')); // exams or a break: words instead of a week number
         if (semWeekBox && !semWeekBox.dataset.attendanceBound) {
             semWeekBox.dataset.attendanceBound = "true";
             semWeekBox.title = "לחץ לפתיחת דוח וניתוח נוכחות";
@@ -12855,6 +12859,7 @@ window.switchTab = function(tabNameOrNumber) {
         initPhoneTaskMenu();
         initPhonePullToRefresh();
         initSwipeVibrationSetting();
+        initCalendarDirectionSetting();
 
         tableBody.addEventListener("click", (e) => {
             const tr = e.target.closest("tr");
@@ -14278,6 +14283,20 @@ function initPhoneTaskMenu() {
     });
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && !button.contains(e.target)) show(false); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); button.focus(); } });
+}
+
+// The days run from right to left, or from left to right as in an English Google Calendar. The choice is part of the saved record,
+// so both screens ask for it each time they are drawn. The class turns the days and arrows (styles.css); swipes and movements ask isCalendarLeftToRight.
+function isCalendarLeftToRight() { return !!(gameState && gameState.calendarLeftToRight); }
+window.isCalendarLeftToRight = isCalendarLeftToRight;
+function applyCalendarDirection() {
+    document.body.classList.toggle('calendar-ltr', isCalendarLeftToRight());
+    const box = document.getElementById('setting-calendar-ltr'); if (box) box.checked = isCalendarLeftToRight();
+}
+function initCalendarDirectionSetting() {
+    const box = document.getElementById('setting-calendar-ltr'); if (!box) return;
+    applyCalendarDirection();
+    box.addEventListener('change', () => { gameState.calendarLeftToRight = box.checked; applyCalendarDirection(); saveState(); });
 }
 
 function initSwipeVibrationSetting() {
@@ -19748,8 +19767,9 @@ function setupFinalsMode() {
         renderFinalsCalendar();
         const grid = document.getElementById("finals-calendar-grid");
         const days = bySwipe && grid && grid.querySelector('.cal-timegrid-scroll-x');
-        if (days) days.scrollLeft = step > 0 ? 0 : -days.scrollWidth; // right to left: 0 is the first day
-        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, step);
+        const side = isCalendarLeftToRight() ? -1 : 1; // the later days are on the left (1) or on the right (-1)
+        if (days) days.scrollLeft = step > 0 ? 0 : -side * days.scrollWidth; // 0 is the first day
+        if (grid && window.ScreenMotion) window.ScreenMotion.glide(grid, step * side);
     };
 
     const prevBtn = document.getElementById("cal-nav-prev");
@@ -22585,6 +22605,7 @@ function renderFinalsCalendar() {
     const grid = document.getElementById("finals-calendar-grid");
     const titleEl = document.getElementById("cal-current-month-title");
     if (!grid) return;
+    applyCalendarDirection();
 
     const calPaneScrollEl = document.getElementById("tasks-calendar-view-pane") || document.getElementById("notion-tasks-workspace");
     const prevCalPaneScrollTop = calPaneScrollEl ? calPaneScrollEl.scrollTop : 0;
@@ -24085,11 +24106,10 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.29-v4.0.3",
-    version: "4.0.3",
+    code: "REV-2026.12.29-v4.1.0",
+    version: "4.1.0",
     build: "20261229_03",
-    date: "2026-12-29 09:30",
-    description: "v4.0.3: העמוד בפנגיה נשאר פתוח, כפתורי העט בסרגל העליון וכפתורים נקיים יותר"
+    date: "2026-12-29 09:30"
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
@@ -26979,6 +26999,7 @@ function renderTimetableGrid() {
     if (!container) return;
 
     syncTimetableViewModeUI();
+    applyCalendarDirection();
 
     let schedule = getActiveTimetableSchedule();
     renderTimetableWeekendHints(schedule);

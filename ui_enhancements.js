@@ -2125,8 +2125,13 @@
             return { next: hidden - fromStart <= 8, prev: fromStart <= 8 };
         },
 
+        // Right to left, as with the screens, what comes next is on the left and is pulled in to the right. A calendar from left to right is the opposite
+        forward: function(dx) {
+            return (dx > 0) !== !!(window.isCalendarLeftToRight && window.isCalendarLeftToRight());
+        },
+
         turnCalendar: function(dx, turns) {
-            const step = dx > 0 ? 1 : -1; // right to left, as with the screens: what comes next is on the left
+            const step = this.forward(dx) ? 1 : -1;
             if (!(step > 0 ? turns.next : turns.prev) || typeof window.moveCalendar !== 'function' || this.hasBlockingOverlay()) return false;
             window.moveCalendar(step, true);
             return true;
@@ -2200,7 +2205,7 @@
             if (calendar) calendar.addEventListener('touchmove', (e) => {
                 if (!this._touchActive || !this._touchTurns || !e.cancelable || e.touches.length !== 1) return;
                 const dx = e.touches[0].clientX - this._touchStartX, dy = e.touches[0].clientY - this._touchStartY;
-                if (Math.abs(dx) > Math.abs(dy) && (dx > 0 ? this._touchTurns.next : this._touchTurns.prev)) e.preventDefault();
+                if (Math.abs(dx) > Math.abs(dy) && (this.forward(dx) ? this._touchTurns.next : this._touchTurns.prev)) e.preventDefault();
             }, { passive: false });
 
             // Desktop trackpad two-finger horizontal swipe / horizontal scroll wheel

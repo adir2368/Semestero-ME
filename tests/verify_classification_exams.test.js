@@ -27,7 +27,12 @@ const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
 assert.ok(indexHtml.includes(`id="display-system-version">v${currentVersion}<`), 'index.html display-system-version must match current version');
 assert.ok(indexHtml.includes(`גרסה אחרונה v${currentVersion}`), 'index.html whats-new badge must match current version');
 assert.ok(indexHtml.includes(`id="footer-version-badge" title="לחץ לבדיקת עדכונים ורענון המערכת (v${currentVersion})"`), 'index.html footer-version-badge must match current version');
-assert.ok(indexHtml.includes(`v${currentVersion} (`), 'index.html changelog must list current version');
+const changes = [...indexHtml.split('class="whats-new-list"')[1].matchAll(/<li><strong>v(\d+\.\d+\.\d+)[^<]*<\/strong>([\s\S]*?)<\/li>/g)].map(m => ({ version: m[1], text: m[2].trim() }));
+assert.strictEqual(changes[0].version, currentVersion, `the first changelog line in index.html must be about v${currentVersion}`);
+assert.ok(changes[0].text.length > 10, `the changelog line of v${currentVersion} is empty`);
+const same = changes.slice(1).find(c => c.text === changes[0].text);
+assert.ok(!same, `the changelog line of v${currentVersion} still has the text of v${same && same.version}`);
+assert.ok(!/description:\s*"v\d/.test(appJs), 'app.js must not hold a second text about the version: it was forgotten and went out old');
 
 const appGradle = fs.readFileSync(path.join(rootDir, 'android/app/build.gradle'), 'utf8');
 assert.ok(appGradle.includes(`versionName "${currentVersion}"`), 'android app build.gradle versionName must match current version');
