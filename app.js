@@ -5576,8 +5576,11 @@ function updateHud() {
 
     const charLevel = document.getElementById("char-level");
     if (charLevel) {
-        charLevel.innerText = `${progressPercent.toFixed(1)}% הושלמו`;
-        if (window.ScreenMotion) window.ScreenMotion.percent(charLevel, progressPercent);
+        charLevel.innerText = `${progressPercent.toFixed(1)}%`;
+        // On a wide screen the percentage stands in brackets after the credits instead (styles.css shows one of the two)
+        const inBrackets = document.getElementById("xp-percent");
+        if (inBrackets) inBrackets.innerText = `(${progressPercent.toFixed(1)}%)`;
+        if (window.ScreenMotion) window.ScreenMotion.percent(inBrackets && inBrackets.offsetWidth ? inBrackets : charLevel, progressPercent);
     }
 
     const xpFill = document.getElementById("xp-bar-fill");
@@ -5586,7 +5589,7 @@ function updateHud() {
         xpFill.style.background = 'linear-gradient(90deg, #0369a1, #0284c7, #059669)';
     }
 
-    const xpText = document.getElementById("xp-text");
+    const xpText = document.getElementById("xp-credits");
     if (xpText) {
         xpText.innerHTML = `<bdi dir="ltr">${earnedCredits} / ${totalDegreeCredits}</bdi> נק״ז`;
     }
@@ -5604,7 +5607,7 @@ function updateHud() {
     if (statSemWeek && window.TechnionAcademicCalendar && typeof window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo === 'function') {
         const weekInfo = window.TechnionAcademicCalendar.getAcademicSemesterWeekInfo(new Date());
         if (weekInfo.phase === 'teaching' && weekInfo.week && weekInfo.totalWeeks) {
-            statSemWeek.innerHTML = `שבוע <bdi dir="ltr">${weekInfo.week}/${weekInfo.totalWeeks}</bdi>`;
+            statSemWeek.innerHTML = `<bdi dir="ltr">${weekInfo.week}/${weekInfo.totalWeeks}</bdi>`;
         } else {
             const rawBadge = String(weekInfo.badgeText || weekInfo.displayShort || '--');
             statSemWeek.innerHTML = rawBadge.replace(/(\d+)\s*\/\s*(\d+)/g, '<bdi dir="ltr">$1/$2</bdi>');
@@ -5619,6 +5622,7 @@ function updateHud() {
             }
         }
         const semWeekBox = document.getElementById("stat-item-completed-courses");
+        if (semWeekBox) semWeekBox.classList.toggle('is-words', !statSemWeek.querySelector('bdi')); // exams or a break: words instead of a week number
         if (semWeekBox && !semWeekBox.dataset.attendanceBound) {
             semWeekBox.dataset.attendanceBound = "true";
             semWeekBox.title = "לחץ לפתיחת דוח וניתוח נוכחות";

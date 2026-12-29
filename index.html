@@ -420,7 +420,7 @@
         <!-- Semantic SEO Brand Heading for Search Engines & Screen Readers -->
         <h1 class="sr-only" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;">סמסטרו ME (Semestero) - מערכת ניווט ותכנון תואר אקדמי | הטכניון</h1>
         <!-- Top HUD Panel -->
-        <header class="hud-header">
+        <header class="hud-header" id="top-bar">
             <!-- Top Right Section: Brand & Auth Controls -->
             <div class="hud-top-right-bar" id="hud-top-right-bar">
                 <div class="hud-logo" style="display: flex; align-items: center; gap: 12px;">
@@ -437,17 +437,17 @@
             </div>
             
             <div class="character-card">
-                <div class="char-avatar" id="hud-char-avatar" onclick="if (window.AuthSync && AuthSync.openAuthModal) AuthSync.openAuthModal();" title="פרטי חשבון וסמל" style="cursor: pointer;">
+                <div class="char-avatar" id="hud-char-avatar" data-keep-emoji onclick="if (window.AuthSync && AuthSync.openAuthModal) AuthSync.openAuthModal();" onkeydown="if (event.key === 'Enter') this.click();" role="button" tabindex="0" title="פרטי חשבון וסמל" aria-label="פרופיל משתמש" style="cursor: pointer;">
                     <span class="unslop-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-person"/></svg></span>
                 </div>
                 <div class="char-info">
                     <div class="char-name-row">
                         <span class="char-title" id="char-title" style="display: none;">הנדסת מכונות (B.Sc.)</span>
-                        <span class="char-level" id="char-level">0.0% הושלמו</span>
+                        <span class="char-level" id="char-level">0.0%</span>
                     </div>
                     <div class="xp-bar-container" id="hud-xp-bar-container" title="התקדמות נק״ז בתואר - לחץ לפתיחת מרכז נתונים וביצועים (v4.1.0)">
                         <div class="xp-bar-fill" id="xp-bar-fill" style="width: 0%;"></div>
-                        <span class="xp-text" id="xp-text" style="direction: ltr; unicode-bidi: isolate;"><bdi dir="ltr">0.0 / 157.5</bdi> נק״ז</span>
+                        <span class="xp-text" id="xp-text" style="direction: ltr; unicode-bidi: isolate;"><span id="xp-credits"><bdi dir="ltr">0.0 / 157.5</bdi> נק״ז</span> <span class="xp-percent" id="xp-percent">(0.0%)</span></span>
                     </div>
                 </div>
                 <div class="hud-card-actions">
@@ -538,17 +538,17 @@
 
             <div class="hud-stats">
                 <div class="stat-item" id="stat-item-completed-courses" role="button" tabindex="0" title="השבוע הנוכחי בסמסטר האקדמי - לחץ לפתיחת דוח וניתוח נוכחות (v4.1.0)" style="cursor: pointer;" onclick="if(window.AttendanceHub && typeof window.AttendanceHub.openModal === 'function') window.AttendanceHub.openModal('stats'); else if(typeof window.setActiveMainTab === 'function') window.setActiveMainTab('calendar');">
-                    <span class="stat-label" id="stat-semester-week-label">שבוע בסמסטר:</span>
-                    <span class="stat-value" id="stat-semester-week">שבוע <bdi dir="ltr">4/13</bdi></span>
+                    <span class="stat-label" id="stat-semester-week-label">שבוע</span>
+                    <span class="stat-value" id="stat-semester-week"><bdi dir="ltr">4/13</bdi></span>
                     <div class="stat-gpa-sub" id="stat-semester-week-hint" style="font-size: 0.62rem; color: #38bdf8; margin-top: 2px; direction: rtl; font-weight: 600;"></div>
                     <span id="stat-completed-courses" style="display: none;" aria-hidden="true">0</span>
                 </div>
                 <div class="stat-item" id="stat-item-open-tasks" role="button" tabindex="0" title="משימות פתוחות - לחץ למעבר ללוח המשימות" style="cursor: pointer;" onclick="if(typeof window.setActiveMainTab === 'function') window.setActiveMainTab('tasks');">
-                    <span class="stat-label">משימות פתוחות:</span>
+                    <span class="stat-label">משימות</span>
                     <span class="stat-value" id="stat-open-tasks">0</span>
                 </div>
                 <div class="stat-item" id="stat-item-gpa" title="ממוצע תואר וממוצעי סמסטרים שהושלמו - לחץ לפתיחת מרכז ביצועים ונתוני תואר (v4.1.0)" style="cursor: pointer;">
-                    <span class="stat-label">ממוצע תואר:</span>
+                    <span class="stat-label">ממוצע</span>
                     <span class="stat-value" id="stat-gpa">0.00</span>
                     <div class="stat-gpa-sub" id="stat-gpa-semesters-hint" style="font-size: 0.62rem; color: #38bdf8; margin-top: 2px; direction: rtl; font-weight: 600;"></div>
                 </div>
