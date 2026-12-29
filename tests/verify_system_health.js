@@ -1164,7 +1164,7 @@ async function run() {
                 const hasMiddleTrunc = fnHtml.includes('ui-file-name-stem') && fnHtml.includes('ui-file-name-ext') && fnHtml.includes('>.pdf<');
                 const htmlLang = document.documentElement.getAttribute('lang');
                 const bodyNum = getComputedStyle(document.body).fontVariantNumeric;
-                const kpiEl = document.querySelector('.stat-value, .analytics-kpi-value');
+                const kpiEl = document.querySelector('.analytics-kpi-value'); // the top bar's numbers use the app's own font since its new look
                 const kpiFont = kpiEl ? getComputedStyle(kpiEl).fontFamily : '';
                 return {
                     navLabelCount: navLabels.length,
@@ -1654,7 +1654,7 @@ async function run() {
                 const semWeekOpensStats = !!(document.getElementById('modal-attendance-hub') && window.AttendanceHub && window.AttendanceHub.activeTab === 'stats');
                 const semWeekBadgeClickable = !!document.querySelector('#modal-attendance-hub .week-nav-current-badge[onclick*="stats"]');
                 if (window.AttendanceHub && typeof window.AttendanceHub.close === 'function') window.AttendanceHub.close();
-                const semWeekText = document.getElementById('stat-semester-week')?.innerText || '';
+                const semWeekText = document.getElementById('stat-item-completed-courses')?.innerText || ''; // the word is the label under the number
                 const openTasksText = document.getElementById('stat-open-tasks')?.innerText?.trim() || '';
                 if (typeof renderTasksReminderBanner === 'function') renderTasksReminderBanner();
                 const remCountBefore = parseInt(document.getElementById('reminders-total-count')?.innerText || '0', 10);
