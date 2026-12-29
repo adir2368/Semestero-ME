@@ -14,7 +14,11 @@ permissions:
 
 jobs:
   test:
-    name: Run all tests
+    name: Run all tests (part ${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['1/2', '2/2'] # two machines share the tests, see scripts/run_tests.js
     runs-on: windows-latest # has Chrome where the browser tests look for it
     steps:
       - name: Checkout repository
@@ -31,6 +35,8 @@ jobs:
 
       - name: Test
         run: npm test
+        env:
+          TEST_PART: ${{ matrix.part }}
 
   build-windows:
     needs: test

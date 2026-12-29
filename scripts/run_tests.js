@@ -14,7 +14,11 @@ const TESTS = ['revision_start_point.test', 'cloud_outage.test', 'better_login_d
     'verify_grade_sheet_transcript.test', 'test_pass2_planner_hardening', 'verify_native_download_bridge.test', 'verify_performance_toolkit.test',
     'verify_phone_watch_dual_sync.test', 'verify_physics_variant_persistence.test', 'verify_planner_mandatory_restore.test', 'verify_wear_sync_and_day_detection.test'];
 const SLOWEST = 'verify_system_health'; // started first, because it takes longer than all the others
-const AT_ONCE = 4, LIMIT_MS = 8 * 60 * 1000, root = path.join(__dirname, '..');
+// GitHub's machine is slow: four browsers at once held it up for seconds, and a different test failed each time. There it runs two at once,
+// and the release shares the tests between two machines (TEST_PART is "1/2" or "2/2"), so this takes no longer.
+const [PART, PARTS] = (process.env.TEST_PART || '1/1').split('/').map(Number);
+if (!(PART >= 1 && PART <= PARTS)) { console.log('TEST_PART must look like "1/2", not "' + process.env.TEST_PART + '"'); process.exit(1); }
+const AT_ONCE = process.env.CI ? 2 : 4, LIMIT_MS = 8 * 60 * 1000, root = path.join(__dirname, '..');
 // Every test gets its own temporary folder. Afterwards the folder is deleted (a browser profile is 50-100 MB), together with
 // browsers that are still running in it: stopping a test browser can leave its other processes behind, which slows everything down.
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'semestero-tests-'));
@@ -58,7 +62,7 @@ const ownPort = [SLOWEST, ...TESTS].filter(name => { const code = fs.readFileSyn
 if (ownPort.length) { console.log('These tests choose their own browser port. Use process.env.TEST_PORT, or two tests can end up in one browser: ' + ownPort.join(', ')); process.exit(1); }
 
 (async () => {
-    const queue = [SLOWEST, ...TESTS]; const results = [];
+    const queue = [SLOWEST, ...TESTS].filter((_, i) => i % PARTS === PART - 1); const results = [];
     await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (queue.length) results.push(await run(queue.shift())); }));
     await cleanUp(temp);
     const failed = results.filter(ok => !ok).length;
