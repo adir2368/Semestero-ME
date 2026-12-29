@@ -1,4 +1,4 @@
-name: Trial of 4.0.0, the student window alone and four at once (publishes nothing)
+name: Trial of 4.0.0, which part slows the first opening (publishes nothing)
 
 on:
   push:
@@ -10,31 +10,43 @@ permissions:
 
 jobs:
   test:
-    name: Student window
+    name: Part ${{ matrix.name }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { app: new, copies: 1 }
-          - { app: new, copies: 4 }
-          - { app: old, copies: 4 }
+          - { name: 'a', ref: 'v3.10.0' }
+          - { name: 'b', ref: 'v3.10.0' }
+          - { name: '64', ref: '70b448eb91c6499e811adf4bceb53811ff480d97' }
+          - { name: '65', ref: 'fa2749d988cb91e65447fda26f7066a4f87ae159' }
+          - { name: '68', ref: '80c709cf30939526a8cc97a0aec64249772abb16' }
+          - { name: '67', ref: '1539ad40d600128f4d939b58226e32626e3fd101' }
+          - { name: '72', ref: 'c5883d7dcc1774f1e9d74ad66d33f91190e5b073' }
+          - { name: '75', ref: 'bf128e855b0348e4a76302947c2051f42076b954' }
+          - { name: '76', ref: '4b4b82a1db48c74609c8f96c76859f13747dc8a1' }
+          - { name: '67b', ref: '835f2913c8a9c44ee7afc35cbf922ddd781debef' }
+          - { name: '78', ref: '866e86a6539945cd098eb28e34248c6e5c1f26e4' }
+          - { name: 'fix', ref: 'c1fd6286df5f06463ac9205a43cac81e2d0a52e4' }
+          - { name: 'new-a', ref: 'claude/project-thread-ycasft' }
+          - { name: 'new-b', ref: 'claude/project-thread-ycasft' }
+          - { name: 'new-oldnews', ref: 'claude/project-thread-ycasft' }
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
         with: { path: new }
       - uses: actions/checkout@v7
         with: { path: old, ref: v3.10.0 }
+      - uses: actions/checkout@v7
+        with: { path: part, ref: '${{ matrix.ref }}' }
       - uses: actions/setup-node@v7
         with: { node-version: '22' }
       - shell: bash
         run: |
-          cp new/tests/whats_new.test.js old/tests/whats_new.test.js
-          cd ${{ matrix.app }}; bad=0
-          for round in 1 2; do
-            pids=()
-            for i in $(seq 1 ${{ matrix.copies }}); do TEST_PORT=$((20000 + i * 10)) node tests/whats_new.test.js > "out$i.txt" 2>&1 & pids+=($!); done
-            for p in ${pids[@]}; do wait $p || bad=$((bad + 1)); done
-            grep -A1 "✗" out*.txt | cut -c1-160 || true
-          done
-          echo "RESULT ${{ matrix.app }} x${{ matrix.copies }}: $bad failed"
-          test $bad = 0
+          cp new/tests/whats_new.test.js part/tests/whats_new.test.js
+          if [ "${{ matrix.name }}" = new-oldnews ]; then cp old/whats_new.js old/whats_new_picture.webp part/; fi
+          cd part; bad=0; start=$SECONDS; pids=()
+          for i in 1 2 3 4; do TEST_PORT=$((20000 + i * 10)) node tests/whats_new.test.js > "out$i.txt" 2>&1 & pids+=($!); done
+          for p in ${pids[@]}; do wait $p || bad=$((bad + 1)); done
+          cat out*.txt | cut -c1-200 | grep -A1 "✗" || true
+          echo "RESULT ${{ matrix.name }}: $bad failed in $((SECONDS - start)) s"
