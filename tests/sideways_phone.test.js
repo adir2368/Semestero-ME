@@ -30,7 +30,8 @@ const SIDEWAYS = [
     closeBrowser = () => command('Browser.close');
 
     const open = async phone => {
-        const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
+        const { browserContextId } = await command('Target.createBrowserContext'); // storage of its own: the app's second copy (safe_storage.js) would bring back the planner view that the phone before it left
+        const { targetId } = await command('Target.createTarget', { url: 'about:blank', browserContextId });
         const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true }); const send = (method, params) => command(method, params, sessionId);
         const ev = async e => {
             const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true });
