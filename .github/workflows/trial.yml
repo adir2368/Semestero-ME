@@ -1,4 +1,4 @@
-name: Trial of 4.0.0, with everything in (publishes nothing)
+name: Trial of 4.0.0, third run (publishes nothing)
 
 on:
   push:

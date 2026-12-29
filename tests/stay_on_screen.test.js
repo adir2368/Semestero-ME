@@ -42,7 +42,7 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
             ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); return r.result && !r.exceptionDetails ? r.result.value : undefined; };
             if (old) await command('Target.closeTarget', { targetId: old });
             await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: Boolean(userAgent) });
-            await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `sessionStorage.setItem('ast_auth_prompt_dismissed', 'true')` }); // without the login window
+            await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); localStorage.setItem('ast_whats_new_seen', '999')` }); // without the login window and the "new update" window
             if (userAgent) { await send('Emulation.setUserAgentOverride', { userAgent }); await send('Emulation.setTouchEmulationEnabled', { enabled: true }); }
         };
         // Closes the app and opens it again. "opened" is lost when the page loads again.

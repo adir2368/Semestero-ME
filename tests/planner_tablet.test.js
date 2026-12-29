@@ -51,9 +51,9 @@ const student = fs.readFileSync(path.join(__dirname, 'fixtures/sample_student_st
         const covered = await ev(`[...document.querySelectorAll('.semester-col-header')].filter(h => { const parts = [...h.querySelectorAll('.semester-col-title, .planner-active-sem-badge, button, .semester-col-credits')].map(e => e.getBoundingClientRect());
             return parts.some((a, i) => parts.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)); }).length`);
         assert.strictEqual(covered, 0, at + 'parts of a semester title cover each other');
-        // A finger has at least 44 px on "מבחנים", and the header above it stays low
+        // A finger has at least 44 px on "מבחנים", and the header above it stays low (two lines are 55 px, and 57 with the letters of Windows)
         const small = await ev(`[...document.querySelectorAll('.semester-col-header')].map(h => { const b = h.querySelector('button'); b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
-            const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; let high = 0; for (let d = -40; d <= 40; d++) if (b.contains(document.elementFromPoint(x, y + d))) high++; return [high, h.offsetHeight]; }).filter(([high, header]) => high < 44 || header > 56)`);
+            const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; let high = 0; for (let d = -40; d <= 40; d++) if (b.contains(document.elementFromPoint(x, y + d))) high++; return [high, h.offsetHeight]; }).filter(([high, header]) => high < 44 || header > 58)`);
         assert.deepStrictEqual(small, [], at + 'the exam buttons are hard to hit, or their header is too high');
         const end = await ev(`(() => { const m = document.querySelector('.planner-main-container'); m.scrollTo({ top: m.scrollHeight, behavior: 'instant' }); const b = document.getElementById('btn-open-graduation-clearance'), r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`);
         assert(end, at + 'scrolling does not reach the end of the rules');

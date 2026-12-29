@@ -41,12 +41,15 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
     await send('Page.navigate', { url: site + '/index.html' }); let ready = false;
     for (let i = 0; i < 200 && !ready; i++) { await wait(200); ready = await ev(`location.pathname === '/index.html' && document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses`).catch(() => false); }
     assert(ready, 'The app did not start'); await wait(2500);
-    const problems = [], check = (ok, text) => { if (!ok) problems.push(text); };
+    const problems = [], check = (ok, text) => { if (!ok) problems.push(text + ` (the last swipe took ${lastSwipe} ms)`); }; let lastSwipe = 0;
     const picture = async name => { if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
-    const swipe = async (x, y, dx, dy = 0, steps = 8) => {
+    // The app ignores a finger that stays longer than 750 ms. On a busy computer a swipe can take that long, so then it is done again
+    await ev(`{ let at = 0; document.addEventListener('touchstart', () => { at = Date.now(); }, true); document.addEventListener('touchend', () => { window.swipeMs = Date.now() - at; }, true); } 0`);
+    const swipe = async (x, y, dx, dy = 0, steps = 8, tries = 5) => {
         await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
         for (let i = 1; i <= steps; i++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / steps, y: y + dy * i / steps }] }); await wait(12); }
         await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(280);
+        lastSwipe = await ev('window.swipeMs'); if (lastSwipe > 750 && tries > 1) await swipe(x, y, dx, dy, Math.max(2, Math.round(steps / 2)), tries - 1);
     };
     const wheel = async (x, y, steps) => { for (const [deltaX, deltaY] of steps) { await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX, deltaY }); } await wait(500); };
     const title = () => ev(`document.getElementById('cal-current-month-title').textContent.trim()`), tab = () => ev(`window.currentActiveTab`);
