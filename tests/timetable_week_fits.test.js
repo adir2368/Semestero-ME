@@ -134,7 +134,19 @@ const LOOK = `(() => {
     for (const [name, width, height] of [['tablet', 876, 1185], ['wide tablet', 1280, 800], ['phone', 390, 844]]) {
         app = await open(student, MONDAY, width, height, true); seen = await app.look();
         assert(!seen.fits && seen.hour === 104 && await app.ev(`!document.documentElement.classList.contains('is-computer-window')`), name + ' keeps the tall hours and its top'); assert.deepStrictEqual(seen.wrong, [], name);
-        await app.ev(`document.querySelector('[data-day-col="3"] .timetable-card').scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })`); await wait(300); await app.picture('touch-' + name.replace(' ', '-')); await app.close();
+        await app.ev(`document.querySelector('[data-day-col="3"] .timetable-card').scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })`); await wait(300); await app.picture('touch-' + name.replace(' ', '-'));
+        // The tall hours begin half an hour before the first event and end half an hour after the last one: in the week, in one day and on a free day
+        const range = () => app.ev(`(() => { const inner = document.querySelector('#timetable-grid-container .cal-timegrid-inner'), body = inner.querySelector('.cal-timegrid-body').getBoundingClientRect(), cards = [...inner.querySelectorAll('.timetable-card')].filter(e => e.offsetHeight).map(e => e.getBoundingClientRect());
+            return { from: +inner.dataset.startHour, to: +inner.dataset.endHour, above: Math.round(Math.min(...cards.map(c => c.top)) - body.top), below: Math.round(body.bottom - Math.max(...cards.map(c => c.bottom))), height: Math.round(body.height) }; })()`);
+        let hours = await range(); assert(hours.from === 7 && hours.to === 18 && Math.abs(hours.above - 52) < 3 && Math.abs(hours.below - 54) < 3, name + ', the week: ' + JSON.stringify(hours));
+        await app.day('1'); hours = await range(); assert(hours.from === 8 && hours.to === 15 && Math.abs(hours.below - 54) < 3, name + ', one day: ' + JSON.stringify(hours));
+        await app.day('0'); hours = await range(); assert(hours.height < 600, name + ', a free day: ' + JSON.stringify(hours)); await app.picture('touch-free-' + name.replace(' ', '-')); await app.close();
     }
+    // 5. Something later or earlier than the lessons makes the week longer, also when it goes on for several days
+    const late = JSON.parse(JSON.stringify(student)); late.customCalendarEvents = [{ id: 'e', title: 'הופעה', date: '2026-12-29', startTime: '20:00', endTime: '22:15', isAllDay: false }, { id: 't', title: 'טיסה', date: '2026-12-30', startDate: '2026-12-30', endDate: '2026-12-31', startTime: '23:00', endTime: '05:00', isAllDay: false }];
+    app = await open(late, MONDAY, 876, 1185, true);
+    const ends = () => app.ev(`(() => { const d = document.querySelector('#timetable-grid-container .cal-timegrid-inner').dataset; return [+d.startHour, +d.endHour]; })()`);
+    assert.deepStrictEqual(await ends(), [3.5, 24], 'A flight at night'); await app.day('2'); assert.deepStrictEqual(await ends(), [8, 22.75], 'An event in the evening');
+    assert(await app.ev(`[...document.querySelectorAll('#timetable-grid-container .cal-timegrid-event')].filter(e => e.offsetHeight).every(e => e.getBoundingClientRect().bottom <= e.closest('.cal-timegrid-body').getBoundingClientRect().bottom)`), 'Every event ends inside the timetable'); await app.close();
     console.log('The whole week fits on a computer: OK'); await stop(0);
 })().catch(async e => { console.error('FAILED: ' + (e.stack || e)); await stop(1); });

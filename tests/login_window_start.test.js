@@ -41,6 +41,16 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
     await ok('the login window does not cover the sign-up window', async () => {
         await ev(`AuthSync.openAuthModal()`); await ev(`AuthSync.renderAuthModal('register')`); await secondPasses(); assert.equal(await active('auth-modal'), false); assert.equal(await active('onboarding-wizard-modal'), true);
     });
+    await ok('privacy can be read from the sign-up window, and what was typed stays', async () => {
+        await ev(`AuthSync.openAuthModal()`); await ev(`AuthSync.renderAuthModal('register')`); await ev(`document.getElementById('onboarding-student-name-input').value = 'noa'`);
+        const onTop = i => ev(`(() => { const e = document.getElementById('${i}'), r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!hit && e.contains(hit); })()`);
+        const becomes = async (i, what) => { for (let n = 0; n < 50; n++) { if (await onTop(i)) return; await wait(100); } assert.fail(what); };
+        const open = async () => { await ev(`document.getElementById('btn-signup-privacy').scrollIntoView({ block: 'center', behavior: 'instant' })`); await becomes('btn-signup-privacy', 'The privacy link is covered'); await ev(`document.getElementById('btn-signup-privacy').click()`); await becomes('privacy-close-btn', 'The privacy page is covered by the sign-up window'); };
+        const signUpStays = async how => { await becomes('btn-signup-privacy', `${how}: the sign-up window did not come back`); assert.equal(await active('privacy-policy-modal'), false, how); assert.equal(await active('onboarding-wizard-modal'), true, how); assert.equal(await ev(`document.getElementById('onboarding-student-name-input').value`), 'noa', how); };
+        await open(); await ev(`document.getElementById('privacy-close-btn').click()`); await signUpStays('Closed with the X');
+        await open(); await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await signUpStays('Closed with Escape');
+        await open(); await ev(`window.handleMobileBackAction()`); await signUpStays('Closed with the back button of the phone');
+    });
     await ok('a student who already logged in is not asked again', async () => {
         await ev(`AuthSync.isLoggedIn = () => true; true`); await secondPasses(); assert.equal(await active('auth-modal'), false);
     });
