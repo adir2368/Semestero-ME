@@ -3468,7 +3468,7 @@
                         סנכרון מערכת שעות שבועית, חדרים ובניינים, ומועדי בחינות ישירות מלוח השעות של הטכניון.
                     </p>
                     <div style="display: flex; gap: 6px; margin-bottom: 6px;">
-                        <input type="text" dir="ltr" id="integrations-cheesefork-url" class="form-input" style="flex: 1; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem; text-align: left;" placeholder="https://cheesefork.netlify.app/?semester=202601&uid=..." value="${safeCfUrl}">
+                        <input type="text" dir="ltr" id="integrations-cheesefork-url" class="form-input" style="flex: 1; min-width: 0; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem; text-align: left;" placeholder="https://cheesefork.netlify.app/?semester=202601&uid=..." value="${safeCfUrl}">
                         <button type="button" class="btn btn-sm btn-primary" onclick="AuthSync.saveCheeseForkUrl()" style="padding: 7px 12px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; background: #0369a1; border: none; border-radius: 6px; cursor: pointer;">
                             💾 שמור וסנכרן
                         </button>
@@ -3503,7 +3503,7 @@
                         סנכרון אוטומטי של שיעורי בית, תרגילי הגשה ודדליינים ישירות מטבלת המטלות של המודל.
                     </p>
                     <div style="display: flex; gap: 6px; margin-bottom: 6px;">
-                        <input type="url" id="integrations-moodle-url" class="form-input" style="flex: 1; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem;" placeholder="הדבק כתובת לוח שנה ממודל (webcal:// או https://moodle...)" value="${safeMoodleUrl}">
+                        <input type="url" id="integrations-moodle-url" class="form-input" style="flex: 1; min-width: 0; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.82rem;" placeholder="הדבק כתובת לוח שנה ממודל (webcal:// או https://moodle...)" value="${safeMoodleUrl}">
                         <button type="button" class="btn btn-sm btn-primary" onclick="AuthSync.saveMoodleUrl()" style="padding: 7px 12px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; background: #0369a1; border: none; border-radius: 6px; cursor: pointer;">
                             💾 שמור וסנכרן
                         </button>
