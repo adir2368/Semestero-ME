@@ -17,9 +17,9 @@ assert.equal(idOf('הנדסה כימית 1'), 'chemical:1'); assert.equal(idOf('
 ['טאוב 2', 'מרכז הספורט', 'כימיה פיזיקלית', 'זום', '', null, '<b>'].forEach(place => assert.equal(idOf(place), null, String(place)));
 const ALL = [...BUILDINGS, ...MORE]; assert.equal(new Set(ALL.map(b => b.id)).size, ALL.length, 'the same id twice');
 assert.deepEqual(Object.keys(shapes.buildings).sort(), ALL.filter(b => b.osm && !b.area).map(b => b.id).sort(), 'shapes and list differ'); assert.deepEqual(Object.keys(shapes.areas).sort(), MORE.filter(b => b.area).map(b => b.id).sort(), 'grounds and list differ');
-MORE.forEach(b => assert(b.name && b.short && b.faculty && b.onMap.every(Boolean) && b.at.length === 2 && (b.osm || b.sign) && ['study', 'dorms', 'services', 'transport', 'gardens'].includes(b.kind), 'something is missing for ' + b.id));
+MORE.forEach(b => assert(b.name && b.short && b.faculty && b.onMap[0] && (b.onMap[1] || b.kind === 'gardens') && b.at.length === 2 && (b.osm || b.sign) && ['study', 'dorms', 'services', 'transport', 'gardens'].includes(b.kind), 'something is missing for ' + b.id));
 // Confirmed on none of the Technion's pages, or not known where: these stay out until they are checked
-assert.deepEqual(ALL.filter(b => /קרסו|שער קנדה|השער הצפוני/.test(b.name)), []); assert(shapes.parking.length > 5, 'parking');
+assert.deepEqual(ALL.filter(b => /קרסו|קסל|הגומי/.test(b.name)), []); assert(shapes.parking.length > 5, 'parking');
 // The marked spot is inside the building's own shape
 ALL.filter(b => b.osm).forEach(b => {
     const X = (b.at[1] - 35.0243) * 2 * 111320 * Math.cos(32.7768 * Math.PI / 180), Y = (32.7768 - b.at[0]) * 2 * 110900; let inside = false;
@@ -91,9 +91,9 @@ tuesday.classes[0].room = 'דן קאהן- מכונות 217'; tuesday.classes[1].
     const inRange = BUILDINGS.filter(b => !b.away); inRange.forEach(b => assert(b.onMap && b.onMap.length === 2 && b.onMap.every(Boolean), 'two lines for ' + b.id));
     for (const [width, height] of [[360, 640], [390, 844], [876, 1180], [1440, 820]]) {
         await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 900 }); await wait(300); await ev(`CampusMap.close(); CampusMap.open()`); await wait(500);
-        const words = await ev(`(() => { const m = document.querySelector('.campus-map').getBoundingClientRect(); return [...document.querySelectorAll('.campus-labels [data-name]')].map(g => { const [a, b] = [...g.children].map(t => t.getBoundingClientRect()); return { id: g.dataset.name, lines: [...g.children].map(t => t.textContent), under: b.y > a.y + 5 && Math.abs(a.x + a.width / 2 - b.x - b.width / 2) < 2, box: [Math.min(a.x, b.x) - m.x, a.y - m.y, Math.max(a.right, b.right) - m.x, b.bottom - m.y], map: [m.width, m.height] }; }); })()`);
+        const words = await ev(`(() => { const m = document.querySelector('.campus-map').getBoundingClientRect(); return [...document.querySelectorAll('.campus-labels [data-name]')].map(g => { const [a, second] = [...g.children].map(t => t.getBoundingClientRect()), b = second || a; return { id: g.dataset.name, lines: [...g.children].map(t => t.textContent), under: !second || b.y > a.y + 5 && Math.abs(a.x + a.width / 2 - b.x - b.width / 2) < 2, box: [Math.min(a.x, b.x) - m.x, a.y - m.y, Math.max(a.right, b.right) - m.x, b.bottom - m.y], map: [m.width, m.height] }; }); })()`);
         assert.deepEqual(inRange.map(b => b.id).filter(id => !words.some(w => w.id === id)), [], `names are missing at ${width}x${height}`);
-        words.forEach(w => { assert.deepEqual(w.lines, ALL.find(b => b.id === w.id).onMap); assert(w.under, w.id + ': the faculty is not under the name'); if (inRange.some(b => b.id === w.id)) assert(w.box[0] > -1 && w.box[1] > -4 && w.box[2] < w.map[0] + 1 && w.box[3] < w.map[1] + 4, `${w.id} is cut off at ${width}x${height}`); });
+        words.forEach(w => { assert.deepEqual(w.lines, ALL.find(b => b.id === w.id).onMap.filter(Boolean)); assert(w.under, w.id + ': the faculty is not under the name'); if (inRange.some(b => b.id === w.id)) assert(w.box[0] > -1 && w.box[1] > -4 && w.box[2] < w.map[0] + 1 && w.box[3] < w.map[1] + 4, `${w.id} is cut off at ${width}x${height}`); });
         words.forEach((w, i) => words.slice(i + 1).forEach(o => assert(w.box[2] < o.box[0] + 3 || o.box[2] < w.box[0] + 3 || w.box[3] < o.box[1] + 5 || o.box[3] < w.box[1] + 5, `${w.id} covers ${o.id} at ${width}x${height}`)));
     }
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await wait(300); await ev(`CampusMap.close(); CampusMap.open()`); await wait(500);

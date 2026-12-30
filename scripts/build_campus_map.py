@@ -46,24 +46,36 @@ def shape(geometry, tolerance=0.000004):
 
 places = json.loads(subprocess.run(['node', '-e', "global.window={};global.document={addEventListener(){}};require('./campus_map.js');const{BUILDINGS,MORE}=window.CampusMap;console.log(JSON.stringify([...BUILDINGS,...MORE].filter(b=>b.osm)))"],
                                cwd=ROOT, capture_output=True, check=True, encoding='utf8').stdout)
-names = {name: p['id'] for p in places if not p.get('area') for name in (p['osm'] if isinstance(p['osm'], list) else [p['osm']])}
-grounds = {p['osm']: p['id'] for p in places if p.get('area')}
+def wanted(area):
+    """The names in OpenStreetMap, and the points inside shapes without a name, with the place each belongs to."""
+    names, points = {}, []
+    for p in places:
+        if bool(p.get('area')) != area: continue
+        for item in ([p['osm']] if isinstance(p['osm'], str) or isinstance(p['osm'][0], float) else p['osm']):
+            if isinstance(item, str): names[item] = p['id']
+            else: points.append((shapely.Point(item[1], item[0]), p['id']))
+    return names, points
+
+
+(names, points), (grounds, spots_on_grounds) = wanted(False), wanted(True)
 land = load('base', 'land_use')
 campus = next(g for name, _, _, g in land if name == 'הטכניון - מכון טכנולוגי לישראל').buffer(0.0002)
 
 buildings, found, used, other = load('buildings', 'building'), {}, set(), ''
 for name, _, _, geometry in buildings:
-    key = names.get(name)
+    key = names.get(name) or next((i for at, i in points if geometry.contains(at)), None)
     if key:
-        used.add(name); found[key] = found.get(key, '') + shape(geometry); spot = geometry.representative_point()
+        used |= {name} | {at for at, _ in points if geometry.contains(at)}; found[key] = found.get(key, '') + shape(geometry); spot = geometry.representative_point()
         print(f'{key}: {spot.y:.5f}, {spot.x:.5f}')
     elif geometry.intersects(campus): other += shape(geometry)
 areas = {}
-for name, _, _, geometry in land:
-    if name in grounds:
-        if grounds[name] in areas: sys.exit(f'Two places are called {name}')
-        areas[grounds[name]] = shape(geometry); used.add(name)
-missing = (set(names) | set(grounds)) - used
+for name, kind, _, geometry in land:
+    inside = [(at, i) for at, i in spots_on_grounds if kind == 'recreation_ground' and geometry.contains(at)]
+    key = grounds.get(name) or (inside[0][1] if inside else None)
+    if key:
+        if key in areas: sys.exit(f'Two shapes for {key}')
+        areas[key] = shape(geometry); used |= {name} | {at for at, _ in inside}
+missing = (set(names) | set(grounds) | {at for at, _ in points + spots_on_grounds}) - used
 if missing: sys.exit(f'Not found: {missing}')
 
 roads = {'roads': '', 'paths': ''}

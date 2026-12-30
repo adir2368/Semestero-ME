@@ -1,8 +1,9 @@
 // The campus map: a tap on the place of a class shows which building and faculty it is, where it stands, and a link to directions.
 // "מפת הקמפוס" in the timetable's "עוד" menu shows all the buildings. The shapes are in campus_map_data.js, loaded on the first opening.
 // Every building here was checked on 2026-12-28 against the Technion's campus map or a page of the Technion, and against OpenStreetMap.
-// The other places (MORE) were checked on 2026-12-30: each is named on the Technion's own maps of 2020 and 2024 or in another page of the Technion, and
-// stands in OpenStreetMap in the square that the Technion's map gives it. Bus stops and parking come from OpenStreetMap alone.
+// The other places (MORE) were checked on 2026-12-30: each is named on one of the Technion's own maps (2006, and the one in the Board
+// of Governors booklet of 2024) or in another page of the Technion, and the map of 2024 was laid over the shapes of OpenStreetMap. Bus stops and parking come
+// from OpenStreetMap alone. Left out: cafés (only the map of 2006 shows them), the rubber and ceramics institute (no Hebrew name found), Kessel (Bat Galim).
 // Add a building only after such a check. A place that is not here stays plain text. Still unconfirmed, so left out on purpose:
 // מרכז קרסו, ביולוגיה אגף חדש, מרכז להנ' חקלאית, סמינר ב 60. "טאוב" alone is left out too: there are two Taub buildings.
 (function () {
@@ -40,26 +41,33 @@
         { id: 'medicine', short: 'רפואה', name: 'הפקולטה לרפואה ע״ש רפפורט', faculty: 'הפקולטה לרפואה', color: 'pink', at: [32.83432, 34.98376], places: ['רפפורט-רפואה', 'רפפורט'], away: 'הבניין לא נמצא בקמפוס הראשי, אלא ליד בית החולים רמב״ם.' }
     ];
 
-    // Everything else on campus. kind: which button above the list shows it. osm: one name in OpenStreetMap or several; without it the place is a sign at "at".
+    // Everything else on campus. kind: which button above the list shows it. osm: its name in OpenStreetMap, or a point inside a shape that has no name
+    // there, or a list of these; without it the place is a sign at "at".
     // area: the shape is the grounds of dormitories or a garden, not one building
-    const RESEARCH = 'מחקר', DORMS = 'מעונות סטודנטים', GARDEN = 'גן בקמפוס', STOP = 'תחנת אוטובוס', AGRI = 'מבנה אקדמי';
+    const RESEARCH = 'מחקר', DORMS = 'מעונות סטודנטים', GARDEN = 'שטח ירוק', STOP = 'תחנת אוטובוס', AGRI = 'מבנה אקדמי', AERO = 'הפקולטה להנדסת אווירונוטיקה וחלל', MECHANICAL = 'הפקולטה להנדסת מכונות';
     const more = (kind, color, list) => list.map(([id, short, name, faculty, under, at, osm, extra]) => ({ id, short, name, faculty, onMap: [short, under], color, at, osm, kind, places: [], ...extra }));
     const DORM_AT = {'dorm-rifkin': [32.77791, 35.01902], 'dorm-dejur': [32.77675, 35.01911], 'dorm-senate': [32.77615, 35.02003], 'dorm-hasmacha': [32.77719, 35.01829], 'dorm-palm-beach': [32.77766, 35.01652], 'dorm-neve-america': [32.77701, 35.01557], 'dorm-graduates': [32.77371, 35.01573], 'dorm-east-old': [32.7738, 35.02728], 'dorm-east-new': [32.77334, 35.02819], 'dorm-staff': [32.78043, 35.0209], 'dorm-canada': [32.78108, 35.02085], 'dorm-broshim': [32.78043, 35.02207], 'dorm-towers': [32.78059, 35.01902]};
     const MORE = [
         ...more('study', 'purple', [['zisapel', 'זיסאפל', 'בניין זיסאפל', ELECTRICAL, 'חשמל ומחשבים', [32.77611, 35.02441], 'בניין זיסאפל להנדסת חשמל']]),
         ...more('study', 'green', [['biology', 'ביולוגיה', 'בניין ביולוגיה', 'הפקולטה לביולוגיה', 'הפקולטה לביולוגיה', [32.77698, 35.02659], 'בניין ביולוגיה']]),
-        ...more('study', 'red', [['danciger', 'דנציגר', 'מעבדות דנציגר', 'הפקולטה להנדסת מכונות', 'הנ׳ מכונות', [32.7744, 35.02546], 'מעבדות דנציגר']]),
+        ...more('study', 'red', [['danciger', 'דנציגר', 'מעבדות דנציגר', MECHANICAL, 'הנ׳ מכונות', [32.7744, 35.02546], 'מעבדות דנציגר'],
+            ['manufacturing', 'מרכז אולמן', 'מרכז אולמן לייצור ורובוטיקה', MECHANICAL, 'ייצור ורובוטיקה', [32.77375, 35.02235], [[32.77375, 35.02235]]]]),
+        ...more('study', 'sky', [
+            ['aero-labs', 'מעבדות', 'מעבדות אווירונוטיקה', AERO, 'אווירונוטיקה', [32.7735, 35.02187], [[32.7735, 35.02187]]],
+            ['turbo', 'מנועי סילון', 'מעבדת הטורבו ומנועי הסילון', AERO, 'אווירונוטיקה', [32.77326, 35.02226], [[32.77326, 35.02226]]],
+            ['rocket', 'הנעה רקטית', 'המרכז להנעה רקטית ע״ש פיין', AERO, 'אווירונוטיקה', [32.77287, 35.02244], [[32.77287, 35.02244]]]]),
         ...more('study', 'orange', [
-            ['environmental', 'הנ׳ סביבתית', 'בניין הנדסה סביבתית', CIVIL, 'הנ׳ אזרחית', [32.7786, 35.02241], 'הנדסה סביבתית'],
-            ['soil', 'מאוארברגר', 'בניין מאוארברגר להנדסת קרקע', CIVIL, 'הנ׳ אזרחית', [32.77863, 35.02381], 'בניין מאוארברגר להנדסת קרקע'],
-            ['marine', 'הנדסה ימית', 'המכון לחקר הנדסה ימית', CIVIL, 'הנ׳ אזרחית', [32.77977, 35.02299], 'המכון הישראלי לחקר הנדסה ימית']]),
+            ['environmental', 'הנ׳ סביבתית', 'בניין הנדסה סביבתית ומכון המים', CIVIL, 'הנ׳ אזרחית', [32.7786, 35.02241], 'הנדסה סביבתית'],
+            ['transport-research', 'חקר התחבורה', 'המכון לחקר התחבורה', CIVIL, 'הנ׳ אזרחית', [32.77895, 35.02338], [[32.77895, 35.02338]]],
+            ['marine', 'הנדסה ימית', 'המכון לחקר הנדסה ימית', CIVIL, 'הנ׳ אזרחית', [32.77934, 35.02308], [[32.77934, 35.02308]]]]),
         ...more('study', 'gray', [
+            ['international', 'מאוארברגר', 'בניין מאוארברגר', 'בית הספר הבינלאומי של הטכניון', 'הבינלאומי', [32.77863, 35.02381], 'בניין מאוארברגר להנדסת קרקע'],
             ['agricultural', 'הנ׳ חקלאית', 'בניין הנדסה חקלאית', AGRI, AGRI, [32.7792, 35.02428], 'בניין הנדסה חקלאית'],
             ['agricultural-old', 'חקלאית הישן', 'בניין הנדסה חקלאית הישן', AGRI, AGRI, [32.77927, 35.02486], 'בניין הנדסה חקלאית הישן'],
             ['solid-state', 'מצב מוצק', 'המכון למצב מוצק ע״ש רוזן', 'מכון מחקר', RESEARCH, [32.7761, 35.02582], 'המכון למצב מוצק'],
             ['computer-center', 'מרכז המחשבים', 'מרכז המחשבים ע״ש טאוב', 'מחשוב הטכניון', 'מחשוב', [32.77723, 35.02457], 'מרכז המחשבים ע"ש טאוב'],
             ['asher', 'מכון אשר', 'מכון אשר לחקר החלל', 'מכון מחקר', RESEARCH, [32.77387, 35.02048], 'מכון אשר לחקר החלל'],
-            ['neaman', 'מוסד נאמן', 'מוסד שמואל נאמן', 'מכון מחקר', RESEARCH, [32.77831, 35.02083], 'מוסד נאמן'],
+            ['neaman', 'מוסד נאמן', 'מוסד נאמן ומועדון הסגל', 'מכון מחקר, מועדון סגל ובית הארחה', 'ומועדון הסגל', [32.77831, 35.02083], 'מוסד נאמן'],
             ['canada-building', 'בניין קנדה', 'בניין קנדה', 'לימודי המשך', 'לימודי המשך', [32.7733, 35.02001], 'בניין קנדה'],
             ['mechina', 'המכינה', 'המרכז לחינוך קדם-אקדמי', 'המכינה הקדם-אקדמית', 'קדם-אקדמי', [32.77466, 35.02768], 'המכינה ללימודים קדם אקדמיים'],
             ['handasaim', 'הנדסאים', 'בית הספר הארצי להנדסאים', 'לימודי הנדסאים', 'בית ספר', [32.77612, 35.02858], 'בית הספר הארצי להנדסאים'],
@@ -76,25 +84,36 @@
             ['daycare', 'מעון ילדים', 'מעון הילדים ע״ש פפ', 'מעון יום לילדים', 'ע״ש פפ', [32.7806, 35.02009], 'מעון ילדים ע"ש פפ'],
             ['warehouse', 'המחסן הכללי', 'המחסן הכללי ומחלקת הרכש', 'שירותי הטכניון', 'רכש וציוד', [32.77423, 35.02746], 'מחלקת רכש, מחסן כללי ומדור ציוד'],
             ['sports-hall', 'היכל הספורט', 'היכל הספורט ע״ש עמוס חורב', 'ספורט', 'ע״ש חורב', [32.77923, 35.01957], 'היכל הספורט ע"ש עמוס חורב'],
-            ['pool', 'הבריכה', 'בריכת השחייה', 'ספורט', 'שחייה', [32.78008, 35.01972], 'בריכת שחיה הטכניון']]),
+            ['pool', 'הבריכה', 'בריכת השחייה', 'ספורט', 'שחייה', [32.7797, 35.01905], [[32.7797, 35.01905], [32.77978, 35.01953]]],
+            ['sports-woolf', 'אולם וולף', 'אולם הספורט ע״ש וולף', 'ספורט', 'ספורט', [32.77909, 35.01908], [[32.77909, 35.01908]]],
+            ['gymnasium', 'אולם ההתעמלות', 'אולם ההתעמלות ע״ש מירוצ׳ניק', 'ספורט', 'ספורט', [32.77932, 35.01889], [[32.77932, 35.01889]]],
+            ['tennis', 'הטניס', 'מגרשי הטניס', 'ספורט', 'מגרשים', [32.77932, 35.01774], [32.77932, 35.01774], { area: true }],
+            ['employees', 'מועדון העובדים', 'מועדון העובדים ע״ש אלפרט', 'מועדון עובדים', 'ע״ש אלפרט', [32.7767, 35.0208], [[32.7767, 35.0208]]],
+            ['daycare-village', 'מעון ילדים', 'מעון הילדים בכפר המשתלמים', 'מעון יום לילדים', 'כפר המשתלמים', [32.77528, 35.01569], 'מק"מ, גן נעמת כפר משתלמים'],
+            ['chemical-store', 'המחסן', 'מחסן הכימיה', 'שירותי הטכניון', 'כימיה', [32.778, 35.0247], 'מחסן כימיה'],
+            ['amphitheater', 'האמפיתאטרון', 'אמפיתאטרון קלנר', 'ליד בניין אמאדו', 'ע״ש קלנר', [32.77745, 35.023], null, { sign: 'dot' }],
+            ['clinic', 'קופת חולים', 'קופת חולים כללית', 'מרפאה ובית מרקחת', 'מרפאה', [32.77708, 35.02393], null, { sign: 'clinic' }],
+            ['post', 'הדואר', 'סניף הדואר', 'ליד הספרייה המרכזית', 'ליד הספרייה', [32.77607, 35.02252], null, { sign: 'post' }],
+            ['atm', 'כספומט', 'כספומט', 'בבית הסטודנט', 'בית הסטודנט', [32.77648, 35.02272], null, { sign: 'atm' }]]),
         ...more('dorms', 'pink', [
-            ['dorm-rifkin', 'ריפקין', 'מעונות ריפקין', 'מעונות ריפקין'], ['dorm-dejur', 'דה ז׳ור', 'מעונות דה ז׳ור', "מעונות דה ז'ור"], ['dorm-senate', 'מעונות הסנאט', 'מעונות הסנאט', 'מעונות הסנאט'],
+            ['dorm-rifkin', 'ריפקין', 'מעונות ריפקין', 'מעונות ריפקין'], ['dorm-dejur', 'דה ז׳ור', 'מעונות דה ז׳ור', "מעונות דה ז'ור"], ['dorm-senate', 'הסנאט', 'מעונות הסנאט', 'מעונות הסנאט'],
             ['dorm-hasmacha', 'כפר הסמכה', 'כפר הסמכה', 'מעונות כפר הסמכה'], ['dorm-palm-beach', 'פאלם ביץ׳', 'מעונות פאלם ביץ׳', 'מעונות פלמביץ'], ['dorm-neve-america', 'נווה אמריקה', 'מעונות נווה אמריקה', 'מעונות נווה אמריקה'],
             ['dorm-graduates', 'כפר המשתלמים', 'כפר המשתלמים ע״ש זילוני', 'מעונות כפר המשתלמים'], ['dorm-east-old', 'מזרח ישן', 'מעונות מזרח ישן', 'מעונות מזרח ישן'], ['dorm-east-new', 'מזרח חדש', 'מעונות מזרח חדש', 'מעונות מזרח חדש'],
-            ['dorm-staff', 'סגל זוטר', 'מעונות סגל זוטר', 'מעונות סגל זוטר'], ['dorm-canada', 'מעונות קנדה', 'מעונות קנדה', 'מעונות קנדה'], ['dorm-broshim', 'הברושים', 'מעונות הברושים', 'מעונות הברושים'], ['dorm-towers', 'המגדלים', 'מעונות המגדלים', 'מגדלים']
+            ['dorm-staff', 'סגל זוטר', 'מעונות סגל זוטר', 'מעונות סגל זוטר'], ['dorm-canada', 'קנדה', 'מעונות קנדה', 'מעונות קנדה'], ['dorm-broshim', 'הברושים', 'מעונות הברושים', 'מעונות הברושים'], ['dorm-towers', 'המגדלים', 'מעונות המגדלים', 'מגדלים']
         ].map(([id, short, name, osm]) => [id, short, name, DORMS, 'מעונות', DORM_AT[id], osm, { area: true }])),
         ...more('gardens', 'green', [
-            ['garden-ecological', 'הגן האקולוגי', 'הגן האקולוגי ע״ש גוטווירט', GARDEN, 'גן', [32.7782, 35.02433], 'טכניון הגן האקולוגי', { area: true }],
-            ['garden-kislak', 'גן קיסלק', 'גן קיסלק', GARDEN, 'גן', [32.77569, 35.02386], 'גן קיסלק', { area: true }],
-            ['garden-lokey', 'גן לוקיי', 'גן לוקיי', GARDEN, 'גן', [32.7752, 35.02088], 'גן לוקיי', { area: true }],
-            ['garden-schacht', 'גן שכט', 'גן שכט', GARDEN, 'גן', [32.77542, 35.02173], 'גן שכט', { area: true }]]),
+            ['garden-ecological', 'הגן האקולוגי', 'הגן האקולוגי ע״ש גוטווירט', GARDEN, '', [32.7782, 35.02433], 'טכניון הגן האקולוגי', { area: true }],
+            ['garden-kislak', 'גן קיסלק', 'גן קיסלק', GARDEN, '', [32.77569, 35.02386], 'גן קיסלק', { area: true }],
+            ['garden-lokey', 'גן לוקיי', 'גן לוקיי', GARDEN, '', [32.7752, 35.02088], 'גן לוקיי', { area: true }],
+            ['garden-schacht', 'גן שכט', 'גן שכט', GARDEN, '', [32.77542, 35.02173], 'גן שכט', { area: true }]]),
         ...more('transport', 'sky', [
             ['gate-west', 'שער וילסטין', 'שער וילסטין (מערב)', 'הכניסה הראשית לקמפוס', 'הכניסה הראשית', [32.77885, 35.01524], null, { sign: 'gate' }],
             ['gate-east', 'שער מרטנס', 'שער מרטנס (מזרח)', 'הכניסה המזרחית לקמפוס', 'הכניסה המזרחית', [32.77453, 35.02892], null, { sign: 'gate' }],
+            ['gate-north', 'שער קנדה', 'שער קנדה (צפון)', 'הכניסה הצפונית לקמפוס', 'הכניסה הצפונית', [32.78135, 35.02286], null, { sign: 'gate' }],
             ['cable-car', 'הרכבלית', 'הרכבלית: תחנת טכניון מרכז', 'תחנת רכבלית', 'טכניון מרכז', [32.77383, 35.02655], 'תחנת רכבל טכניון מרכז', { sign: 'cable' }],
             ...[['neve-america', 'מעונות נווה אמריקה', 32.77821, 35.0162], ['sport', 'בניין הספורט', 32.77899, 35.01962], ['nations', 'מעונות העמים', 32.77673, 35.01999], ['civil', 'הנדסה אזרחית', 32.77992, 35.02111], ['agricultural', 'הנדסה חקלאית', 32.78019, 35.02473], ['chemical', 'הנדסה כימית', 32.77856, 35.02719],
                 ['food', 'ביוטכנולוגיה ומזון', 32.77722, 35.02848], ['handasaim', 'בית ספר להנדסאים', 32.77602, 35.02728], ['materials', 'הנדסת חומרים', 32.77478, 35.02558], ['visitors', 'מרכז המבקרים', 32.77458, 35.02359]
-            ].map(([id, name, lat, lng]) => ['stop-' + id, name, 'תחנת ' + name, STOP, STOP, [lat, lng], null, { sign: 'stop' }])])
+            ].map(([id, name, lat, lng]) => ['stop-' + id, name, name, STOP, STOP, [lat, lng], null, { sign: 'stop' }])])
     ];
     BUILDINGS.forEach(b => { b.kind = 'study'; b.main = true; });
     const ALL = [...BUILDINGS, ...MORE];
@@ -135,9 +154,11 @@
     // Drawn on a grid of 24
     const SIGNS = {
         gate: '<path d="M5 20V8a7 7 0 0 1 14 0v12M5 13h14M10 6v14M14 6v14"/>', stop: '<path d="M5 5h14v12H5zM5 12h14M8 17v2.5M16 17v2.5"/>',
+        clinic: '<path d="M12 5v14M5 12h14"/>', post: '<path d="M4 6.500h16v11H4zM4 7l8 6 8-6"/>', atm: '<path d="M4 6.500h16v11H4zM4 11h16"/>', dot: '',
         cable: '<path d="M3 6 21 3M12 4.500V9M6 9h12v10H6zM6 14h12"/>', parking: '<path d="M8.500 20V5h4.500a4.500 4.500 0 0 1 0 9H8.500"/>'
     };
-    const CLOSE = 1.7; // half metres in a pixel: closer than this, bus stops and parking show too
+    const BIG = b => b.sign === 'gate' || b.sign === 'cable';
+    const CLOSE = 1.7; // half metres in a pixel: closer than this, bus stops, parking and the small services show too
 
     // Where a building's words may stand, in pixels from its middle
     const AROUND = []; for (let dx = -72; dx <= 72; dx += 6) for (let dy = -48; dy <= 48; dy += 6) AROUND.push([dx, dy]);
@@ -149,7 +170,7 @@
         let kind = '';
         box.innerHTML = `<svg class="campus-map-svg" role="img" aria-label="${chosen ? 'מפה: ' + chosen.name.replace(/"/g, '&quot;') : 'מפת קמפוס הטכניון'}">
             <path class="campus-garden" d="${data.gardens}"/>${onMap.filter(b => b.area).map(shapeOf).join('')}<path class="campus-path" d="${data.paths}"/><path class="campus-road" d="${data.roads}"/><path class="campus-other" d="${data.other}"/>
-            ${onMap.filter(b => !b.area).map(shapeOf).join('')}<g class="campus-signs">${signs.map(b => `<g class="campus-sign is-${b.sign} ${colorOf(b)}" data-kind="transport"${b.id ? ` data-building="${b.id}"` : ''}><circle r="${b.sign === 'gate' || b.sign === 'cable' ? 11 : 8}"/><g transform="scale(${b.sign === 'gate' || b.sign === 'cable' ? .62 : .46}) translate(-12 -12)">${SIGNS[b.sign]}</g></g>`).join('')}</g><g class="campus-labels"></g></svg>
+            ${onMap.filter(b => !b.area).map(shapeOf).join('')}<g class="campus-signs">${signs.map(b => `<g class="campus-sign is-${b.sign} ${colorOf(b)}" data-kind="${b.kind || 'transport'}"${b.id ? ` data-building="${b.id}"` : ''}><circle r="${BIG(b) ? 11 : b.sign === 'dot' ? 4 : 8}"/><g transform="scale(${BIG(b) ? .62 : .46}) translate(-12 -12)">${SIGNS[b.sign]}</g></g>`).join('')}</g><g class="campus-labels"></g></svg>
             <a class="campus-credit" dir="ltr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>`;
         const svg = box.firstElementChild, labels = svg.querySelector('.campus-labels'), signsOnMap = [...svg.querySelectorAll('.campus-sign')], pen = document.createElement('canvas').getContext('2d');
         const family = getComputedStyle(box).fontFamily;
@@ -169,7 +190,7 @@
         let arrangedFor = '';
         const nameThem = (first = []) => {
             const unit = view.width / width, now = unit.toFixed(3) + kind; if (!first.length && now === arrangedFor) return; arrangedFor = now;
-            const small = b => b.sign === 'stop' || b.sign === 'parking', visible = b => b === chosen || !small(b) || kind === 'transport' || (!kind && unit < CLOSE);
+            const small = b => b.sign && !BIG(b), visible = b => b === chosen || !small(b) || kind === (b.kind || 'transport') || (!kind && unit < CLOSE);
             const drawn = [];
             signsOnMap.forEach((g, i) => { // a parking sign that would touch another sign waits for a closer look
                 const b = signs[i], [x, y] = toGrid(b.at), show = visible(b) && !(b.sign === 'parking' && drawn.some(([p, q]) => Math.hypot(x - p, y - q) < 19 * unit)); if (show) drawn.push([x, y]); g.style.display = show ? '' : 'none'; g.setAttribute('transform', `translate(${x} ${y}) scale(${unit})`);
@@ -184,7 +205,7 @@
             [...new Set([...(chosen ? [chosen] : []), ...first, ...shown])].forEach(b => {
                 const main = b === chosen, size = main ? 15 : width < 600 ? 11.5 : 13, under = main ? 12.5 : width < 600 ? 10 : 11.5, [x, y] = spots.get(b), optional = !main && !must.includes(b);
                 const measure = (text, weight, px) => { pen.font = `${weight} ${px}px ${family}`; return pen.measureText(text).width; };
-                const w = Math.max(measure(b.onMap[0], 700, size), measure(b.onMap[1], 500, under)) + 5, h = size + under + 5;
+                const w = Math.max(measure(b.onMap[0], 600, size), measure(b.onMap[1], 500, under)) + 5, h = size + (b.onMap[1] ? under : 0) + 5;
                 const inFrame = x > left && x < right && y > top && y < bottom; let best = null;
                 for (const [dx, dy] of main ? [[0, h / 2 + 5]] : AROUND) {
                     if (optional && Math.hypot(dx, dy) > 30) continue;
@@ -196,7 +217,7 @@
                 if (!best) { if (!optional) leftOut.push(b); return; } const { r, dx, dy } = best, mid = x + dx; taken.push(r);
                 if (Math.abs(dx) > w / 2 || Math.abs(dy) > h / 2 + (b.sign ? 14 : 5)) parts.push(`<path class="campus-to-building" d="M${x * unit} ${y * unit}L${Math.min(Math.max(x, r[0] + 6), r[2] - 6) * unit} ${Math.min(Math.max(y, r[1]), r[3]) * unit}"/>`);
                 const line = (text, at, px, name) => `<text class="${name}" x="${mid * unit}" y="${at * unit}" font-size="${px * unit}" stroke-width="${3 * unit}">${text}</text>`;
-                parts.push(`<g data-name="${b.id}">${line(b.onMap[0], r[1] + size, size, 'campus-name')}${line(b.onMap[1], r[1] + size + under + 1.5, under, 'campus-under')}</g>`);
+                parts.push(`<g data-name="${b.id}">${line(b.onMap[0], r[1] + size, size, 'campus-name')}${b.onMap[1] ? line(b.onMap[1], r[1] + size + under + 1.5, under, 'campus-under') : ''}</g>`);
             });
             if (leftOut.length && first.length < 12) return nameThem([...leftOut, ...first]); // once more, starting with the ones that found no spot
             if (chosen) { const [x, y] = toGrid(chosen.at); parts.push(`<g class="campus-pin" transform="translate(${x} ${y}) scale(${unit})"><path d="M0 0C-4-8-11-13-11-21a11 11 0 1 1 22 0C11-13 4-8 0 0Z"/><circle cy="-21" r="4"/></g>`); }
@@ -262,7 +283,7 @@
     const isOpen = () => Boolean(modal && modal.classList.contains('active'));
     function goBack() { if (fromList) showList(); else close(); }
     function head(title, under) {
-        const top = el('div', 'campus-head'), words = el('div'), h = el('h2', '', title), x = el('button', 'campus-close modal-close'); h.id = 'campus-map-title';
+        const top = el('div', 'campus-head'), words = el('div'), h = el('h2', '', title), x = el('button', 'campus-close modal-close'); h.id = 'campus-map-title'; h.tabIndex = -1;
         x.type = 'button'; x.setAttribute('aria-label', 'סגור'); x.append(icon('cross')); x.onclick = close;
         words.append(h); if (under) words.append(under); top.append(words, x); return top;
     }
@@ -280,7 +301,7 @@
         go.href = `https://www.google.com/maps/dir/?api=1&destination=${building.at.join(',')}${building.away ? '' : '&travelmode=walking'}`; go.target = '_blank'; go.rel = 'noopener noreferrer';
         const all = wide('button', 'map', 'כל המקומות בקמפוס'); all.type = 'button'; all.onclick = () => { showList(); };
         const actions = el('div', 'campus-actions'); actions.append(go, all); content.append(actions);
-        content.scrollTop = 0; content.querySelector('.campus-close').focus({ preventScroll: true });
+        content.scrollTop = 0; content.querySelector('h2').focus({ preventScroll: true });
     }
 
     function showList() {
@@ -305,7 +326,7 @@
         }));
         input.oninput = fill; fill();
         content.replaceChildren(head('מפת הקמפוס'), field, kinds, map, list);
-        content.querySelector('.campus-close').focus({ preventScroll: true });
+        content.querySelector('h2').focus({ preventScroll: true });
     }
 
     // ---- The place on a class card ----
