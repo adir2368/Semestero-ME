@@ -187,6 +187,21 @@ body.a11y-large-text td,
 body.a11y-large-text th {
     font-size: 1.12em !important;
 }
+body.a11y-large-text button span,
+body.a11y-large-text a span {
+    font-size: inherit !important;
+}
+body.a11y-large-text .hud-nav-tabs .nav-tab {
+    font-size: 0.78rem !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+}
+body.a11y-large-text .hud-nav-tabs .nav-tab-label {
+    font-size: 0.72rem !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
 
 /* 2. High Contrast */
 body.a11y-high-contrast {
@@ -514,7 +529,7 @@ body.a11y-light-mode .btn-planner-mode {
 }
 
 body.a11y-light-mode .btn-planner-mode.active {
-    background: #0284c7 !important;
+    background: #0369a1 !important;
     color: #ffffff !important;
     border-color: #0369a1 !important;
 }
@@ -1000,8 +1015,8 @@ html.a11y-light-mode body.a11y-light-mode .v331-subtab:hover {
     background: #e2e8f0 !important;
 }
 html.a11y-light-mode body.a11y-light-mode .v331-subtab.active {
-    color: #0284c7 !important;
-    border-bottom-color: #0284c7 !important;
+    color: #0369a1 !important;
+    border-bottom-color: #0369a1 !important;
 }
 html.a11y-light-mode body.a11y-light-mode .v331-autosave-pill {
     color: #047857 !important;
@@ -1170,3 +1185,54 @@ html.a11y-light-mode body.a11y-light-mode input::placeholder { box-shadow: none 
 html.a11y-light-mode body.a11y-light-mode :is(#btn-planner-quick-add-sem, #btn-planner-quick-add-sem *, .planner-ready-section > :first-child, .planner-ready-section > :first-child *) { color: #0369a1 !important; }
 html.a11y-light-mode body.a11y-light-mode .gcal-method-box :is(.btn-danger-outline, .btn-danger-outline *) { color: #b91c1c !important; }
 html.a11y-light-mode body.a11y-light-mode :is(.status-pill.status-planned, .status-pill.status-planned *) { color: #475569 !important; }
+
+/* Remaining light-mode contrast repairs (audit #9) */
+html.a11y-light-mode body.a11y-light-mode :is(.btn-add-regular-sem-col, .btn-add-regular-sem-col *, .catalog-load-more-btn, .catalog-load-more-btn *) {
+    color: #0369a1 !important;
+}
+html.a11y-light-mode body.a11y-light-mode .btn-add-regular-sem-col {
+    background: #e0f2fe !important;
+    border-color: #0369a1 !important;
+}
+html.a11y-light-mode body.a11y-light-mode .catalog-load-more-btn {
+    background: #ffffff !important;
+    border-color: #94a3b8 !important;
+}
+html.a11y-light-mode body.a11y-light-mode :is(.btn-planner-mode.active, .btn-planner-mode.active *, .filter-pill.active, .filter-pill.active *) {
+    background: #0369a1 !important;
+    border-color: #0369a1 !important;
+    color: #ffffff !important;
+}
+html.a11y-light-mode body.a11y-light-mode [style*="background: #ef4444"] {
+    background: #b91c1c !important;
+    color: #ffffff !important;
+}
+html.a11y-light-mode body.a11y-light-mode :is(.notion-moodle-link-btn, .notion-moodle-link-btn *) {
+    color: #0369a1 !important;
+    border-color: rgba(3, 105, 161, 0.35) !important;
+}
+html.a11y-light-mode body.a11y-light-mode :is(.notion-pangea-link-btn, .notion-pangea-link-btn *) {
+    color: #047857 !important;
+    border-color: rgba(4, 120, 87, 0.35) !important;
+}
+html.a11y-light-mode body.a11y-light-mode :is(.notion-drive-link-btn, .notion-drive-link-btn *) {
+    color: #7e22ce !important;
+    border-color: rgba(126, 34, 206, 0.35) !important;
+}
+html.a11y-light-mode body.a11y-light-mode :is(.notion-task-badge.hw, .notion-task-badge.hw .badge-text) {
+    color: #7e22ce !important;
+}
+html.a11y-light-mode body.a11y-light-mode :is(.notion-task-badge.webwork, .notion-task-badge.webwork .badge-text) {
+    color: #0369a1 !important;
+}
+html.a11y-light-mode body.a11y-light-mode :is(.notion-task-badge.lab, .notion-task-badge.lab .badge-text) {
+    color: #047857 !important;
+}
+html.a11y-light-mode body.a11y-light-mode :is(.notion-task-badge.exam, .notion-task-badge.exam .badge-text) {
+    color: #b91c1c !important;
+}
+html.a11y-light-mode body.a11y-light-mode .time-remaining.critical-red {
+    color: #b91c1c !important;
+    background: #fee2e2 !important;
+    border-color: rgba(185, 28, 28, 0.4) !important;
+}

@@ -3004,7 +3004,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (window.SapSyncEngine && typeof window.SapSyncEngine.syncAll === 'function') {
         setTimeout(() => {
-            window.SapSyncEngine.syncAll({ silent: true, showToastOnDiff: true }).catch(() => {});
+            window.SapSyncEngine.syncAll({ silent: true, showToastOnDiff: false }).catch(() => {});
         }, 900);
     }
     setupFinalsMode();

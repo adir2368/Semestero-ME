@@ -747,6 +747,27 @@
                     window.closeCommandPalette();
                     return;
                 }
+                const attendanceHub = document.getElementById('modal-attendance-hub');
+                if (attendanceHub) {
+                    e.preventDefault();
+                    if (window.AttendanceHub && typeof window.AttendanceHub.close === 'function') window.AttendanceHub.close();
+                    else attendanceHub.remove();
+                    return;
+                }
+                const notifOverlayEsc = document.getElementById('notif-drawer-overlay');
+                if (notifOverlayEsc && window.getComputedStyle(notifOverlayEsc).display !== 'none') {
+                    e.preventDefault();
+                    if (typeof window.closeNotificationDrawer === 'function') window.closeNotificationDrawer();
+                    else document.getElementById('btn-close-notif-drawer')?.click();
+                    return;
+                }
+                const taskSidePeekEsc = document.getElementById('task-side-peek');
+                if (taskSidePeekEsc && taskSidePeekEsc.classList.contains('active')) {
+                    e.preventDefault();
+                    if (typeof window.closeTaskSidePeek === 'function') window.closeTaskSidePeek();
+                    else taskSidePeekEsc.classList.remove('active');
+                    return;
+                }
 
                 // Check all open modals / overlays
                 const openModals = document.querySelectorAll(
@@ -5871,6 +5892,60 @@ ${closeTag}`;
             });
         });
         observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+        initDialogFocusManagement();
+    }
+
+    let _dialogFocusInitialized = false;
+    function initDialogFocusManagement() {
+        if (_dialogFocusInitialized || !document.body) return;
+        _dialogFocusInitialized = true;
+        const SELECTOR = '.modal-overlay, .modal-backdrop, #notif-drawer-overlay, #task-side-peek';
+        const openStack = []; // [{ el, opener }]
+        const isDialogOpen = (el) => {
+            if (!el || !el.isConnected) return false;
+            const cs = window.getComputedStyle(el);
+            if (cs.display === 'none') return false;
+            if (el.id === 'notif-drawer-overlay') return true;
+            if (el.id === 'task-side-peek') return el.classList.contains('active');
+            const display = el.style && el.style.display;
+            return el.classList.contains('active') || display === 'flex' || display === 'block';
+        };
+        const focusIntoDialog = (el) => {
+            if (!isDialogOpen(el) || el.contains(document.activeElement)) return;
+            const target = el.querySelector('[role="dialog"]') || el;
+            if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+            try { target.focus({ preventScroll: true }); } catch (_) {}
+        };
+        const syncDialogs = () => {
+            // Remove closed or disconnected dialogs from stack and restore focus to opener
+            for (let i = openStack.length - 1; i >= 0; i--) {
+                const entry = openStack[i];
+                if (!isDialogOpen(entry.el)) {
+                    openStack.splice(i, 1);
+                    const opener = entry.opener;
+                    const active = document.activeElement;
+                    if (opener && opener.isConnected && typeof opener.focus === 'function' && (!active || active === document.body || entry.el.contains(active))) {
+                        try { opener.focus({ preventScroll: true }); } catch (_) {}
+                    }
+                }
+            }
+            // Detect newly opened dialogs
+            document.querySelectorAll(SELECTOR).forEach((el) => {
+                if (!isDialogOpen(el)) return;
+                if (openStack.some((entry) => entry.el === el)) return;
+                const active = document.activeElement;
+                const opener = (active && active !== document.body && !el.contains(active)) ? active : null;
+                openStack.push({ el, opener });
+                if (!el.contains(active)) {
+                    requestAnimationFrame(() => focusIntoDialog(el));
+                }
+            });
+        };
+        const focusObserver = new MutationObserver(() => {
+            syncDialogs();
+        });
+        focusObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+        syncDialogs();
     }
 
     if (document.readyState === 'loading') {

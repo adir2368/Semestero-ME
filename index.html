@@ -2609,7 +2609,7 @@
     </div>
 
     <!-- Course Details Modal -->
-    <div class="modal-overlay" id="course-modal">
+    <div class="modal-overlay" id="course-modal" role="dialog" aria-modal="true">
         <div class="modal-content">
             <button type="button" class="modal-close" id="course-modal-close" aria-label="סגור חלון">&times;</button>
             
@@ -2879,7 +2879,7 @@
     </div>
 
     <!-- Add/Edit Course Modal -->
-    <div class="modal-overlay" id="add-course-modal">
+    <div class="modal-overlay" id="add-course-modal" role="dialog" aria-modal="true">
         <div class="modal-content small">
             <div class="modal-header">
                 <h2 id="add-course-modal-title">הוספת קורס חדש</h2>
@@ -2987,7 +2987,7 @@
     <!-- Level Up Splash Removed -->
 
     <!-- Import Modal -->
-    <div class="modal-overlay" id="import-modal">
+    <div class="modal-overlay" id="import-modal" role="dialog" aria-modal="true">
         <div class="modal-content small">
             <div class="modal-header">
                 <h2>ייבוא שמירה (JSON)</h2>
@@ -3001,7 +3001,7 @@
     </div>
 
     <!-- Slide-in Side Peek Panel (Notion style) -->
-    <div class="task-side-peek" id="task-side-peek">
+    <div class="task-side-peek" id="task-side-peek" role="dialog" aria-modal="true">
         <div class="peek-content">
             <button class="peek-close-btn" id="peek-close-btn" title="סגור">&times;</button>
             <!-- Icon and Editable Title -->
@@ -3149,7 +3149,7 @@
 
 
     <!-- Past Exams Manager & Study Scheduler Modal -->
-    <div class="modal-overlay" id="past-exams-modal">
+    <div class="modal-overlay" id="past-exams-modal" role="dialog" aria-modal="true">
         <div class="modal-content medium-large">
             <div class="modal-header">
                 <div>
@@ -3570,7 +3570,7 @@
     </div>
 
     <!-- Add Custom Task Modal (With Type Selector & Auto-Numbering) -->
-    <div class="modal-overlay" id="modal-add-custom-task">
+    <div class="modal-overlay" id="modal-add-custom-task" role="dialog" aria-modal="true">
         <div class="modal-content medium" style="max-width: 520px;">
             <div class="modal-header">
                 <div>
@@ -3695,7 +3695,7 @@
     </div>
 
         <!-- Moodle Live Sync Modal -->
-    <div class="modal-overlay" id="moodle-sync-modal">
+    <div class="modal-overlay" id="moodle-sync-modal" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 540px; border: 1px solid var(--accent-blue); box-shadow: none; border-radius: 12px; background: #0f172a;">
             <div class="modal-header" style="border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 15px;">
                 <div style="display: flex; align-items: center; gap: 8px;">
@@ -3766,7 +3766,7 @@
     </div>
 
     <!-- Technion Miluim (Reservist) Rights & Grade Conversion Simulator Modal -->
-    <div class="modal-overlay" id="modal-miluim-rights" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
+    <div class="modal-overlay" id="modal-miluim-rights" role="dialog" aria-modal="true" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
         <div class="modal-content" style="max-width: 640px; width: 92%; max-height: 90vh; overflow-y: auto; border: 1px solid rgba(16, 185, 129, 0.45); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7); border-radius: 14px; background: #0f172a; padding: 24px;">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 14px; margin-bottom: 16px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -3918,7 +3918,7 @@
     </div>
 
     <!-- Calendar Cloud Auto-Sync Modal (Google Calendar Webcal) -->
-    <div class="modal-overlay" id="calendar-sync-modal" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
+    <div class="modal-overlay" id="calendar-sync-modal" role="dialog" aria-modal="true" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
         <div class="modal-content" style="max-width: 580px; border: 1px solid rgba(16, 185, 129, 0.4); box-shadow: 0 20px 45px rgba(0,0,0,0.6); border-radius: 12px; background: #0f172a;">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 14px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
@@ -4012,7 +4012,7 @@
     </div>
 
     <!-- Notion Course Icon & Color Picker Modal -->
-    <div id="notion-icon-picker-modal" class="modal-overlay" style="display: none;">
+    <div id="notion-icon-picker-modal" class="modal-overlay" role="dialog" aria-modal="true" style="display: none;">
         <div class="notion-icon-picker-card">
             <!-- Header -->
             <div class="icon-picker-header">
@@ -4073,7 +4073,7 @@
 
     <!-- Mobile Notification Hub Drawer -->
     <div class="notif-drawer-overlay" id="notif-drawer-overlay" style="display: none;">
-        <div class="notif-drawer-panel" id="notif-drawer-panel" dir="rtl">
+        <div class="notif-drawer-panel" id="notif-drawer-panel" role="dialog" aria-modal="true" dir="rtl">
             <div class="notif-drawer-header">
                 <div class="notif-drawer-header-top">
                     <div class="notif-drawer-title-group">
@@ -4207,7 +4207,7 @@
     </div>
 
     <!-- Single-User Authentication & Profile Modal -->
-    <div class="modal-overlay" id="auth-modal">
+    <div class="modal-overlay" id="auth-modal" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 480px; background: #0f172a;">
             <div class="modal-header-actions">
                 <button type="button" class="modal-close" onclick="AuthSync.closeAuthModal()" aria-label="סגור חלון">&times;</button>
@@ -4217,7 +4217,7 @@
     </div>
 
     <!-- Onboarding Wizard Modal for New Students -->
-    <div class="modal-overlay" id="onboarding-wizard-modal">
+    <div class="modal-overlay" id="onboarding-wizard-modal" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 640px; max-height: 90vh; display: flex; flex-direction: column;">
             <div class="modal-header">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; width: 100%;">
@@ -4391,7 +4391,7 @@
     </div>
 
     <!-- Calendar Day Details & Hourly Event Creation Modal -->
-    <div class="modal-overlay" id="calendar-day-modal" style="display: none; z-index: 10000;">
+    <div class="modal-overlay" id="calendar-day-modal" role="dialog" aria-modal="true" style="display: none; z-index: 10000;">
         <div class="modal-content" style="max-width: 500px; width: 92%; padding: 0; border-radius: 14px; direction: rtl; background: #111728; border: 1px solid rgba(56, 189, 248, 0.25); box-shadow: 0 16px 40px rgba(0,0,0,0.75); display: flex; flex-direction: column; overflow: hidden;">
             <div class="modal-header day-modal-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); padding: 16px 18px 12px; flex-shrink: 0; background: #111728;">
                 <div>
@@ -4560,7 +4560,7 @@
     </div>
 
     <!-- Site Audience & Telemetry Modal (v4.2.1) -->
-    <div class="modal-overlay" id="site-analytics-modal" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
+    <div class="modal-overlay" id="site-analytics-modal" role="dialog" aria-modal="true" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
         <div class="modal-content v342-sa-modal-shell" style="max-width: 1040px; width: 96%; max-height: 92vh; display: flex; flex-direction: column; background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78); overflow: hidden; padding: 0;">
             <div class="modal-header" style="background: rgba(56, 189, 248, 0.1); border-bottom: 1px solid rgba(56, 189, 248, 0.25); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -4579,7 +4579,7 @@
     </div>
 
     <!-- Degree Analytics & Performance Hub Modal (v2.10.2 Bklit UI / Shadcn Charts) -->
-    <div class="modal-overlay" id="analytics-modal">
+    <div class="modal-overlay" id="analytics-modal" role="dialog" aria-modal="true">
         <div class="modal-content analytics-modal-content">
             <div class="analytics-header-banner">
                 <div class="analytics-title-group">
@@ -4754,7 +4754,7 @@
     </div>
 
     <!-- Direct Download Modal for Phones & Desktop -->
-    <div class="modal-overlay" id="direct-download-modal" style="display: none; align-items: center; justify-content: center; z-index: 100050;">
+    <div class="modal-overlay" id="direct-download-modal" role="dialog" aria-modal="true" style="display: none; align-items: center; justify-content: center; z-index: 100050;">
         <div class="modal-content" style="max-width: 580px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.4); box-shadow: 0 20px 50px rgba(0,0,0,0.8); border-radius: 16px; direction: rtl;">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
                 <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.25rem; color: #f8fafc; font-weight: 800;">
@@ -4834,7 +4834,7 @@
     </div>
 
     <!-- SmartScreen Windows Defender Guide Modal -->
-    <div class="modal-overlay" id="smartscreen-guide-modal">
+    <div class="modal-overlay" id="smartscreen-guide-modal" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 620px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.35);">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 12px;">
                 <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.22rem; color: #f8fafc;">
@@ -4882,7 +4882,7 @@
     </div>
 
     <!-- Bug Report & Technion System Changes Modal -->
-    <div class="modal-overlay" id="bug-report-modal">
+    <div class="modal-overlay" id="bug-report-modal" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 600px; background: #0f172a; border: 1px solid rgba(245, 158, 11, 0.35);">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 12px;">
                 <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.22rem; color: #f8fafc;">
@@ -5024,7 +5024,7 @@
     </div>
 
     <!-- Supabase JS Client for Cloud Sync -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js" integrity="sha384-xPlYsSCG/gQjLwknZeAPdZpraBh7KIZ+GVbdBo3yzz8sCINvO7Kj215CUGYANena" crossorigin="anonymous"></script>
     <!-- Preloaded Authentic User State (Adir Moshe) -->
     <script defer src="preloaded_user_state.js?v=4.2.1"></script>
     <!-- Clean Curriculum Template -->
@@ -5279,7 +5279,7 @@
     </div>
 
     <!-- Move to Course Modal -->
-    <div class="modal-overlay" id="task-move-modal" style="display: none;">
+    <div class="modal-overlay" id="task-move-modal" role="dialog" aria-modal="true" style="display: none;">
         <div class="modal-content" style="max-width: 440px; padding: 20px; border-radius: 16px; background: #0f172a; border: 1px solid rgba(168, 85, 247, 0.4); box-shadow: 0 20px 40px rgba(0,0,0,0.75);">
             <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0; border: none;">
                 <div style="display: flex; align-items: center; gap: 8px;">
