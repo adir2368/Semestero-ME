@@ -26463,14 +26463,16 @@ setInterval(() => {
 }, 15 * 60 * 1000);
 
 // Pre-close flush hook & throttled activity heartbeat for Electron desktop auto-close watchdog
-window.__flushBeforeElectronIdleQuit = function() {
+window.__flushBeforeElectronIdleQuit = async function() {
     try {
         if (typeof saveState === 'function') saveState(true);
     } catch (e) {}
     try {
-        if (window.AuthSync && typeof window.AuthSync.syncToCloud === 'function' &&
+        if (window.AuthSync && typeof window.AuthSync.flushPendingCloudSync === 'function') {
+            await window.AuthSync.flushPendingCloudSync();
+        } else if (window.AuthSync && typeof window.AuthSync.syncToCloud === 'function' &&
             typeof window.AuthSync.isLoggedIn === 'function' && window.AuthSync.isLoggedIn()) {
-            window.AuthSync.syncToCloud();
+            await window.AuthSync.syncToCloud();
         }
     } catch (e) {}
 };

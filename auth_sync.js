@@ -282,6 +282,10 @@
     }
 
     const QA_USER_ID = 'student_mvbfvvtuf9w';
+    const CLOUD_UPLOAD_DEBOUNCE_MS = 30000;
+    const CLOUD_CONFLICT_RETRY_MS = 1200;
+    const CLOUD_POLL_INTERVAL_MS = 5 * 60 * 1000;
+    let pendingUploadState = null;
     let supabaseClient = null;
     let syncTimeout = null;
     let isApplyingRemoteUpdate = false;
@@ -361,7 +365,13 @@
         if (!stateObj || typeof stateObj !== 'object') return '';
         try {
             const clone = Object.assign({}, stateObj);
-            ['lastModified', 'usageTelemetry', 'account_password', 'account_password_hash', 'password'].forEach(k => delete clone[k]);
+            ['lastModified', 'degreePlanUpdatedAt', 'usageTelemetry', 'account_password', 'account_password_hash', 'password'].forEach(k => delete clone[k]);
+            ['userTaskOverrides', 'completedTaskRegistry', 'dismissedTaskRegistry', 'deletedTaskTimestamps', 'revivedTaskTimestamps', 'deletedCalendarEventTimestamps', 'eventGroupColors', 'migrationsApplied'].forEach(k => {
+                if (clone[k] && typeof clone[k] === 'object' && !Array.isArray(clone[k]) && Object.keys(clone[k]).length === 0) delete clone[k];
+            });
+            ['deletedTaskIds', 'customCalendarEvents', 'customEventGroups'].forEach(k => {
+                if (Array.isArray(clone[k]) && clone[k].length === 0) delete clone[k];
+            });
             ['attendance', 'examPrep'].forEach(k => {
                 if (clone[k] && typeof clone[k] === 'object') {
                     clone[k] = Object.assign({}, clone[k]);
@@ -415,10 +425,18 @@
         if (!state || !uid || uid === 'guest') return false;
         const base = getSyncBase(uid);
         const savedAt = Number(state.lastModified) || 0;
-        if (!base) return savedAt > (Date.parse(getCachedRemoteUpdatedAt(uid)) || Infinity); // first run after an update
+        if (!base) {
+            const remoteMs = Date.parse(getCachedRemoteUpdatedAt(uid));
+            return !Number.isFinite(remoteMs) || savedAt > remoteMs; // first run after an update
+        }
         if (savedAt === base.savedAt) return false;
         const now = stateFingerprints(state);
-        return Object.keys(Object.assign({}, now, base.fields)).some(k => now[k] !== base.fields[k]);
+        const samePlan = (now.degreePlan || '') === (base.fields.degreePlan || '') &&
+            (now.degreePlanUnassigned || '') === (base.fields.degreePlanUnassigned || '');
+        return Object.keys(Object.assign({}, now, base.fields)).some(k => {
+            if (k === 'degreePlanUpdatedAt' && samePlan) return false;
+            return now[k] !== base.fields[k];
+        });
     }
 
     // Both sides changed the same field: keep entries from both, and the newer value where they disagree
@@ -546,6 +564,8 @@
         if (!supabaseClient) return { error: 'network' };
         try {
             const { data, error, status } = await supabaseClient.rpc(fn, args || {});
+            const missingOptionalRpc = error && fn === 'sem_account' && /does not exist/i.test(String(error.message || ''));
+            if (missingOptionalRpc) return { error: 'network' };
             if (error && (status === 402 || status >= 500 || !status)) setCloudProblem(problemFrom(status));
             else setCloudProblem('');
             if (error || !data) {
@@ -1176,15 +1196,23 @@
         return merged;
     }
 
-    function mergeDegreePlanState(stateA, stateB, targetState) {
+    function mergeDegreePlanState(stateA, stateB, targetState, baseFields = null) {
         if (!targetState) return;
         const a = stateA || {};
         const b = stateB || {};
         const aHas = Array.isArray(a.degreePlan) && a.degreePlan.length > 0;
         const bHas = Array.isArray(b.degreePlan) && b.degreePlan.length > 0;
         if (!aHas && !bHas) return;
-        const aTs = Number(a.degreePlanUpdatedAt || 0);
-        const bTs = Number(b.degreePlanUpdatedAt || 0);
+        let aTs = Number(a.degreePlanUpdatedAt || 0);
+        let bTs = Number(b.degreePlanUpdatedAt || 0);
+        if (baseFields && aHas && bHas && baseFields.degreePlan !== undefined) {
+            const planSig = s => fieldFingerprint(s.degreePlan) + '|' + fieldFingerprint(s.degreePlanUnassigned);
+            const lastSig = (baseFields.degreePlan || '') + '|' + (baseFields.degreePlanUnassigned || '');
+            const aSig = planSig(a), bSig = planSig(b);
+            const latest = Math.max(aTs, bTs);
+            if (aSig === lastSig && bSig !== lastSig) bTs = latest + 1;
+            else if (bSig === lastSig && aSig !== lastSig) aTs = latest + 1;
+        }
         if (aHas && (!bHas || aTs > bTs)) {
             targetState.degreePlan = JSON.parse(JSON.stringify(a.degreePlan));
             targetState.degreePlanUnassigned = Array.isArray(a.degreePlanUnassigned) ? JSON.parse(JSON.stringify(a.degreePlanUnassigned)) : [];
@@ -1248,7 +1276,7 @@
         };
     }
 
-    function applyMergedSyncMetadata(localState, remoteState) {
+    function applyMergedSyncMetadata(localState, remoteState, planBaseFields = null) {
         const safeLocal = localState || {};
         recordServerTimestampAnchor(remoteState && remoteState.lastModified);
         const mergedCompleted = Object.assign({}, safeLocal.completedTaskRegistry || {}, remoteState.completedTaskRegistry || {});
@@ -1278,7 +1306,7 @@
         remoteState.revivedTaskTimestamps = tombstoneMeta.revivedTaskTimestamps;
         mergeTimetableAndIntegrations(safeLocal, remoteState);
         mergeCustomCalendarState(safeLocal, remoteState, remoteState);
-        mergeDegreePlanState(safeLocal, remoteState, remoteState);
+        mergeDegreePlanState(safeLocal, remoteState, remoteState, planBaseFields);
         mergeStudyTrackingState(safeLocal, remoteState, remoteState);
         remoteState.migrationsApplied = Object.assign({}, safeLocal.migrationsApplied || {}, remoteState.migrationsApplied || {});
         const localFilterTs = Number(safeLocal.taskFilterPreferences && safeLocal.taskFilterPreferences.updatedAt) || 0;
@@ -1292,9 +1320,10 @@
     // Joins this device's copy with another copy of the same account: the cloud's, or another device's over Wi-Fi.
     // localFirst: this device's copy is the newer one. otherWins: the other copy replaces fields that can't be joined.
     function mergeTwoCopies(localState, remoteState, { base = null, cloudUnchanged = false, localFirst = false, otherWins = false } = {}) {
+        const planBaseFields = (!otherWins && base && base.fields) ? base.fields : null;
         if (!localFirst || !localState) {
             if (!otherWins) mergeRemainingFields(localState, Object.assign({}, remoteState), remoteState, cloudUnchanged, base);
-            return applyMergedSyncMetadata(localState, remoteState);
+            return applyMergedSyncMetadata(localState, remoteState, planBaseFields);
         }
         const localBased = JSON.parse(JSON.stringify(localState));
         const rawDel = Array.from(new Set([...(localBased.deletedTaskIds || []), ...(remoteState.deletedTaskIds || [])]));
@@ -1317,7 +1346,7 @@
         reconcileCompletedRegistryWithMergedCourses(localBased.courses, localBased.completedTaskRegistry);
         mergeTimetableAndIntegrations(remoteState, localBased);
         mergeCustomCalendarState(remoteState, localBased, localBased);
-        mergeDegreePlanState(remoteState, localBased, localBased);
+        mergeDegreePlanState(remoteState, localBased, localBased, planBaseFields);
         mergeStudyTrackingState(remoteState, localBased, localBased);
         localBased.migrationsApplied = Object.assign({}, remoteState.migrationsApplied || {}, localBased.migrationsApplied || {});
         const filterTime = state => Number(state.taskFilterPreferences && state.taskFilterPreferences.updatedAt) || 0;
@@ -1951,7 +1980,7 @@
             try {
                 state = sanitizeInboundState(state, user.id);
                 if (!skipCloud) {
-                    state.lastModified = Math.max(state.lastModified || 0, Date.now());
+                    state.lastModified = Math.max((Number(state.lastModified) || 0) + 1, Date.now());
                 } else if (!state.lastModified) {
                     state.lastModified = 0;
                 }
@@ -2169,26 +2198,38 @@
 
             const state = deviceState ? this.loadActiveUserState() : cloudState;
             if (!deviceState) {
-                localStorage.setItem(key, JSON.stringify(state));
+                const stateJson = JSON.stringify(state);
+                localStorage.setItem(key, stateJson);
                 setSyncBase(uid, state, state && state.lastModified);
+                setCachedRemoteUpdatedAt(uid, res.updated_at);
+                lastUploadedStateJson = stateJson;
+                lastUploadedCanonical = canonicalStateForDiff(state);
+            } else {
+                setCachedRemoteUpdatedAt(uid, '');
             }
-            setCachedRemoteUpdatedAt(uid, deviceState ? '' : res.updated_at);
             this.syncScopedIntegrationKeys(uid, state);
             if (window.setGlobalGameState && state) window.setGlobalGameState(state);
             const planner = window.DegreePlanner;
-            if (state && Array.isArray(state.degreePlan)) {
-                if (planner && typeof planner.adoptPlanFromState === 'function') planner.adoptPlanFromState(state.degreePlan, state.degreePlanUnassigned);
-            } else if (planner && typeof planner.resetToCleanSyllabus === 'function') {
-                planner.resetToCleanSyllabus();
-            }
-            if (deviceState) await this.pullLatestStateFromCloud(false);
+            if (!deviceState) isApplyingRemoteUpdate = true;
+            try {
+                if (state && Array.isArray(state.degreePlan)) {
+                    if (planner && typeof planner.adoptPlanFromState === 'function') planner.adoptPlanFromState(state.degreePlan, state.degreePlanUnassigned, { fromSync: true });
+                } else if (planner && typeof planner.resetToCleanSyllabus === 'function') {
+                    planner.resetToCleanSyllabus();
+                }
+                if (deviceState) await this.pullLatestStateFromCloud(false);
 
-            this.refreshAllAppViews();
+                this.refreshAllAppViews();
+            } finally {
+                if (!deviceState) {
+                    isApplyingRemoteUpdate = false;
+                    pendingSyncAfterRemoteApply = null;
+                }
+            }
             this.updateHudAuthControls();
             this.closeAuthModal();
             if (window.SiteAnalytics && typeof window.SiteAnalytics.updateSettingsPills === 'function') {
                 window.SiteAnalytics.updateSettingsPills();
-                if (isOwner && typeof window.SiteAnalytics.fetchStats === 'function') window.SiteAnalytics.fetchStats();
             }
         },
 
@@ -2307,7 +2348,6 @@
             }
             const uid = res.user_id;
             cleanState = sanitizeInboundState(cleanState, uid);
-            setCachedRemoteUpdatedAt(uid, res.updated_at);
             lastUploadedStateJson = '';
             lastUploadedCanonical = '';
 
@@ -2325,7 +2365,12 @@
                 startingSemester: startingSemester
             }));
             const key = this.getUserStorageKey(uid);
-            localStorage.setItem(key, JSON.stringify(cleanState));
+            const cleanJson = JSON.stringify(cleanState);
+            localStorage.setItem(key, cleanJson);
+            setSyncBase(uid, cleanState, cleanState && cleanState.lastModified);
+            setCachedRemoteUpdatedAt(uid, res.updated_at);
+            lastUploadedStateJson = cleanJson;
+            lastUploadedCanonical = canonicalStateForDiff(cleanState);
             this.syncScopedIntegrationKeys(uid, cleanState);
 
             if (window.setGlobalGameState) {
@@ -2384,6 +2429,7 @@
             if (endedToken) cloudRpc('sem_logout', { p_token: endedToken });
             clearTimeout(syncTimeout);
             syncTimeout = null;
+            pendingUploadState = null;
             lastUploadedStateJson = '';
             lastUploadedCanonical = '';
             lastKnownRemoteUpdatedAt = '';
@@ -2780,6 +2826,7 @@
             // 2. Reset sync bookkeeping
             clearTimeout(syncTimeout);
             syncTimeout = null;
+            pendingUploadState = null;
             lastUploadedStateJson = '';
             lastUploadedCanonical = '';
             lastKnownRemoteUpdatedAt = '';
@@ -2836,7 +2883,7 @@
                 window.restoreNotionFilterPreferences(true);
             }
             if (typeof notifyStateChanged === 'function') {
-                notifyStateChanged({ forceAll: true });
+                notifyStateChanged({ forceAll: true, skipSave: isApplyingRemoteUpdate });
             } else {
                 if (typeof recalculateCourseStates === 'function') recalculateCourseStates();
                 if (typeof updateHud === 'function') updateHud();
@@ -4107,7 +4154,7 @@
                     if (this.isLoggedIn()) {
                         const uid = this.getActiveUser().id;
                         if (getCloudToken(uid)) {
-                            this.pullLatestStateFromCloud(true);
+                            this.pullLatestStateFromCloud(false);
                             setTimeout(() => this.offerNewPassword(), 5000);
                         }
                         else if (uid !== QA_USER_ID) setTimeout(() => noticeSessionEnded(uid), 1500); // signed in before v3.5.1
@@ -4118,6 +4165,29 @@
                     console.warn('[AuthSync] Supabase client init error:', e);
                 }
             }
+        },
+
+        // Flushes any queued or unsynced local changes immediately (when leaving/closing the app)
+        flushPendingCloudSync() {
+            if (!supabaseClient || !this.isLoggedIn() || isApplyingRemoteUpdate) return Promise.resolve();
+            const user = this.getActiveUser();
+            const uid = user && user.id;
+            if (!uid || uid === 'guest') return Promise.resolve();
+            let savedLocal = null;
+            try {
+                savedLocal = JSON.parse(localStorage.getItem(this.getUserStorageKey(uid)) || 'null');
+            } catch (e) {}
+            const hasTimer = Boolean(syncTimeout);
+            const next = pendingUploadState || savedLocal;
+            if (syncTimeout) {
+                clearTimeout(syncTimeout);
+                syncTimeout = null;
+            }
+            pendingUploadState = null;
+            if (hasTimer || (!isSyncingToCloud && savedLocal && hasUnsyncedChanges(uid, savedLocal))) {
+                return this.syncToCloud(next || undefined);
+            }
+            return Promise.resolve();
         },
 
         // Automatically re-pull from Supabase Cloud when app/tab returns from background, reconnects, or periodically while visible
@@ -4138,12 +4208,7 @@
                 }).catch(() => {});
             };
             const flushPendingUpload = () => {
-                if (!supabaseClient || !this.isLoggedIn() || isApplyingRemoteUpdate) return;
-                if (syncTimeout) {
-                    clearTimeout(syncTimeout);
-                    syncTimeout = null;
-                    this.syncToCloud();
-                }
+                this.flushPendingCloudSync();
             };
             if (typeof document !== 'undefined' && document.addEventListener) {
                 document.addEventListener('visibilitychange', () => {
@@ -4157,21 +4222,22 @@
             if (window.addEventListener) {
                 window.addEventListener('focus', () => triggerResumePull(false));
                 window.addEventListener('pagehide', flushPendingUpload);
+                window.addEventListener('beforeunload', flushPendingUpload);
                 window.addEventListener('online', () => {
-                    triggerResumePull(true);
+                    triggerResumePull(false);
                     flushPendingUpload();
                 });
             }
-            // Checks every 30 s while visible whether another device saved. The answer is tiny unless something changed.
+            // Checks every 5 minutes while visible whether another device saved. The answer is tiny unless something changed.
             if (!periodicSyncInterval && typeof setInterval === 'function') {
                 periodicSyncInterval = setInterval(() => {
                     if (typeof document !== 'undefined' && document.hidden) return;
                     if (!supabaseClient || !this.isLoggedIn()) return;
                     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-                    const minCheckGapMs = 25000;
+                    const minCheckGapMs = CLOUD_POLL_INTERVAL_MS - 5000;
                     if ((Date.now() - lastPullMetaCheckAt) < minCheckGapMs) return;
                     this.pullLatestStateFromCloud(false).catch(() => {});
-                }, 30000);
+                }, CLOUD_POLL_INTERVAL_MS);
                 if (periodicSyncInterval && typeof periodicSyncInterval.unref === 'function') {
                     periodicSyncInterval.unref();
                 }
@@ -4193,21 +4259,31 @@
                     localState = localRaw ? JSON.parse(localRaw) : null;
                 } catch (e) {}
 
+                const hasLocalData = Boolean(localState && localState.courses && typeof localState.courses === 'object' && Object.keys(localState.courses).length > 0);
                 const lastSyncedAt = getCachedRemoteUpdatedAt(user.id);
-                const fetchRes = await fetchRemoteRowIfChanged(user.id, Boolean(force || !localRaw));
+                const fetchRes = await fetchRemoteRowIfChanged(user.id, Boolean(force || !hasLocalData));
                 if (fetchRes.error) {
                     console.warn('[AuthSync] Cloud query notice:', fetchRes.error.message);
                     return null;
                 }
-                if (fetchRes.skippedUnchanged && localState) {
-                    // Changes made while the cloud was unavailable are still waiting to be uploaded
-                    if (!syncTimeout && !isSyncingToCloud && hasUnsyncedChanges(user.id, localState)) this.triggerDebouncedCloudSync();
+                if (fetchRes.skippedUnchanged && hasLocalData) {
+                    // Changes made before the app was closed/killed or while offline/cloud-down must still upload
+                    if (!isSyncingToCloud && hasUnsyncedChanges(user.id, localState)) {
+                        if (syncTimeout) {
+                            clearTimeout(syncTimeout);
+                            syncTimeout = null;
+                        }
+                        pendingUploadState = null;
+                        await this.syncToCloud(localState);
+                    } else if (!syncTimeout && !lastUploadedCanonical && getSyncBase(user.id)) {
+                        lastUploadedStateJson = localRaw || JSON.stringify(localState);
+                        lastUploadedCanonical = canonicalStateForDiff(localState);
+                    }
                     return localState;
                 }
                 const data = fetchRes.row;
 
                 if (data && data.updated_at) {
-                    setCachedRemoteUpdatedAt(user.id, data.updated_at);
                     recordServerTimestampAnchor(data.updated_at);
                 }
 
@@ -4260,14 +4336,21 @@
 
                     isApplyingRemoteUpdate = true;
                     try {
+                        localStorage.setItem(key, mergedStateJson);
+                        if (data && data.updated_at) {
+                            setCachedRemoteUpdatedAt(user.id, data.updated_at);
+                        }
                         if (!hasLocalMergeUpdates) {
                             lastUploadedStateJson = mergedStateJson;
-                            lastUploadedCanonical = rawCanonicalBefore;
+                            lastUploadedCanonical = canonicalStateForDiff(finalState);
                         }
-                        localStorage.setItem(key, mergedStateJson);
                         saveSyncBaseFields(user.id, cloudFields, hasLocalMergeUpdates ? -1 : finalState.lastModified);
                         this.showMergedState(user.id, finalState, mergedStateJson);
                         console.log('[AuthSync] Pulled and merged remote state for:', user.name);
+                    } catch (storeErr) {
+                        console.warn('[AuthSync] Could not store downloaded cloud record locally:', storeErr);
+                        this.warnSaveFailed();
+                        return null;
                     } finally {
                         isApplyingRemoteUpdate = false;
                         if (pendingSyncAfterRemoteApply) {
@@ -4276,9 +4359,14 @@
                             this.triggerDebouncedCloudSync(queued);
                         }
                     }
-                    // Write back merged state whenever local contributed newer task/plan changes (avoiding boot echo-upload)
+                    // Write back merged state immediately whenever local contributed newer task/plan changes (avoiding boot echo-upload)
                     if (hasLocalMergeUpdates && !window._isInitialBootLoading) {
-                        this.triggerDebouncedCloudSync(finalState);
+                        if (syncTimeout) {
+                            clearTimeout(syncTimeout);
+                            syncTimeout = null;
+                        }
+                        pendingUploadState = null;
+                        await this.syncToCloud(finalState);
                     }
                     return finalState;
                 } else if (user.id === 'adir_moshe' && this.isAdirActive()) {
@@ -4303,7 +4391,7 @@
             if (finalState.degreePlan && Array.isArray(finalState.degreePlan)) {
                 try {
                     if (window.DegreePlanner && typeof window.DegreePlanner.adoptPlanFromState === 'function') {
-                        window.DegreePlanner.adoptPlanFromState(finalState.degreePlan, finalState.degreePlanUnassigned);
+                        window.DegreePlanner.adoptPlanFromState(finalState.degreePlan, finalState.degreePlanUnassigned, { fromSync: true });
                     }
                 } catch (e) {}
             }
@@ -4414,17 +4502,21 @@
         },
 
         // Debounced sync to Supabase Cloud (never silently drops edits during remote apply)
-        triggerDebouncedCloudSync(state) {
+        triggerDebouncedCloudSync(state, delayMs = CLOUD_UPLOAD_DEBOUNCE_MS) {
             if (!supabaseClient || !this.isLoggedIn()) return;
+            const target = state || (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
             if (isApplyingRemoteUpdate) {
-                pendingSyncAfterRemoteApply = state || (window.getGlobalGameState ? window.getGlobalGameState() : window.gameState);
+                pendingSyncAfterRemoteApply = target;
                 return;
             }
+            pendingUploadState = target || null;
             clearTimeout(syncTimeout);
             syncTimeout = setTimeout(() => {
                 syncTimeout = null;
-                this.syncToCloud(state);
-            }, 1200);
+                const toSend = pendingUploadState || state;
+                pendingUploadState = null;
+                this.syncToCloud(toSend);
+            }, delayMs);
         },
 
         // Force immediate sync to cloud with pull-before-push CRDT merge (eliminates PC/Tablet/Phone blind overwrites)
@@ -4444,6 +4536,7 @@
                 queuedSyncState = state;
                 return;
             }
+            pendingUploadState = null;
 
             if (user.id === 'adir_moshe') {
                 const isCorrupted = !state || !state.courses || !state.gpa || state.gpa === 0 || !state.courses['104041'] || !state.courses['104041'].grade;
@@ -4496,7 +4589,11 @@
             }
             const cloudToken = getCloudToken(user.id);
             if (!cloudToken) return; // stays on this device until the user logs in again
-            if (lastUploadedCanonical && canonicalStateForDiff(state) === lastUploadedCanonical) return;
+            if (lastUploadedCanonical && canonicalStateForDiff(state) === lastUploadedCanonical) {
+                setSyncBase(user.id, state, state.lastModified);
+                this.updateSyncStatus();
+                return;
+            }
 
             isSyncingToCloud = true;
             try {
@@ -4507,9 +4604,10 @@
                     const preRes = await fetchRemoteRowIfChanged(user.id, false);
                     const remoteRow = (!preRes.skippedUnchanged && !preRes.error) ? preRes.row : null;
                     if (remoteRow && remoteRow.updated_at) {
-                        setCachedRemoteUpdatedAt(user.id, remoteRow.updated_at);
                         recordServerTimestampAnchor(remoteRow.updated_at);
                     }
+                    let wroteRemoteLocally = false;
+                    let remoteStoredOk = true;
                     if (remoteRow && remoteRow.state_json) {
                         const remoteSanitized = sanitizeInboundState(remoteRow.state_json, user.id);
                         const remoteJson = JSON.stringify(remoteSanitized);
@@ -4535,18 +4633,25 @@
                             reconcileCompletedRegistryWithMergedCourses(mergedLocal.courses, mergedLocal.completedTaskRegistry);
                             mergeTimetableAndIntegrations(remoteSanitized, mergedLocal);
                             mergeCustomCalendarState(remoteSanitized, mergedLocal, mergedLocal);
-                            mergeDegreePlanState(remoteSanitized, mergedLocal, mergedLocal);
+                            const preBase = getSyncBase(user.id);
+                            mergeDegreePlanState(remoteSanitized, mergedLocal, mergedLocal, preBase && preBase.fields);
                             mergeStudyTrackingState(remoteSanitized, mergedLocal, mergedLocal);
                             const cloudUnchanged = Boolean(lastSyncedAt && Date.parse(lastSyncedAt) === Date.parse(remoteRow.updated_at));
-                            mergeRemainingFields(state, remoteSanitized, mergedLocal, cloudUnchanged, getSyncBase(user.id));
-                            setSyncBase(user.id, remoteSanitized, -1);
+                            mergeRemainingFields(state, remoteSanitized, mergedLocal, cloudUnchanged, preBase);
                             stateForUpload = mergedLocal;
                             const mergedUploadJson = JSON.stringify(stateForUpload);
                             if (mergedUploadJson !== initialStateJson) {
+                                wroteRemoteLocally = true;
+                                remoteStoredOk = false;
                                 isApplyingRemoteUpdate = true;
                                 try {
                                     const key = this.getUserStorageKey(user.id);
                                     localStorage.setItem(key, mergedUploadJson);
+                                    remoteStoredOk = true;
+                                    setSyncBase(user.id, remoteSanitized, -1);
+                                    if (remoteRow && remoteRow.updated_at) {
+                                        setCachedRemoteUpdatedAt(user.id, remoteRow.updated_at);
+                                    }
                                     if (user.id === 'adir_moshe' && this.isAdirActive()) {
                                         localStorage.setItem(LEGACY_SAVE_KEY, mergedUploadJson);
                                     }
@@ -4555,8 +4660,13 @@
                                 } finally {
                                     isApplyingRemoteUpdate = false;
                                 }
+                            } else {
+                                setSyncBase(user.id, remoteSanitized, -1);
                             }
                         }
+                    }
+                    if (!wroteRemoteLocally && remoteStoredOk && remoteRow && remoteRow.updated_at) {
+                        setCachedRemoteUpdatedAt(user.id, remoteRow.updated_at);
                     }
                 } catch (preErr) {
                     // Proceed with upload if pre-fetch is unavailable in mock/offline test
@@ -4600,7 +4710,7 @@
                 if (queuedSyncState) {
                     const nextState = queuedSyncState;
                     queuedSyncState = null;
-                    this.triggerDebouncedCloudSync(nextState);
+                    this.triggerDebouncedCloudSync(nextState, saveConflictRetries > 0 ? CLOUD_CONFLICT_RETRY_MS : CLOUD_UPLOAD_DEBOUNCE_MS);
                 }
             }
         },
