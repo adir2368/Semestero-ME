@@ -12,10 +12,11 @@ console.log('✓ #17 capacitor.config.json disables mixed content and WebView re
 
 const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 assert(
-    /<script[^>]+src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@\d+\.\d+\.\d+\/dist\/umd\/supabase\.min\.js"[^>]+integrity="sha384-[A-Za-z0-9+/=]+"[^>]+crossorigin="anonymous"/.test(indexHtml),
-    '#19: Supabase CDN script must pin an exact version with sha384 integrity and crossorigin="anonymous"'
+    /<script[^>]+src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.121\.0\/dist\/umd\/supabase\.js"[^>]+integrity="sha384-8iyj9fdzaHyaEbnrpV\+\/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp\+PKsaN\+p"[^>]+crossorigin="anonymous"/.test(indexHtml),
+    '#19: Supabase CDN script must load dist/umd/supabase.js (not .min.js) with exact npm/jsDelivr sha384 integrity and crossorigin="anonymous"'
 );
-console.log('✓ #19 Supabase CDN script is version-pinned with SRI hash');
+assert(!/supabase-js@[\d.]+\/dist\/umd\/supabase\.min\.js/.test(indexHtml), '#19: must not load jsDelivr-generated supabase.min.js');
+console.log('✓ #19 Supabase CDN script loads dist/umd/supabase.js with verified npm/jsDelivr SRI hash');
 
 const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
 assert(
@@ -128,9 +129,18 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/htm
         };
         await send('Emulation.setDeviceMetricsOverride', { width: opts.w, height: opts.h, deviceScaleFactor: 1, mobile: !!opts.mobile });
         await send('Emulation.setTouchEmulationEnabled', { enabled: !!opts.mobile });
+        const pageErrors = [];
         await send('Page.enable'); await send('Network.enable');
+        await send('Runtime.enable');
         if (!opts.allowSw) await send('Network.setBypassServiceWorker', { bypass: true });
-        await send('Network.setBlockedURLs', { urls: ['*supabase.co*', '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*raw.githubusercontent.com*', '*semestero.me*', '*gist.github*', '*cheesefork.cf*', '*technion-sap-info-fetcher*'] });
+        await send('Network.setBlockedURLs', { urls: ['*supabase.co*', ...(opts.blockCdn ? ['*cdn.jsdelivr.net*'] : []), '*ntfy.sh*', '*sentry.io*', '*api.github.com*', '*raw.githubusercontent.com*', '*semestero.me*', '*gist.github*', '*cheesefork.cf*', '*technion-sap-info-fetcher*'] });
+        const onErr = m => {
+            const d = JSON.parse(m.data);
+            if (d.sessionId === sessionId && d.method === 'Runtime.exceptionThrown') {
+                pageErrors.push((d.params.exceptionDetails && (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text)) || 'error');
+            }
+        };
+        ws.addEventListener('message', onErr);
         await send('Page.navigate', { url: site + '/blank' });
         for (let i = 0; i < 40 && !(await ev(`location.pathname === '/blank'`).catch(() => false)); i++) await wait(100);
         if (opts.seed !== false) {
@@ -152,10 +162,28 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/htm
             }
             await wait(400);
         }
-        return { ev, send, close: () => cmd('Target.disposeBrowserContext', { browserContextId }) };
+        return { ev, send, pageErrors, close: () => { ws.removeEventListener('message', onErr); return cmd('Target.disposeBrowserContext', { browserContextId }); } };
     }
 
     try {
+        // --- #19 App works locally and keeps data when Supabase CDN fails to load ---
+        {
+            const p = await openPage({ w: 390, h: 844, mobile: true, blockCdn: true });
+            assert.strictEqual(await p.ev(`typeof window.supabase`), 'undefined', '#19: expected CDN blocked so window.supabase is undefined');
+            await p.ev(`gameState.courses['034035'] = gameState.courses['034035'] || { code: '034035', name: 'תרמודינמיקה 1', status: 'active', tasks: [] }; gameState.courses['034035'].notes = 'offline-kept-note'; saveState();`);
+            await wait(300);
+            await p.send('Page.navigate', { url: site + '/index.html' });
+            for (let i = 0; i < 150; i++) {
+                await wait(150);
+                if (await p.ev(`document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses`).catch(() => false)) break;
+            }
+            await wait(600);
+            assert.strictEqual(await p.ev(`gameState.courses['034035'].notes`), 'offline-kept-note', '#19: local edit lost across reload without Supabase');
+            assert.deepStrictEqual(p.pageErrors, [], '#19: uncaught errors when Supabase CDN fails: ' + p.pageErrors.join(' | '));
+            await p.close();
+            console.log('✓ #19 App works locally with 0 uncaught errors and keeps data when Supabase CDN fails');
+        }
+
         // --- #25 First visit does not download JS/CSS twice with SW enabled ---
         {
             reqLog.length = 0;
@@ -231,16 +259,127 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/htm
             await pressEsc();
             assert.strictEqual(await p.ev(`document.getElementById('task-side-peek').classList.contains('active')`), false, '#26: task side peek ignored Esc');
 
-            // #30 No automatic SAP toast present after startup
-            assert.strictEqual(await p.ev(`[...document.querySelectorAll('.ast-toast')].some(t => t.textContent.includes('SAP'))`), false, '#30: SAP toast appeared automatically');
+            // #26 Two-window Escape stacking: Esc ALWAYS closes only the single topmost window
+            const openAtt = () => p.ev(`window.AttendanceHub.openModal()`);
+            const isAttOpen = () => p.ev(`!!document.getElementById('modal-attendance-hub')`);
+            const openA11y = () => p.ev(`window.openAccessibilityModal()`);
+            const isA11yOpen = () => p.ev(`document.getElementById('accessibility-modal').classList.contains('active')`);
+            const openAnalytics = () => p.ev(`window.openAnalyticsModal()`);
+            const isAnalyticsOpen = () => p.ev(`document.getElementById('analytics-modal').classList.contains('active')`);
+            const openNotif = () => p.ev(`document.getElementById('btn-notification-bell').click()`);
+            const isNotifOpen = () => p.ev(`getComputedStyle(document.getElementById('notif-drawer-overlay')).display !== 'none'`);
+            const openPeek = () => p.ev(`setActiveMainTab('tasks'); document.querySelector('tr[data-task-id] .phone-due-cell, tr[data-task-id] .notion-title-editable').click()`);
+            const isPeekOpen = () => p.ev(`document.getElementById('task-side-peek').classList.contains('active')`);
+
+            // Pair 1: attendance (z: 100050) + accessibility modal above it (z: 100080)
+            await openAtt(); await wait(200); await openA11y(); await wait(250);
+            await pressEsc();
+            assert.strictEqual(await isA11yOpen(), false, '#26 pair 1: 1st Esc must close top accessibility modal');
+            assert.strictEqual(await isAttOpen(), true, '#26 pair 1: 1st Esc must keep attendance modal open underneath');
+            await pressEsc();
+            assert.strictEqual(await isAttOpen(), false, '#26 pair 1: 2nd Esc must close attendance modal');
+
+            // Pair 2: attendance (z: 100050) + notifications drawer above it (z: 200050)
+            await openAtt(); await wait(200); await openNotif(); await wait(250);
+            await pressEsc();
+            assert.strictEqual(await isNotifOpen(), false, '#26 pair 2: 1st Esc must close top notif drawer');
+            assert.strictEqual(await isAttOpen(), true, '#26 pair 2: 1st Esc must keep attendance modal open underneath');
+            await pressEsc();
+            assert.strictEqual(await isAttOpen(), false, '#26 pair 2: 2nd Esc must close attendance modal');
+
+            // Pair 3: task side peek (z: 100060) + notifications drawer above it (z: 200050)
+            await openPeek(); await wait(250); await openNotif(); await wait(250);
+            await pressEsc();
+            assert.strictEqual(await isNotifOpen(), false, '#26 pair 3: 1st Esc must close top notif drawer');
+            assert.strictEqual(await isPeekOpen(), true, '#26 pair 3: 1st Esc must keep task side peek open underneath');
+            await pressEsc();
+            assert.strictEqual(await isPeekOpen(), false, '#26 pair 3: 2nd Esc must close task side peek');
+
+            // Pair 4: analytics (z: 100050) + task side peek above it (z: 100060)
+            await openAnalytics(); await wait(200); await p.ev(`document.querySelector('tr[data-task-id] .phone-due-cell, tr[data-task-id] .notion-title-editable').click()`); await wait(250);
+            await pressEsc();
+            assert.strictEqual(await isPeekOpen(), false, '#26 pair 4: 1st Esc must close top task side peek');
+            assert.strictEqual(await isAnalyticsOpen(), true, '#26 pair 4: 1st Esc must keep analytics modal open underneath');
+            await pressEsc();
+            assert.strictEqual(await isAnalyticsOpen(), false, '#26 pair 4: 2nd Esc must close analytics modal');
+
+            // #27 Observer ignores non-dialog class/style mutations (0 getComputedStyle calls)
+            const obsStats = await p.ev(`(async () => {
+                let gcs = 0;
+                const orig = window.getComputedStyle;
+                window.getComputedStyle = function(el, pseudo) { gcs++; return orig.call(window, el, pseudo); };
+                const d = document.createElement('div');
+                document.body.appendChild(d);
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                gcs = 0;
+                for (let i = 0; i < 50; i++) {
+                    d.className = 'x-' + i;
+                    d.style.transform = 'translateX(' + i + 'px)';
+                }
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                window.getComputedStyle = orig;
+                d.remove();
+                return { gcs };
+            })()`);
+            assert.strictEqual(obsStats.gcs, 0, '#27: non-dialog mutations triggered getComputedStyle: ' + obsStats.gcs);
+
+            // #27 Touch device does NOT restore focus to a text input on dialog close
+            const focusRestoredToInput = await p.ev(`(async () => {
+                const inp = document.createElement('input');
+                inp.type = 'text';
+                inp.id = 'audit-touch-input';
+                document.body.appendChild(inp);
+                inp.focus();
+                const m = document.getElementById('analytics-modal');
+                m.classList.add('active');
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                m.classList.remove('active');
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                const restored = (document.activeElement === inp);
+                inp.remove();
+                return restored;
+            })()`);
+            assert.strictEqual(focusRestoredToInput, false, '#27: closing a dialog on touch must not refocus a text input');
+
+            // #30 Changed SAP exam date appears in notifications window while room change stays silent (0 toasts)
+            const sapCheck = await p.ev(`(async () => {
+                document.querySelectorAll('.ast-toast').forEach(t => t.remove());
+                window.SapSyncEngine.dismissExamDateChanges();
+                const c = gameState.courses['034035'];
+                c.status = 'active';
+                c.tasks = [{ id: 'task-034035-exam-a', title: 'מועד א', type: 'exam', completed: false, status: 'not_started', dueDate: '2027-02-01' }];
+                gameState.timetable = { days: [{ dayIndex: 0, name: 'ראשון', classes: [{ courseId: '034035', type: 'הרצאה 10', startTime: '09:30', room: 'אולמן 101', lecturer: 'ישן' }] }] };
+                const cat = window.SapSyncEngine.buildCatalogMapFromArray([{
+                    general: { 'מספר מקצוע': '00340035', 'שם מקצוע': 'תרמודינמיקה 1', 'נקודות': '4', 'מועד א': '10-02-2027 09:00 - 12:00' },
+                    schedule: [{ 'יום': 'ראשון', 'קבוצה': 10, 'שעה': '09:30 - 11:30', 'בניין': 'דן קאהן', 'חדר': '205', 'מרצה/מתרגל': 'חדש' }]
+                }]);
+                const diff = window.SapSyncEngine.reconcileStateWithSap(gameState, cat, { showToastOnDiff: false });
+                const toasts = document.querySelectorAll('.ast-toast').length;
+                const badge = Number(document.getElementById('bell-badge-count').textContent || '0');
+                const card = document.getElementById('notif-card-sap-exams');
+                const text = document.getElementById('notif-list-sap-exams').textContent;
+                const hiddenBeforeDismiss = card.hidden;
+                document.getElementById('btn-dismiss-sap-exam-changes').click();
+                const hiddenAfterDismiss = card.hidden;
+                return { roomsUpdated: diff.roomsUpdated, changes: diff.examDateChanges.length, toasts, badge, hiddenBeforeDismiss, text, hiddenAfterDismiss };
+            })()`);
+            assert(sapCheck.roomsUpdated >= 1 && sapCheck.changes === 1, '#30: expected 1 room change and 1 exam date change: ' + JSON.stringify(sapCheck));
+            assert.strictEqual(sapCheck.toasts, 0, '#30: startup silent SAP sync must not show a toast');
+            assert.strictEqual(sapCheck.hiddenBeforeDismiss, false, '#30: SAP exam date change card must be visible in notifications drawer');
+            assert(sapCheck.text.includes('10.02.2027') && !sapCheck.text.includes('205'), '#30: card must show new exam date and not room change: ' + sapCheck.text);
+            assert(sapCheck.badge >= 1, '#30: bell badge must include unread SAP exam date change');
+            assert.strictEqual(sapCheck.hiddenAfterDismiss, true, '#30: dismissing must hide the SAP exam changes card');
+
             await p.close();
-            console.log('✓ #26/#27/#28 Dialog roles, focus move, close button sizes, and Escape handling pass');
+            console.log('✓ #26/#27/#28/#30 Dialog roles, focus, throttling, touch guard, 2-window Esc stacking, close buttons, and SAP exam notification pass');
         }
 
         // --- #29 widgets.html sample notice and no hardcoded Break exam ---
         {
             const pGuest = await openPage({ w: 1280, h: 800, path: '/widgets.html', seed: false });
             assert.strictEqual(await pGuest.ev(`document.getElementById('widgets-sample-banner').hidden`), false, '#29: sample banner must be visible without saved student data');
+            const bannerText = await pGuest.ev(`document.getElementById('widgets-sample-banner').textContent`);
+            assert(bannerText.includes('תצוגה לדוגמה') && !bannerText.includes('Sample data'), '#29: banner must be Hebrew-only without "(Sample data)": ' + bannerText);
             await pGuest.close();
 
             const pUser = await openPage({ w: 1280, h: 800, path: '/widgets.html', seed: false });

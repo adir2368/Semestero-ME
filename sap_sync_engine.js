@@ -35,6 +35,7 @@
     });
 
     const META_STORAGE_KEY = 'semestero_sap_meta_v1';
+    const EXAM_CHANGES_STORAGE_KEY = 'ast_sap_exam_changes_v1';
     const IDB_NAME = 'semestero_sap_idb_v1';
     const IDB_STORE = 'catalogs';
     const FRESH_TTL_MS = 10 * 60 * 1000; // Matches Cache-Control: max-age=600
@@ -579,11 +580,60 @@
         return null;
     }
 
+    function getPendingExamDateChanges() {
+        try {
+            if (typeof localStorage === 'undefined') return [];
+            const raw = localStorage.getItem(EXAM_CHANGES_STORAGE_KEY);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function refreshNotificationUi() {
+        if (typeof global === 'undefined') return;
+        if (typeof global.renderInAppNotificationHub === 'function') global.renderInAppNotificationHub();
+        else if (typeof global.updateNotificationBadge === 'function') global.updateNotificationBadge();
+    }
+
+    function recordExamDateChanges(changes) {
+        if (!Array.isArray(changes) || !changes.length) return;
+        const existing = getPendingExamDateChanges();
+        const keyOf = c => `${c.courseCode}|${c.title}|${c.newDate}|${c.drifted ? '1' : '0'}`;
+        const seen = new Set(existing.map(keyOf));
+        const merged = [...existing];
+        changes.forEach(c => {
+            if (!c || !c.newDate) return;
+            const k = keyOf(c);
+            if (seen.has(k)) return;
+            seen.add(k);
+            merged.push(c);
+        });
+        const capped = merged.slice(-20);
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(EXAM_CHANGES_STORAGE_KEY, JSON.stringify(capped));
+            }
+        } catch (_) {}
+        refreshNotificationUi();
+    }
+
+    function dismissExamDateChanges() {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.removeItem(EXAM_CHANGES_STORAGE_KEY);
+            }
+        } catch (_) {}
+        refreshNotificationUi();
+    }
+
     // -------------------------------------------------------------------------
     // 5-Tier Reconciliation Engine (Policy A1 + Policy A2)
     // -------------------------------------------------------------------------
     function ensureExamTask(course, state, spec) {
-        // spec: { key, defaultId, title, type, examObj, matcher }
+        // spec: { key, defaultId, title, type, examObj, matcher, onDateChange }
         if (!course || !spec || !spec.examObj || !spec.examObj.isoDate) return false;
         course.tasks = Array.isArray(course.tasks) ? course.tasks : [];
         let task = course.tasks.find(spec.matcher);
@@ -615,6 +665,8 @@
 
         const ov = (state && state.userTaskOverrides && task.id) ? state.userTaskOverrides[task.id] : null;
         const isManualLocked = !!(task.manualDateLocked || (ov && ov.dueDateLocked));
+        const prevDate = String(task.dueDate || '').trim().slice(0, 10);
+        const prevDrifted = !!task.sapDateDrifted;
         let changed = false;
 
         if (task.sapOfficialDueDate !== exam.isoDate) {
@@ -626,19 +678,41 @@
 
         if (isManualLocked) {
             // Policy A1: Keep Tier-2 student override, flag drift if official SAP date changed underneath
-            const currentDatePart = String(task.dueDate || '').trim().slice(0, 10);
+            const currentDatePart = prevDate;
             const drifted = !!(currentDatePart && currentDatePart !== exam.isoDate);
             if (task.sapDateDrifted !== drifted) {
                 task.sapDateDrifted = drifted;
             }
             task.manualDateLocked = true;
+            if (drifted && !prevDrifted && typeof spec.onDateChange === 'function') {
+                spec.onDateChange({
+                    courseCode: String(course.code || ''),
+                    courseName: course.name || String(course.code || ''),
+                    title: task.title || spec.title,
+                    oldDate: prevDate,
+                    newDate: exam.isoDate,
+                    drifted: true,
+                    detectedAt: Date.now()
+                });
+            }
             return false;
         }
 
         // Unlocked -> Tier 1 SAP auto-updates date, hours, and notes
-        if (String(task.dueDate || '').slice(0, 10) !== exam.isoDate) {
+        if (prevDate !== exam.isoDate) {
             task.dueDate = exam.isoDate;
             changed = true;
+            if (prevDate && typeof spec.onDateChange === 'function') {
+                spec.onDateChange({
+                    courseCode: String(course.code || ''),
+                    courseName: course.name || String(course.code || ''),
+                    title: task.title || spec.title,
+                    oldDate: prevDate,
+                    newDate: exam.isoDate,
+                    drifted: false,
+                    detectedAt: Date.now()
+                });
+            }
         }
         if (exam.startTime && task.dueTime !== exam.startTime) {
             task.dueTime = exam.startTime;
@@ -666,8 +740,10 @@
             catalogUpdated: 0,
             examsUpdated: 0,
             roomsUpdated: 0,
-            driftedLockedCount: 0
+            driftedLockedCount: 0,
+            examDateChanges: []
         };
+        const onDateChange = (change) => diff.examDateChanges.push(change);
         if (!state || !state.courses || !catalogMap || typeof catalogMap.get !== 'function') return diff;
 
         const nowTs = nextSyncTs();
@@ -731,6 +807,7 @@
                     title: 'מועד א',
                     type: 'exam',
                     examObj: exA,
+                    onDateChange,
                     matcher: t => t && (
                         t.id === `task-${safeCode}-exam-a` ||
                         t.id === `${safeCode}_ex` ||
@@ -754,6 +831,7 @@
                     title: "מועד ב'",
                     type: 'exam',
                     examObj: exB,
+                    onDateChange,
                     matcher: t => t && (
                         t.id === `task-${safeCode}-exam-b` ||
                         t.id === `${safeCode}_ex_b` ||
@@ -778,6 +856,7 @@
                     title: 'בוחן מועד א',
                     type: 'midterm',
                     examObj: midA,
+                    onDateChange,
                     matcher: t => t && (
                         t.id === `task-${safeCode}-midterm-a` ||
                         ((t.type === 'midterm' || /בוחן\s*(אמצע|מועד\s*א)|midterm/i.test(t.title || '')) &&
@@ -843,6 +922,10 @@
                     }
                 });
             });
+        }
+
+        if (diff.examDateChanges.length > 0) {
+            recordExamDateChanges(diff.examDateChanges);
         }
 
         const totalApplied = diff.examsUpdated + diff.roomsUpdated;
@@ -1056,6 +1139,8 @@
         lookupCourse,
         hasCatalog: () => memoryCatalogMaps.size > 0,
         reconcileStateWithSap,
+        getPendingExamDateChanges,
+        dismissExamDateChanges,
         resetTaskToSapOfficial,
         addOptionalSapMidtermTask,
         syncAll,

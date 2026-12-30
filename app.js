@@ -28733,8 +28733,11 @@ window.syncNativeAndroidWidgets = syncNativeAndroidWidgets;
 function updateNotificationBadge() {
     const remainingLectures = (typeof getRemainingClassesToday === 'function') ? getRemainingClassesToday() : null;
     const priorityTasks = (typeof getUpcomingPriorityTasks === 'function') ? getUpcomingPriorityTasks() : null;
+    const sapExamChangesCount = (window.SapSyncEngine && typeof window.SapSyncEngine.getPendingExamDateChanges === 'function')
+        ? window.SapSyncEngine.getPendingExamDateChanges().length
+        : 0;
 
-    const totalUrgent = (remainingLectures ? remainingLectures.count : 0) + (priorityTasks ? priorityTasks.totalDueSoon : 0);
+    const totalUrgent = (remainingLectures ? remainingLectures.count : 0) + (priorityTasks ? priorityTasks.totalDueSoon : 0) + sapExamChangesCount;
 
     const badge = document.getElementById('bell-badge-count');
     if (badge) {
@@ -28833,6 +28836,47 @@ function updateNotificationDrawerDeviceMode() {
 function renderInAppNotificationHub() {
     updateNotificationBadge();
     updateNotificationDrawerDeviceMode();
+
+    // Card 0: Unread SAP exam date changes (quietly surfaced here without covering buttons at startup)
+    const sapCard = document.getElementById('notif-card-sap-exams');
+    const sapCount = document.getElementById('notif-count-sap-exams');
+    const sapList = document.getElementById('notif-list-sap-exams');
+    const sapDismiss = document.getElementById('btn-dismiss-sap-exam-changes');
+    if (sapDismiss && !sapDismiss._sapBound) {
+        sapDismiss._sapBound = true;
+        sapDismiss.addEventListener('click', () => {
+            if (window.SapSyncEngine && typeof window.SapSyncEngine.dismissExamDateChanges === 'function') {
+                window.SapSyncEngine.dismissExamDateChanges();
+            }
+        });
+    }
+    const sapChanges = (window.SapSyncEngine && typeof window.SapSyncEngine.getPendingExamDateChanges === 'function')
+        ? window.SapSyncEngine.getPendingExamDateChanges()
+        : [];
+    if (sapCard && sapList) {
+        if (!sapChanges.length) {
+            sapCard.hidden = true;
+            sapList.innerHTML = '';
+        } else {
+            const fmtDate = (iso) => {
+                const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                return m ? `${m[3]}.${m[2]}.${m[1]}` : String(iso || '');
+            };
+            sapCard.hidden = false;
+            if (sapCount) sapCount.innerText = String(sapChanges.length);
+            sapList.innerHTML = sapChanges.map(ch => {
+                const statusText = ch.drifted
+                    ? `תאריך SAP רשמי השתנה ל-${fmtDate(ch.newDate)} (התאריך הידני שלך נשמר: ${fmtDate(ch.oldDate)})`
+                    : `${fmtDate(ch.oldDate)} ← ${fmtDate(ch.newDate)}`;
+                return `
+                    <button type="button" class="notif-sap-exam-row" onclick="if (typeof setActiveMainTab === 'function') setActiveMainTab('tasks'); if (typeof closeNotificationDrawer === 'function') closeNotificationDrawer();">
+                        <span class="notif-sap-exam-course">${escapeHtml(ch.courseName || ch.courseCode)} · ${escapeHtml(ch.title)}</span>
+                        <span class="notif-sap-exam-date">${escapeHtml(statusText)}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+    }
 
     const remainingLectures = getRemainingClassesToday();
     const priorityTasks = getUpcomingPriorityTasks();

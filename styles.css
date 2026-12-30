@@ -24442,3 +24442,59 @@ html.a11y-light-mode body.a11y-light-mode .notion-focus-toggle-btn:not(.active) 
 html.a11y-light-mode body.a11y-light-mode :is(#tasks-reminders-banner, #notion-hw-policy-strip) { box-shadow: none !important; }
 
 [role="dialog"][tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+
+/* SAP exam date changes card inside notification drawer (#30) */
+.notif-sap-exams-card {
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+.notif-sap-exams-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.notif-sap-exams-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text-light);
+}
+.notif-sap-exams-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.notif-sap-exam-row {
+    width: 100%;
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(148, 163, 184, 0.08);
+    border: 1px solid var(--border-color);
+    color: var(--text-light);
+    font-family: inherit;
+    cursor: pointer;
+}
+.notif-sap-exam-row:hover {
+    border-color: #0369a1;
+}
+.notif-sap-exam-course {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-light);
+}
+.notif-sap-exam-date {
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}

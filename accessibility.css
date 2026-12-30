@@ -1236,3 +1236,18 @@ html.a11y-light-mode body.a11y-light-mode .time-remaining.critical-red {
     background: #fee2e2 !important;
     border-color: rgba(185, 28, 28, 0.4) !important;
 }
+html.a11y-light-mode body.a11y-light-mode .notif-sap-exams-card {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+}
+html.a11y-light-mode body.a11y-light-mode :is(.notif-sap-exams-title, .notif-sap-exam-course) {
+    color: #0f172a !important;
+}
+html.a11y-light-mode body.a11y-light-mode .notif-sap-exam-row {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+html.a11y-light-mode body.a11y-light-mode .notif-sap-exam-date {
+    color: #475569 !important;
+}

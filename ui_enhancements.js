@@ -714,101 +714,28 @@
                 return;
             }
 
-            // 2. Global Escape: Close any open modal, context menu, Command Palette, or blur input
+            // 2. Global Escape: Always close only the single topmost open window / menu
             if (e.key === 'Escape' || code === 'Escape') {
-                // The privacy page can lie on the sign-up window, so it closes alone
-                if (document.querySelector('#privacy-policy-modal.active')) {
-                    e.preventDefault();
-                    window.closePrivacyPolicyModal();
-                    return;
-                }
                 const ctxMenu = document.getElementById('task-context-menu');
                 if (ctxMenu && ctxMenu.style.display === 'flex') {
                     e.preventDefault();
                     if (typeof window.hideTaskContextMenu === 'function') window.hideTaskContextMenu();
                     return;
                 }
-                const moveModal = document.getElementById('task-move-modal');
-                if (moveModal && moveModal.style.display !== 'none' && moveModal.classList.contains('active')) {
+
+                const topWindow = getTopmostOpenWindow();
+                if (topWindow) {
                     e.preventDefault();
-                    if (typeof window.closeTaskMoveModal === 'function') window.closeTaskMoveModal();
+                    closeSingleWindow(topWindow);
                     return;
                 }
+
                 if (window.selectedTasksMap && window.selectedTasksMap.size > 0 && !isTyping) {
                     if (typeof window.clearTasksSelection === 'function') {
                         e.preventDefault();
                         window.clearTasksSelection();
                         return;
                     }
-                }
-                const cmdModal = document.getElementById('command-palette-modal');
-                if (cmdModal && (cmdModal.classList.contains('active') || cmdModal.style.display !== 'none')) {
-                    e.preventDefault();
-                    window.closeCommandPalette();
-                    return;
-                }
-                const attendanceHub = document.getElementById('modal-attendance-hub');
-                if (attendanceHub) {
-                    e.preventDefault();
-                    if (window.AttendanceHub && typeof window.AttendanceHub.close === 'function') window.AttendanceHub.close();
-                    else attendanceHub.remove();
-                    return;
-                }
-                const notifOverlayEsc = document.getElementById('notif-drawer-overlay');
-                if (notifOverlayEsc && window.getComputedStyle(notifOverlayEsc).display !== 'none') {
-                    e.preventDefault();
-                    if (typeof window.closeNotificationDrawer === 'function') window.closeNotificationDrawer();
-                    else document.getElementById('btn-close-notif-drawer')?.click();
-                    return;
-                }
-                const taskSidePeekEsc = document.getElementById('task-side-peek');
-                if (taskSidePeekEsc && taskSidePeekEsc.classList.contains('active')) {
-                    e.preventDefault();
-                    if (typeof window.closeTaskSidePeek === 'function') window.closeTaskSidePeek();
-                    else taskSidePeekEsc.classList.remove('active');
-                    return;
-                }
-
-                // Check all open modals / overlays
-                const openModals = document.querySelectorAll(
-                    '.modal-overlay.active, .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"], ' +
-                    '.planner-export-modal.active, #notion-icon-picker-modal[style*="display: block"], [id$="-modal"].active'
-                );
-
-                if (openModals.length > 0) {
-                    e.preventDefault();
-                    if (window.closeCommandPalette) window.closeCommandPalette();
-                    if (window.closeCourseComparisonModal) window.closeCourseComparisonModal();
-                    if (window.closeFaqModal) window.closeFaqModal();
-                    if (window.closeKeyboardShortcutsModal) window.closeKeyboardShortcutsModal();
-                    if (window.closeTutorialHubModal) window.closeTutorialHubModal();
-                    if (window.closeDownloadModal) window.closeDownloadModal();
-                    if (window.closePrivacyPolicyModal) window.closePrivacyPolicyModal();
-                    if (window.SiteAnalytics && window.SiteAnalytics.closeModal) window.SiteAnalytics.closeModal();
-                    if (window.AuthSync && window.AuthSync.closeAuthModal) window.AuthSync.closeAuthModal();
-                    
-                    const btnCloseUpdate = document.getElementById('btn-close-version-update-modal');
-                    if (btnCloseUpdate) btnCloseUpdate.click();
-
-                    const btnCloseMiluim = document.getElementById('btn-close-miluim-modal');
-                    if (btnCloseMiluim) btnCloseMiluim.click();
-
-                    const notifClose = document.getElementById('btn-close-notif-drawer');
-                    const drawerOverlay = document.getElementById('notif-drawer-overlay');
-                    if (notifClose && drawerOverlay && drawerOverlay.style.display !== 'none') {
-                        notifClose.click();
-                    }
-
-                    // Generic close buttons
-                    openModals.forEach(m => {
-                        const closeBtn = m.querySelector('.modal-close, .export-modal-close, [data-dismiss="modal"]');
-                        if (closeBtn) closeBtn.click();
-                        else {
-                            m.style.display = 'none';
-                            m.classList.remove('active');
-                        }
-                    });
-                    return;
                 }
 
                 if (isTyping && activeEl && typeof activeEl.blur === 'function') {
@@ -5895,12 +5822,88 @@ ${closeTag}`;
         initDialogFocusManagement();
     }
 
+    const WINDOW_SELECTOR = '.modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, .planner-export-modal, #notif-drawer-overlay, #task-side-peek, #command-palette-modal, #course-comparison-modal, #academic-faq-modal, #modal-help-overlay, [id$="-modal"]';
+    const DIALOG_SELECTOR = '.modal-overlay, .modal-backdrop, #notif-drawer-overlay, #task-side-peek';
+
+    function isWindowOpen(el) {
+        if (!el || !el.isConnected) return false;
+        const cs = window.getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        if (el.id === 'notif-drawer-overlay') return true;
+        if (el.id === 'task-side-peek') return el.classList.contains('active');
+        const inlineDisplay = el.style && el.style.display;
+        return el.classList.contains('active') || inlineDisplay === 'flex' || inlineDisplay === 'block';
+    }
+
+    function getTopmostOpenWindow() {
+        const candidates = Array.from(document.querySelectorAll(WINDOW_SELECTOR)).filter(isWindowOpen);
+        const topLevel = candidates.filter((el) => !candidates.some((other) => other !== el && other.contains(el)));
+        if (!topLevel.length) return null;
+        topLevel.sort((a, b) => {
+            const za = parseInt(window.getComputedStyle(a).zIndex, 10) || 0;
+            const zb = parseInt(window.getComputedStyle(b).zIndex, 10) || 0;
+            if (za !== zb) return za - zb;
+            const pos = a.compareDocumentPosition(b);
+            if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+            if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+            return (a._dialogOpenedSeq || 0) - (b._dialogOpenedSeq || 0);
+        });
+        return topLevel[topLevel.length - 1];
+    }
+
+    function closeSingleWindow(el) {
+        if (!el) return;
+        const byId = {
+            'privacy-policy-modal': () => window.closePrivacyPolicyModal && window.closePrivacyPolicyModal(),
+            'task-move-modal': () => window.closeTaskMoveModal && window.closeTaskMoveModal(),
+            'command-palette-modal': () => window.closeCommandPalette && window.closeCommandPalette(),
+            'modal-attendance-hub': () => (window.AttendanceHub && typeof window.AttendanceHub.close === 'function') ? window.AttendanceHub.close() : el.remove(),
+            'notif-drawer-overlay': () => (typeof window.closeNotificationDrawer === 'function') ? window.closeNotificationDrawer() : document.getElementById('btn-close-notif-drawer')?.click(),
+            'task-side-peek': () => (typeof window.closeTaskSidePeek === 'function') ? window.closeTaskSidePeek() : el.classList.remove('active'),
+            'course-comparison-modal': () => window.closeCourseComparisonModal && window.closeCourseComparisonModal(),
+            'academic-faq-modal': () => window.closeFaqModal && window.closeFaqModal(),
+            'keyboard-shortcuts-modal': () => window.closeKeyboardShortcutsModal && window.closeKeyboardShortcutsModal(),
+            'tutorial-hub-modal': () => window.closeTutorialHubModal && window.closeTutorialHubModal(),
+            'direct-download-modal': () => window.closeDownloadModal && window.closeDownloadModal(),
+            'site-analytics-modal': () => window.SiteAnalytics && window.SiteAnalytics.closeModal && window.SiteAnalytics.closeModal(),
+            'auth-modal': () => window.AuthSync && window.AuthSync.closeAuthModal && window.AuthSync.closeAuthModal(),
+            'accessibility-modal': () => window.closeAccessibilityModal && window.closeAccessibilityModal(),
+            'analytics-modal': () => window.closeAnalyticsModal && window.closeAnalyticsModal()
+        };
+        if (byId[el.id]) {
+            byId[el.id]();
+            return;
+        }
+        const closeBtn = el.querySelector('.modal-close, .export-modal-close, .a11y-close-btn, [data-dismiss="modal"]');
+        if (closeBtn) {
+            closeBtn.click();
+            return;
+        }
+        el.classList.remove('active');
+        el.style.display = 'none';
+    }
+
     let _dialogFocusInitialized = false;
     function initDialogFocusManagement() {
         if (_dialogFocusInitialized || !document.body) return;
         _dialogFocusInitialized = true;
-        const SELECTOR = '.modal-overlay, .modal-backdrop, #notif-drawer-overlay, #task-side-peek';
         const openStack = []; // [{ el, opener }]
+        let openSeq = 0;
+        let syncRafId = 0;
+        const NON_TEXT_INPUT_TYPES = new Set(['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden']);
+        const isTouchDevice = () => {
+            if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+            const html = document.documentElement;
+            return !!(html && (html.classList.contains('is-mobile-device') || html.classList.contains('is-iphone')));
+        };
+        const isTextInput = (el) => {
+            if (!el) return false;
+            if (el.isContentEditable) return true;
+            const tag = (el.tagName || '').toUpperCase();
+            if (tag === 'TEXTAREA') return true;
+            if (tag === 'INPUT') return !NON_TEXT_INPUT_TYPES.has(String(el.type || 'text').toLowerCase());
+            return false;
+        };
         const isDialogOpen = (el) => {
             if (!el || !el.isConnected) return false;
             const cs = window.getComputedStyle(el);
@@ -5916,7 +5919,26 @@ ${closeTag}`;
             if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
             try { target.focus({ preventScroll: true }); } catch (_) {}
         };
+        const hasRelevantMutation = (records) => {
+            for (let i = 0; i < records.length; i++) {
+                const m = records[i];
+                if (m.type === 'attributes') {
+                    if (m.target && m.target.nodeType === 1 && m.target.matches(DIALOG_SELECTOR)) return true;
+                } else if (m.type === 'childList') {
+                    for (let j = 0; j < m.addedNodes.length; j++) {
+                        const n = m.addedNodes[j];
+                        if (n && n.nodeType === 1 && (n.matches(DIALOG_SELECTOR) || n.querySelector(DIALOG_SELECTOR))) return true;
+                    }
+                    for (let j = 0; j < m.removedNodes.length; j++) {
+                        const n = m.removedNodes[j];
+                        if (n && n.nodeType === 1 && (n.matches(DIALOG_SELECTOR) || n.querySelector(DIALOG_SELECTOR))) return true;
+                    }
+                }
+            }
+            return false;
+        };
         const syncDialogs = () => {
+            syncRafId = 0;
             // Remove closed or disconnected dialogs from stack and restore focus to opener
             for (let i = openStack.length - 1; i >= 0; i--) {
                 const entry = openStack[i];
@@ -5924,25 +5946,31 @@ ${closeTag}`;
                     openStack.splice(i, 1);
                     const opener = entry.opener;
                     const active = document.activeElement;
-                    if (opener && opener.isConnected && typeof opener.focus === 'function' && (!active || active === document.body || entry.el.contains(active))) {
+                    const skipTouchKeyboard = isTouchDevice() && isTextInput(opener);
+                    if (!skipTouchKeyboard && opener && opener.isConnected && typeof opener.focus === 'function' && (!active || active === document.body || entry.el.contains(active))) {
                         try { opener.focus({ preventScroll: true }); } catch (_) {}
                     }
                 }
             }
             // Detect newly opened dialogs
-            document.querySelectorAll(SELECTOR).forEach((el) => {
+            document.querySelectorAll(DIALOG_SELECTOR).forEach((el) => {
                 if (!isDialogOpen(el)) return;
                 if (openStack.some((entry) => entry.el === el)) return;
                 const active = document.activeElement;
                 const opener = (active && active !== document.body && !el.contains(active)) ? active : null;
+                el._dialogOpenedSeq = ++openSeq;
                 openStack.push({ el, opener });
                 if (!el.contains(active)) {
-                    requestAnimationFrame(() => focusIntoDialog(el));
+                    focusIntoDialog(el);
                 }
             });
         };
-        const focusObserver = new MutationObserver(() => {
-            syncDialogs();
+        const scheduleSync = () => {
+            if (syncRafId) return;
+            syncRafId = requestAnimationFrame(syncDialogs);
+        };
+        const focusObserver = new MutationObserver((records) => {
+            if (hasRelevantMutation(records)) scheduleSync();
         });
         focusObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
         syncDialogs();

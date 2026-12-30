@@ -4157,6 +4157,19 @@
                     <div id="notif-system-update-desc" style="font-size: 0.78rem; color: #cbd5e1; line-height: 1.48;"></div>
                 </div>
 
+                <!-- SAP Exam Date Changes Card (shown only when SAP reports a changed exam date) -->
+                <div class="notif-card notif-sap-exams-card" id="notif-card-sap-exams" hidden>
+                    <div class="notif-sap-exams-header">
+                        <span class="notif-sap-exams-title">
+                            <svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>
+                            <span>עדכוני מועדי בחינה מ-SAP</span>
+                            <span class="notif-count-pill" id="notif-count-sap-exams">0</span>
+                        </span>
+                        <button type="button" class="btn btn-xs btn-outline" id="btn-dismiss-sap-exam-changes">סמן כנקרא</button>
+                    </div>
+                    <div class="notif-sap-exams-list" id="notif-list-sap-exams"></div>
+                </div>
+
                 <!-- Card 1: Today's Remaining Lectures / Tutorials -->
                 <div class="notif-card" id="notif-card-lectures">
                     <div class="notif-card-header" id="notif-header-lectures" tabindex="0" role="button" aria-expanded="false">
@@ -5024,7 +5037,7 @@
     </div>
 
     <!-- Supabase JS Client for Cloud Sync -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js" integrity="sha384-xPlYsSCG/gQjLwknZeAPdZpraBh7KIZ+GVbdBo3yzz8sCINvO7Kj215CUGYANena" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
     <!-- Preloaded Authentic User State (Adir Moshe) -->
     <script defer src="preloaded_user_state.js?v=4.2.1"></script>
     <!-- Clean Curriculum Template -->
