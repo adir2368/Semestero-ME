@@ -633,7 +633,7 @@
     // 5-Tier Reconciliation Engine (Policy A1 + Policy A2)
     // -------------------------------------------------------------------------
     function ensureExamTask(course, state, spec) {
-        // spec: { key, defaultId, title, type, examObj, matcher, onDateChange }
+        // spec: { key, defaultId, title, type, examObj, matcher, onDateChange, onMetaChange }
         if (!course || !spec || !spec.examObj || !spec.examObj.isoDate) return false;
         course.tasks = Array.isArray(course.tasks) ? course.tasks : [];
         let task = course.tasks.find(spec.matcher);
@@ -666,7 +666,10 @@
         const ov = (state && state.userTaskOverrides && task.id) ? state.userTaskOverrides[task.id] : null;
         const isManualLocked = !!(task.manualDateLocked || (ov && ov.dueDateLocked));
         const prevDate = String(task.dueDate || '').trim().slice(0, 10);
+        const prevOfficialDate = String(task.sapOfficialDueDate || '').trim().slice(0, 10);
+        const prevOfficialTime = String(task.sapOfficialTime || '');
         const prevDrifted = !!task.sapDateDrifted;
+        const prevLocked = !!task.manualDateLocked;
         let changed = false;
 
         if (task.sapOfficialDueDate !== exam.isoDate) {
@@ -684,7 +687,12 @@
                 task.sapDateDrifted = drifted;
             }
             task.manualDateLocked = true;
-            if (drifted && !prevDrifted && typeof spec.onDateChange === 'function') {
+            const officialMetaChanged = (prevOfficialDate !== exam.isoDate) ||
+                (prevOfficialTime !== formattedTimeRange) ||
+                (prevDrifted !== drifted) ||
+                !prevLocked;
+            const shouldAnnounce = drifted && (prevOfficialDate ? prevOfficialDate !== exam.isoDate : !prevDrifted);
+            if (shouldAnnounce && typeof spec.onDateChange === 'function') {
                 spec.onDateChange({
                     courseCode: String(course.code || ''),
                     courseName: course.name || String(course.code || ''),
@@ -694,6 +702,9 @@
                     drifted: true,
                     detectedAt: Date.now()
                 });
+            }
+            if (officialMetaChanged && typeof spec.onMetaChange === 'function') {
+                spec.onMetaChange();
             }
             return false;
         }
@@ -741,9 +752,11 @@
             examsUpdated: 0,
             roomsUpdated: 0,
             driftedLockedCount: 0,
+            metaUpdated: 0,
             examDateChanges: []
         };
         const onDateChange = (change) => diff.examDateChanges.push(change);
+        const onMetaChange = () => { diff.metaUpdated++; };
         if (!state || !state.courses || !catalogMap || typeof catalogMap.get !== 'function') return diff;
 
         const nowTs = nextSyncTs();
@@ -808,6 +821,7 @@
                     type: 'exam',
                     examObj: exA,
                     onDateChange,
+                    onMetaChange,
                     matcher: t => t && (
                         t.id === `task-${safeCode}-exam-a` ||
                         t.id === `${safeCode}_ex` ||
@@ -832,6 +846,7 @@
                     type: 'exam',
                     examObj: exB,
                     onDateChange,
+                    onMetaChange,
                     matcher: t => t && (
                         t.id === `task-${safeCode}-exam-b` ||
                         t.id === `${safeCode}_ex_b` ||
@@ -857,6 +872,7 @@
                     type: 'midterm',
                     examObj: midA,
                     onDateChange,
+                    onMetaChange,
                     matcher: t => t && (
                         t.id === `task-${safeCode}-midterm-a` ||
                         ((t.type === 'midterm' || /בוחן\s*(אמצע|מועד\s*א)|midterm/i.test(t.title || '')) &&
@@ -1062,14 +1078,14 @@
                 writeMeta(meta);
 
                 const catalogMap = await getSemesterCatalogMap(activeKey, { forceRefresh });
-                let diff = { coursesChecked: 0, catalogUpdated: 0, examsUpdated: 0, roomsUpdated: 0, driftedLockedCount: 0 };
+                let diff = { coursesChecked: 0, catalogUpdated: 0, examsUpdated: 0, roomsUpdated: 0, driftedLockedCount: 0, metaUpdated: 0 };
 
                 if (catalogMap && typeof global !== 'undefined' && global.gameState) {
                     diff = reconcileStateWithSap(global.gameState, catalogMap, {
                         termKey: activeKey,
                         showToastOnDiff
                     });
-                    if ((diff.examsUpdated + diff.roomsUpdated + diff.catalogUpdated) > 0) {
+                    if ((diff.examsUpdated + diff.roomsUpdated + diff.catalogUpdated + (diff.metaUpdated || 0)) > 0) {
                         if (typeof global.saveState === 'function') global.saveState(true);
                         if (typeof global.renderNotionTasksTable === 'function') global.renderNotionTasksTable();
                         if (typeof global.renderUI === 'function') global.renderUI();

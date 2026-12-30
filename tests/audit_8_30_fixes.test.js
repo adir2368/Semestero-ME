@@ -374,6 +374,123 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/htm
             console.log('✓ #26/#27/#28/#30 Dialog roles, focus, throttling, touch guard, 2-window Esc stacking, close buttons, and SAP exam notification pass');
         }
 
+        // --- #30b Manually locked exam: two SAP changes in a row + mark-as-read survives restart ---
+        {
+            const p = await openPage({ w: 390, h: 844, mobile: true });
+            const mockSapFetch = (moedAStr) => `
+                window.__sapMockDate = ${JSON.stringify(moedAStr)};
+                if (!window.__sapFetchMocked) {
+                    window.__sapFetchMocked = true;
+                    const origFetch = window.fetch.bind(window);
+                    window.fetch = async (url, init) => {
+                        const u = String(url || '');
+                        if (u.includes('last_semesters.json')) {
+                            return new Response(JSON.stringify([{ year: 2026, semester: 200 }, { year: 2025, semester: 201 }, { year: 2025, semester: 200 }]), { status: 200, headers: { 'content-type': 'application/json' } });
+                        }
+                        if (u.includes('latest.json')) {
+                            return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } });
+                        }
+                        if (u.includes('courses_2026_200.json')) {
+                            return new Response(JSON.stringify([{
+                                general: { 'מספר מקצוע': '00340035', 'שם מקצוע': 'תרמודינמיקה 1', 'נקודות': '4', 'מועד א': window.__sapMockDate },
+                                schedule: [{ 'יום': 'שישי', 'קבוצה': 10, 'שעה': '09:30 - 11:30', 'בניין': 'דן קאהן', 'חדר': '101', 'מרצה/מתרגל': 'בדיקה' }]
+                            }]), { status: 200, headers: { 'content-type': 'application/json' } });
+                        }
+                        return origFetch(url, init);
+                    };
+                }
+            `;
+
+            const step1 = await p.ev(`(async () => {
+                window.SapSyncEngine.dismissExamDateChanges();
+                const c = gameState.courses['034035'];
+                c.status = 'active';
+                c.credits = 4;
+                c.name = 'תרמודינמיקה 1';
+                c.tasks = [{ id: 'task-034035-exam-a', title: 'מועד א', type: 'exam', completed: false, status: 'not_started', dueDate: '2027-02-01', manualDateLocked: true }];
+                gameState.timetable = { days: [] };
+                saveState();
+                ${mockSapFetch('10-02-2027 09:00 - 12:00')}
+                const res = await window.SapSyncEngine.syncAll({ silent: true, showToastOnDiff: false, forceRefresh: true });
+                const t = gameState.courses['034035'].tasks.find(x => x.id === 'task-034035-exam-a');
+                return {
+                    dueDate: t.dueDate,
+                    official: t.sapOfficialDueDate,
+                    drifted: !!t.sapDateDrifted,
+                    metaUpdated: res.diff.metaUpdated,
+                    changes: window.SapSyncEngine.getPendingExamDateChanges().map(x => x.newDate),
+                    cardHidden: document.getElementById('notif-card-sap-exams').hidden,
+                    cardText: document.getElementById('notif-list-sap-exams').textContent
+                };
+            })()`);
+            assert.strictEqual(step1.dueDate, '2027-02-01', '#30b step1: student manual date must never change');
+            assert.strictEqual(step1.official, '2027-02-10', '#30b step1: official date must update to 2027-02-10');
+            assert.strictEqual(step1.drifted, true, '#30b step1: sapDateDrifted must be true');
+            assert.deepStrictEqual(step1.changes, ['2027-02-10'], '#30b step1: expected 1 pending notice for 2027-02-10');
+            assert.strictEqual(step1.cardHidden, false, '#30b step1: card must be visible');
+            assert(step1.cardText.includes('10.02.2027'), '#30b step1: card must show 10.02.2027');
+
+            const step2 = await p.ev(`(async () => {
+                ${mockSapFetch('18-02-2027 09:00 - 12:00')}
+                const res = await window.SapSyncEngine.syncAll({ silent: true, showToastOnDiff: false, forceRefresh: true });
+                const t = gameState.courses['034035'].tasks.find(x => x.id === 'task-034035-exam-a');
+                return {
+                    dueDate: t.dueDate,
+                    official: t.sapOfficialDueDate,
+                    drifted: !!t.sapDateDrifted,
+                    diffChanges: res.diff.examDateChanges.map(x => x.newDate),
+                    pending: window.SapSyncEngine.getPendingExamDateChanges().map(x => x.newDate),
+                    cardText: document.getElementById('notif-list-sap-exams').textContent
+                };
+            })()`);
+            assert.strictEqual(step2.dueDate, '2027-02-01', '#30b step2: student manual date must stay unchanged');
+            assert.strictEqual(step2.official, '2027-02-18', '#30b step2: official date must update to 2027-02-18');
+            assert.strictEqual(step2.drifted, true, '#30b step2: sapDateDrifted must stay true');
+            assert.deepStrictEqual(step2.diffChanges, ['2027-02-18'], '#30b step2: second SAP change must be announced');
+            assert.deepStrictEqual(step2.pending, ['2027-02-10', '2027-02-18'], '#30b step2: both notices must be recorded');
+            assert(step2.cardText.includes('18.02.2027'), '#30b step2: card must show 18.02.2027');
+
+            const step3 = await p.ev(`(async () => {
+                const res = await window.SapSyncEngine.syncAll({ silent: true, showToastOnDiff: false, forceRefresh: true });
+                return { diffChanges: res.diff.examDateChanges.length };
+            })()`);
+            assert.strictEqual(step3.diffChanges, 0, '#30b step3: same official date must not announce again');
+
+            // Mark as read, then reload page completely (preserving localStorage) and sync the same 2027-02-18 date
+            await p.ev(`document.getElementById('btn-dismiss-sap-exam-changes').click()`);
+            assert.strictEqual(await p.ev(`document.getElementById('notif-card-sap-exams').hidden`), true, '#30b dismiss: card must hide');
+            assert.strictEqual(await p.ev(`window.SapSyncEngine.getPendingExamDateChanges().length`), 0, '#30b dismiss: pending list must be empty');
+
+            await p.send('Page.navigate', { url: site + '/index.html' });
+            for (let i = 0; i < 150; i++) {
+                await wait(150);
+                if (await p.ev(`document.readyState === 'complete' && typeof gameState !== 'undefined' && !!gameState.courses && !!window.SapSyncEngine`).catch(() => false)) break;
+            }
+            await wait(600);
+            const afterRestart = await p.ev(`(async () => {
+                const tBefore = gameState.courses['034035'].tasks.find(x => x.id === 'task-034035-exam-a');
+                const persistedBeforeSync = { dueDate: tBefore.dueDate, official: tBefore.sapOfficialDueDate, drifted: !!tBefore.sapDateDrifted };
+                ${mockSapFetch('18-02-2027 09:00 - 12:00')}
+                const res = await window.SapSyncEngine.syncAll({ silent: true, showToastOnDiff: false, forceRefresh: true });
+                const tAfter = gameState.courses['034035'].tasks.find(x => x.id === 'task-034035-exam-a');
+                return {
+                    persistedBeforeSync,
+                    afterSync: { dueDate: tAfter.dueDate, official: tAfter.sapOfficialDueDate, drifted: !!tAfter.sapDateDrifted },
+                    diffChanges: res.diff.examDateChanges.length,
+                    pendingCount: window.SapSyncEngine.getPendingExamDateChanges().length,
+                    cardHidden: document.getElementById('notif-card-sap-exams').hidden
+                };
+            })()`);
+            assert.deepStrictEqual(afterRestart.persistedBeforeSync, { dueDate: '2027-02-01', official: '2027-02-18', drifted: true }, '#30b restart: official date and sapDateDrifted must be persisted across reload');
+            assert.deepStrictEqual(afterRestart.afterSync, { dueDate: '2027-02-01', official: '2027-02-18', drifted: true }, '#30b restart: manual date must remain unchanged after sync');
+            assert.strictEqual(afterRestart.diffChanges, 0, '#30b restart: dismissed official date must not re-announce');
+            assert.strictEqual(afterRestart.pendingCount, 0, '#30b restart: pending list must stay empty');
+            assert.strictEqual(afterRestart.cardHidden, true, '#30b restart: notice card must stay hidden');
+
+            await p.close();
+            console.log('✓ #30b Manually locked exam announces repeated SAP changes and persists read/drift state across restart');
+        }
+
         // --- #29 widgets.html sample notice and no hardcoded Break exam ---
         {
             const pGuest = await openPage({ w: 1280, h: 800, path: '/widgets.html', seed: false });
