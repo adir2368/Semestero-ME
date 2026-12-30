@@ -21,6 +21,7 @@ const FILES_TO_COPY = [
     'sentry_logger.js',
     'utils.js',
     'safe_storage.js',
+    'android_backup.js',
     'tap_feedback.js',
     'icons.js',
     'campus_map.js',

@@ -1724,6 +1724,9 @@
                 sessionUser = 'guest';
                 localStorage.setItem(SESSION_USER_KEY, 'guest');
                 clearSessionProof();
+                if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.restoreAccount === 'function') {
+                    window.AndroidBackup.restoreAccount('guest');
+                }
                 if (isCapacitorOrNative()) {
                     try {
                         localStorage.removeItem(LEGACY_SAVE_KEY);
@@ -1766,6 +1769,11 @@
                         localStorage.setItem('ast_profile_adir_moshe', 'true');
                     }
                 } catch (e) {}
+                if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.restoreAccount === 'function') {
+                    window.AndroidBackup.restoreAccount(sessionUser);
+                }
+            } else if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.restoreAccount === 'function') {
+                window.AndroidBackup.restoreAccount(sessionUser);
             }
 
             this.initSupabaseFromStorage();
@@ -1981,6 +1989,9 @@
                 if (!skipCloud && this.isLoggedIn()) {
                     this.triggerDebouncedCloudSync(state);
                 }
+                if (!skipCloud && window.AndroidBackup && typeof window.AndroidBackup.scheduleSave === 'function') {
+                    window.AndroidBackup.scheduleSave();
+                }
                 if (window.WifiSync) window.WifiSync.changed();
             } catch (e) {
                 console.error('[AuthSync] Failed to save state locally:', e);
@@ -2138,6 +2149,9 @@
             const uid = res.user_id;
             const isOwner = uid === 'adir_moshe';
             const key = this.getUserStorageKey(uid);
+            if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.restoreAccount === 'function') {
+                window.AndroidBackup.restoreAccount(uid);
+            }
             let deviceState = null;
             try {
                 const saved = JSON.parse(localStorage.getItem(key) || 'null');
@@ -4308,6 +4322,9 @@
                 } catch (e) {}
             }
             this.refreshAllAppViews();
+            if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.scheduleSave === 'function') {
+                window.AndroidBackup.scheduleSave();
+            }
         },
 
         // ---- Sync over the home Wi-Fi (wifi_sync.js) ----
@@ -4615,6 +4632,7 @@
         mergeUserTaskOverrides,
         mergeDegreePlanState,
         mergeStudyTrackingState,
+        _mergeTwoCopies: mergeTwoCopies,
         getCloudToken: () => getCloudToken(window.AuthSync ? window.AuthSync.getActiveUser().id : ''),
         _canonicalStateForDiff: canonicalStateForDiff,
         nextSyncTimestamp: nextMonotonicSyncTs,

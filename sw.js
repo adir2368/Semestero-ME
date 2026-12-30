@@ -7,6 +7,7 @@ const STATIC_ASSETS = [
     './sentry_logger.js',
     './utils.js',
     './safe_storage.js',
+    './android_backup.js',
     './tap_feedback.js',
     './styles.css',
     './accessibility.css',

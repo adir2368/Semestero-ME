@@ -1,0 +1,559 @@
+// Automatic backup and safe restore for the Android app (AutoBackup.java / AutoBackupStore.java).
+// Mirrors only allowlisted non-secret student data and settings into filesDir/auto_backup/snapshot.json.
+// Secrets, login tokens, password hashes, Wi-Fi pairing keys, own photo, and caches are never written or restored.
+// Must load right after safe_storage.js, before accessibility.js and app.js read localStorage.
+(function (global) {
+    'use strict';
+
+    const VERSION = 1;
+    const MAX_BYTES = 20 * 1024 * 1024;
+    const COMPACT_BYTES = 18 * 1024 * 1024;
+    const SAVE_DEBOUNCE_MS = 1500;
+
+    const RESTORED_AT_KEY = 'semestero_auto_backup_restored_at';
+    const RESTORED_UID_PREFIX = 'semestero_auto_backup_restored_uid_';
+    const SETTINGS_AT_KEY = 'semestero_local_settings_updated_at';
+    const SYNC_BASE_PREFIX = 'ast_sync_base_v1_';
+    const LEGACY_SAVE_KEY = 'academic_skill_tree_save';
+
+    const SETTING_KEYS = [
+        'theme',
+        'semestero_a11y_prefs',
+        'ast_ui_font_scale_v1',
+        'semestero_show_office_hours',
+        'semestero_swipe_vibration',
+        'semestero_hw_strip_collapsed',
+        'semestero_notion_focus_mode',
+        'semestero_classification_collapsed',
+        'semestero_classification_mechanics',
+        'semestero_classification_electricity',
+        'semestero_classification_math',
+        'semestero_classification_english',
+        'semestero_planner_english_level_v2',
+        'semestero_physics_variant_physics1',
+        'semestero_physics_variant_physics2',
+        'semestero_planner_banner_collapsed',
+        'semestero_planner_mobile_view',
+        'ast_exam_runway_collapsed',
+        'ast_timetable_view_mode',
+        'ast_planned_moed_b_splits',
+        'semestero_is_active_reservist',
+        'semestero_miluim_days',
+        'semestero_reservist_deduction_active',
+        'semestero_tasks_filters_v1',
+        'ast_onboarding_shown',
+        'ast_whats_new_seen'
+    ];
+    const SETTING_KEY_SET = new Set(SETTING_KEYS);
+
+    const EXTRA_KEY_SPECS = [
+        { field: 'wishlist', prefix: 'ast_course_wishlist_v1_', guestOk: true },
+        { field: 'recent', prefix: 'ast_recently_viewed_v1_', guestOk: true },
+        { field: 'anchors', prefix: 'ast_timetable_user_anchors_', guestOk: true },
+        { field: 'studyState', prefix: 'semestero_v340_study_state_', guestOk: true },
+        { field: 'readerSpots', prefix: 'semestero_reader_spots_v1_', guestOk: true },
+        { field: 'taskFilters', prefix: 'semestero_tasks_filters_v1_', guestOk: true },
+        { field: 'phone', prefix: 'ast_user_phone_', guestOk: false },
+        { field: 'cheeseforkUrl', prefix: 'ast_cheesefork_url_', guestOk: false },
+        { field: 'moodleUrl', prefix: 'ast_moodle_calendar_url_', guestOk: false }
+    ];
+
+    const PROFILE_FIELDS = [
+        'id', 'name', 'email', 'avatar', 'role', 'startingSemester', 'isInternationalStudent', 'phone'
+    ];
+
+    const FORBIDDEN_FIELDS = new Set([
+        'account_password',
+        'account_password_hash',
+        'password',
+        'passwordHash',
+        'usageTelemetry',
+        '__proto__',
+        'constructor',
+        'prototype'
+    ]);
+
+    const FORBIDDEN_MARKERS = [
+        '"semestero_byok_ai_config"',
+        '"ast_cloud_session_v1"',
+        '"ast_device_auth_nonce_v3"',
+        '"ast_auth_verified_v3"',
+        '"semestero_wifi_pair"',
+        '"semestero_wifi_host"',
+        '"passwordHash"',
+        '"account_password"',
+        '"account_password_hash"',
+        '"github_gist_token"',
+        '"academic_skill_tree_github_token"',
+        '"ast_supabase_config"'
+    ];
+
+    let store;
+    try { store = global.localStorage; } catch (e) { store = null; }
+    if (!store) return;
+
+    const proto = typeof Storage !== 'undefined' ? Storage.prototype : null;
+    const rawGet = proto ? proto.getItem : (k) => store.getItem(k);
+    const rawSet = proto ? proto.setItem : (k, v) => store.setItem(k, v);
+    const rawRemove = proto ? proto.removeItem : (k) => store.removeItem(k);
+
+    const bridge = () => global.SemesteroWidgetBridge;
+    const canRead = () => Boolean(bridge() && typeof bridge().autoBackupRead === 'function');
+    const canWrite = () => Boolean(bridge() && typeof bridge().autoBackupWrite === 'function');
+    const canClear = () => Boolean(bridge() && typeof bridge().autoBackupClear === 'function');
+
+    const getRaw = (key) => { try { return rawGet.call(store, key); } catch (e) { return null; } };
+    const setRaw = (key, value) => { try { rawSet.call(store, key, String(value)); } catch (e) {} };
+    const removeRaw = (key) => { try { rawRemove.call(store, key); } catch (e) {} };
+
+    let cachedSnapshot = null;
+    let saveTimer = null;
+    let restoring = false;
+    let deferredGuestRestore = false;
+
+    function byteLength(str) {
+        if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str).length;
+        return unescape(encodeURIComponent(str)).length;
+    }
+
+    function containsForbiddenMarker(json) {
+        if (typeof json !== 'string') return true;
+        for (let i = 0; i < FORBIDDEN_MARKERS.length; i++) {
+            if (json.indexOf(FORBIDDEN_MARKERS[i]) !== -1) return true;
+        }
+        return false;
+    }
+
+    function sanitizeObject(node) {
+        if (Array.isArray(node)) return node.map(sanitizeObject);
+        if (!node || typeof node !== 'object') return node;
+        const out = {};
+        const keys = Object.keys(node);
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if (FORBIDDEN_FIELDS.has(k)) continue;
+            if (node[k] !== undefined) out[k] = sanitizeObject(node[k]);
+        }
+        return out;
+    }
+
+    function sanitizeProfile(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+        const out = {};
+        for (let i = 0; i < PROFILE_FIELDS.length; i++) {
+            const f = PROFILE_FIELDS[i];
+            if (raw[f] !== undefined && raw[f] !== null) out[f] = raw[f];
+        }
+        return Object.keys(out).length ? out : null;
+    }
+
+    function parseJson(raw) {
+        if (!raw || typeof raw !== 'string') return null;
+        try { return JSON.parse(raw); } catch (e) { return null; }
+    }
+
+    function parseSnapshot(raw) {
+        if (!raw || typeof raw !== 'string') return null;
+        if (byteLength(raw) > MAX_BYTES || containsForbiddenMarker(raw)) return null;
+        const parsed = parseJson(raw);
+        if (!parsed || typeof parsed !== 'object' || parsed.version !== VERSION) return null;
+        const settings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {};
+        const values = settings.values && typeof settings.values === 'object' ? settings.values : {};
+        const cleanValues = {};
+        for (let i = 0; i < SETTING_KEYS.length; i++) {
+            const k = SETTING_KEYS[i];
+            if (typeof values[k] === 'string') cleanValues[k] = values[k];
+        }
+        const accounts = parsed.accounts && typeof parsed.accounts === 'object' ? parsed.accounts : {};
+        return {
+            version: VERSION,
+            savedAt: Number(parsed.savedAt) || 0,
+            settings: {
+                updatedAt: Number(settings.updatedAt) || 0,
+                values: cleanValues
+            },
+            accounts: accounts
+        };
+    }
+
+    function emptySnapshot() {
+        return {
+            version: VERSION,
+            savedAt: 0,
+            settings: { updatedAt: 0, values: {} },
+            accounts: {}
+        };
+    }
+
+    function getActiveUid() {
+        try {
+            if (global.AuthSync && typeof global.AuthSync.getActiveUser === 'function') {
+                const u = global.AuthSync.getActiveUser();
+                if (u && u.id) return String(u.id);
+            }
+        } catch (e) {}
+        return 'guest';
+    }
+
+    function getStateKeyForUid(uid) {
+        try {
+            if (global.AuthSync && typeof global.AuthSync.getUserStorageKey === 'function') {
+                return global.AuthSync.getUserStorageKey(uid);
+            }
+        } catch (e) {}
+        return uid === 'adir_moshe' ? LEGACY_SAVE_KEY : ('ast_user_state_' + uid);
+    }
+
+    function isExtraKey(key) {
+        if (key.indexOf(SYNC_BASE_PREFIX) === 0) return true;
+        for (let i = 0; i < EXTRA_KEY_SPECS.length; i++) {
+            if (key.indexOf(EXTRA_KEY_SPECS[i].prefix) === 0) return true;
+        }
+        return false;
+    }
+
+    function hasCourses(state) {
+        return Boolean(state && typeof state === 'object' && state.courses && typeof state.courses === 'object' && Object.keys(state.courses).length > 0);
+    }
+
+    function getLocalSettingsUpdatedAt() {
+        return Number(getRaw(SETTINGS_AT_KEY) || 0) || 0;
+    }
+
+    function writeAccountExtras(uid, extras) {
+        if (!extras || typeof extras !== 'object') return;
+        for (let i = 0; i < EXTRA_KEY_SPECS.length; i++) {
+            const spec = EXTRA_KEY_SPECS[i];
+            if (uid === 'guest' && !spec.guestOk) continue;
+            const val = extras[spec.field];
+            if (typeof val !== 'string') continue;
+            const key = spec.prefix + uid;
+            if (getRaw(key) === null) setRaw(key, val);
+        }
+    }
+
+    function readAccountExtras(uid) {
+        const extras = {};
+        for (let i = 0; i < EXTRA_KEY_SPECS.length; i++) {
+            const spec = EXTRA_KEY_SPECS[i];
+            if (uid === 'guest' && !spec.guestOk) continue;
+            const val = getRaw(spec.prefix + uid);
+            if (typeof val === 'string') extras[spec.field] = val;
+        }
+        return extras;
+    }
+
+    function restoreSettingsFromSnapshot(snapshot) {
+        if (!snapshot || !snapshot.settings) return false;
+        const lastRestoredAt = Number(getRaw(RESTORED_AT_KEY) || 0) || 0;
+        if (snapshot.savedAt <= lastRestoredAt) return false;
+        const backupSettingsAt = Number(snapshot.settings.updatedAt) || 0;
+        const localSettingsAt = getLocalSettingsUpdatedAt();
+        const values = snapshot.settings.values || {};
+        let restoredAny = false;
+        restoring = true;
+        try {
+            for (let i = 0; i < SETTING_KEYS.length; i++) {
+                const key = SETTING_KEYS[i];
+                if (typeof values[key] !== 'string') continue;
+                const localVal = getRaw(key);
+                if (localVal === null || backupSettingsAt > localSettingsAt) {
+                    if (localVal !== values[key]) {
+                        setRaw(key, values[key]);
+                        restoredAny = true;
+                    }
+                }
+            }
+            if (restoredAny && backupSettingsAt > localSettingsAt) {
+                setRaw(SETTINGS_AT_KEY, String(backupSettingsAt));
+            }
+        } finally {
+            restoring = false;
+        }
+        return restoredAny;
+    }
+
+    function restoreAccount(uid) {
+        if (!uid) return false;
+        if (!cachedSnapshot && canRead()) {
+            cachedSnapshot = parseSnapshot(bridge().autoBackupRead());
+        }
+        if (!cachedSnapshot || !cachedSnapshot.accounts) return false;
+        const acct = cachedSnapshot.accounts[uid];
+        if (!acct || typeof acct !== 'object' || !hasCourses(acct.state)) return false;
+
+        const backupSavedAt = Number(acct.savedAt) || Number(acct.state.lastModified) || 0;
+        const markerKey = RESTORED_UID_PREFIX + uid;
+        const lastRestoredUid = Number(getRaw(markerKey) || 0) || 0;
+        if (backupSavedAt <= lastRestoredUid) return false;
+
+        const stateKey = getStateKeyForUid(uid);
+        const localRaw = getRaw(stateKey);
+        const localState = parseJson(localRaw);
+        const backupState = sanitizeObject(acct.state);
+        if (!hasCourses(backupState)) return false;
+
+        let changed = false;
+        restoring = true;
+        try {
+            if (!hasCourses(localState)) {
+                setRaw(stateKey, JSON.stringify(backupState));
+                changed = true;
+            } else {
+                const localLastMod = Number(localState.lastModified) || 0;
+                if (localLastMod < backupSavedAt) {
+                    const mergeFn = global.AuthSync && typeof global.AuthSync._mergeTwoCopies === 'function'
+                        ? global.AuthSync._mergeTwoCopies
+                        : null;
+                    if (!mergeFn) {
+                        if (uid === 'guest') deferredGuestRestore = true;
+                        return false;
+                    }
+                    const merged = mergeFn(localState, backupState, { localFirst: false });
+                    if (merged && hasCourses(merged)) {
+                        merged.lastModified = Math.max(backupSavedAt, localLastMod);
+                        setRaw(stateKey, JSON.stringify(sanitizeObject(merged)));
+                        changed = true;
+                    }
+                }
+            }
+
+            if (uid !== 'adir_moshe' && acct.profile && getRaw('ast_profile_' + uid) === null) {
+                const cleanProfile = sanitizeProfile(acct.profile);
+                if (cleanProfile) setRaw('ast_profile_' + uid, JSON.stringify(cleanProfile));
+            }
+            if (acct.extras) writeAccountExtras(uid, acct.extras);
+            if (uid !== 'guest' && acct.syncBase && typeof acct.syncBase === 'string' && getRaw(SYNC_BASE_PREFIX + uid) === null) {
+                const parsedBase = parseJson(acct.syncBase);
+                if (parsedBase && typeof parsedBase === 'object') {
+                    setRaw(SYNC_BASE_PREFIX + uid, JSON.stringify(sanitizeObject(parsedBase)));
+                }
+            }
+            setRaw(markerKey, String(backupSavedAt));
+            if (uid === 'guest') deferredGuestRestore = false;
+        } finally {
+            restoring = false;
+        }
+        return changed;
+    }
+
+    function restoreOnBoot() {
+        if (!canRead()) return;
+        let raw = '';
+        try { raw = bridge().autoBackupRead(); } catch (e) { return; }
+        const snapshot = parseSnapshot(raw);
+        if (!snapshot) return;
+        cachedSnapshot = snapshot;
+
+        restoreSettingsFromSnapshot(snapshot);
+        if (snapshot.accounts && snapshot.accounts.guest) {
+            restoreAccount('guest');
+        }
+        if (!deferredGuestRestore && snapshot.savedAt > (Number(getRaw(RESTORED_AT_KEY) || 0) || 0)) {
+            restoring = true;
+            try { setRaw(RESTORED_AT_KEY, String(snapshot.savedAt)); } finally { restoring = false; }
+        }
+    }
+
+    function buildAccountEntry(uid, existing) {
+        const stateKey = getStateKeyForUid(uid);
+        const state = parseJson(getRaw(stateKey));
+        if (!hasCourses(state)) return existing || null;
+        const localLastMod = Number(state.lastModified) || 0;
+        const existingSavedAt = existing ? (Number(existing.savedAt) || 0) : 0;
+
+        // Never replace an existing backed-up state with an untouched template or older state
+        if (existingSavedAt > 0 && (localLastMod === 0 || localLastMod < existingSavedAt)) {
+            return existing;
+        }
+
+        const cleanState = sanitizeObject(state);
+        const entry = {
+            savedAt: localLastMod || Date.now(),
+            state: cleanState,
+            extras: readAccountExtras(uid)
+        };
+        if (uid !== 'adir_moshe') {
+            const prof = sanitizeProfile(parseJson(getRaw('ast_profile_' + uid)));
+            if (prof) entry.profile = prof;
+        }
+        if (uid !== 'guest') {
+            const baseRaw = getRaw(SYNC_BASE_PREFIX + uid);
+            const parsedBase = parseJson(baseRaw);
+            if (parsedBase && typeof parsedBase === 'object') {
+                entry.syncBase = JSON.stringify(sanitizeObject(parsedBase));
+            }
+        }
+        return entry;
+    }
+
+    function buildSnapshot(uid) {
+        if (!cachedSnapshot && canRead()) {
+            try { cachedSnapshot = parseSnapshot(bridge().autoBackupRead()); } catch (e) {}
+        }
+        const base = cachedSnapshot
+            ? {
+                version: VERSION,
+                savedAt: Number(cachedSnapshot.savedAt) || 0,
+                settings: {
+                    updatedAt: Number(cachedSnapshot.settings && cachedSnapshot.settings.updatedAt) || 0,
+                    values: Object.assign({}, (cachedSnapshot.settings && cachedSnapshot.settings.values) || {})
+                },
+                accounts: Object.assign({}, cachedSnapshot.accounts || {})
+            }
+            : emptySnapshot();
+
+        const localSettingsAt = getLocalSettingsUpdatedAt();
+        let settingsChanged = false;
+        for (let i = 0; i < SETTING_KEYS.length; i++) {
+            const key = SETTING_KEYS[i];
+            const val = getRaw(key);
+            if (typeof val === 'string' && base.settings.values[key] !== val) {
+                base.settings.values[key] = val;
+                settingsChanged = true;
+            }
+        }
+        if (settingsChanged || localSettingsAt > base.settings.updatedAt) {
+            base.settings.updatedAt = Math.max(localSettingsAt, base.settings.updatedAt, settingsChanged && !localSettingsAt ? Date.now() : 0);
+        }
+
+        if (!global._isInitialBootLoading && uid) {
+            const updatedAcct = buildAccountEntry(uid, base.accounts[uid]);
+            if (updatedAcct) base.accounts[uid] = updatedAcct;
+        }
+
+        let maxAccountAt = 0;
+        Object.keys(base.accounts).forEach((k) => {
+            const t = Number(base.accounts[k] && base.accounts[k].savedAt) || 0;
+            if (t > maxAccountAt) maxAccountAt = t;
+        });
+        base.savedAt = Math.max(base.savedAt, base.settings.updatedAt, maxAccountAt);
+
+        const clean = sanitizeObject(base);
+        let json = JSON.stringify(clean);
+        if (byteLength(json) > COMPACT_BYTES && clean.accounts) {
+            Object.keys(clean.accounts).forEach((k) => {
+                if (clean.accounts[k] && clean.accounts[k].state && Array.isArray(clean.accounts[k].state.revisions)) {
+                    clean.accounts[k].state.revisions = [];
+                }
+            });
+            json = JSON.stringify(clean);
+        }
+        if (byteLength(json) > MAX_BYTES || containsForbiddenMarker(json)) {
+            console.warn('[AndroidBackup] Snapshot rejected (size or secret guard).');
+            return null;
+        }
+        return { snapshot: clean, json };
+    }
+
+    function saveNow() {
+        if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+        if (!canWrite() || restoring) return false;
+        const uid = getActiveUid();
+        const built = buildSnapshot(uid);
+        if (!built) return false;
+        try {
+            const wrote = Boolean(bridge().autoBackupWrite(built.json));
+            cachedSnapshot = built.snapshot;
+            return wrote;
+        } catch (e) {
+            console.warn('[AndroidBackup] Failed to write snapshot:', e && e.message);
+            return false;
+        }
+    }
+
+    function scheduleSave() {
+        if (!canWrite() || restoring) return;
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+            saveTimer = null;
+            saveNow();
+        }, SAVE_DEBOUNCE_MS);
+    }
+
+    function clearBackup() {
+        if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+        cachedSnapshot = null;
+        deferredGuestRestore = false;
+        if (canClear()) {
+            try { bridge().autoBackupClear(); } catch (e) {}
+        }
+    }
+
+    function hookStorage() {
+        if (!proto || proto.__androidBackupHooked) return;
+        const prevSet = proto.setItem;
+        const prevRemove = proto.removeItem;
+        const prevClear = proto.clear;
+
+        proto.setItem = function (key, value) {
+            if (this !== store || restoring) return prevSet.call(this, key, value);
+            const k = String(key);
+            const v = String(value);
+            const old = getRaw(k);
+            prevSet.call(this, k, v);
+            if (old !== v) {
+                if (SETTING_KEY_SET.has(k)) {
+                    setRaw(SETTINGS_AT_KEY, String(Date.now()));
+                    scheduleSave();
+                } else if (isExtraKey(k)) {
+                    scheduleSave();
+                }
+            }
+        };
+
+        proto.removeItem = function (key) {
+            if (this !== store || restoring) return prevRemove.call(this, key);
+            const k = String(key);
+            const old = getRaw(k);
+            prevRemove.call(this, k);
+            if (old !== null) {
+                if (SETTING_KEY_SET.has(k)) {
+                    setRaw(SETTINGS_AT_KEY, String(Date.now()));
+                    scheduleSave();
+                } else if (isExtraKey(k)) {
+                    scheduleSave();
+                }
+            }
+        };
+
+        proto.clear = function () {
+            if (this !== store || restoring) return prevClear.call(this);
+            clearBackup();
+            return prevClear.call(this);
+        };
+
+        proto.__androidBackupHooked = true;
+    }
+
+    // 1. Restore settings & guest state before app scripts read localStorage
+    restoreOnBoot();
+
+    // 2. Watch setting/extra changes and full clears only when Android Auto Backup bridge exists
+    if (canRead() || canWrite() || canClear()) {
+        hookStorage();
+    }
+
+    // 3. Flush pending backup when backgrounded or closing
+    if (global.document && typeof global.document.addEventListener === 'function') {
+        global.document.addEventListener('visibilitychange', () => {
+            if (global.document.hidden && saveTimer) saveNow();
+        });
+    }
+    if (typeof global.addEventListener === 'function') {
+        global.addEventListener('pagehide', () => {
+            if (saveTimer) saveNow();
+        });
+    }
+
+    global.AndroidBackup = {
+        SETTING_KEYS: SETTING_KEYS.slice(),
+        EXTRA_KEY_SPECS: EXTRA_KEY_SPECS.slice(),
+        restoreAccount,
+        saveNow,
+        scheduleSave,
+        clear: clearBackup,
+        _buildSnapshot: buildSnapshot,
+        _parseSnapshot: parseSnapshot
+    };
+})(typeof window !== 'undefined' ? window : globalThis);
