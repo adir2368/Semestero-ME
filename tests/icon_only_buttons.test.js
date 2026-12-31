@@ -31,7 +31,7 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
         course: [`openAddCourseModal()`, ['#btn-cheesefork-search']],
         compare: [`openCourseComparisonModal()`, ['[onclick^="CourseWishlist.toggle"]', '[onclick^="window.copyToClipboard"]']],
         faq: [`openFaqModal()`, ['.btn-faq-copy']],
-        bug: [`openBugReportModal()`, ['#btn-copy-diagnostics']],
+        bug: [`openBugReportModal(); document.getElementById('bug-report-place').hidden = false`, ['#btn-bug-report-place-remove']],
         notifications: [`openNotificationDrawer()`, ['#btn-toggle-drawer-prefs']],
         generator: [`(m => { m.style.display = 'flex'; m.classList.add('active'); })(document.getElementById('modal-timetable-generator'))`, ['#ttg-btn-prev', '#ttg-btn-next']]
     };

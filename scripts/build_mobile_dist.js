@@ -27,6 +27,8 @@ const FILES_TO_COPY = [
     'campus_map.js',
     'campus_map_data.js',
     'app.js',
+    'bug_report_extras.js',
+    'bug_report.js',
     'whats_new.js',
     'version_window.js',
     'wifi_history.js',

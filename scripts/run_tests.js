@@ -16,6 +16,7 @@ const TESTS = ['revision_start_point.test', 'cloud_outage.test', 'android_auto_b
     'test_moodle_zoom_filter.test', 'verify_moodle_manual_sync_and_completion_lock', 'verify_shortcuts_moodle_and_admin', 'qa_verify_physics_variant', 'qa_verify_planner_mandatory', 'test_onboarding_auth_flow',
     'verify_homework_policy_tracker', 'verify_all_connections_and_sync_guards', 'verify_homework_submission_states', 'verify_guest_isolation_full', 'verify_tasks_refresh_and_dedup', 'supabase_egress_round1.test'];
 const SLOWEST = 'verify_system_health'; // started first, because it takes longer than all the others
+TESTS.push('bug_report_db.test', 'bug_report_app.test'); // reports sent from inside the app
 // GitHub's machine is slow: four browsers at once held it up for seconds, and a different test failed each time. There it runs two at once,
 // and the release shares the tests between two machines (TEST_PART is "1/2" or "2/2"), so this takes no longer.
 const [PART, PARTS] = (process.env.TEST_PART || '1/1').split('/').map(Number);
