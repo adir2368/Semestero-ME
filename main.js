@@ -93,10 +93,10 @@ async function gracefulIdleQuit(reason) {
         if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
             await Promise.race([
                 mainWindow.webContents.executeJavaScript(
-                    'try { if (typeof window.__flushBeforeElectronIdleQuit === "function") { window.__flushBeforeElectronIdleQuit(); } } catch (e) {} true;',
+                    '(async () => { try { if (typeof window.__flushBeforeElectronIdleQuit === "function") { await window.__flushBeforeElectronIdleQuit(); } } catch (e) {} return true; })()',
                     true
                 ).catch(() => false),
-                new Promise((resolve) => setTimeout(resolve, 1200))
+                new Promise((resolve) => setTimeout(resolve, 2500))
             ]);
         }
     } catch (_) {

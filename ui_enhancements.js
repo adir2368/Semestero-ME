@@ -715,80 +715,28 @@
                 return;
             }
 
-            // 2. Global Escape: Close any open modal, context menu, Command Palette, or blur input
+            // 2. Global Escape: Always close only the single topmost open window / menu
             if (e.key === 'Escape' || code === 'Escape') {
-                // The privacy page can lie on the sign-up window, so it closes alone
-                if (document.querySelector('#privacy-policy-modal.active')) {
-                    e.preventDefault();
-                    window.closePrivacyPolicyModal();
-                    return;
-                }
                 const ctxMenu = document.getElementById('task-context-menu');
                 if (ctxMenu && ctxMenu.style.display === 'flex') {
                     e.preventDefault();
                     if (typeof window.hideTaskContextMenu === 'function') window.hideTaskContextMenu();
                     return;
                 }
-                const moveModal = document.getElementById('task-move-modal');
-                if (moveModal && moveModal.style.display !== 'none' && moveModal.classList.contains('active')) {
+
+                const topWindow = getTopmostOpenWindow();
+                if (topWindow) {
                     e.preventDefault();
-                    if (typeof window.closeTaskMoveModal === 'function') window.closeTaskMoveModal();
+                    closeSingleWindow(topWindow);
                     return;
                 }
+
                 if (window.selectedTasksMap && window.selectedTasksMap.size > 0 && !isTyping) {
                     if (typeof window.clearTasksSelection === 'function') {
                         e.preventDefault();
                         window.clearTasksSelection();
                         return;
                     }
-                }
-                const cmdModal = document.getElementById('command-palette-modal');
-                if (cmdModal && (cmdModal.classList.contains('active') || cmdModal.style.display !== 'none')) {
-                    e.preventDefault();
-                    window.closeCommandPalette();
-                    return;
-                }
-
-                // Check all open modals / overlays
-                const openModals = document.querySelectorAll(
-                    '.modal-overlay.active, .modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"], ' +
-                    '.planner-export-modal.active, #notion-icon-picker-modal[style*="display: block"], [id$="-modal"].active'
-                );
-
-                if (openModals.length > 0) {
-                    e.preventDefault();
-                    if (window.closeCommandPalette) window.closeCommandPalette();
-                    if (window.closeCourseComparisonModal) window.closeCourseComparisonModal();
-                    if (window.closeFaqModal) window.closeFaqModal();
-                    if (window.closeKeyboardShortcutsModal) window.closeKeyboardShortcutsModal();
-                    if (window.closeTutorialHubModal) window.closeTutorialHubModal();
-                    if (window.closeDownloadModal) window.closeDownloadModal();
-                    if (window.closePrivacyPolicyModal) window.closePrivacyPolicyModal();
-                    if (window.SiteAnalytics && window.SiteAnalytics.closeModal) window.SiteAnalytics.closeModal();
-                    if (window.AuthSync && window.AuthSync.closeAuthModal) window.AuthSync.closeAuthModal();
-                    
-                    const btnCloseUpdate = document.getElementById('btn-close-version-update-modal');
-                    if (btnCloseUpdate) btnCloseUpdate.click();
-
-                    const btnCloseMiluim = document.getElementById('btn-close-miluim-modal');
-                    if (btnCloseMiluim) btnCloseMiluim.click();
-
-                    const notifClose = document.getElementById('btn-close-notif-drawer');
-                    const drawerOverlay = document.getElementById('notif-drawer-overlay');
-                    if (notifClose && drawerOverlay && drawerOverlay.style.display !== 'none') {
-                        notifClose.click();
-                    }
-
-                    // Generic close buttons
-                    openModals.forEach(m => {
-                        const closeBtn = m.querySelector('.modal-close, .export-modal-close, [data-dismiss="modal"]');
-                        if (closeBtn) closeBtn.click();
-                        else {
-                            m.style.display = 'none';
-                            m.classList.remove('active');
-                        }
-                    });
-                    return;
                 }
 
                 if (isTyping && activeEl && typeof activeEl.blur === 'function') {
@@ -2125,7 +2073,7 @@
             return { next: hidden - fromStart <= 8, prev: fromStart <= 8 };
         },
 
-        // Right to left, as with the screens, what comes next is on the left and is pulled in to the right. A calendar from left to right is the opposite
+        // Right to left, as with the screens, what comes next is on the left and is pulled in to the right. A month from left to right is the opposite
         forward: function(dx) {
             return (dx > 0) !== !!(window.isCalendarLeftToRight && window.isCalendarLeftToRight());
         },
@@ -3415,8 +3363,9 @@
             const syncStudyFsTopOffset = () => {
                 const ws = document.getElementById('study-workspace');
                 if (!ws || !ws.classList.contains('v337-fs-mode')) return;
-                const rect = ws.getBoundingClientRect();
-                const topPx = Math.max(96, Math.round(rect.top || 148));
+                if (!ws.offsetHeight) return; // hidden: it has no place to measure yet
+                // On a phone there is no header above the reader, so 0 is a real answer
+                const topPx = Math.max(0, Math.round(ws.getBoundingClientRect().top));
                 ws.style.setProperty('--v3310-study-top', `${topPx}px`);
             };
             window.addEventListener('resize', syncStudyFsTopOffset, { passive: true });
@@ -3596,6 +3545,13 @@
 .page-header h1.article-title { margin: 0.25rem 0 !important; font-size: 1.65rem !important; line-height: 1.25 !important; }
 .content-meta { margin: 0.15rem 0 0.35rem !important; }
 nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0.75rem !important; }
+/* A formula that is wider than the page moves by itself, with its own bar, because phones hide the usual one */
+mjx-container.sm-wide { display: block !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; margin-bottom: 0 !important; padding: 3px 0 !important; direction: ltr !important; text-align: left !important; overflow-x: auto !important; overflow-y: hidden !important; overscroll-behavior-x: contain; scrollbar-width: none; }
+mjx-container.sm-wide::-webkit-scrollbar { display: none; }
+.sm-wide-bar { display: block; position: relative; height: 26px; margin: 0 0 0.6em; direction: ltr; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sm-wide-bar::before, .sm-wide-bar > span::before { content: ''; position: absolute; top: 10px; left: 0; right: 0; height: 6px; border-radius: 3px; background: currentColor; opacity: 0.16; }
+.sm-wide-bar > span { position: absolute; top: 0; bottom: 0; left: 0; }
+.sm-wide-bar > span::before { opacity: 0.6; }
 </style>`
                 ].join('\n');
                 if (/<head[^>]*>/i.test(html)) {
@@ -3699,8 +3655,80 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
     }
   };
 
+  // Every formula that is wider than the text gets a bar under it
+  const addBar = (formula) => {
+    const bar = document.createElement('span'), thumb = document.createElement('span');
+    bar.className = 'sm-wide-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    bar.appendChild(thumb);
+    formula.after(bar);
+    const hidden = () => formula.scrollWidth - formula.clientWidth;
+    const paint = () => {
+      const free = bar.clientWidth - thumb.offsetWidth;
+      thumb.style.transform = 'translateX(' + (hidden() > 0 ? free * formula.scrollLeft / hidden() : 0) + 'px)';
+    };
+    bar.semesteroFit = () => {
+      thumb.style.width = Math.max(44, bar.clientWidth * formula.clientWidth / formula.scrollWidth) + 'px';
+      paint();
+    };
+    formula.addEventListener('scroll', paint, { passive: true });
+    let grip = null; // where on the thumb it is held
+    const move = (e) => {
+      formula.scrollLeft = (e.clientX - bar.getBoundingClientRect().left - grip) / (bar.clientWidth - thumb.offsetWidth) * hidden();
+    };
+    bar.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      e.stopPropagation(); // a pen moves the formula here, it does not write
+      const box = thumb.getBoundingClientRect();
+      grip = e.clientX >= box.left && e.clientX <= box.right ? e.clientX - box.left : box.width / 2;
+      try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+      move(e);
+    });
+    bar.addEventListener('pointermove', (e) => { if (grip !== null) move(e); });
+    for (const type of ['pointerup', 'pointercancel']) bar.addEventListener(type, () => { grip = null; });
+  };
+  const fitFormulas = () => {
+    const room = new Map(); // the width of the text around a formula
+    const roomOf = (el) => {
+      let box = el.parentElement;
+      while (box.parentElement && /^(inline|contents)/.test(getComputedStyle(box).display)) box = box.parentElement;
+      if (!room.has(box)) {
+        const style = getComputedStyle(box);
+        room.set(box, box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+      }
+      return room.get(box);
+    };
+    const changes = Array.from(document.querySelectorAll('article mjx-container')).map((el) => {
+      const math = el.firstElementChild, wide = el.classList.contains('sm-wide');
+      if (!math || !math.getBoundingClientRect().width) return null; // inside a folded part, or the reader is hidden
+      return [el, wide, (wide ? el.scrollWidth : Math.max(math.getBoundingClientRect().width, math.scrollWidth)) > roomOf(el) + 1];
+    }).filter(Boolean);
+    changes.forEach(([el, was, wide]) => {
+      if (was !== wide) el.classList.toggle('sm-wide', wide);
+      if (wide && !(el.nextElementSibling && el.nextElementSibling.className === 'sm-wide-bar')) addBar(el);
+    });
+    document.querySelectorAll('.sm-wide-bar').forEach((bar) => {
+      const el = bar.previousElementSibling;
+      if (!el || !el.classList.contains('sm-wide')) bar.remove();
+      else if (el.clientWidth) bar.semesteroFit();
+    });
+  };
+  const watchFormulas = () => {
+    const article = document.querySelector('article');
+    if (!article) return;
+    let waiting = 0;
+    const soon = () => { if (!waiting) waiting = requestAnimationFrame(() => { waiting = 0; fitFormulas(); }); };
+    fitFormulas();
+    new ResizeObserver(soon).observe(article); // another width, an opened part, formulas that are drawn late
+    new MutationObserver((list) => {
+      if (list.some((m) => Array.from(m.addedNodes).some((n) => n.nodeType === 1 && (n.matches('mjx-container') || n.querySelector('mjx-container'))))) soon();
+    }).observe(article, { childList: true, subtree: true });
+    if (document.fonts) document.fonts.ready.then(soon);
+  };
+
   document.addEventListener('DOMContentLoaded', () => {
     try { document.documentElement.setAttribute('saved-theme', THEME); } catch (_) {}
+    watchFormulas();
     restorePosition();
     postToParent({
       type: 'semestero-pangea-loaded',
@@ -5792,6 +5820,161 @@ ${closeTag}`;
             });
         });
         observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+        initDialogFocusManagement();
+    }
+
+    const WINDOW_SELECTOR = '.modal-overlay, .modal-backdrop, .a11y-modal-overlay, .privacy-modal-overlay, .planner-export-modal, #notif-drawer-overlay, #task-side-peek, #command-palette-modal, #course-comparison-modal, #academic-faq-modal, #modal-help-overlay, [id$="-modal"]';
+    const DIALOG_SELECTOR = '.modal-overlay, .modal-backdrop, #notif-drawer-overlay, #task-side-peek';
+
+    function isWindowOpen(el) {
+        if (!el || !el.isConnected) return false;
+        const cs = window.getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        if (el.id === 'notif-drawer-overlay') return true;
+        if (el.id === 'task-side-peek') return el.classList.contains('active');
+        const inlineDisplay = el.style && el.style.display;
+        return el.classList.contains('active') || inlineDisplay === 'flex' || inlineDisplay === 'block';
+    }
+
+    function getTopmostOpenWindow() {
+        const candidates = Array.from(document.querySelectorAll(WINDOW_SELECTOR)).filter(isWindowOpen);
+        const topLevel = candidates.filter((el) => !candidates.some((other) => other !== el && other.contains(el)));
+        if (!topLevel.length) return null;
+        topLevel.sort((a, b) => {
+            const za = parseInt(window.getComputedStyle(a).zIndex, 10) || 0;
+            const zb = parseInt(window.getComputedStyle(b).zIndex, 10) || 0;
+            if (za !== zb) return za - zb;
+            const pos = a.compareDocumentPosition(b);
+            if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+            if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+            return (a._dialogOpenedSeq || 0) - (b._dialogOpenedSeq || 0);
+        });
+        return topLevel[topLevel.length - 1];
+    }
+
+    function closeSingleWindow(el) {
+        if (!el) return;
+        const byId = {
+            'privacy-policy-modal': () => window.closePrivacyPolicyModal && window.closePrivacyPolicyModal(),
+            'task-move-modal': () => window.closeTaskMoveModal && window.closeTaskMoveModal(),
+            'command-palette-modal': () => window.closeCommandPalette && window.closeCommandPalette(),
+            'modal-attendance-hub': () => (window.AttendanceHub && typeof window.AttendanceHub.close === 'function') ? window.AttendanceHub.close() : el.remove(),
+            'notif-drawer-overlay': () => (typeof window.closeNotificationDrawer === 'function') ? window.closeNotificationDrawer() : document.getElementById('btn-close-notif-drawer')?.click(),
+            'task-side-peek': () => (typeof window.closeTaskSidePeek === 'function') ? window.closeTaskSidePeek() : el.classList.remove('active'),
+            'course-comparison-modal': () => window.closeCourseComparisonModal && window.closeCourseComparisonModal(),
+            'academic-faq-modal': () => window.closeFaqModal && window.closeFaqModal(),
+            'keyboard-shortcuts-modal': () => window.closeKeyboardShortcutsModal && window.closeKeyboardShortcutsModal(),
+            'tutorial-hub-modal': () => window.closeTutorialHubModal && window.closeTutorialHubModal(),
+            'direct-download-modal': () => window.closeDownloadModal && window.closeDownloadModal(),
+            'site-analytics-modal': () => window.SiteAnalytics && window.SiteAnalytics.closeModal && window.SiteAnalytics.closeModal(),
+            'auth-modal': () => window.AuthSync && window.AuthSync.closeAuthModal && window.AuthSync.closeAuthModal(),
+            'accessibility-modal': () => window.closeAccessibilityModal && window.closeAccessibilityModal(),
+            'analytics-modal': () => window.closeAnalyticsModal && window.closeAnalyticsModal()
+        };
+        if (byId[el.id]) {
+            byId[el.id]();
+            return;
+        }
+        const closeBtn = el.querySelector('.modal-close, .export-modal-close, .a11y-close-btn, [data-dismiss="modal"]');
+        if (closeBtn) {
+            closeBtn.click();
+            return;
+        }
+        el.classList.remove('active');
+        el.style.display = 'none';
+    }
+
+    let _dialogFocusInitialized = false;
+    function initDialogFocusManagement() {
+        if (_dialogFocusInitialized || !document.body) return;
+        _dialogFocusInitialized = true;
+        const openStack = []; // [{ el, opener }]
+        let openSeq = 0;
+        let syncRafId = 0;
+        const NON_TEXT_INPUT_TYPES = new Set(['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden']);
+        const isTouchDevice = () => {
+            if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+            const html = document.documentElement;
+            return !!(html && (html.classList.contains('is-mobile-device') || html.classList.contains('is-iphone')));
+        };
+        const isTextInput = (el) => {
+            if (!el) return false;
+            if (el.isContentEditable) return true;
+            const tag = (el.tagName || '').toUpperCase();
+            if (tag === 'TEXTAREA') return true;
+            if (tag === 'INPUT') return !NON_TEXT_INPUT_TYPES.has(String(el.type || 'text').toLowerCase());
+            return false;
+        };
+        const isDialogOpen = (el) => {
+            if (!el || !el.isConnected) return false;
+            const cs = window.getComputedStyle(el);
+            if (cs.display === 'none') return false;
+            if (el.id === 'notif-drawer-overlay') return true;
+            if (el.id === 'task-side-peek') return el.classList.contains('active');
+            const display = el.style && el.style.display;
+            return el.classList.contains('active') || display === 'flex' || display === 'block';
+        };
+        const focusIntoDialog = (el) => {
+            if (!isDialogOpen(el) || el.contains(document.activeElement)) return;
+            const target = el.querySelector('[role="dialog"]') || el;
+            if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+            try { target.focus({ preventScroll: true }); } catch (_) {}
+        };
+        const hasRelevantMutation = (records) => {
+            for (let i = 0; i < records.length; i++) {
+                const m = records[i];
+                if (m.type === 'attributes') {
+                    if (m.target && m.target.nodeType === 1 && m.target.matches(DIALOG_SELECTOR)) return true;
+                } else if (m.type === 'childList') {
+                    for (let j = 0; j < m.addedNodes.length; j++) {
+                        const n = m.addedNodes[j];
+                        if (n && n.nodeType === 1 && (n.matches(DIALOG_SELECTOR) || n.querySelector(DIALOG_SELECTOR))) return true;
+                    }
+                    for (let j = 0; j < m.removedNodes.length; j++) {
+                        const n = m.removedNodes[j];
+                        if (n && n.nodeType === 1 && (n.matches(DIALOG_SELECTOR) || n.querySelector(DIALOG_SELECTOR))) return true;
+                    }
+                }
+            }
+            return false;
+        };
+        const syncDialogs = () => {
+            syncRafId = 0;
+            // Remove closed or disconnected dialogs from stack and restore focus to opener
+            for (let i = openStack.length - 1; i >= 0; i--) {
+                const entry = openStack[i];
+                if (!isDialogOpen(entry.el)) {
+                    openStack.splice(i, 1);
+                    const opener = entry.opener;
+                    const active = document.activeElement;
+                    const skipTouchKeyboard = isTouchDevice() && isTextInput(opener);
+                    if (!skipTouchKeyboard && opener && opener.isConnected && typeof opener.focus === 'function' && (!active || active === document.body || entry.el.contains(active))) {
+                        try { opener.focus({ preventScroll: true }); } catch (_) {}
+                    }
+                }
+            }
+            // Detect newly opened dialogs
+            document.querySelectorAll(DIALOG_SELECTOR).forEach((el) => {
+                if (!isDialogOpen(el)) return;
+                if (openStack.some((entry) => entry.el === el)) return;
+                const active = document.activeElement;
+                const opener = (active && active !== document.body && !el.contains(active)) ? active : null;
+                el._dialogOpenedSeq = ++openSeq;
+                openStack.push({ el, opener });
+                if (!el.contains(active)) {
+                    focusIntoDialog(el);
+                }
+            });
+        };
+        const scheduleSync = () => {
+            if (syncRafId) return;
+            syncRafId = requestAnimationFrame(syncDialogs);
+        };
+        const focusObserver = new MutationObserver((records) => {
+            if (hasRelevantMutation(records)) scheduleSync();
+        });
+        focusObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+        syncDialogs();
     }
 
     if (document.readyState === 'loading') {

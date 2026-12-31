@@ -1,5 +1,62 @@
 // The desktop app after the X button or a long pause: with a paired phone it moves to an icon by the clock and goes on syncing, without one it closes.
-const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), Module = require('module'), { EventEmitter } = require('events');
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib'), Module = require('module'), { EventEmitter } = require('events');
+const root = path.join(__dirname, '..');
+const TRAY_SIZES = [16, 20, 24, 32, 40, 48];
+const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function readIco(file) {
+    const buf = fs.readFileSync(file);
+    assert.equal(buf.readUInt16LE(0), 0, file + ': bad ICO reserved field');
+    assert.equal(buf.readUInt16LE(2), 1, file + ': not an ICO file');
+    const count = buf.readUInt16LE(4), entries = new Map();
+    for (let i = 0; i < count; i++) {
+        const off = 6 + i * 16;
+        const w = buf[off] || 256, h = buf[off + 1] || 256;
+        assert.equal(w, h, file + ': non-square icon entry');
+        const size = buf.readUInt32LE(off + 8), imgOff = buf.readUInt32LE(off + 12);
+        entries.set(w, buf.subarray(imgOff, imgOff + size));
+    }
+    return entries;
+}
+
+function decodeRgbaPng(png, label) {
+    assert(png.subarray(0, 8).equals(PNG_SIG), label + ': expected PNG payload');
+    let pos = 8, width = 0, height = 0, bitDepth = 0, colorType = -1, idats = [];
+    while (pos < png.length) {
+        const len = png.readUInt32BE(pos), type = png.toString('ascii', pos + 4, pos + 8);
+        const data = png.subarray(pos + 8, pos + 8 + len);
+        if (type === 'IHDR') {
+            width = data.readUInt32BE(0); height = data.readUInt32BE(4);
+            bitDepth = data[8]; colorType = data[9];
+            assert.equal(data[12], 0, label + ': interlaced PNG unsupported');
+        } else if (type === 'IDAT') {
+            idats.push(data);
+        } else if (type === 'IEND') {
+            break;
+        }
+        pos += 12 + len;
+    }
+    assert.equal(bitDepth, 8, label + ': expected 8-bit PNG');
+    assert.equal(colorType, 6, label + ': expected RGBA PNG');
+    const bpp = 4, stride = width * bpp, raw = zlib.inflateSync(Buffer.concat(idats));
+    const out = Buffer.alloc(height * stride);
+    const paeth = (a, b, c) => {
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        return (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+    };
+    for (let y = 0; y < height; y++) {
+        const filter = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
+        for (let x = 0; x < stride; x++) {
+            const left = x >= bpp ? out[dst + x - bpp] : 0;
+            const up = y > 0 ? out[dst - stride + x] : 0;
+            const upLeft = (y > 0 && x >= bpp) ? out[dst - stride + x - bpp] : 0;
+            const v = raw[src + x];
+            out[dst + x] = (filter === 0 ? v : filter === 1 ? v + left : filter === 2 ? v + up : filter === 3 ? v + ((left + up) >> 1) : filter === 4 ? v + paeth(left, up, upLeft) : (() => { throw new Error(label + ': bad PNG filter ' + filter); })()) & 0xff;
+        }
+    }
+    return { width, height, rgba: out };
+}
+
 const wait = ms => new Promise(r => setTimeout(r, ms)), load = Module._load;
 
 async function start({ devices, first = true, locks = [first], args = [] }) {
@@ -10,7 +67,7 @@ async function start({ devices, first = true, locks = [first], args = [] }) {
         loadFile() {} isDestroyed() { return this.gone; } isVisible() { return this.shown; } isMinimized() { return false; } isFocused() { return this.shown; } hide() { this.shown = false; } show() { this.shown = true; } focus() {} destroy() { this.gone = true; }
         static getAllWindows() { return seen.windows; }
     }
-    class Tray extends EventEmitter { constructor() { super(); seen.trays.push(this); } setToolTip() {} setContextMenu(menu) { this.menu = menu; } destroy() { this.gone = true; } }
+    class Tray extends EventEmitter { constructor(icon) { super(); this.icon = icon; seen.trays.push(this); } setToolTip() {} setContextMenu(menu) { this.menu = menu; } destroy() { this.gone = true; } }
     const app = Object.assign(new EventEmitter(), { setName() {}, setAppUserModelId() {}, commandLine: { appendSwitch() {} }, getPath: () => folder, whenReady: async () => {}, requestSingleInstanceLock: () => locks.length > 1 ? locks.shift() : locks[0], quit() { seen.quit++; }, exit(code) { seen.exit = code; } });
     const powerMonitor = Object.assign(new EventEmitter(), { getSystemIdleTime: () => 0 });
     const electron = { app, BrowserWindow: Window, Tray, Menu: { setApplicationMenu() {}, buildFromTemplate: items => items }, Notification: null, ipcMain: { handle() {} }, shell: {}, powerMonitor, safeStorage: null };
@@ -23,6 +80,7 @@ async function start({ devices, first = true, locks = [first], args = [] }) {
 (async () => {
     let a = await start({ devices: [{ kind: '' }] }); a.powerMonitor.emit('suspend'); await wait(50);
     assert.equal(a.seen.quit, 0, 'closed although a phone syncs with it'); assert.equal(a.windows[0].shown, false); assert.equal(a.trays.length, 1);
+    assert.equal(a.trays[0].icon, path.join(root, process.platform === 'win32' ? 'icon_tray.ico' : 'icon_small.png'), 'wrong tray icon path');
     a.powerMonitor.emit('suspend'); assert.equal(a.trays.length, 1, 'one icon only');
     a.trays[0].emit('click'); assert.equal(a.windows[0].shown, true); assert.equal(a.trays[0].gone, true);
     a.powerMonitor.emit('suspend'); a.app.emit('second-instance'); assert.equal(a.windows[0].shown, true, 'opening the app again shows the running one'); assert.equal(a.windows.length, 1);
@@ -40,5 +98,25 @@ async function start({ devices, first = true, locks = [first], args = [] }) {
     // The command itself opens nothing, and ends only once the running app is gone
     a = await start({ devices: [], args: ['--quit'], locks: [false, false, true] }); assert.equal(a.seen.exit, undefined); await wait(400); assert.equal(a.seen.exit, 0); assert.equal(a.windows.length, 0);
     a = await start({ devices: [], args: ['--quit'] }); assert.equal(a.seen.exit, 0); assert.equal(a.windows.length, 0);
+    // icon_tray.ico must carry the exact same RGBA pixels as icon.ico at the Windows tray sizes with transparent corners
+    const trayIco = readIco(path.join(root, 'icon_tray.ico'));
+    const taskIco = readIco(path.join(root, 'icon.ico'));
+    assert.deepStrictEqual([...trayIco.keys()].sort((x, y) => x - y), TRAY_SIZES, 'icon_tray.ico must contain exact Windows tray sizes');
+    for (const s of TRAY_SIZES) {
+        assert(taskIco.has(s), `icon.ico missing size ${s}`);
+        const trayImg = decodeRgbaPng(trayIco.get(s), `icon_tray.ico@${s}`);
+        const taskImg = decodeRgbaPng(taskIco.get(s), `icon.ico@${s}`);
+        assert.equal(trayImg.width, s); assert.equal(trayImg.height, s);
+        assert.equal(taskImg.width, s); assert.equal(taskImg.height, s);
+        assert.equal(Buffer.compare(trayImg.rgba, taskImg.rgba), 0, `icon_tray.ico@${s} must match icon.ico@${s} pixels`);
+        const alphaAt = (x, y) => trayImg.rgba[(y * s + x) * 4 + 3];
+        assert.deepStrictEqual([alphaAt(0, 0), alphaAt(s - 1, 0), alphaAt(0, s - 1), alphaAt(s - 1, s - 1)], [0, 0, 0, 0], `icon_tray.ico@${s} corners must be transparent`);
+        assert.equal(alphaAt(s >> 1, s >> 1), 255, `icon_tray.ico@${s} center must be opaque`);
+    }
+    const packSrc = fs.readFileSync(path.join(root, 'scripts', 'pack_windows.js'), 'utf8');
+    const ignoreMatch = packSrc.match(/const ignorePattern = String\.raw`([^`]+)`;/);
+    assert(ignoreMatch, 'pack_windows.js ignorePattern not found');
+    const ignoreRe = new RegExp(ignoreMatch[1]);
+    assert(!ignoreRe.test('/icon_tray.ico') && !ignoreRe.test('\\icon_tray.ico'), 'pack_windows.js must not ignore icon_tray.ico');
     console.log('Icon by the clock test passed'); process.exit(0);
 })().catch(e => { console.error('✗', e.stack); process.exit(1); });

@@ -504,9 +504,6 @@
             // Update stats badge in Settings once idle and fetch stats if Adir is active
             const refreshPills = () => {
                 this.updateSettingsPills();
-                if (isDeveloperActive()) {
-                    this.fetchStats();
-                }
             };
             if (typeof window.requestIdleCallback === 'function') {
                 window.requestIdleCallback(refreshPills, { timeout: 2000 });

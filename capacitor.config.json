@@ -21,8 +21,8 @@
   },
   "android": {
     "backgroundColor": "#020617",
-    "allowMixedContent": true,
-    "webContentsDebuggingEnabled": true
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
   },
   "ios": {
     "backgroundColor": "#020617",

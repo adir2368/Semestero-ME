@@ -125,7 +125,7 @@
         const from = grid.getAttribute('data-mobile-filter'), old = cells();
         return () => {
             const to = grid.getAttribute('data-mobile-filter'), now = cells(); if (from === to || !old[2] || !now[2] || calm() || !grid.getClientRects().length) return;
-            const side = (Number(to) > Number(from)) !== document.body.classList.contains('calendar-ltr') ? -1 : 1, cut = part => side * part < 0 ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)', whole = { transform: 'none', clipPath: 'inset(0 0 0 0)' };
+            const side = Number(to) > Number(from) ? -1 : 1, cut = part => side * part < 0 ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)', whole = { transform: 'none', clipPath: 'inset(0 0 0 0)' };
             const places = now.map(cell => cell && { left: cell.offsetLeft, top: cell.offsetTop, width: cell.offsetWidth });
             now.forEach((cell, i) => {
                 if (!cell) return;

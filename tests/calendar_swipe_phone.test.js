@@ -54,6 +54,8 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
     const wheel = async (x, y, steps) => { for (const [deltaX, deltaY] of steps) { await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX, deltaY }); } await wait(500); };
     const title = () => ev(`document.getElementById('cal-current-month-title').textContent.trim()`), tab = () => ev(`window.currentActiveTab`);
     const view = async name => { await ev(`setActiveMainTab('calendar'); document.getElementById('cal-nav-today').click(); document.getElementById('btn-view-${name}').click(); (document.querySelector('.cal-timegrid-scroll-x') || {}).scrollLeft = 0; document.getElementById('finals-calendar-container').scrollIntoView({ block: 'start', behavior: 'instant' })`); await wait(500); };
+    // A height at which a finger does not start on one's own event: that is dragged on purpose and does not turn the day. Where the event is depends on the weekday
+    const free = async x => { const y = await ev(`[420, 380, 460, 340, 500, 540, 580, 620].find(y => { const e = document.elementFromPoint(${x}, y); return e && e.closest('#finals-calendar-grid') && !e.closest('.cal-timegrid-personal'); }) || 0`); assert(y, 'no free place to start a swipe at ' + x); return y; };
     // What the arrows give is what a swipe must give
     const byArrow = async (name, way) => { await view(name); await ev(`document.getElementById('cal-nav-${way}').click()`); const t = await title(); await view(name); return t; };
     const scroller = `document.querySelector('.cal-timegrid-scroll-x')`, left = () => ev(`Math.round(${scroller}.scrollLeft)`), hidden = () => ev(`${scroller}.scrollWidth - ${scroller}.clientWidth`);
@@ -63,10 +65,10 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
     for (const name of ['month', 'day']) {
         const next = await byArrow(name, 'next'), prev = await byArrow(name, 'prev'), start = await title();
         assert.strictEqual(new Set([next, prev, start]).size, 3);
-        await swipe(120, 420, 160, 12); check(await title() === next && await tab() === 'calendar', `${name}: a swipe to the right gave ${await title()} on ${await tab()}, not ${next}`);
-        await view(name); await swipe(280, 420, -160, 12); check(await title() === prev && await tab() === 'calendar', `${name}: a swipe to the left gave ${await title()} on ${await tab()}, not ${prev}`);
+        await swipe(120, await free(120), 160, 12); check(await title() === next && await tab() === 'calendar', `${name}: a swipe to the right gave ${await title()} on ${await tab()}, not ${next}`);
+        await view(name); await swipe(280, await free(280), -160, 12); check(await title() === prev && await tab() === 'calendar', `${name}: a swipe to the left gave ${await title()} on ${await tab()}, not ${prev}`);
         await view(name); await swipe(200, 600, 20, -250); check(await title() === start && await tab() === 'calendar', `${name}: scrolling up and down turned the calendar`);
-        await swipe(200, 420, 40); check(await title() === start, `${name}: a tiny movement turned the calendar`);
+        await swipe(200, await free(200), 40); check(await title() === start, `${name}: a tiny movement turned the calendar`);
         check(!(await windowOpen()), `${name}: a swipe opened a window`); await picture(name);
     }
     // Quick swipes are not lost, and twelve of them are a year
@@ -116,7 +118,7 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
 
     // 6. Tablet: the week nearly fits, so one swipe is enough
     await size(876, 1185); const nextWeek = await byArrow('week', 'next'); const rest = await hidden();
-    await swipe(300, 600, 200); check(await title() === nextWeek, `on a tablet a swipe (${rest} px of the week out of view) gave ${await title()}, not ${nextWeek}`); await picture('tablet');
+    await swipe(300, await free(300), 200); check(await title() === nextWeek, `on a tablet a swipe (${rest} px of the week out of view) gave ${await title()}, not ${nextWeek}`); await picture('tablet');
 
     // 7. Computer: two fingers on the trackpad turn it once, however long they glide on, and scrolling down turns nothing
     await send('Emulation.setTouchEmulationEnabled', { enabled: false }); await size(1366, 768); const after = await byArrow('month', 'next'), before = await byArrow('month', 'prev'), here = await title();

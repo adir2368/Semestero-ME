@@ -148,8 +148,133 @@
         return query ? `${PANOPTO_LIST_URL}#query=${encodeURIComponent(query)}` : PANOPTO_LIST_URL;
     }
 
+    // A midterm's official name is "בוחן מועד א", so "מועד א" in a title does not yet mean the final exam. Every search for a final exam asks this first.
+    function isMidtermTask(task) {
+        if (!task) return false;
+        const title = String(task.title || '');
+        if (task.type === 'midterm' || /אמצע|midterm/i.test(title)) return true;
+        return /בוחן|quiz/i.test(title) && !/מבחן|בחינה/.test(title);
+    }
+
+    // Old saves stored the first summer semester as 9. Regular semester 9 now exists, so migrate
+    // legacy summer-9 entries and their matching courses together to 2.5 without touching regular
+    // semester 9 or mutating any sync timestamps. Idempotent.
+    function normalizeLegacySummerNine(state) {
+        if (!state || typeof state !== 'object') return false;
+        let changed = false;
+        const isSummerEntry = (s) => Boolean(s && (s.isSummer === true || s.type === 'summer'));
+        const keysOf = (code, altCode, extraId) => {
+            const set = new Set(getTechnionCourseCodeVariants(code, altCode));
+            if (extraId !== undefined && extraId !== null && extraId !== '') set.add(String(extraId).trim());
+            return Array.from(set).filter(Boolean);
+        };
+
+        const regularNineCourseKeys = new Set();
+        const legacySummerCourseKeys = new Set();
+
+        if (Array.isArray(state.degreePlan)) {
+            let summerChanged = false;
+            const legacyEntries = [];
+            let target25 = null;
+
+            state.degreePlan.forEach(s => {
+                if (!s || typeof s !== 'object') return;
+                const semNum = Number(s.semester);
+                if (semNum === 9) {
+                    if (isSummerEntry(s)) {
+                        (s.courses || []).forEach(c => {
+                            if (!c) return;
+                            keysOf(c.code, c.altCode, c.id).forEach(k => legacySummerCourseKeys.add(k));
+                        });
+                        legacyEntries.push(s);
+                    } else {
+                        (s.courses || []).forEach(c => {
+                            if (!c) return;
+                            keysOf(c.code, c.altCode, c.id).forEach(k => regularNineCourseKeys.add(k));
+                        });
+                    }
+                } else if (semNum === 2.5 && isSummerEntry(s) && !target25) {
+                    target25 = s;
+                }
+            });
+
+            if (legacyEntries.length > 0) {
+                summerChanged = true;
+                changed = true;
+                const kept = [];
+                state.degreePlan.forEach(s => {
+                    if (!s || typeof s !== 'object') return;
+                    if (legacyEntries.includes(s)) {
+                        if (target25) {
+                            target25.courses = Array.isArray(target25.courses) ? target25.courses : [];
+                            const existingKeys = new Set();
+                            target25.courses.forEach(ec => {
+                                if (!ec) return;
+                                keysOf(ec.code, ec.altCode, ec.id).forEach(k => existingKeys.add(k));
+                            });
+                            (s.courses || []).forEach(c => {
+                                if (!c) return;
+                                const ck = keysOf(c.code, c.altCode, c.id);
+                                if (!ck.some(k => existingKeys.has(k))) {
+                                    target25.courses.push(c);
+                                    ck.forEach(k => existingKeys.add(k));
+                                }
+                            });
+                            return; // drop duplicate legacy summer-9 entry
+                        }
+                        s.semester = 2.5;
+                        s.isSummer = true;
+                        s.yearLabel = 'א׳';
+                        if (!s.title || s.title === 'סמסטר 9' || s.title === 'סמסטר קיץ ב׳') {
+                            s.title = 'סמסטר קיץ א׳';
+                        }
+                        target25 = s;
+                    }
+                    kept.push(s);
+                });
+                state.degreePlan = kept;
+            }
+
+            if (target25 && isSummerEntry(target25)) {
+                if (target25.yearLabel === 'ב׳' || !target25.yearLabel) {
+                    if (target25.yearLabel !== 'א׳') {
+                        target25.yearLabel = 'א׳';
+                        changed = true;
+                    }
+                }
+                if (!target25.title || target25.title === 'סמסטר 9' || target25.title === 'סמסטר קיץ ב׳') {
+                    target25.title = 'סמסטר קיץ א׳';
+                    changed = true;
+                }
+            }
+
+            if (summerChanged) {
+                state.degreePlan.sort((a, b) => (Number(a && a.semester) || 1) - (Number(b && b.semester) || 1));
+            }
+        }
+
+        if (state.courses && typeof state.courses === 'object' && !Array.isArray(state.courses)) {
+            Object.entries(state.courses).forEach(([key, course]) => {
+                if (!course || typeof course !== 'object') return;
+                const cKeys = keysOf(course.code || key, course.altCode, key);
+                if (course.id) keysOf(course.id).forEach(k => cKeys.push(k));
+                const inRegularNine = cKeys.some(k => regularNineCourseKeys.has(k));
+                const inLegacySummerNine = cKeys.some(k => legacySummerCourseKeys.has(k));
+                if ((inLegacySummerNine && !inRegularNine && Number(course.semester) !== 2.5) ||
+                    (Number(course.semester) === 9 && !inRegularNine)) {
+                    course.semester = 2.5;
+                    changed = true;
+                }
+            });
+        }
+
+        return changed;
+    }
+
     if (root) {
-        root.__semesteroUtils = { escapeHtml, normalizeTechnionCourseCode, getTechnionCourseCodeVariants, setButtonLoading, getPanoptoCourseUrl };
+        root.isMidtermTask = isMidtermTask;
+        root.normalizeLegacySummerNine = normalizeLegacySummerNine;
+        root.__semesteroUtils = { escapeHtml, normalizeTechnionCourseCode, getTechnionCourseCodeVariants, setButtonLoading, getPanoptoCourseUrl, normalizeLegacySummerNine };
         if (typeof root.getPanoptoCourseUrl !== 'function') root.getPanoptoCourseUrl = getPanoptoCourseUrl;
         if (typeof root.escapeHtml !== 'function') root.escapeHtml = escapeHtml;
         if (typeof root.normalizeTechnionCourseCode !== 'function') {
@@ -164,6 +289,6 @@
     }
 
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { escapeHtml, normalizeTechnionCourseCode, getTechnionCourseCodeVariants, setButtonLoading, getPanoptoCourseUrl };
+        module.exports = { isMidtermTask, escapeHtml, normalizeTechnionCourseCode, getTechnionCourseCodeVariants, setButtonLoading, getPanoptoCourseUrl, normalizeLegacySummerNine };
     }
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null));

@@ -95,7 +95,7 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
 
     // 5. A connection that was cut in the background is asked again. On the screen, the student sees the failure and the old plan
     await open(); await tap('#v340-ai-run-planner'); await until('the question', `window.__asked === 1`); await hide(true); await ev('window.__cut()'); await wait(500); assert.equal(await ev('window.__asked'), 1); await hide(false); await until('the second question', `window.__asked === 2`);
-    await ev('window.__cut()'); await until('the failure', `document.getElementById('v340-ai-planner-status').textContent.includes('Failed to fetch')`); assert.match(await ev(preview), /קורס לבדיקה 5/);
+    await ev('window.__cut()'); await until('the failure', `document.getElementById('v340-ai-planner-status').textContent.includes('ה-AI לא ענה')`); assert.match(await ev(preview), /קורס לבדיקה 5/);
 
     // 6. The student can stop it, and a late answer changes nothing
     await tap('#v340-ai-run-planner'); await until('the third question', `window.__asked === 3`); await tap('#v340-ai-run-planner'); await until('the stop', `document.getElementById('v340-ai-planner-status').textContent.includes('נעצרה')`);

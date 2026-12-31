@@ -58,6 +58,8 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
         const mode = window.__provider, reply = (body, status) => new Response(JSON.stringify(body), { status });
         if (mode === 'offline') throw new Error('Unable to resolve host'); // what the Android app's network layer throws
         if (mode === 'refuse') return reply({}, 400);
+        if (mode === 'dead') return reply({ error: { code: 401, message: 'API key not valid. Please pass a valid API key.', status: 'UNAUTHENTICATED', details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'ACCESS_TOKEN_TYPE_UNSUPPORTED' }] } }, 401); // what Google really answers
+        if (mode === 'silent' || (mode === 'slow' && init.body)) return new Promise(() => {}); // the phone's network layer can wait forever
         if (mode === 'busy') return reply({}, 503);
         if (!init.body) return reply({ models: [{ name: 'models/gemini-3.8-flash', displayName: 'Flash', supportedGenerationMethods: ['generateContent'] }] }, 200);
         window.__asked++; return mode === 'nomodel' ? reply({ error: 'no' }, 400) : reply({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }, 200);
@@ -97,7 +99,37 @@ const state = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/sample_s
     await type(KEY); await tap('[data-ai-test-save="ai-settings"]'); await wait(1500); assert.equal(await saved(), ''); assert.match(await message(), /לא נשמר/);
     await ev(`Storage.prototype.setItem = Storage.prototype.realSet`);
 
-    // 6. The key is still there after the app restarts
+    // 6. A slow model does not hold the key back, and the wait for it ends. The same goes for a provider that never answers
+    await ev(`window.__provider = 'slow'`); await type(KEY); await tap('[data-ai-test-save="ai-settings"]'); await wait(1000);
+    assert.equal(await saved(), KEY, 'the key waits for the model'); assert.match(await message(), /תקין ונשמר/);
+    await wait(12500); assert.match(await message(), /עונה לאט/); await picture('slow_model');
+    await clear(); await ev(`window.__provider = 'silent'`); await type(KEY); await tap('[data-ai-test-save="ai-settings"]'); await wait(11500); assert.equal(await saved(), KEY); assert.match(await message(), /לא נבדק/);
+    // A key that was removed during the check of the model stays removed
+    await clear(); await ev(`window.__provider = 'slow'`); await type(KEY); await tap('[data-ai-test-save="ai-settings"]'); await settled('slow', KEY); await tap('[data-ai-clear="ai-settings"]'); await wait(12500); assert.equal(await saved(), '');
+
+    // 7. Marks that nobody sees, which come along when copying, do not break the key
+    await ev(`window.__provider = 'ok'`); await type('\u200f"' + KEY + '\u200b"'); await tap('[data-ai-test-save="ai-settings"]'); await settled('marks', KEY); await wait(500);
+
+    // 8. A key that stopped working: every tool says so in Hebrew and shows the form for a new key, never the answer of the provider
+    await ev(`window.__provider = 'dead'`);
+    for (const [tool, out] of [['openExamRunwayPlan', 'runway'], ['openMoedBAdvisor', 'roi'], ['openCatchupTriage', 'triage']]) {
+        await ev(`SemesteroAI.${tool}()`); await wait(500);
+        const shown = await ev(`document.getElementById('v340-ai-${out}-out').textContent`); assert.match(shown, /Google לא מקבל את מפתח ה-AI/, tool); assert(!/[{}]|HTTP|API key/.test(shown), shown);
+        assert(await ev(`document.getElementById('ai-error-key').getBoundingClientRect().width > 0`), tool + ' has no form');
+        if (out === 'runway') await picture('refused_key'); await ev(`document.querySelector('[data-ai-close-modal="v340-ai-${out}-modal"]').click()`);
+    }
+    assert.match(await ev(`document.querySelector('#settings-ai-setup .v340-ai-status-pill').textContent`), /נדחה/);
+    await ev(`SemesteroAI.openPlannerBuilder()`); await wait(300); await ev(`document.getElementById('v340-ai-run-planner').click()`); await wait(1000);
+    assert.match(await ev(`document.getElementById('v340-ai-planner-status').textContent`), /לא מקבל/); assert(await ev(`document.getElementById('ai-planner-setup-key').getBoundingClientRect().width > 0`)); await picture('refused_key_planner');
+    await ev(`document.querySelector('[data-ai-close-modal="v340-ai-planner-modal"]').click()`);
+    // The new key is pasted right there, and "again" gives the answer
+    await ev(`SemesteroAI.openExamRunwayPlan()`); await wait(500);
+    await ev(`window.__provider = 'ok'; document.getElementById('ai-error-key').focus(); document.getElementById('ai-error-key').select()`); await send('Input.insertText', { text: KEY + 'new' }); await tap('[data-ai-test-save="ai-error"]'); await settled('new key', KEY + 'new'); await wait(500);
+    assert.match(await ev(`document.querySelector('#settings-ai-setup .v340-ai-status-pill').textContent`), /מחובר/); await picture('new_key');
+    await ev(`document.querySelector('.v340-ai-error-more > button').click()`); await wait(500); assert.equal(await ev(`document.getElementById('v340-ai-runway-out').textContent.trim()`), 'OK');
+    await ev(`document.querySelector('[data-ai-close-modal="v340-ai-runway-modal"]').click()`);
+
+    // 9. The key is still there after the app restarts
     await type(KEY + 'x'); await tap('#btn-save-all-settings'); await settled('before restart', KEY + 'x');
     await send('Page.reload'); await wait(4000); assert.equal(await saved(), KEY + 'x'); assert.equal(await ev(`document.getElementById('ai-settings-key').value`), KEY + 'x');
 
