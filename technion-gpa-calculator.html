@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!-- Written by scripts/build_search_pages.js. Change the text there. -->
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>מחשבון ממוצע לטכניון, לפי נקודות זכות | Semestero</title>
+    <meta name="description" content="מחשבון ממוצע משוקלל לסטודנטים בטכניון: ממלאים נק״ז וציון, כולל עובר בינארי, ורואים את הממוצע ואיזה ציון צריך כדי להגיע ליעד. בלי הרשמה.">
+    <link rel="canonical" href="https://semestero.me/Semestero-ME/technion-gpa-calculator.html">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4.3.0">
+    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=4.3.0">
+    <link rel="stylesheet" href="pages/pages.css?v=4.3.0">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://semestero.me/Semestero-ME/technion-gpa-calculator.html">
+    <meta property="og:title" content="מחשבון ממוצע לטכניון, לפי נקודות זכות | Semestero">
+    <meta property="og:description" content="מחשבון ממוצע משוקלל לסטודנטים בטכניון: ממלאים נק״ז וציון, כולל עובר בינארי, ורואים את הממוצע ואיזה ציון צריך כדי להגיע ליעד. בלי הרשמה.">
+    <meta property="og:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.3.0">
+    <meta property="og:locale" content="he_IL">
+    <meta property="og:site_name" content="Semestero ME">
+    <meta name="twitter:card" content="summary_large_image">
+    <script>if (/iPhone|iPod|iPad/.test(navigator.userAgent)) document.documentElement.classList.add('is-iphone');</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://semestero.me/Semestero-ME/technion-gpa-calculator.html","url":"https://semestero.me/Semestero-ME/technion-gpa-calculator.html","name":"מחשבון ממוצע לטכניון, לפי נקודות זכות | Semestero","description":"מחשבון ממוצע משוקלל לסטודנטים בטכניון: ממלאים נק״ז וציון, כולל עובר בינארי, ורואים את הממוצע ואיזה ציון צריך כדי להגיע ליעד. בלי הרשמה.","inLanguage":"he","dateModified":"2026-12-31","isPartOf":{"@id":"https://semestero.me/Semestero-ME/#website"},"about":{"@id":"https://semestero.me/Semestero-ME/#app"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Semestero","item":"https://semestero.me/Semestero-ME/"},{"@type":"ListItem","position":2,"name":"על האפליקציה","item":"https://semestero.me/Semestero-ME/guide.html"},{"@type":"ListItem","position":3,"name":"מחשבון ממוצע","item":"https://semestero.me/Semestero-ME/technion-gpa-calculator.html"}]}]}</script>
+</head>
+<body>
+    <header class="top"><div class="wrap">
+        <a class="brand" href="guide.html"><img src="icon_small.webp?v=4.3.0" width="32" height="32" alt=""><span dir="ltr">Semestero ME</span></a>
+        <a href="./">פתיחת Semestero</a>
+    </div></header>
+    <main class="wrap">
+        <h1>מחשבון ממוצע לטכניון</h1>
+        <p class="lead">ממלאים נק״ז וציון לכל קורס, והממוצע המשוקלל מתעדכן מיד. שום דבר לא נשמר ולא נשלח.</p>
+        <div class="calc">
+            <div>
+                <div class="row names" aria-hidden="true"><span>קורס</span><span>נק״ז</span><span>ציון</span><span>עובר</span></div>
+                <div id="rows"></div>
+                <template id="row"><div class="row"><input data-label="שם" placeholder="לא חובה" autocomplete="off"><input class="credits" data-label="נקודות זכות" type="number" inputmode="decimal" min="0" max="30" step="0.5"><input class="grade" data-label="ציון" type="number" inputmode="decimal" min="0" max="100"><label><input class="pass" data-label="עובר בלי ציון" type="checkbox"></label><button type="button" data-label="הסרה">×</button></div></template>
+                <button type="button" class="button second" id="add">הוספת קורס</button>
+                <h3>ממוצע קודם</h3>
+                <p class="small">כדי לקבל ממוצע מצטבר, מוסיפים את הממוצע ואת הנק״ז שכבר יש.</p>
+                <div class="pair"><label>ממוצע עד עכשיו<input id="before" type="number" inputmode="decimal" min="0" max="100"></label><label>נק״ז עם ציון<input id="before-credits" type="number" inputmode="decimal" min="0"></label></div>
+                <h3>יעד</h3>
+                <div class="pair"><label>ממוצע רצוי<input id="target" type="number" inputmode="decimal" min="0" max="100"></label><label>נק״ז שנשארו<input id="left" type="number" inputmode="decimal" min="0"></label></div>
+            </div>
+            <div class="panel result" aria-live="polite">
+                <span class="small">הממוצע</span>
+                <output id="average">–</output>
+                <p class="small" id="credits"></p>
+                <p id="needed"></p>
+            </div>
+        </div>
+        <noscript><p>המחשבון צריך JavaScript. הנוסחה מופיעה בהמשך העמוד.</p></noscript>
+        <section>
+            <h2>איך מחשבים ממוצע משוקלל</h2>
+            <p>מכפילים כל ציון בנק״ז של הקורס, מחברים הכול ומחלקים בסך הנק״ז של הקורסים שיש בהם ציון מספרי.</p>
+            <p>לדוגמה: 90 בקורס של 5 נק״ז ו-75 בקורס של 2.5 נק״ז. החישוב הוא (90 × 5 + 75 × 2.5) ÷ 7.5, והתוצאה היא 85.</p>
+            <h3>עובר בינארי ופטור</h3>
+            <p>הנק״ז נספרות לתואר, אבל אין ציון ולכן אין השפעה על הממוצע. במחשבון מסמנים ״עובר״.</p>
+            <h3>קורס שנכשלים בו</h3>
+            <p>המחשבון כאן סופר כל ציון מספרי שממלאים. האפליקציה סופרת רק קורסים עם ציון 55 ומעלה. הנתון הקובע הוא תמיד גיליון הציונים של הטכניון.</p>
+        </section>
+        <section class="panel">
+            <h2>הממוצע תמיד מעודכן באפליקציה</h2>
+            <p>ב-Semestero הקורסים והנק״ז של הנדסת מכונות כבר מחכים. מוסיפים ציון, והממוצע לכל סמסטר ולתואר מתעדכן לבד.</p>
+            <div class="actions">
+                <a class="button for-android" href="https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk">הורדת האפליקציה לאנדרואיד</a>
+                <a class="button second" href="./">פתיחה בדפדפן</a>
+            </div>
+            <p class="small">חינם. קובץ ההתקנה מגיע מ-GitHub ולא מחנות האפליקציות. יש גם גרסה <a href="https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME-Tablet-Clean.apk">לטאבלט</a> ו<a href="https://github.com/adir2368/Semestero-ME/releases/latest">ל-Windows</a>. באייפון משתמשים ב-Semestero דרך הדפדפן.</p>
+        </section>
+        <script>
+    function averageOf(rows, before) {
+    let points = 0, graded = 0, credits = 0;
+    if (before && before.credits > 0 && before.average > 0) { points += before.average * before.credits; graded += before.credits; credits += before.credits; }
+    for (const r of rows) {
+        if (!(r.credits > 0)) continue;
+        if (r.passOnly) { credits += r.credits; continue; }
+        if (r.grade === null || !(r.grade >= 0 && r.grade <= 100)) continue;
+        points += r.grade * r.credits; graded += r.credits; credits += r.credits;
+    }
+    return { average: graded ? points / graded : null, points, graded, credits };
+}
+    const neededFor = (now, target, left) => (target * (now.graded + left) - now.points) / left;
+    const $ = id => document.getElementById(id), number = e => e.value.trim() === '' ? null : Number(e.value);
+    const inRange = (e, low, high) => { const v = number(e), ok = v === null || (v >= low && v <= high); e.setAttribute('aria-invalid', !ok); return ok ? v : null; };
+    let count = 0;
+    function addRow() {
+        const row = $('row').content.firstElementChild.cloneNode(true), n = ++count;
+        row.querySelectorAll('[data-label]').forEach(e => e.setAttribute('aria-label', e.dataset.label + ', קורס ' + n));
+        row.querySelector('button').onclick = () => { row.remove(); show(); };
+        $('rows').append(row); return row;
+    }
+    function show() {
+        const rows = [...document.querySelectorAll('#rows .row')].map(r => { const pass = r.querySelector('.pass').checked, grade = r.querySelector('.grade'); grade.disabled = pass; return { credits: inRange(r.querySelector('.credits'), 0, 30) || 0, grade: inRange(grade, 0, 100), passOnly: pass }; });
+        const now = averageOf(rows, { average: inRange($('before'), 0, 100) || 0, credits: inRange($('before-credits'), 0, 400) || 0 });
+        $('average').textContent = now.average === null ? '–' : now.average.toFixed(2);
+        $('credits').textContent = now.credits ? now.credits + ' נק״ז בסך הכול, מהן ' + now.graded + ' עם ציון מספרי' : 'ממלאים נק״ז וציון, והממוצע מופיע כאן';
+        const target = inRange($('target'), 0, 100), left = inRange($('left'), 0, 400);
+        let text = '';
+        if (target && left && now.graded) { const need = neededFor(now, target, left); text = need > 100 ? 'היעד הזה לא אפשרי ב-' + left + ' הנק״ז שנשארו, גם עם 100 בכל קורס.' : need <= 0 ? 'היעד כבר מובטח.' : 'צריך ממוצע של ' + need.toFixed(1) + ' ב-' + left + ' הנק״ז שנשארו.'; }
+        $('needed').textContent = text;
+    }
+    document.addEventListener('input', show); $('add').onclick = () => addRow().querySelector('input').focus();
+    for (let i = 0; i < 5; i++) addRow(); show();
+        </script>
+        <section>
+            <h2>עוד להנדסת מכונות בטכניון</h2>
+            <ul class="links">
+                <li><a href="guide.html">על האפליקציה</a><span>מה יש ב-Semestero, איך מתקינים ושאלות נפוצות</span></li>
+                <li><a href="technion-mechanical-engineering-courses.html">קורסי הנדסת מכונות</a><span>כל קורסי החובה לפי סמסטר, עם דרישות קדם</span></li>
+                <li><a href="technion-moodle-tasks.html">מטלות מהמודל</a><span>כל ההגשות מ-Moodle של הטכניון ברשימה אחת</span></li>
+                <li><a href="technion-timetable.html">מערכת שעות</a><span>המערכת מצ׳יזפורק, עם חדרים והשיעור הבא</span></li>
+                <li><a href="technion-campus-map.html">מפת הקמפוס</a><span>91 מקומות בטכניון, עם ניווט לכל אחד</span></li>
+            </ul>
+        </section>
+    </main>
+    <footer><div class="wrap">
+        <p>Semestero הוא מיזם סטודנטיאלי עצמאי ולא אתר רשמי של הטכניון. נבנה על ידי אדיר משה, הפקולטה להנדסת מכונות.</p>
+        <p><a href="https://github.com/adir2368/Semestero-ME">הקוד ב-GitHub</a> · <a href="https://github.com/adir2368/Semestero-ME/blob/main/PRIVACY_POLICY.md">פרטיות</a></p>
+    </div></footer>
+</body>
+</html>

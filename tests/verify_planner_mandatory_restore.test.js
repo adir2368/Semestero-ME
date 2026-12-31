@@ -25,7 +25,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 assert(catalogJs.includes('{ code: "01140075", altCode: "114075", name: "פיזיקה 2ממ", credits: 5.0 }'), 'planner_catalog.js must use "פיזיקה 2ממ" for 114075');
 assert(appJs.includes('{ code: "01140075", altCode: "114075", name: "פיזיקה 2ממ", credits: 5.0 }'), 'app.js phys2Family must use "פיזיקה 2ממ"');
 assert(appJs.includes('{ code: \'01140075\', altCode: \'114075\', name: "פיזיקה 2ממ" }'), 'app.js p2Variants must use "פיזיקה 2ממ"');
-assert(indexHtml.includes('פיסיקה 2ממ (114075)'), 'index.html must reference "פיסיקה 2ממ (114075)"');
+// The list of courses with their numbers moved from the hidden texts of index.html to its own page (2026-12-31).
+assert(/<td>פיסיקה 2ממ׳?<\/td><td>01140075<\/td>/.test(fs.readFileSync(path.join(ROOT, 'technion-mechanical-engineering-courses.html'), 'utf8')), 'The page of courses must name 01140075 "פיסיקה 2ממ"');
 console.log('  ✓ Test 1 passed: Physics 2MM (114075) consistently standardized to "פיזיקה 2ממ".');
 
 // ------------------------------------------------------------------------------

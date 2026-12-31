@@ -3,7 +3,7 @@
 > **מערכת ניווט ותכנון תואר אקדמי, מחשבון ממוצע משוקלל, עץ קורסים וסנכרון Moodle + CheeseFork לסטודנטים בטכניון (ובהנדסת מכונות / מסלול ברקים)**  
 > *Open-Source Technion Academic Operating System, Multi-Year Degree Planner, Prerequisite Flowchart (DAG), Weighted GPA Simulator & Live Moodle / CheeseFork Hub*
 
-[![Version](https://img.shields.io/badge/version-3.2.1-blue.svg)](https://semestero.me/Semestero-ME/)
+[![Version](https://img.shields.io/github/v/release/adir2368/Semestero-ME)](https://github.com/adir2368/Semestero-ME/releases/latest)
 [![Live Web App](https://img.shields.io/badge/Semestero_ME-כניסה_לאפליקציה-brightgreen.svg)](https://semestero.me/Semestero-ME/)
 [![Android APK Download](https://img.shields.io/badge/Android-APK_הורדה_ישירה-success.svg)](https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk)
 [![iPhone: website](https://img.shields.io/badge/iPhone-דרך_האתר-black.svg?logo=apple)](https://semestero.me/Semestero-ME/)
@@ -19,7 +19,7 @@
 **Semestero ME** ([https://semestero.me/Semestero-ME/](https://semestero.me/Semestero-ME/)) is a free, open-source, privacy-first **Technion Degree Planner, Weighted GPA Calculator, Prerequisite Flowchart, and Daily Study Hub** created at the Faculty of Mechanical Engineering, **Technion – Israel Institute of Technology**.
 
 Unlike single-purpose tools that only build a weekly schedule for one semester (**CheeseFork**) or only check graduation credit totals (**Sogrim**), **Semestero ME** connects long-term degree planning with daily semester execution in one workspace:
-- **8-Semester Drag-and-Drop Degree Planner**: Pre-loaded with the official Mechanical Engineering (`157.5` credits) and Barak Honors (`171.5` credits) curricula plus **2,055+ Technion courses** from the CheeseFork catalog (electives, specialization clusters, CHE/Malag humanities, and sports).
+- **8-Semester Drag-and-Drop Degree Planner**: Pre-loaded with the official Mechanical Engineering (`157.5` credits) and Barak Honors (`171.5` credits) curricula plus **2,700+ Technion courses** from the CheeseFork catalog (electives, specialization clusters, CHE/Malag humanities, and sports).
 - **Interactive Prerequisite Flowchart (DAG)**: Forward/backward prerequisite chains, Physics 1/2 track variants (`114051`/`114071`/`114077` & `114052`/`114075`/`114078`), and CHE 2-course English requirement tracking.
 - **Official Technion Weighted GPA & What-If Simulator**: Handles binary-pass courses (`עובר`) and 2.0-credit IDF Reserve Duty (`מילואים`) academic exemptions.
 - **Zero-Password Technion Moodle & CheeseFork Sync**: Passively syncs homework deadlines from Technion Moodle (`moodle25`/`moodle26.technion.ac.il`) via personal iCal feed with 1-click submission links, imports weekly class timetables directly from CheeseFork share links, and links every course directly to **Pangea**, **ASAT Scans**, and **Panopto**.
@@ -42,7 +42,7 @@ Unlike single-purpose tools that only build a weekly schedule for one semester (
 
 | יכולת / Feature | **Semestero ME (סמסטרו)** | **CheeseFork** | **Sogrim / PlanIt** |
 | :--- | :---: | :---: | :---: |
-| **מתכנן תואר רב-שנתי (8+ סמסטרים + קיץ + 2,055 קורסים)** | ✅ | ❌ | ✅ |
+| **מתכנן תואר רב-שנתי (8+ סמסטרים + קיץ + 2,700+ קורסים)** | ✅ | ❌ | ✅ |
 | **מפת קורסים וגרף דרישות קדם אינטראקטיבי (DAG)** | ✅ | ❌ | חלקי |
 | **מחשבון ממוצע משוקלל וסימולטור What-If (כולל בינארי ומילואים)** | ✅ | ❌ | בסיסי |
 | **סנכרון מטלות חי ממודל הטכניון (Moodle iCal ללא סיסמה)** | ✅ | ❌ | ❌ |

@@ -93,13 +93,16 @@ if (fs.existsSync(pbxPath)) {
 }
 
 // 7. Auxiliary static HTML & GEO files
-for (const auxFile of ['404.html', 'guide.html', 'watch.html', 'widgets.html', 'llms.txt']) {
+for (const auxFile of ['404.html', 'watch.html', 'widgets.html']) {
     const auxPath = path.join(ROOT, auxFile);
     if (!fs.existsSync(auxPath)) continue;
     const auxContent = fs.readFileSync(auxPath, 'utf-8').replace(oldVerRegex, newVer);
     fs.writeFileSync(auxPath, auxContent, 'utf-8');
     console.log(`  ✓ ${auxFile} -> v${newVer}`);
 }
+
+// 8. The pages people find in a search, sitemap.xml and llms.txt
+require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'build_search_pages.js')], { stdio: 'inherit' });
 
 console.log(`[VersionBump] Successfully updated all manifests to v${newVer}!`);
 console.log(`[VersionBump] Now write what changed in v${newVer} at the top of .whats-new-list in index.html.`);
