@@ -297,6 +297,8 @@
     let sessionNoticeShown = false;
     let lastKnownServerEpochMs = 0;
     let lastIssuedSyncTs = 0;
+    let offlineBackupOfferReady = false;
+    let offlineBackupAccounts = [];
 
     function recordServerTimestampAnchor(tsInput) {
         const ms = (typeof tsInput === 'number') ? tsInput : Date.parse(String(tsInput || ''));
@@ -1724,6 +1726,9 @@
                 sessionUser = 'guest';
                 localStorage.setItem(SESSION_USER_KEY, 'guest');
                 clearSessionProof();
+                if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.restoreAccount === 'function') {
+                    window.AndroidBackup.restoreAccount('guest');
+                }
                 if (isCapacitorOrNative()) {
                     try {
                         localStorage.removeItem(LEGACY_SAVE_KEY);
@@ -1766,6 +1771,11 @@
                         localStorage.setItem('ast_profile_adir_moshe', 'true');
                     }
                 } catch (e) {}
+                if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.restoreAccount === 'function') {
+                    window.AndroidBackup.restoreAccount(sessionUser);
+                }
+            } else if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.restoreAccount === 'function') {
+                window.AndroidBackup.restoreAccount(sessionUser);
             }
 
             this.initSupabaseFromStorage();
@@ -1981,6 +1991,9 @@
                 if (!skipCloud && this.isLoggedIn()) {
                     this.triggerDebouncedCloudSync(state);
                 }
+                if (!skipCloud && window.AndroidBackup && typeof window.AndroidBackup.scheduleSave === 'function') {
+                    window.AndroidBackup.scheduleSave();
+                }
                 if (window.WifiSync) window.WifiSync.changed();
             } catch (e) {
                 console.error('[AuthSync] Failed to save state locally:', e);
@@ -2099,6 +2112,9 @@
                 const localStateKey = this.getUserStorageKey(localMatch.id);
                 const localState = sanitizeInboundState(JSON.parse(localStorage.getItem(localStateKey) || '{}'), localMatch.id);
                 this.syncScopedIntegrationKeys(localMatch.id, localState);
+                if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.clearSignedOut === 'function') {
+                    window.AndroidBackup.clearSignedOut(localMatch.id);
+                }
                 if (window.setGlobalGameState && localState && localState.courses) {
                     window.setGlobalGameState(localState);
                 }
@@ -2114,6 +2130,7 @@
             const res = await cloudRpc('sem_login', { p_ident: isAdirIdentifier ? 'adir_moshe' : cleanUser, p_password: cleanPass });
             if (res.error === 'network') {
                 if (loginOffline()) return true;
+                this.checkOfflineBackupOffer();
                 this._notifyFeedback(cloudProblemText('להתחבר במכשיר חדש'), 'warning');
                 return false;
             }
@@ -2138,6 +2155,9 @@
             const uid = res.user_id;
             const isOwner = uid === 'adir_moshe';
             const key = this.getUserStorageKey(uid);
+            if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.restoreAccount === 'function') {
+                window.AndroidBackup.restoreAccount(uid);
+            }
             let deviceState = null;
             try {
                 const saved = JSON.parse(localStorage.getItem(key) || 'null');
@@ -2182,6 +2202,9 @@
                 planner.resetToCleanSyllabus();
             }
             if (deviceState) await this.pullLatestStateFromCloud(false);
+            if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.clearSignedOut === 'function') {
+                window.AndroidBackup.clearSignedOut(uid);
+            }
 
             this.refreshAllAppViews();
             this.updateHudAuthControls();
@@ -2379,8 +2402,12 @@
                 }
             }
 
-            // 1. End the server session
-            const endedToken = getCloudToken(this.getActiveUser().id);
+            // 1. Mark account signed out in Android Auto Backup immediately, then end the server session
+            const activeUid = this.getActiveUser().id;
+            if (activeUid && activeUid !== 'guest' && typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.markSignedOut === 'function') {
+                window.AndroidBackup.markSignedOut(activeUid);
+            }
+            const endedToken = getCloudToken(activeUid);
             if (endedToken) cloudRpc('sem_logout', { p_token: endedToken });
             clearTimeout(syncTimeout);
             syncTimeout = null;
@@ -2388,6 +2415,9 @@
             lastUploadedCanonical = '';
             lastKnownRemoteUpdatedAt = '';
             lastPullMetaCheckAt = 0;
+            offlineBackupOfferReady = false;
+            offlineBackupAccounts = [];
+            this.renderOfflineBackupBanner();
 
             // 2. Clear cryptographic session proof, developer flags, active integration mirrors, and set explicit guest state
             clearSessionProof();
@@ -3004,6 +3034,7 @@
             if (!modal) return;
             this.renderAuthModal(tab);
             modal.classList.add('active');
+            this.renderOfflineBackupBanner();
         },
 
         // Close Auth Modal
@@ -3011,6 +3042,139 @@
             const modal = document.getElementById('auth-modal');
             if (modal) modal.classList.remove('active');
             sessionStorage.setItem('ast_auth_prompt_dismissed', 'true');
+            this.renderOfflineBackupBanner();
+        },
+
+        // ---- Offline Android Auto Backup restore (user tap only, no cloud token, no password hash) ----
+        offlineBackupPanelHtml(inModal) {
+            if (!offlineBackupOfferReady || this.isLoggedIn() || !offlineBackupAccounts.length) return '';
+            const accounts = offlineBackupAccounts;
+            const single = accounts.length === 1;
+            const nameCounts = {};
+            accounts.forEach(a => { nameCounts[a.name] = (nameCounts[a.name] || 0) + 1; });
+            const text = single
+                ? `הענן לא זמין כרגע. נמצא גיבוי מקומי במכשיר עבור ${escapeAuthHtml(accounts[0].name)}. ניתן לפתוח אותו במכשיר זה ולהתחבר לענן כשהוא יחזור.`
+                : 'הענן לא זמין כרגע. נמצאו גיבויים מקומיים במכשיר. בחר חשבון לפתיחה במכשיר זה.';
+            const selectHtml = single ? '' : `
+                <select id="restored-backup-account-select" class="android-backup-banner__select" aria-label="בחירת חשבון מהגיבוי המקומי">
+                    ${accounts.map(a => {
+                        const label = escapeAuthHtml(nameCounts[a.name] > 1 && a.email ? `${a.name} (${a.email})` : a.name);
+                        return `<option value="${escapeAuthHtml(a.uid)}">${label}</option>`;
+                    }).join('')}
+                </select>`;
+            const targetArg = single
+                ? escapeAuthHtml(JSON.stringify(accounts[0].uid))
+                : `(document.getElementById('restored-backup-account-select') && document.getElementById('restored-backup-account-select').value) || ''`;
+            const id = inModal ? 'android-backup-restore-panel' : 'android-backup-restore-bar';
+            const cls = inModal ? 'android-backup-banner is-modal' : 'android-backup-banner';
+            return `
+                <div id="${id}" class="${cls}" role="region" aria-label="גיבוי מקומי במכשיר">
+                    <p class="android-backup-banner__text">${text}</p>
+                    <div class="android-backup-banner__controls">
+                        ${selectHtml}
+                        <button type="button" id="btn-open-restored-backup" class="android-backup-banner__btn" onclick="AuthSync.openRestoredBackupAccount(${targetArg})">פתח גיבוי במכשיר</button>
+                    </div>
+                </div>`;
+        },
+
+        renderOfflineBackupBanner() {
+            if (typeof document === 'undefined') return;
+            const oldBar = document.getElementById('android-backup-restore-bar');
+            const oldPanel = document.getElementById('android-backup-restore-panel');
+            if (!offlineBackupOfferReady || this.isLoggedIn() || !offlineBackupAccounts.length) {
+                if (oldBar && oldBar.remove) oldBar.remove();
+                if (oldPanel && oldPanel.remove) oldPanel.remove();
+                return;
+            }
+            const modal = document.getElementById('auth-modal');
+            const modalOpen = Boolean(modal && modal.classList && modal.classList.contains('active'));
+            const modalContainer = document.getElementById('auth-modal-content-container');
+            if (modalOpen && modalContainer && modalContainer.querySelector && modalContainer.querySelector('#auth-username-input')) {
+                if (oldBar && oldBar.remove) oldBar.remove();
+                if (oldPanel && oldPanel.remove) oldPanel.remove();
+                const modalBody = modalContainer.querySelector('.modal-body') || modalContainer;
+                if (modalBody && modalBody.insertAdjacentHTML) {
+                    modalBody.insertAdjacentHTML('afterbegin', this.offlineBackupPanelHtml(true));
+                }
+                return;
+            }
+            if (oldPanel && oldPanel.remove) oldPanel.remove();
+            if (oldBar) return;
+            const header = document.querySelector && document.querySelector('.hud-header');
+            if (header && header.insertAdjacentHTML) {
+                header.insertAdjacentHTML('afterend', this.offlineBackupPanelHtml(false));
+            } else if (document.body && document.body.insertAdjacentHTML) {
+                document.body.insertAdjacentHTML('afterbegin', this.offlineBackupPanelHtml(false));
+            }
+        },
+
+        async checkOfflineBackupOffer() {
+            if (this.isLoggedIn()) return false;
+            const backup = typeof window !== 'undefined' ? window.AndroidBackup : null;
+            if (!backup || typeof backup.listRestorableAccounts !== 'function') return false;
+            const accounts = backup.listRestorableAccounts();
+            if (!Array.isArray(accounts) || !accounts.length) {
+                offlineBackupOfferReady = false;
+                offlineBackupAccounts = [];
+                this.renderOfflineBackupBanner();
+                return false;
+            }
+            let unavailable = false;
+            if ((typeof navigator !== 'undefined' && navigator.onLine === false) || !supabaseClient || cloudProblem === 'down' || cloudProblem === 'offline') {
+                unavailable = true;
+            } else {
+                const res = await Promise.race([
+                    cloudRpc('sem_load', { p_token: '', p_known: null }),
+                    new Promise((resolve) => setTimeout(() => resolve({ error: 'network' }), 4000))
+                ]);
+                unavailable = Boolean(res && res.error === 'network');
+            }
+            if (this.isLoggedIn()) return false;
+            offlineBackupOfferReady = unavailable;
+            offlineBackupAccounts = unavailable ? accounts : [];
+            this.renderOfflineBackupBanner();
+            return unavailable;
+        },
+
+        openRestoredBackupAccount(uid) {
+            if (this.isLoggedIn()) return false;
+            const cleanUid = String(uid || '').trim();
+            if (!cleanUid || cleanUid === 'guest') return false;
+            const backup = typeof window !== 'undefined' ? window.AndroidBackup : null;
+            if (!backup || typeof backup.listRestorableAccounts !== 'function' || typeof backup.restoreAccount !== 'function') return false;
+            if (typeof backup.isAccountSignedOut === 'function' && backup.isAccountSignedOut(cleanUid)) return false;
+            if (typeof backup.hasLocalAccountData === 'function' && backup.hasLocalAccountData(cleanUid)) return false;
+            const allowed = backup.listRestorableAccounts().some(a => a.uid === cleanUid);
+            if (!allowed) return false;
+
+            backup.restoreAccount(cleanUid);
+            // Device-local session only: never create a cloud token or store a password hash
+            issueSessionProof(cleanUid);
+            setCloudToken(cleanUid, '');
+            localStorage.setItem(SESSION_USER_KEY, cleanUid);
+            if (cleanUid === 'adir_moshe') {
+                try { localStorage.setItem('ast_profile_adir_moshe', 'true'); } catch (e) {}
+            }
+            offlineBackupOfferReady = false;
+            offlineBackupAccounts = [];
+
+            const state = this.loadActiveUserState();
+            this.syncScopedIntegrationKeys(cleanUid, state);
+            if (window.setGlobalGameState && state) window.setGlobalGameState(state);
+            if (state && Array.isArray(state.degreePlan) && window.DegreePlanner && typeof window.DegreePlanner.adoptPlanFromState === 'function') {
+                try { window.DegreePlanner.adoptPlanFromState(state.degreePlan, state.degreePlanUnassigned); } catch (e) {}
+            }
+            if (state && state.attendance && window.AttendanceHub && typeof window.AttendanceHub.loadFromGameState === 'function') {
+                try { window.AttendanceHub.loadFromGameState(state.attendance); } catch (e) {}
+            }
+            if (state && state.examPrep && window.ExamReadinessHub && typeof window.ExamReadinessHub.loadFromGameState === 'function') {
+                try { window.ExamReadinessHub.loadFromGameState(state.examPrep); } catch (e) {}
+            }
+            this.renderOfflineBackupBanner();
+            this.refreshAllAppViews();
+            this.updateHudAuthControls();
+            this.closeAuthModal();
+            return true;
         },
 
         // Open Onboarding Wizard for new students
@@ -3592,6 +3756,33 @@
                 return;
             }
             const container = document.getElementById('auth-modal-content-container');
+            if (activeTab === 'reauth' && this.isLoggedIn()) {
+                const currentUser = this.getActiveUser();
+                const prefill = escapeAuthHtml(currentUser.email || currentUser.name || '');
+                container.innerHTML = `
+                    <div class="modal-header">
+                        <h2 style="margin: 0; font-size: 1.25rem;">התחברות לסנכרון בענן</h2>
+                        <p style="margin: 6px 0 0 0; font-size: 0.82rem; color: var(--text-muted);">
+                            הזן את הסיסמה כדי למזג את השינויים המקומיים עם הענן
+                        </p>
+                    </div>
+                    <div class="modal-body" style="padding-top: 15px;">
+                        <form onsubmit="event.preventDefault(); const u = document.getElementById('auth-username-input').value; const p = document.getElementById('auth-password-input').value; AuthSync.loginWithPassword(u, p);">
+                            <div class="form-group" style="margin-bottom: 12px;">
+                                <label for="auth-username-input" style="display: block; font-size: 0.82rem; color: #f8fafc; font-weight: 600; margin-bottom: 4px;">שם משתמש או אימייל:</label>
+                                <input type="text" id="auth-username-input" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" class="form-input" style="width: 100%; padding: 8px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.9rem;" value="${prefill}" required>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 16px;">
+                                <label for="auth-password-input" style="display: block; font-size: 0.82rem; color: #f8fafc; font-weight: 600; margin-bottom: 4px;">סיסמה:</label>
+                                ${passwordFieldHtml('auth-password-input', 'הזן סיסמה', 'current-password', 'required')}
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-block" style="margin-bottom: 10px;">התחבר</button>
+                            <button type="button" class="btn btn-ghost btn-block" onclick="AuthSync.renderAuthModal()">חזרה לפרטי החשבון</button>
+                        </form>
+                    </div>
+                `;
+                return;
+            }
             if (activeTab === 'new_password' && this.isLoggedIn()) {
                 container.innerHTML = `
                     <div class="modal-header">
@@ -3667,12 +3858,14 @@
                     </div>
                 `;
                 const syncStatus = this.getSyncStatus();
+                const hasCloudSession = Boolean(getCloudToken(user.id));
                 container.innerHTML = `
                     <div class="modal-header">
                         <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.25rem;">
                             ${headerAvatar} <span>פרטי חשבון מחובר</span>
                         </h2>
                         <div class="cloud-status-pill is-${syncStatus.state}" id="account-sync-status" role="status" style="margin-top: 6px;">${syncStatus.text}</div>
+                        ${hasCloudSession ? '' : '<button type="button" class="btn btn-sm android-backup-reauth-btn" id="btn-reauth-cloud-sync" onclick="AuthSync.renderAuthModal(\'reauth\')">התחבר עם סיסמה לסנכרון בענן</button>'}
                     </div>
                     <div class="modal-body" style="padding-top: 14px;">
 
@@ -4110,13 +4303,20 @@
                             this.pullLatestStateFromCloud(true);
                             setTimeout(() => this.offerNewPassword(), 5000);
                         }
-                        else if (uid !== QA_USER_ID) setTimeout(() => noticeSessionEnded(uid), 1500); // signed in before v3.5.1
+                        else if (uid !== QA_USER_ID && cloudProblem !== 'down' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+                            setTimeout(() => { if (!getCloudToken(uid) && this.getActiveUser().id === uid) noticeSessionEnded(uid); }, 1500); // signed in before v3.5.1
+                        }
+                    } else if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.listRestorableAccounts === 'function') {
+                        setTimeout(() => this.checkOfflineBackupOffer(), 0);
                     }
                     this.setupResumeCloudPull();
                     return;
                 } catch (e) {
                     console.warn('[AuthSync] Supabase client init error:', e);
                 }
+            }
+            if (!this.isLoggedIn() && typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.listRestorableAccounts === 'function') {
+                setTimeout(() => this.checkOfflineBackupOffer(), 0);
             }
         },
 
@@ -4308,6 +4508,9 @@
                 } catch (e) {}
             }
             this.refreshAllAppViews();
+            if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.scheduleSave === 'function') {
+                window.AndroidBackup.scheduleSave();
+            }
         },
 
         // ---- Sync over the home Wi-Fi (wifi_sync.js) ----
@@ -4615,6 +4818,7 @@
         mergeUserTaskOverrides,
         mergeDegreePlanState,
         mergeStudyTrackingState,
+        _mergeTwoCopies: mergeTwoCopies,
         getCloudToken: () => getCloudToken(window.AuthSync ? window.AuthSync.getActiveUser().id : ''),
         _canonicalStateForDiff: canonicalStateForDiff,
         nextSyncTimestamp: nextMonotonicSyncTs,
