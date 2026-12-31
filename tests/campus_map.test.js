@@ -5,8 +5,8 @@ const ROOT = path.join(__dirname, '..'), wait = ms => new Promise(r => setTimeou
 global.window = {}; global.document = { addEventListener() {} }; require('../campus_map.js'); require('../campus_map_data.js');
 const { find, BUILDINGS, MORE } = window.CampusMap, shapes = window.CAMPUS_MAP_SHAPES, idOf = place => { const f = find(place); return f ? f.building.id + (f.room ? ':' + f.room : '') : null; };
 
-// 1. Names. The four that could not be confirmed must stay plain text
-const UNCONFIRMED = ['מרכז קרסו לחדשנות בטכנולוגיות מזון', 'ביולוגיה אגף חדש', "מרכז להנ' חקלאית", 'סמינר ב 60'];
+// 1. Names. The three that could not be confirmed must stay plain text
+const UNCONFIRMED = ['ביולוגיה אגף חדש', "מרכז להנ' חקלאית", 'סמינר ב 60'];
 const names = new Set([...fs.readFileSync(path.join(ROOT, 'cheesefork_database.js'), 'utf8').matchAll(/"building":("(?:[^"\\]|\\.)+")/g)].map(m => JSON.parse(m[1])));
 assert(names.size > 25, 'the building names were not found');
 const unknown = [...names].filter(name => !find(name + ' 101') || !find(name));
@@ -14,16 +14,16 @@ assert.deepEqual(unknown.filter(name => !UNCONFIRMED.includes(name)), [], 'New b
 UNCONFIRMED.forEach(name => assert.equal(idOf(name + ' 7'), null, name));
 assert.equal(idOf('אולמן 506'), 'ullmann:506'); assert.equal(idOf('בניין אולמן, חדר 506'), 'ullmann:506'); assert.equal(idOf('טאוב- מדמ"ח 2'), 'taub-cs:2'); assert.equal(idOf('טאוב-הומניסטים 11'), 'taub-humanities:11');
 assert.equal(idOf('הנדסה כימית 1'), 'chemical:1'); assert.equal(idOf('כימיה 3'), 'chemistry:3'); assert.equal(idOf("בית צ׳רצ׳יל"), 'churchill');
-['טאוב', 'טאוב 11', 'טאוב 100', 'אולם קנדה', 'אצטדיון הטכניון', 'מגרשי טניס', 'סטודיו 2', 'הנדסת מכונות', 'ביולוגיה 101', 'הנדסה חקלאית 7', 'חוות מחשבים', 'אולם 1', 'כיתת טכניון', 'טכניון', 'כימיה פיזיקלית', 'זום', '', null, '<b>'].forEach(place => assert.equal(idOf(place), null, String(place)));
+['טאוב', 'טאוב 11', 'טאוב 100', 'אודיטוריום קנדה', 'קנדה 1', 'אצטדיון הטכניון', 'מגרשי טניס עליונים', 'אולם טניס שולחן', 'סטודיו 2', 'הנדסת מכונות 220', 'הנדסת חשמל 2', 'הנדסה אזרחית 2', 'ביולוגיה 101', 'הנדסה חקלאית 7', 'חוות מחשבים', 'אולם 1', 'כיתת טכניון', 'טכניון', 'כימיה פיזיקלית', 'זום', '', null, '<b>'].forEach(place => assert.equal(idOf(place), null, String(place)));
 // The same place written in other ways, as it can stand in a timetable that was filled in by hand
 [['חדר 506 אולמן', 'ullmann:506'], ['506 באולמן', 'ullmann:506'], ['📍 אולמן 506', 'ullmann:506'], ['אולמן 506, קומה 5', 'ullmann:506 קומה 5'], ['פיזיקה מעבדה 12', 'physics:מעבדה 12'], ['צ׳רצ׳יל אודיטוריום', 'churchill'], ['בניין טאוב למדעי המחשב 3', 'taub-cs:3'], ['טאוב 2', 'taub-cs:2'],
-    ['מרכז הספורט', 'sports-center'], ['מרכז הספורט - חדר מכשירים', 'sports-center'], ['בריכת הטכניון', 'pool'], ['הספרייה המרכזית ע״ש אלישר', 'library'], ['בורוביץ הנדסה אזרחית 220', 'borowitz:220'], ['הנ׳ כימית 4', 'chemical:4']].forEach(([place, id]) => assert.equal(idOf(place), id, place));
+    ['מרכז הספורט', 'sports-center'], ['מרכז הספורט - חדר מכשירים', 'sports-center'], ['בריכת הטכניון', 'pool'], ['אולם קנדה', 'canada-center'], ['אולם סטודיו קנדה', 'canada-center'], ['מגרשי טניס', 'tennis'], ['הנדסת מכונות', 'kahn'], ['הנדסת מכונות 6', 'kahn:6'], ['ארכיטקטורה 2', 'segoe:2'], ['מתמטיקה 232', 'amado:232'], ['מרכז קרסו לחדשנות בטכנולוגיות מזון 201', 'carasso:201'], ['הספרייה המרכזית ע״ש אלישר', 'library'], ['בורוביץ הנדסה אזרחית 220', 'borowitz:220'], ['הנ׳ כימית 4', 'chemical:4']].forEach(([place, id]) => assert.equal(idOf(place), id, place));
 BUILDINGS.forEach(b => [b.name, b.short, ...b.places].forEach(place => ['', ' 101', ' - 101א', ', חדר 7'].forEach(room => assert.equal((find(place + room) || { building: {} }).building.id, b.id, place + room))));
 const ALL = [...BUILDINGS, ...MORE]; assert.equal(new Set(ALL.map(b => b.id)).size, ALL.length, 'the same id twice');
 assert.deepEqual(Object.keys(shapes.buildings).sort(), ALL.filter(b => b.osm && !b.area).map(b => b.id).sort(), 'shapes and list differ'); assert.deepEqual(Object.keys(shapes.areas).sort(), MORE.filter(b => b.area).map(b => b.id).sort(), 'grounds and list differ');
 MORE.forEach(b => assert(b.name && b.short && b.faculty && b.onMap[0] && (b.onMap[1] || b.kind === 'gardens') && b.at.length === 2 && (b.osm || b.sign) && ['study', 'dorms', 'services', 'transport', 'gardens'].includes(b.kind), 'something is missing for ' + b.id));
 // Confirmed on none of the Technion's pages, or not known where: these stay out until they are checked
-assert.deepEqual(ALL.filter(b => /קרסו|קסל|הגומי/.test(b.name)), []); assert(shapes.parking.length > 5, 'parking');
+assert.deepEqual(ALL.filter(b => /קסל|הגומי/.test(b.name)), []); assert(shapes.parking.length > 5, 'parking');
 // The marked spot is inside the building's own shape
 ALL.filter(b => b.osm).forEach(b => {
     const X = (b.at[1] - 35.0243) * 2 * 111320 * Math.cos(32.7768 * Math.PI / 180), Y = (32.7768 - b.at[0]) * 2 * 110900; let inside = false;
@@ -205,7 +205,7 @@ tuesday.classes[0].room = 'דן קאהן- מכונות 217'; tuesday.classes[1].
     await tap(`document.getElementById('btn-tt-overflow-toggle')`); await tap(`[...document.querySelectorAll('#v331-tt-overflow-menu button')].find(b => b.textContent.includes('מפת הקמפוס'))`); assert.equal(await title(), 'מפת הקמפוס');
     assert.equal(await ev(`document.querySelectorAll('.campus-row').length`), ALL.length); assert(await ev(`document.querySelector('.campus-window').scrollWidth <= innerWidth && document.querySelector('.campus-list').scrollHeight > document.querySelector('.campus-list').clientHeight`), 'the list does not scroll by itself');
     const type = text => ev(`(() => { const i = document.querySelector('.campus-search input'); i.value = '${text}'; i.dispatchEvent(new Event('input')); return [...document.querySelectorAll('.campus-row')].map(r => r.dataset.building); })()`);
-    assert.deepEqual((await type('חשמל')).sort(), ['fishbach', 'meyer', 'nano', 'zisapel']); assert.deepEqual(await type('קרסו'), []); assert.deepEqual((await type('טאוב')).sort(), ['computer-center', 'taub-cs', 'taub-humanities']);
+    assert.deepEqual((await type('חשמל')).sort(), ['fishbach', 'meyer', 'nano', 'zisapel']); assert.deepEqual(await type('קרסו'), ['carasso']); assert.deepEqual((await type('טאוב')).sort(), ['computer-center', 'taub-cs', 'taub-humanities']);
     await tap(row('הומניסטיים')); assert.equal(await title(), 'בניין טאוב ללימודים הומניסטיים'); await ev(`handleMobileBackAction()`); assert.equal(await title(), 'מפת הקמפוס'); assert.equal(await ev(`document.querySelectorAll('.campus-row').length`), 3, 'the search was lost');
     await type('רפואה'); await tap(row('רפפורט')); assert(await ev(`!document.querySelector('.campus-map') && document.querySelector('.campus-away').textContent.includes('רמב״ם') && !document.querySelector('.campus-action.is-main').href.includes('walking')`), 'medicine is on another campus');
     await ev(`handleMobileBackAction()`); await type(''); await until(`document.querySelectorAll('.campus-labels [data-name]').length > 0`, 'no names on the map');
