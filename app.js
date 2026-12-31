@@ -42,6 +42,80 @@ async function fetchWithTimeoutAndDedup(url, options = {}, timeoutMs = 8000) {
 }
 window.fetchWithTimeoutAndDedup = fetchWithTimeoutAndDedup;
 
+// Shared semester label and ordering helpers (keeps map, planner, filters, stats, and course windows in sync)
+function getHebrewSemesterMeta(sem) {
+    const semNum = Number(sem);
+    const yearLetters = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
+    const termLetters = ['', 'א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
+    if (!Number.isFinite(semNum) || semNum < 1) {
+        return { sem: 1, year: 'שנה א׳', term: 'סמסטר א׳', isSummer: false, shortLabel: 'א׳', fullLabel: 'שנה א׳ - סמסטר א׳' };
+    }
+    if (semNum % 1 !== 0) {
+        const yearNum = Math.ceil(Math.floor(semNum) / 2);
+        const yearLetter = yearLetters[yearNum - 1] || String(yearNum);
+        return {
+            sem: semNum,
+            year: `שנה ${yearLetter}`,
+            term: 'סמסטר קיץ ☀️',
+            isSummer: true,
+            shortLabel: `קיץ ${yearLetter}`,
+            fullLabel: `שנה ${yearLetter} - סמסטר קיץ ☀️`
+        };
+    }
+    const yearNum = Math.ceil(semNum / 2);
+    const yearLetter = yearLetters[yearNum - 1] || String(yearNum);
+    const termLetter = termLetters[semNum] || String(semNum);
+    return {
+        sem: semNum,
+        year: `שנה ${yearLetter}`,
+        term: `סמסטר ${termLetter}`,
+        isSummer: false,
+        shortLabel: termLetter,
+        fullLabel: `שנה ${yearLetter} - סמסטר ${termLetter}`
+    };
+}
+window.getHebrewSemesterMeta = getHebrewSemesterMeta;
+
+function getOrderedDegreeSemesters(options = {}) {
+    const minRegular = options.minRegular !== undefined ? Number(options.minRegular) : 8;
+    const semSet = new Set();
+    const activeDegreePlan = (typeof DegreePlanner !== 'undefined' && DegreePlanner.getCustomPlan)
+        ? DegreePlanner.getCustomPlan()
+        : (typeof gameState !== 'undefined' && gameState && Array.isArray(gameState.degreePlan) ? gameState.degreePlan : []);
+
+    if (Array.isArray(activeDegreePlan) && activeDegreePlan.length > 0) {
+        activeDegreePlan.forEach(s => {
+            if (!s) return;
+            let n = Number(s.semester);
+            if (!Number.isFinite(n) || n < 1) return;
+            if (n === 9 && (s.isSummer === true || s.type === 'summer')) n = 2.5;
+            semSet.add(n);
+        });
+    } else {
+        for (let s = 1; s <= 8; s++) semSet.add(s);
+    }
+
+    if (minRegular > 0) {
+        for (let s = 1; s <= minRegular; s++) semSet.add(s);
+    }
+
+    const courses = (typeof gameState !== 'undefined' && gameState && gameState.courses) || {};
+    Object.values(courses).forEach(c => {
+        if (!c || c.semester === 0 || c.semester === '0') return;
+        const n = Number(c.semester);
+        if (!Number.isFinite(n) || n < 1) return;
+        semSet.add(n);
+    });
+
+    if (options.includeSemester !== undefined && options.includeSemester !== null) {
+        const inc = Number(options.includeSemester);
+        if (Number.isFinite(inc) && inc >= 1) semSet.add(inc);
+    }
+
+    return Array.from(semSet).sort((a, b) => a - b);
+}
+window.getOrderedDegreeSemesters = getOrderedDegreeSemesters;
+
 // Calculates semester-specific metrics: GPA, graded credits, and completion status
 function getSemesterStats(semNumber) {
     if (!gameState || !gameState.courses) {
@@ -49,7 +123,7 @@ function getSemesterStats(semNumber) {
     }
     const list = Object.values(gameState.courses).filter(c => {
         const s = Number(c.semester || 1);
-        return s == semNumber || (semNumber == 2.5 && s == 9);
+        return s == semNumber;
     });
     if (!list || list.length === 0) {
         return { isCompleted: false, gpa: 0, gradedCredits: 0, totalCredits: 0, list: [] };
@@ -2179,6 +2253,9 @@ window.applySavedUserTaskOverrides = applySavedUserTaskOverrides;
 
 window.setGlobalGameState = function(newState) {
     gameState = newState;
+    if (typeof window !== 'undefined' && typeof window.normalizeLegacySummerNine === 'function') {
+        window.normalizeLegacySummerNine(gameState);
+    }
     window.gameState = gameState;
     applySavedUserTaskOverrides(gameState);
     if (window.AttendanceHub && newState && newState.attendance) {
@@ -2231,13 +2308,14 @@ function getXpNeeded(level) {
 const SEMESTER_LABELS = {
     1: "שנה א' - סמסטר א'",
     2: "שנה א' - סמסטר ב'",
-    9: "שנה א׳ - סמסטר קיץ ☀️",
+    2.5: "שנה א׳ - סמסטר קיץ ☀️",
     3: "שנה ב' - סמסטר ג'",
     4: "שנה ב' - סמסטר ד'",
     5: "שנה ג' - סמסטר ה'",
     6: "שנה ג' - סמסטר ו'",
     7: "שנה ד' - סמסטר ז'",
-    8: "שנה ד' - סמסטר ח'"
+    8: "שנה ד' - סמסטר ח'",
+    9: "שנה ה׳ - סמסטר 9"
 };
 
 // Course Status Labels
@@ -4043,6 +4121,11 @@ function _loadSavedStateImpl() {
     if (gameState && gameState.characterClass === 'סטודנט למדעי המחשב') {
         gameState.characterClass = 'סטודנט להנדסת מכונות - הטכניון';
     }
+    // Normalize legacy summer-9 entries and matching courses to 2.5 before anything draws or syncs
+    if (typeof window !== 'undefined' && typeof window.normalizeLegacySummerNine === 'function') {
+        window.normalizeLegacySummerNine(gameState);
+    }
+
     // v3.4.0 Re-apply saved manual task Type/Course overrides after load/recovery
     if (typeof applySavedUserTaskOverrides === 'function') {
         applySavedUserTaskOverrides(gameState);
@@ -5633,13 +5716,13 @@ function updateHud() {
     const statGpaHint = document.getElementById("stat-gpa-semesters-hint");
     if (statGpaHint) {
         const completedGpaList = [];
-        const termNames = ["", "א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ז׳", "ח׳"];
-        for (let s = 1; s <= 8; s++) {
+        getOrderedDegreeSemesters().forEach(s => {
             const stats = getSemesterStats(s);
             if (stats.gpa > 0) {
-                completedGpaList.push(`סמסטר ${termNames[s]}: ${stats.gpa.toFixed(2)}`);
+                const meta = getHebrewSemesterMeta(s);
+                completedGpaList.push(`${meta.term.replace(' ☀️', '')}: ${stats.gpa.toFixed(2)}`);
             }
-        }
+        });
         if (completedGpaList.length > 0) {
             statGpaHint.innerText = completedGpaList.join(" | ");
             statGpaHint.style.display = "block";
@@ -6492,40 +6575,13 @@ function setupEventListeners() {
 
         const activeSem = (gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 1;
         let targetSem = defaultSemester !== null ? defaultSemester : activeSem;
-        if (targetSem === 9) targetSem = 2.5;
 
         if (semSelect) {
-            const activeDegreePlan = (typeof DegreePlanner !== 'undefined' && DegreePlanner.getCustomPlan) 
-                ? DegreePlanner.getCustomPlan() 
-                : (gameState.degreePlan || []);
-
-            const isSummerActive = (semNum) => {
-                const inPlan = Array.isArray(activeDegreePlan) && activeDegreePlan.some(s => {
-                    const sNum = Number(s.semester);
-                    return (s.isSummer === true || s.type === 'summer') && (sNum === semNum || (semNum === 2.5 && sNum === 9));
-                });
-                const hasCourses = Object.values(gameState.courses || {}).some(c => {
-                    if (!c || c.semester === 0 || c.semester === '0') return false;
-                    const cSem = Number(c.semester);
-                    return cSem === semNum || (semNum === 2.5 && cSem === 9);
-                });
-                return inPlan || hasCourses;
-            };
-
-            const options = [
-                { val: 1, label: "שנה א׳ - סמסטר א׳" },
-                { val: 2, label: "שנה א׳ - סמסטר ב׳" },
-                ...(isSummerActive(2.5) || targetSem === 2.5 ? [{ val: 2.5, label: "שנה א׳ - סמסטר קיץ ☀️" }] : []),
-                { val: 3, label: "שנה ב׳ - סמסטר א׳" },
-                { val: 4, label: "שנה ב׳ - סמסטר ב׳" },
-                ...(isSummerActive(4.5) || targetSem === 4.5 ? [{ val: 4.5, label: "שנה ב׳ - סמסטר קיץ ☀️" }] : []),
-                { val: 5, label: "שנה ג׳ - סמסטר א׳" },
-                { val: 6, label: "שנה ג׳ - סמסטר ב׳" },
-                ...(isSummerActive(6.5) || targetSem === 6.5 ? [{ val: 6.5, label: "שנה ג׳ - סמסטר קיץ ☀️" }] : []),
-                { val: 7, label: "שנה ד׳ - סמסטר א׳" },
-                { val: 8, label: "שנה ד׳ - סמסטר ב׳" },
-                ...(isSummerActive(8.5) || targetSem === 8.5 ? [{ val: 8.5, label: "שנה ד׳ - סמסטר קיץ ☀️" }] : [])
-            ];
+            const orderedSems = getOrderedDegreeSemesters({ includeSemester: targetSem });
+            const options = orderedSems.map(s => {
+                const meta = getHebrewSemesterMeta(s);
+                return { val: s, label: meta.fullLabel };
+            });
             semSelect.innerHTML = options.map(opt => `<option value="${opt.val}">${opt.label}</option>`).join('');
             semSelect.value = String(targetSem);
         }
@@ -7196,7 +7252,7 @@ function handleAddCourseSubmit(e) {
     const plannerMove = (formCourse && window.DegreePlanner && typeof window.DegreePlanner.checkCourseMove === 'function')
         ? window.DegreePlanner.checkCourseMove(formCourseKey, semester, planAfterMoves)
         : { valid: true };
-    const isSemesterChange = formCourse && (Number(formCourse.semester) === 9 ? 2.5 : Number(formCourse.semester)) !== semester;
+    const isSemesterChange = formCourse && Number(formCourse.semester) !== semester;
     if (!plannerMove.valid && isSemesterChange && initialStatus !== 'mastered') {
         showToastNotification(`❌ חסימת שיבוץ: ${plannerMove.message}`, 'error');
         return;
@@ -7427,6 +7483,7 @@ function finishCourseFormSubmit() {
 
 // Main Render Function
 function renderUI() {
+    if (typeof syncNotionSemesterFilterOptions === 'function') syncNotionSemesterFilterOptions();
     renderFlowchartTree();
     updateHud();
 }
@@ -8964,7 +9021,6 @@ function openCourseDetails(code) {
     const performSaveSemester = (newSem) => {
         newSem = parseFloat(newSem);
         if (isNaN(newSem) || newSem < 1) return;
-        if (newSem === 9) newSem = 2.5;
 
         // Strict prerequisite and dependent validation
         const validatePrereqs = (crs, targetSem) => {
@@ -9011,7 +9067,7 @@ function openCourseDetails(code) {
                 alert(`חסימת שיבוץ: ${prereqCheck.message}`);
             }
             if (semesterSelect) {
-                const cur = Number(course.semester) === 9 ? 2.5 : Number(course.semester || 1);
+                const cur = Number(course.semester || 1);
                 semesterSelect.value = String(cur);
             }
             return;
@@ -9029,7 +9085,7 @@ function openCourseDetails(code) {
                     alert(`חסימת שיבוץ: ${msg}`);
                 }
                 if (semesterSelect) {
-                    const cur = Number(course.semester) === 9 ? 2.5 : Number(course.semester || 1);
+                    const cur = Number(course.semester || 1);
                     semesterSelect.value = String(cur);
                 }
                 return;
@@ -9043,7 +9099,7 @@ function openCourseDetails(code) {
         if (!plannerMove.valid) {
             showToastNotification(`❌ חסימת שיבוץ: ${plannerMove.message}`, 'error');
             if (semesterSelect) {
-                const cur = Number(course.semester) === 9 ? 2.5 : Number(course.semester || 1);
+                const cur = Number(course.semester || 1);
                 semesterSelect.value = String(cur);
             }
             return;
@@ -9083,44 +9139,21 @@ function openCourseDetails(code) {
     };
 
     if (semesterSelect) {
-        const activeDegreePlan = (typeof DegreePlanner !== 'undefined' && DegreePlanner.getCustomPlan) 
-            ? DegreePlanner.getCustomPlan() 
-            : (gameState.degreePlan || []);
-
-        const isSummerActive = (semNum) => {
-            const inPlan = Array.isArray(activeDegreePlan) && activeDegreePlan.some(s => {
-                const sNum = Number(s.semester);
-                return (s.isSummer === true || s.type === 'summer') && (sNum === semNum || (semNum === 2.5 && sNum === 9));
-            });
-            const hasCourses = Object.values(gameState.courses || {}).some(c => {
-                if (!c || c.semester === 0 || c.semester === '0') return false;
-                const cSem = Number(c.semester);
-                return cSem === semNum || (semNum === 2.5 && cSem === 9);
-            });
-            return inPlan || hasCourses;
-        };
-
-        const currentCourseSem = Number(course.semester) === 9 ? 2.5 : Number(course.semester || 1);
+        const currentCourseSem = Number(course.semester || 1);
 
         const summerStatus = (typeof PLANNER_CATALOG !== 'undefined' && PLANNER_CATALOG.isCourseOfferedInSummer)
             ? PLANNER_CATALOG.isCourseOfferedInSummer(course.code, course)
             : { offered: true };
         const summerLabelSuffix = !summerStatus.offered ? ' ⚠️ (לרוב לא מוצע בקיץ)' : '';
 
-        const options = [
-            { val: 1, label: "שנה א׳ - סמסטר א׳" },
-            { val: 2, label: "שנה א׳ - סמסטר ב׳" },
-            ...(isSummerActive(2.5) || currentCourseSem === 2.5 ? [{ val: 2.5, label: `שנה א׳ - סמסטר קיץ ☀️${summerLabelSuffix}` }] : []),
-            { val: 3, label: "שנה ב׳ - סמסטר א׳" },
-            { val: 4, label: "שנה ב׳ - סמסטר ב׳" },
-            ...(isSummerActive(4.5) || currentCourseSem === 4.5 ? [{ val: 4.5, label: `שנה ב׳ - סמסטר קיץ ☀️${summerLabelSuffix}` }] : []),
-            { val: 5, label: "שנה ג׳ - סמסטר א׳" },
-            { val: 6, label: "שנה ג׳ - סמסטר ב׳" },
-            ...(isSummerActive(6.5) || currentCourseSem === 6.5 ? [{ val: 6.5, label: `שנה ג׳ - סמסטר קיץ ☀️${summerLabelSuffix}` }] : []),
-            { val: 7, label: "שנה ד׳ - סמסטר א׳" },
-            { val: 8, label: "שנה ד׳ - סמסטר ב׳" },
-            ...(isSummerActive(8.5) || currentCourseSem === 8.5 ? [{ val: 8.5, label: `שנה ד׳ - סמסטר קיץ ☀️${summerLabelSuffix}` }] : [])
-        ];
+        const orderedSems = getOrderedDegreeSemesters({ includeSemester: currentCourseSem });
+        const options = orderedSems.map(s => {
+            const meta = getHebrewSemesterMeta(s);
+            return {
+                val: s,
+                label: meta.isSummer ? `${meta.fullLabel}${summerLabelSuffix}` : meta.fullLabel
+            };
+        });
         semesterSelect.innerHTML = options.map(opt => `<option value="${opt.val}">${opt.label}</option>`).join('');
         semesterSelect.value = String(currentCourseSem);
 
@@ -10794,12 +10827,15 @@ function renderModalTaskList(course) {
                                 alert(`⚠️ נכשלת ב${task.title} (ציון ${task.grade} מתוך 100).\n\nעליך לחזור על הקורס כולו. הקורס יאופס ויועבר לסמסטר עתידי.`);
                                 
                                 const moveTwo = confirm("האם להעביר את הקורס לשנה הבאה (בעוד 2 סמסטרים)? לחץ ביטול כדי להעביר לסמסטר הבא.");
-                                const currentSem = course.semester;
-                                const nextSem = moveTwo ? Math.min(8, currentSem + 2) : Math.min(8, currentSem + 1);
+                                const currentSem = Number(course.semester) || 1;
+                                const nextSem = moveTwo ? currentSem + 2 : currentSem + 1;
                                 
                                 course.semester = nextSem;
                                 course.status = 'available'; // Set status back to available (requires re-registration)
                                 course.grade = null;
+                                if (window.DegreePlanner && typeof window.DegreePlanner.syncTreeToPlanner === 'function') {
+                                    window.DegreePlanner.syncTreeToPlanner();
+                                }
                                 
                                 // Reset all tasks
                                 course.tasks.forEach(t => {
@@ -14682,6 +14718,7 @@ function renderNotionTasksTable() {
     const isCourseSort = window._notionTaskSort === 'course';
     syncNotionTaskControls();
     
+    if (typeof syncNotionSemesterFilterOptions === 'function') syncNotionSemesterFilterOptions();
     if (window.ScreenMotion) window.ScreenMotion.rows(tableBody); // rows that change places glide there
     tableBody.innerHTML = "";
     
@@ -15757,9 +15794,9 @@ function openTaskSidePeek(courseCode, taskId) {
                     // Enforce Technion 2-sitting cap: can never sit more than 2 moed exams for a course in a semester
                     if (isMoedC || sittingsCapReached || (isMoedB && !isReservistCourse)) {
                         const baseSem = Number(course.semester || 1);
-                        let nextOfferedSem = Math.min(8, baseSem + 1);
+                        let nextOfferedSem = baseSem + 1;
                         if (window.PLANNER_CATALOG && typeof window.PLANNER_CATALOG.isCourseOfferedInSemester === 'function') {
-                            for (let s = baseSem + 1; s <= Math.max(8, baseSem + 3); s++) {
+                            for (let s = baseSem + 1; s <= baseSem + 4; s++) {
                                 const check = window.PLANNER_CATALOG.isCourseOfferedInSemester(course.code, course, s);
                                 if (check && check.offered) {
                                     nextOfferedSem = s;
@@ -15776,6 +15813,9 @@ function openTaskSidePeek(courseCode, taskId) {
                         course.semester = nextOfferedSem;
                         course.status = 'available';
                         course.grade = null;
+                        if (window.DegreePlanner && typeof window.DegreePlanner.syncTreeToPlanner === 'function') {
+                            window.DegreePlanner.syncTreeToPlanner();
+                        }
 
                         course.tasks.forEach(t => {
                             t.status = 'not_started';
@@ -17073,11 +17113,12 @@ function restoreNotionFilterPreferences(forceReapply = false) {
             }
         }
         if (Array.isArray(prefs.semesters)) {
+            if (typeof syncNotionSemesterFilterOptions === 'function') syncNotionSemesterFilterOptions();
             const semPopover = document.getElementById("notion-semester-filter-popover");
             if (semPopover) {
                 const semSet = new Set(prefs.semesters.map(Number));
                 semPopover.querySelectorAll(".notion-sem-opt-cb").forEach(cb => {
-                    cb.checked = semSet.has(parseInt(cb.getAttribute("data-sem"), 10));
+                    cb.checked = semSet.has(parseFloat(cb.getAttribute("data-sem")));
                 });
                 if (typeof updateSemesterFilterSummary === 'function') updateSemesterFilterSummary();
                 if (typeof populateNotionCourseFilter === 'function') populateNotionCourseFilter();
@@ -17211,15 +17252,88 @@ function updateFilterSummary() {
 // ==========================================
 // Notion Multi-Select Semester Filter Popover
 // ==========================================
+function syncNotionSemesterFilterOptions() {
+    const popover = document.getElementById("notion-semester-filter-popover");
+    const body = popover ? popover.querySelector(".notion-filter-popover-body") : null;
+    const hiddenSelect = document.getElementById("filter-semester");
+    if (!popover || !body) return;
+
+    const orderedSems = getOrderedDegreeSemesters({ minRegular: 8 });
+    const semsForFilter = orderedSems.filter(s => {
+        if (s % 1 === 0) return true;
+        return Object.values((typeof gameState !== 'undefined' && gameState && gameState.courses) || {}).some(c => c && Number(c.semester) === s);
+    });
+    const sig = semsForFilter.join(',');
+    if (body.dataset.semSig === sig) return;
+
+    const existingCbs = Array.from(body.querySelectorAll(".notion-sem-opt-cb"));
+    const existingSig = existingCbs.map(cb => Number(cb.getAttribute("data-sem"))).join(',');
+    if (!body.dataset.semSig && existingSig === sig) {
+        body.dataset.semSig = sig;
+        return;
+    }
+    const checkedBefore = new Set();
+    existingCbs.forEach(cb => {
+        if (cb.checked) checkedBefore.add(Number(cb.getAttribute("data-sem")));
+    });
+    const allWereChecked = existingCbs.length > 0 && checkedBefore.size === existingCbs.length;
+    const existingSet = new Set(existingCbs.map(cb => Number(cb.getAttribute("data-sem"))));
+    const curActiveSem = Number((typeof gameState !== 'undefined' && gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 3);
+
+    if (hiddenSelect) {
+        const prevVal = hiddenSelect.value || "active";
+        const activeMeta = getHebrewSemesterMeta(curActiveSem);
+        const opts = [
+            `<option value="active">סמסטר נוכחי (${activeMeta.shortLabel})</option>`,
+            `<option value="all">כל הסמסטרים</option>`
+        ];
+        semsForFilter.forEach(s => {
+            const meta = getHebrewSemesterMeta(s);
+            const suffix = s === curActiveSem ? ' (נוכחי)' : '';
+            opts.push(`<option value="${s}">${meta.term.replace(' ☀️', '')}${suffix}</option>`);
+        });
+        hiddenSelect.innerHTML = opts.join('');
+        hiddenSelect.value = Array.from(hiddenSelect.options).some(o => o.value === prevVal) ? prevVal : 'all';
+    }
+
+    body.innerHTML = semsForFilter.map(s => {
+        const meta = getHebrewSemesterMeta(s);
+        const safeId = `filter-sem-${String(s).replace('.', '_')}`;
+        const pillClass = (s % 1 === 0 && s <= 8) ? `sem-${s}` : 'sem-extra';
+        const suffix = s === curActiveSem ? ' (נוכחי)' : '';
+        const isChecked = existingSet.has(s) ? checkedBefore.has(s) : allWereChecked;
+        return `
+            <div class="notion-filter-item-row flat">
+                <label for="${safeId}" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
+                    <span class="notion-semester-pill ${pillClass}" style="pointer-events: none;">${meta.term.replace(' ☀️', '')}${suffix}</span>
+                </label>
+                <input type="checkbox" id="${safeId}" class="notion-filter-cb notion-sem-opt-cb" data-sem="${s}"${isChecked ? ' checked' : ''}>
+            </div>
+        `;
+    }).join('');
+
+    body.dataset.semSig = sig;
+    const selectAllBtn = document.getElementById("notion-semester-select-all");
+    if (selectAllBtn) {
+        const newCbs = Array.from(body.querySelectorAll(".notion-sem-opt-cb"));
+        const allChecked = newCbs.length > 0 && newCbs.every(cb => cb.checked);
+        selectAllBtn.innerText = allChecked ? "בטל הכל" : "בחר הכל";
+    }
+    if (typeof updateSemesterFilterSummary === 'function') updateSemesterFilterSummary();
+}
+window.syncNotionSemesterFilterOptions = syncNotionSemesterFilterOptions;
+
 function setupNotionSemesterFilterPopover() {
     const btn = document.getElementById("notion-semester-filter-btn");
     const popover = document.getElementById("notion-semester-filter-popover");
     const selectAllBtn = document.getElementById("notion-semester-select-all");
     
     if (!btn || !popover) return;
+    syncNotionSemesterFilterOptions();
     
     btn.addEventListener("click", (e) => {
         e.stopPropagation();
+        syncNotionSemesterFilterOptions();
         popover.classList.toggle("show");
         btn.classList.toggle("active", popover.classList.contains("show"));
         keepFilterMenuOnScreen(popover);
@@ -17232,19 +17346,20 @@ function setupNotionSemesterFilterPopover() {
         }
     });
     
-    const semCheckboxes = popover.querySelectorAll(".notion-sem-opt-cb");
-    semCheckboxes.forEach(cb => {
-        cb.addEventListener("change", () => {
-            updateSemesterFilterSummary();
-            if (typeof populateNotionCourseFilter === 'function') populateNotionCourseFilter();
-            saveNotionFilterPreferences();
-            renderNotionTasksTable();
-        });
+    popover.addEventListener("change", (e) => {
+        if (!e.target || !e.target.classList || !e.target.classList.contains("notion-sem-opt-cb")) return;
+        const cbs = Array.from(popover.querySelectorAll(".notion-sem-opt-cb"));
+        if (selectAllBtn) selectAllBtn.innerText = (cbs.length > 0 && cbs.every(cb => cb.checked)) ? "בטל הכל" : "בחר הכל";
+        updateSemesterFilterSummary();
+        if (typeof populateNotionCourseFilter === 'function') populateNotionCourseFilter();
+        saveNotionFilterPreferences();
+        renderNotionTasksTable();
     });
     
     if (selectAllBtn) {
         selectAllBtn.addEventListener("click", (e) => {
             e.stopPropagation();
+            const semCheckboxes = popover.querySelectorAll(".notion-sem-opt-cb");
             const allChecked = Array.from(semCheckboxes).every(cb => cb.checked);
             semCheckboxes.forEach(cb => cb.checked = !allChecked);
             selectAllBtn.innerText = allChecked ? "בחר הכל" : "בטל הכל";
@@ -17263,7 +17378,7 @@ function getActiveSemesterFilters() {
     if (checkedOpts.length === 0) return new Set();
     const sems = new Set();
     checkedOpts.forEach(cb => {
-        const val = parseInt(cb.getAttribute("data-sem"), 10);
+        const val = parseFloat(cb.getAttribute("data-sem"));
         if (!isNaN(val)) sems.add(val);
     });
     return sems;
@@ -18466,25 +18581,27 @@ function setupFlowchartPanAndWheel() {
     setupFlowchartTouchGestures(scrollWrap);
 }
 
-// Course Map touch gestures (phone & tablet):
-// - Single tap on a course pins its prerequisites/dependents highlight
-// - Tap on empty canvas clears the pinned highlight
-// - Second tap on the pinned course opens Course Details
-// - Long press (420 ms) drags a non-completed course to another semester row
+// Course Map gestures (phone, tablet, and computer):
+// - Touch/Pen: single tap pins prerequisites/dependents, tap empty clears, second tap opens Course Details,
+//   long press (420 ms) drags a non-completed course to another semester row or below the last row to add a new semester.
+// - Mouse: hover highlights, single click opens Course Details, press-and-drag (8 px or 420 ms hold) moves a non-completed course.
 function setupFlowchartTouchGestures(scrollWrap) {
     if (!scrollWrap || scrollWrap._fcTouchGesturesBound) return;
     scrollWrap._fcTouchGesturesBound = true;
 
     const HOLD_MS = 420;
     const MOVE_CANCEL_PX = 10;
-    const EDGE_ZONE_PX = 56;
-    const EDGE_SCROLL_STEP = 8;
+    const MOUSE_DRAG_THRESHOLD_PX = 8;
+    const EDGE_ZONE_PX = 68;
+    const EDGE_SCROLL_MIN_STEP = 10;
+    const EDGE_SCROLL_MAX_STEP = 18;
 
     let active = null;
     let bgTap = null;
     let suppressNextTouchend = false;
 
     const isTouchOrPen = (e) => e.pointerType === 'touch' || e.pointerType === 'pen';
+    const isPrimaryMouse = (e) => e.pointerType === 'mouse' && e.button === 0;
     const isInsideScrollWrap = (clientX, clientY) => {
         const wr = scrollWrap.getBoundingClientRect();
         return clientX >= wr.left && clientX <= wr.right && clientY >= wr.top && clientY <= wr.bottom;
@@ -18501,11 +18618,48 @@ function setupFlowchartTouchGestures(scrollWrap) {
         if (courses[code]) return courses[code];
         return Object.values(courses).find(c => c && (c.code === code || c.altCode === code)) || null;
     };
-    const findSemesterBandAtY = (clientY) => {
+    const getNextNewSemesterNumber = () => (
+        (window.DegreePlanner && typeof window.DegreePlanner.getNextRegularSemesterNumber === 'function')
+            ? window.DegreePlanner.getNextRegularSemesterNumber()
+            : Math.max(8, ...getOrderedDegreeSemesters().filter(n => n % 1 === 0)) + 1
+    );
+    const mountNewSemesterDropzone = () => {
+        const prev = document.getElementById('fc-new-semester-dropzone');
+        if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+        const nextSemNum = getNextNewSemesterNumber();
+        const zone = document.createElement('div');
+        zone.id = 'fc-new-semester-dropzone';
+        zone.className = 'fc-new-semester-dropzone';
+        zone.setAttribute('data-sem', String(nextSemNum));
+        zone.setAttribute('data-new-semester', 'true');
+        zone.setAttribute('dir', 'rtl');
+        zone.setAttribute('lang', 'he');
+        zone.setAttribute('role', 'region');
+        zone.setAttribute('aria-label', `סמסטר חדש ${nextSemNum}`);
+        zone.dataset.defaultSub = `שחרר כאן כדי לפתוח סמסטר ${nextSemNum} ולהעביר אליו את הקורס`;
+        zone.innerHTML = `<div class="fc-new-sem-inner"><span class="fc-new-sem-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span><div class="fc-new-sem-copy"><div class="fc-new-sem-title-row"><span class="fc-new-sem-title">סמסטר חדש</span><span class="fc-new-sem-badge">סמסטר <bdi dir="ltr">${nextSemNum}</bdi></span></div><div class="fc-new-sem-sub">שחרר כאן כדי לפתוח סמסטר <bdi dir="ltr">${nextSemNum}</bdi> ולהעביר אליו את הקורס</div></div></div>`;
+        scrollWrap.appendChild(zone);
+        return { zone, nextSemNum };
+    };
+    const removeNewSemesterDropzone = () => {
+        const dz = document.getElementById('fc-new-semester-dropzone');
+        if (dz && dz.parentNode) dz.parentNode.removeChild(dz);
+    };
+    const findDropTargetAtY = (clientY) => {
+        const dz = document.getElementById('fc-new-semester-dropzone');
+        if (dz) {
+            const dzRect = dz.getBoundingClientRect();
+            if (clientY >= dzRect.top && clientY <= dzRect.bottom) {
+                return { el: dz, sem: parseFloat(dz.getAttribute('data-sem')), isNewSemester: true, label: `סמסטר חדש (${dz.getAttribute('data-sem')})` };
+            }
+        }
         const bands = scrollWrap.querySelectorAll('.fc-semester-band[data-sem]');
         for (let i = 0; i < bands.length; i++) {
             const rect = bands[i].getBoundingClientRect();
-            if (clientY >= rect.top && clientY <= rect.bottom) return bands[i];
+            if (clientY >= rect.top && clientY <= rect.bottom) {
+                const sem = parseFloat(bands[i].getAttribute('data-sem'));
+                return { el: bands[i], sem, isNewSemester: false, label: bands[i].getAttribute('data-sem-label') || `סמסטר ${sem}` };
+            }
         }
         return null;
     };
@@ -18513,6 +18667,11 @@ function setupFlowchartTouchGestures(scrollWrap) {
         scrollWrap.querySelectorAll('.fc-drop-target, .fc-drop-target-invalid').forEach(el => {
             el.classList.remove('fc-drop-target', 'fc-drop-target-invalid');
         });
+        const dz = document.getElementById('fc-new-semester-dropzone');
+        if (dz) {
+            const sub = dz.querySelector('.fc-new-sem-sub');
+            if (sub && dz.dataset.defaultSub) sub.textContent = dz.dataset.defaultSub;
+        }
     };
 
     const cancelGesture = () => {
@@ -18523,6 +18682,7 @@ function setupFlowchartTouchGestures(scrollWrap) {
             if (active.nodeEl) active.nodeEl.classList.remove('fc-node-dragging');
             active = null;
         }
+        removeNewSemesterDropzone();
         scrollWrap.classList.remove('fc-dragging-course');
         clearBandHighlights();
         bgTap = null;
@@ -18537,14 +18697,17 @@ function setupFlowchartTouchGestures(scrollWrap) {
             active.ghostEl.style.left = `${clientX}px`;
             active.ghostEl.style.top = `${clientY}px`;
         }
-        const band = isInsideScrollWrap(clientX, clientY) ? findSemesterBandAtY(clientY) : null;
-        const sem = band ? parseFloat(band.getAttribute('data-sem')) : null;
-        const semLabel = band ? (band.getAttribute('data-sem-label') || `סמסטר ${sem}`) : '';
+        const hit = isInsideScrollWrap(clientX, clientY) ? findDropTargetAtY(clientY) : null;
+        const band = hit ? hit.el : null;
+        const sem = hit ? hit.sem : null;
+        const isNewSem = Boolean(hit && hit.isNewSemester);
+        const semLabel = hit ? hit.label : '';
         if (band === active.hoveredBandEl) return;
 
         clearBandHighlights();
         active.hoveredBandEl = band;
         active.hoveredSem = sem;
+        active.hoveredIsNewSemester = isNewSem;
 
         const targetEl = active.ghostEl ? active.ghostEl.querySelector('.fc-drag-ghost-target') : null;
         if (!band || isNaN(sem)) {
@@ -18554,7 +18717,7 @@ function setupFlowchartTouchGestures(scrollWrap) {
             }
             return;
         }
-        if (Number(sem) === Number(active.sourceSem)) {
+        if (!isNewSem && Number(sem) === Number(active.sourceSem)) {
             if (targetEl) {
                 targetEl.textContent = 'אותו סמסטר';
                 targetEl.classList.remove('valid', 'invalid');
@@ -18571,14 +18734,18 @@ function setupFlowchartTouchGestures(scrollWrap) {
         if (check && check.valid) {
             band.classList.add('fc-drop-target');
             if (targetEl) {
-                targetEl.textContent = `← ${semLabel}`;
+                targetEl.textContent = isNewSem ? `← סמסטר חדש (${sem})` : `← ${semLabel}`;
                 targetEl.classList.add('valid');
                 targetEl.classList.remove('invalid');
             }
         } else {
             band.classList.add('fc-drop-target-invalid');
+            if (isNewSem) {
+                const sub = band.querySelector('.fc-new-sem-sub');
+                if (sub && check && check.message) sub.textContent = check.message;
+            }
             if (targetEl) {
-                targetEl.textContent = `✕ ${semLabel} (לא ניתן)`;
+                targetEl.textContent = isNewSem ? `✕ סמסטר ${sem} (לא ניתן)` : `✕ ${semLabel} (לא ניתן)`;
                 targetEl.classList.add('invalid');
                 targetEl.classList.remove('valid');
             }
@@ -18590,12 +18757,19 @@ function setupFlowchartTouchGestures(scrollWrap) {
             if (!active || !active.dragging) return;
             const wrapRect = scrollWrap.getBoundingClientRect();
             let scrolled = false;
-            if (active.curY < wrapRect.top + EDGE_ZONE_PX && scrollWrap.scrollTop > 0) {
-                scrollWrap.scrollTop -= EDGE_SCROLL_STEP;
-                scrolled = true;
-            } else if (active.curY > wrapRect.bottom - EDGE_ZONE_PX) {
+            const distTop = active.curY - wrapRect.top;
+            const distBottom = wrapRect.bottom - active.curY;
+            if (distTop < EDGE_ZONE_PX && scrollWrap.scrollTop > 0) {
+                const ratio = Math.max(0, Math.min(1, (EDGE_ZONE_PX - distTop) / EDGE_ZONE_PX));
+                const step = Math.round(EDGE_SCROLL_MIN_STEP + ratio * (EDGE_SCROLL_MAX_STEP - EDGE_SCROLL_MIN_STEP));
                 const prev = scrollWrap.scrollTop;
-                scrollWrap.scrollTop += EDGE_SCROLL_STEP;
+                scrollWrap.scrollTop -= step;
+                scrolled = scrollWrap.scrollTop !== prev;
+            } else if (distBottom < EDGE_ZONE_PX) {
+                const ratio = Math.max(0, Math.min(1, (EDGE_ZONE_PX - distBottom) / EDGE_ZONE_PX));
+                const step = Math.round(EDGE_SCROLL_MIN_STEP + ratio * (EDGE_SCROLL_MAX_STEP - EDGE_SCROLL_MIN_STEP));
+                const prev = scrollWrap.scrollTop;
+                scrollWrap.scrollTop += step;
                 scrolled = scrollWrap.scrollTop !== prev;
             }
             if (scrolled) updateDragPosition(active.curX, active.curY);
@@ -18610,6 +18784,7 @@ function setupFlowchartTouchGestures(scrollWrap) {
 
         if (isCompletedCourse(active.course)) {
             active.holdBlocked = true;
+            if (active.pointerType === 'mouse') window._fcSuppressClickUntil = Date.now() + 450;
             if (typeof showToastNotification === 'function') {
                 showToastNotification(`הקורס "${active.course.name}" כבר הושלם ואינו ניתן להזזה.`, 'warning');
             }
@@ -18623,10 +18798,16 @@ function setupFlowchartTouchGestures(scrollWrap) {
         scrollWrap.classList.add('fc-dragging-course');
         if (active.nodeEl) active.nodeEl.classList.add('fc-node-dragging');
 
-        try {
-            if (typeof vibrateForSwipe === 'function') vibrateForSwipe(0.65, 22);
-            else if (navigator.vibrate) navigator.vibrate(22);
-        } catch (_) {}
+        const dzInfo = mountNewSemesterDropzone();
+        active.newSemZoneEl = dzInfo.zone;
+        active.nextSemNum = dzInfo.nextSemNum;
+
+        if (active.pointerType !== 'mouse') {
+            try {
+                if (typeof vibrateForSwipe === 'function') vibrateForSwipe(0.65, 22);
+                else if (navigator.vibrate) navigator.vibrate(22);
+            } catch (_) {}
+        }
 
         const existing = document.getElementById('fc-touch-drag-ghost');
         if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
@@ -18646,9 +18827,13 @@ function setupFlowchartTouchGestures(scrollWrap) {
     };
 
     scrollWrap.addEventListener('pointerdown', (e) => {
-        if (!isTouchOrPen(e)) return;
-        window._fcLastTouchAt = Date.now();
-        suppressNextTouchend = false;
+        const touchOrPen = isTouchOrPen(e);
+        const mouseLeft = isPrimaryMouse(e);
+        if (!touchOrPen && !mouseLeft) return;
+        if (touchOrPen) {
+            window._fcLastTouchAt = Date.now();
+            suppressNextTouchend = false;
+        }
 
         if (active) {
             cancelGesture();
@@ -18657,7 +18842,7 @@ function setupFlowchartTouchGestures(scrollWrap) {
 
         const nodeEl = e.target.closest('.fc-node-group');
         if (!nodeEl) {
-            if (!e.target.closest('.fc-sem-add-btn') && !e.target.closest('button')) {
+            if (touchOrPen && !e.target.closest('.fc-sem-add-btn') && !e.target.closest('button')) {
                 bgTap = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
             }
             return;
@@ -18667,10 +18852,11 @@ function setupFlowchartTouchGestures(scrollWrap) {
         const course = resolveCourse(code);
         if (!course) return;
         const rawSem = Number(course.semester);
-        const sourceSem = rawSem === 9 ? 2.5 : (rawSem || 1);
+        const sourceSem = rawSem || 1;
 
         active = {
             pointerId: e.pointerId,
+            pointerType: e.pointerType,
             code: course.code,
             course,
             sourceSem,
@@ -18684,8 +18870,11 @@ function setupFlowchartTouchGestures(scrollWrap) {
             holdBlocked: false,
             holdTimer: null,
             ghostEl: null,
+            newSemZoneEl: null,
+            nextSemNum: null,
             hoveredSem: null,
             hoveredBandEl: null,
+            hoveredIsNewSemester: false,
             moveCheckCache: {},
             autoScrollRaf: null
         };
@@ -18699,13 +18888,26 @@ function setupFlowchartTouchGestures(scrollWrap) {
             }
         }
         if (!active || e.pointerId !== active.pointerId) return;
-        window._fcLastTouchAt = Date.now();
+        if (active.pointerType !== 'mouse') window._fcLastTouchAt = Date.now();
 
         if (active.dragging) {
             updateDragPosition(e.clientX, e.clientY);
             return;
         }
-        if (Math.hypot(e.clientX - active.startX, e.clientY - active.startY) > MOVE_CANCEL_PX) {
+        const dist = Math.hypot(e.clientX - active.startX, e.clientY - active.startY);
+        if (active.pointerType === 'mouse') {
+            active.curX = e.clientX;
+            active.curY = e.clientY;
+            if (dist >= MOUSE_DRAG_THRESHOLD_PX && !active.holdBlocked) {
+                if (active.holdTimer) {
+                    clearTimeout(active.holdTimer);
+                    active.holdTimer = null;
+                }
+                beginCourseDrag();
+            }
+            return;
+        }
+        if (dist > MOVE_CANCEL_PX) {
             active.moved = true;
             if (active.holdTimer) {
                 clearTimeout(active.holdTimer);
@@ -18810,19 +19012,57 @@ function setupFlowchartTouchGestures(scrollWrap) {
             bgTap = null;
         }
         if (!active || e.pointerId !== active.pointerId) return;
-        window._fcLastTouchAt = Date.now();
+        const isMouse = active.pointerType === 'mouse';
+        if (!isMouse) window._fcLastTouchAt = Date.now();
 
         const state = active;
         if (state.dragging) {
-            const bandNow = isInsideScrollWrap(e.clientX, e.clientY) ? findSemesterBandAtY(e.clientY) : null;
-            const targetSem = bandNow ? parseFloat(bandNow.getAttribute('data-sem')) : null;
+            const hitNow = isInsideScrollWrap(e.clientX, e.clientY) ? findDropTargetAtY(e.clientY) : null;
             cancelGesture();
-            suppressNextTouchend = true;
+            if (isMouse) window._fcSuppressClickUntil = Date.now() + 450;
+            else suppressNextTouchend = true;
+
+            if (hitNow && hitNow.isNewSemester) {
+                if (window.DegreePlanner && typeof window.DegreePlanner.moveCourseToNewSemester === 'function') {
+                    const res = window.DegreePlanner.moveCourseToNewSemester(state.code);
+                    if (res && res.ok) {
+                        requestAnimationFrame(() => {
+                            const newBand = scrollWrap.querySelector(`.fc-semester-band[data-sem="${res.createdSemester}"]`);
+                            if (newBand && typeof newBand.scrollIntoView === 'function') {
+                                newBand.scrollIntoView({ behavior: 'auto', block: 'end', inline: 'nearest' });
+                            } else {
+                                scrollWrap.scrollTop = scrollWrap.scrollHeight;
+                            }
+                        });
+                        if (typeof offerUndo === 'function') {
+                            const courseTitle = state.course.name || state.code;
+                            offerUndo(
+                                `נוסף סמסטר ${res.createdSemester} והקורס "${courseTitle}" הועבר אליו`,
+                                () => {
+                                    if (window.DegreePlanner && typeof window.DegreePlanner.undoMoveToNewSemester === 'function') {
+                                        window.DegreePlanner.undoMoveToNewSemester(state.code, res.previousSemester, res.createdSemester);
+                                    }
+                                },
+                                `הקורס "${courseTitle}" הוחזר לסמסטר ${res.previousSemester} וסמסטר ${res.createdSemester} הוסר`
+                            );
+                        }
+                    }
+                }
+                return;
+            }
+
+            const targetSem = hitNow ? hitNow.sem : null;
             if (targetSem !== null && !isNaN(targetSem) && Number(targetSem) !== Number(state.sourceSem)) {
                 if (window.DegreePlanner && typeof window.DegreePlanner.setCourseSemester === 'function') {
                     window.DegreePlanner.setCourseSemester(state.code, targetSem);
                 }
             }
+            return;
+        }
+
+        if (isMouse) {
+            if (state.holdBlocked) window._fcSuppressClickUntil = Date.now() + 450;
+            cancelGesture();
             return;
         }
 
@@ -18851,12 +19091,17 @@ function setupFlowchartTouchGestures(scrollWrap) {
     }, { passive: false });
 
     scrollWrap.addEventListener('click', (e) => {
+        if (Date.now() < (window._fcSuppressClickUntil || 0)) {
+            e.stopPropagation();
+            e.preventDefault();
+            return;
+        }
         if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
         if (!window._pinnedFlowchartCode) return;
         if (e.target.closest('.fc-node-group') || e.target.closest('.fc-sem-add-btn') || e.target.closest('button')) return;
         window._pinnedFlowchartCode = null;
         clearFlowchartHighlight();
-    });
+    }, true);
 
     window.addEventListener('pointercancel', (e) => {
         if (active && e.pointerId === active.pointerId) cancelGesture();
@@ -18889,41 +19134,8 @@ function renderFlowchartTree() {
         DegreePlanner.syncPlannerToTree(true);
     }
 
-    // 1. Group all courses by their ACTUAL semester in gameState.courses
-    // Check which summer semesters are active (either explicitly added in planner or having assigned courses)
-    const activeDegreePlan = (typeof DegreePlanner !== 'undefined' && DegreePlanner.getCustomPlan) 
-        ? DegreePlanner.getCustomPlan() 
-        : (gameState.degreePlan || []);
-
-    const isSummerActive = (semNum) => {
-        const inPlan = Array.isArray(activeDegreePlan) && activeDegreePlan.some(s => {
-            const sNum = Number(s.semester);
-            return (s.isSummer === true || s.type === 'summer') && (sNum === semNum || (semNum === 2.5 && sNum === 9));
-        });
-        const hasCourses = Object.values(gameState.courses || {}).some(c => {
-            if (!c || c.semester === 0 || c.semester === '0') return false;
-            const cSem = Number(c.semester);
-            return cSem === semNum || (semNum === 2.5 && cSem === 9);
-        });
-        return inPlan || hasCourses;
-    };
-
-    const ALL_SEMESTER_ROWS = [
-        { sem: 1, year: "שנה א׳", term: "סמסטר א׳" },
-        { sem: 2, year: "שנה א׳", term: "סמסטר ב׳" },
-        ...(isSummerActive(2.5) ? [{ sem: 2.5, year: "שנה א׳", term: "סמסטר קיץ ☀️", isSummer: true }] : []),
-        { sem: 3, year: "שנה ב׳", term: "סמסטר ג׳" },
-        { sem: 4, year: "שנה ב׳", term: "סמסטר ד׳" },
-        ...(isSummerActive(4.5) ? [{ sem: 4.5, year: "שנה ב׳", term: "סמסטר קיץ ☀️", isSummer: true }] : []),
-        { sem: 5, year: "שנה ג׳", term: "סמסטר ה׳" },
-        { sem: 6, year: "שנה ג׳", term: "סמסטר ו׳" },
-        ...(isSummerActive(6.5) ? [{ sem: 6.5, year: "שנה ג׳", term: "סמסטר קיץ ☀️", isSummer: true }] : []),
-        { sem: 7, year: "שנה ד׳", term: "סמסטר ז׳" },
-        { sem: 8, year: "שנה ד׳", term: "סמסטר ח׳" },
-        ...(isSummerActive(8.5) ? [{ sem: 8.5, year: "שנה ד׳", term: "סמסטר קיץ ☀️", isSummer: true }] : [])
-    ];
-
-    const SEMESTER_ROWS = ALL_SEMESTER_ROWS;
+    // 1. Group all courses by their ACTUAL semester in gameState.courses and the degree planner (single source of truth)
+    const SEMESTER_ROWS = getOrderedDegreeSemesters().map(s => getHebrewSemesterMeta(s));
 
     const semesterCourses = {};
     SEMESTER_ROWS.forEach(r => {
@@ -18976,12 +19188,15 @@ function renderFlowchartTree() {
         }
 
         let sem = Number(course.semester) || 1;
-        if (sem === 9) sem = 2.5;
+        if (!Number.isFinite(sem) || sem < 1) sem = 1;
         if (!SEMESTER_ROWS.some(r => r.sem === sem)) {
             if (sem % 1 !== 0) {
                 sem = Math.floor(sem);
             }
-            sem = Math.max(1, Math.min(8, sem));
+            if (!SEMESTER_ROWS.some(r => r.sem === sem)) {
+                SEMESTER_ROWS.push(getHebrewSemesterMeta(sem));
+                SEMESTER_ROWS.sort((a, b) => a.sem - b.sem);
+            }
         }
         if (!semesterCourses[sem]) semesterCourses[sem] = [];
         // Strict guard: QA infiltrators or Adir-specific Semester 4 Sports/MALAG filter
@@ -19312,6 +19527,7 @@ function renderFlowchartTree() {
 
         // Single click opens Course Details Modal on desktop mouse only (touch/pen uses double-tap)
         g.addEventListener("click", () => {
+            if (Date.now() < (window._fcSuppressClickUntil || 0)) return;
             if (Date.now() - (window._fcLastTouchAt || 0) < 700) return;
             openCourseDetails(course.code);
         });
@@ -19352,9 +19568,7 @@ window.centerFlowchartOnActiveSemester = function(opts = {}) {
     const svgEl = document.getElementById("flowchart-svg");
     if (!scrollWrap || !svgEl) return;
 
-    const rows = window.FLOWCHART_SEMESTER_ROWS || [
-        { sem: 1 }, { sem: 2 }, { sem: 3 }, { sem: 4 }, { sem: 5 }, { sem: 6 }, { sem: 7 }, { sem: 8 }
-    ];
+    const rows = window.FLOWCHART_SEMESTER_ROWS || getOrderedDegreeSemesters().map(sem => ({ sem }));
     let activeIdx = rows.findIndex(r =>
         Object.values(gameState.courses || {}).some(c => Number(c.semester || 1) === Number(r.sem) && c.status === 'active')
     );
@@ -24849,6 +25063,9 @@ function switchToState(newState) {
         newState.degreePlanUnassigned = gameState.degreePlanUnassigned;
     }
     gameState = newState;
+    if (typeof window !== 'undefined' && typeof window.normalizeLegacySummerNine === 'function') {
+        window.normalizeLegacySummerNine(gameState);
+    }
     window.gameState = gameState;
     if (window.DegreePlanner && typeof window.DegreePlanner.adoptRestoredState === 'function') {
         window.DegreePlanner.adoptRestoredState();
@@ -25045,6 +25262,10 @@ function validateAndSanitizeImportedRevision(rawText, fileMeta = {}) {
                     credits: Number.isFinite(Number(rev.credits)) ? Math.min(300, Math.max(0, Number(rev.credits))) : undefined
                 }));
         }
+    }
+
+    if (typeof window !== 'undefined' && typeof window.normalizeLegacySummerNine === 'function') {
+        window.normalizeLegacySummerNine(sanitized);
     }
 
     return sanitized;
@@ -25446,18 +25667,19 @@ window.renderAnalyticsCharts = function() {
     const kpiGradedRatio = document.getElementById("analytics-kpi-graded-ratio");
     if (kpiGradedRatio) kpiGradedRatio.innerText = `${gradedCount} עם ציון מספרי (${(completedCourses.length - gradedCount)} בינארי)`;
 
-    // Calculate Semester GPA data for Semesters 1 to 8
-    const termNames = ["", "סמסטר א׳", "סמסטר ב׳", "סמסטר ג׳", "סמסטר ד׳", "סמסטר ה׳", "סמסטר ו׳", "סמסטר ז׳", "סמסטר ח׳"];
+    // Calculate Semester GPA data for all semesters (1..8 and beyond)
     const semesterData = [];
     let bestTerm = null;
     let maxTermGpa = 0;
 
-    for (let s = 1; s <= 8; s++) {
+    getOrderedDegreeSemesters().forEach(s => {
+        const meta = getHebrewSemesterMeta(s);
+        const termName = meta.term.replace(' ☀️', '');
         const stats = typeof getSemesterStats === 'function' ? getSemesterStats(s) : { isCompleted: false, gpa: 0, gradedCredits: 0, totalCredits: 0, list: [] };
         const hasGpa = stats.gpa > 0 && stats.gradedCredits > 0;
         semesterData.push({
             semester: s,
-            name: termNames[s],
+            name: termName,
             gpa: stats.gpa || 0,
             hasData: hasGpa,
             gradedCredits: stats.gradedCredits || 0,
@@ -25467,9 +25689,9 @@ window.renderAnalyticsCharts = function() {
 
         if (hasGpa && stats.gpa > maxTermGpa) {
             maxTermGpa = stats.gpa;
-            bestTerm = { name: termNames[s], gpa: stats.gpa.toFixed(2) };
+            bestTerm = { name: termName, gpa: stats.gpa.toFixed(2) };
         }
-    }
+    });
 
     const kpiBestTerm = document.getElementById("analytics-kpi-best-term");
     if (kpiBestTerm) {

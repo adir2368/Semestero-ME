@@ -355,7 +355,10 @@
     function readSavedLocalRecord(storageKey) {
         const raw = localStorage.getItem(storageKey);
         let state = null;
-        try { state = raw ? JSON.parse(raw) : null; } catch (e) {}
+        try {
+            state = raw ? JSON.parse(raw) : null;
+            if (state) normalizeLegacySummerNine(state);
+        } catch (e) {}
         const hasData = Boolean(state && state.courses && typeof state.courses === 'object' && Object.keys(state.courses).length > 0);
         return { raw, state, hasData };
     }
@@ -1393,9 +1396,108 @@
         return remoteState;
     }
 
+    // Delegates to utils.js when loaded; includes a minimal self-contained fallback for isolated Node VM tests.
+    function normalizeLegacySummerNine(state) {
+        if (!state || typeof state !== 'object') return false;
+        if (typeof window !== 'undefined' && typeof window.normalizeLegacySummerNine === 'function') {
+            return window.normalizeLegacySummerNine(state);
+        }
+        let changed = false;
+        const isSummerEntry = s => Boolean(s && (s.isSummer === true || s.type === 'summer'));
+        const keysOf = (code, altCode, extraId) => {
+            const set = new Set();
+            const add = (val) => {
+                if (val === undefined || val === null || val === '') return;
+                const clean = String(val).trim().replace(/[-\s]/g, '');
+                if (!clean) return;
+                set.add(clean);
+                set.add(clean.replace(/^0+/, ''));
+                if (/^\d{8}$/.test(clean) && clean.startsWith('0') && clean[4] === '0') {
+                    const c6 = clean.slice(1, 4) + clean.slice(5);
+                    set.add(c6);
+                    set.add(c6.replace(/^0+/, ''));
+                } else if (/^\d{6}$/.test(clean)) {
+                    const c8 = '0' + clean.slice(0, 3) + '0' + clean.slice(3);
+                    set.add(c8);
+                    set.add(c8.replace(/^0+/, ''));
+                }
+            };
+            add(code); add(altCode); add(extraId);
+            return Array.from(set);
+        };
+        const regNineKeys = new Set(), legSumKeys = new Set();
+        if (Array.isArray(state.degreePlan)) {
+            let summerChanged = false, target25 = null;
+            const legacyEntries = [];
+            state.degreePlan.forEach(s => {
+                if (!s || typeof s !== 'object') return;
+                const semNum = Number(s.semester);
+                if (semNum === 9) {
+                    if (isSummerEntry(s)) {
+                        (s.courses || []).forEach(c => c && keysOf(c.code, c.altCode, c.id).forEach(k => legSumKeys.add(k)));
+                        legacyEntries.push(s);
+                    } else {
+                        (s.courses || []).forEach(c => c && keysOf(c.code, c.altCode, c.id).forEach(k => regNineKeys.add(k)));
+                    }
+                } else if (semNum === 2.5 && isSummerEntry(s) && !target25) {
+                    target25 = s;
+                }
+            });
+            if (legacyEntries.length > 0) {
+                summerChanged = true; changed = true;
+                const kept = [];
+                state.degreePlan.forEach(s => {
+                    if (!s || typeof s !== 'object') return;
+                    if (legacyEntries.includes(s)) {
+                        if (target25) {
+                            target25.courses = Array.isArray(target25.courses) ? target25.courses : [];
+                            const existing = new Set();
+                            target25.courses.forEach(ec => ec && keysOf(ec.code, ec.altCode, ec.id).forEach(k => existing.add(k)));
+                            (s.courses || []).forEach(c => {
+                                if (!c) return;
+                                const ck = keysOf(c.code, c.altCode, c.id);
+                                if (!ck.some(k => existing.has(k))) { target25.courses.push(c); ck.forEach(k => existing.add(k)); }
+                            });
+                            return;
+                        }
+                        s.semester = 2.5; s.isSummer = true; s.yearLabel = 'א׳';
+                        if (!s.title || s.title === 'סמסטר 9' || s.title === 'סמסטר קיץ ב׳') s.title = 'סמסטר קיץ א׳';
+                        target25 = s;
+                    }
+                    kept.push(s);
+                });
+                state.degreePlan = kept;
+            }
+            if (target25 && isSummerEntry(target25)) {
+                if (target25.yearLabel === 'ב׳' || !target25.yearLabel) {
+                    if (target25.yearLabel !== 'א׳') { target25.yearLabel = 'א׳'; changed = true; }
+                }
+                if (!target25.title || target25.title === 'סמסטר 9' || target25.title === 'סמסטר קיץ ב׳') {
+                    target25.title = 'סמסטר קיץ א׳'; changed = true;
+                }
+            }
+            if (summerChanged) state.degreePlan.sort((a, b) => (Number(a && a.semester) || 1) - (Number(b && b.semester) || 1));
+        }
+        if (state.courses && typeof state.courses === 'object' && !Array.isArray(state.courses)) {
+            Object.entries(state.courses).forEach(([key, course]) => {
+                if (!course || typeof course !== 'object') return;
+                const ck = keysOf(course.code || key, course.altCode, key);
+                if (course.id) keysOf(course.id).forEach(k => ck.push(k));
+                const inReg = ck.some(k => regNineKeys.has(k));
+                const inLeg = ck.some(k => legSumKeys.has(k));
+                if ((inLeg && !inReg && Number(course.semester) !== 2.5) || (Number(course.semester) === 9 && !inReg)) {
+                    course.semester = 2.5; changed = true;
+                }
+            });
+        }
+        return changed;
+    }
+
     // Joins this device's copy with another copy of the same account: the cloud's, or another device's over Wi-Fi.
     // localFirst: this device's copy is the newer one. otherWins: the other copy replaces fields that can't be joined.
     function mergeTwoCopies(localState, remoteState, { base = null, cloudUnchanged = false, localFirst = false, otherWins = false } = {}) {
+        if (localState) normalizeLegacySummerNine(localState);
+        if (remoteState) normalizeLegacySummerNine(remoteState);
         const planBaseFields = (!otherWins && base && base.fields) ? base.fields : null;
         if (!localFirst || !localState) {
             if (!otherWins) mergeRemainingFields(localState, Object.assign({}, remoteState), remoteState, cloudUnchanged, base);
@@ -1433,6 +1535,7 @@
 
     function sanitizeInboundState(state, targetUid) {
         if (!state) return state;
+        normalizeLegacySummerNine(state);
         const effectiveUid = targetUid || (typeof localStorage !== 'undefined' ? localStorage.getItem(SESSION_USER_KEY) : 'guest') || 'guest';
         const isAdirTarget = (effectiveUid === 'adir_moshe' && hasValidSessionProof('adir_moshe'));
 
@@ -2014,6 +2117,7 @@
                 try {
                     const parsed = JSON.parse(saved);
                     if (parsed && parsed.courses && Object.keys(parsed.courses).length > 0) {
+                        normalizeLegacySummerNine(parsed);
                         if (user.id === 'adir_moshe') {
                             const isAdirCorrupted = !parsed.gpa || parsed.gpa === 0 || !parsed.courses['104041'] || !parsed.courses['104041'].grade;
                             if (isAdirCorrupted) {
@@ -4111,14 +4215,21 @@
                                 <div class="form-group" style="margin-bottom: 8px;">
                                     <label style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">איזה סמסטר אתה לומד עכשיו?</label>
                                     <select id="edit-profile-sem" class="form-select" style="width: 100%; padding: 6px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.86rem;">
-                                        <option value="1" ${currentSem === 1 ? 'selected' : ''}>סמסטר א׳ (שנה א׳)</option>
-                                        <option value="2" ${currentSem === 2 ? 'selected' : ''}>סמסטר ב׳ (שנה א׳)</option>
-                                        <option value="3" ${currentSem === 3 ? 'selected' : ''}>סמסטר ג׳ (שנה ב׳)</option>
-                                        <option value="4" ${currentSem === 4 ? 'selected' : ''}>סמסטר ד׳ (שנה ב׳)</option>
-                                        <option value="5" ${currentSem === 5 ? 'selected' : ''}>סמסטר ה׳ (שנה ג׳)</option>
-                                        <option value="6" ${currentSem === 6 ? 'selected' : ''}>סמסטר ו׳ (שנה ג׳)</option>
-                                        <option value="7" ${currentSem === 7 ? 'selected' : ''}>סמסטר ז׳ (שנה ד׳)</option>
-                                        <option value="8" ${currentSem === 8 ? 'selected' : ''}>סמסטר ח׳ (שנה ד׳)</option>
+                                        ${(() => {
+                                            const planSems = Array.isArray(window.gameState && window.gameState.degreePlan)
+                                                ? window.gameState.degreePlan.map(s => Number(s && s.semester)).filter(n => Number.isInteger(n) && n >= 1)
+                                                : [];
+                                            const maxOptSem = Math.min(12, Math.max(8, currentSem || 1, ...planSems));
+                                            const semNames = ['', 'א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
+                                            const yearNames = ['', 'שנה א׳', 'שנה ב׳', 'שנה ג׳', 'שנה ד׳', 'שנה ה׳', 'שנה ו׳'];
+                                            const opts = [];
+                                            for (let s = 1; s <= maxOptSem; s++) {
+                                                const yLabel = yearNames[Math.ceil(s / 2)] || `שנה ${Math.ceil(s / 2)}`;
+                                                const sLabel = semNames[s] ? `סמסטר ${semNames[s]}` : `סמסטר ${s}`;
+                                                opts.push(`<option value="${s}" ${currentSem === s ? 'selected' : ''}>${sLabel} (${yLabel})</option>`);
+                                            }
+                                            return opts.join('');
+                                        })()}
                                     </select>
                                 </div>
                                 <div class="form-group" style="margin-bottom: 10px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 8px 10px;">
@@ -4722,9 +4833,13 @@
         getSavedCopy() {
             const uid = this.getActiveUser().id;
             let state = null;
-            try { state = JSON.parse(localStorage.getItem(this.getUserStorageKey(uid)) || 'null'); } catch (e) {}
+            try {
+                state = JSON.parse(localStorage.getItem(this.getUserStorageKey(uid)) || 'null');
+                if (state) normalizeLegacySummerNine(state);
+            } catch (e) {}
             return { uid, state };
         },
+        normalizeLegacySummerNine,
         fingerprintsOf(state) { return stateFingerprints(state); },
 
         // Joins another device's copy of this account into this device. fields: fingerprints of what both devices last had in common, or null.
