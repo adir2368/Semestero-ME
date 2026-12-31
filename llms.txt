@@ -10,7 +10,7 @@
 - It costs nothing and has no ads. No account is needed, and it never asks for the Technion password: Moodle is connected with a personal calendar link.
 - Data stays on the device, unless the student makes an account for backup and sync. Anonymous usage counts are collected.
 - It is an independent student project, not an official Technion service. Made by Adir Moshe, Faculty of Mechanical Engineering.
-- Current version: v4.3.0
+- Current version: v4.4.0
 
 ## Get the app
 

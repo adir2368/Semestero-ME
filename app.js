@@ -24288,8 +24288,8 @@ function initCalendarDayModal() {
 // ==============================================================================
 
 const APP_CURRENT_REVISION = {
-    code: "REV-2026.12.31-v4.3.0",
-    version: "4.3.0",
+    code: "REV-2026.12.31-v4.4.0",
+    version: "4.4.0",
     build: "20261229_03",
     date: "2026-12-29 09:30"
 };
