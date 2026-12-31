@@ -2291,6 +2291,19 @@ function isWinterSemesterStarted() {
     return new Date() >= TECHNION_WINTER_START_DATE;
 }
 
+// Where the app starts for a guest, who never said which semester they are in
+function semesterOfNewGuest() {
+    return isWinterSemesterStarted() ? 3 : 1;
+}
+
+// Whoever was in semester 2 before the winter began goes on to semester 3, once: anything saved since then is the student's own choice.
+// First-year students stay in semester 1, and whoever started in the spring is in an even semester in the winter.
+function movesOnToWinterSemester() {
+    const savedAt = Number(gameState.lastModified) || 0;
+    return isWinterSemesterStarted() && !gameState.startedInSpring && Number(gameState.currentActiveSemester) === 2
+        && savedAt > 0 && savedAt < TECHNION_WINTER_START_DATE.getTime();
+}
+
 // XP needed for next level
 function getXpNeeded(level) {
     if (level === 1) return 300;
@@ -3945,6 +3958,7 @@ function _loadSavedStateImpl() {
             } else {
                 gameState = JSON.parse(JSON.stringify(INITIAL_STATE));
             }
+            if (!curUser || !curUser.startingSemester) gameState.currentActiveSemester = null; // not chosen yet: semesterOfNewGuest
             recalculateCourseStates();
         }
     }
@@ -4895,17 +4909,15 @@ function _loadSavedStateImpl() {
         }
         gameState.hasLoadedGoogleCalendarAugustV3 = true;
         gameState.semesterGuardMode = gameState.semesterGuardMode || 'locked';
-        const winterStarted = isWinterSemesterStarted();
         let computedDefaultSem = 1;
         if (gameState.courses && typeof getSemesterStats === 'function') {
             if (getSemesterStats(1).isCompleted) computedDefaultSem = 2;
             if (getSemesterStats(2).isCompleted) computedDefaultSem = 3;
         }
-        if (winterStarted && !gameState.startedInSpring) computedDefaultSem = Math.max(computedDefaultSem, 3);
 
         const curUser = (window.AuthSync && window.AuthSync.getActiveUser()) ? window.AuthSync.getActiveUser() : null;
         if (gameState.currentActiveSemester === undefined || gameState.currentActiveSemester === null) {
-            gameState.currentActiveSemester = (curUser && curUser.startingSemester) ? curUser.startingSemester : computedDefaultSem;
+            gameState.currentActiveSemester = (curUser && curUser.startingSemester) ? curUser.startingSemester : Math.max(computedDefaultSem, semesterOfNewGuest());
         } else if (computedDefaultSem > gameState.currentActiveSemester) {
             gameState.currentActiveSemester = computedDefaultSem;
         }
@@ -5289,12 +5301,9 @@ function recalculateCourseStates() {
         });
     }
 
-    // Automatic Technion Semester Transition: Winter semester 2026/2027 starts on 28.10.2026
-    const winterStarted = isWinterSemesterStarted();
-    if (winterStarted && !gameState.startedInSpring) {
-        // From 28.10.2026 onwards: Auto-advance to Semester 3 (winter). Whoever started in the spring is in an even semester now.
-        if (!gameState.currentActiveSemester || gameState.currentActiveSemester < 3) {
-            gameState.currentActiveSemester = 3;
+    if (!gameState.currentActiveSemester || movesOnToWinterSemester()) {
+        gameState.currentActiveSemester = semesterOfNewGuest();
+        if (gameState.currentActiveSemester === 3) {
             Object.values(gameState.courses).forEach(c => {
                 if ((c.semester || 1) === 3 && c.status === 'available') {
                     c.status = 'active';

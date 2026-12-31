@@ -7,7 +7,7 @@ const TESTS = ['revision_start_point.test', 'cloud_outage.test', 'android_auto_b
     'curriculum_isolation_and_recommended_tracks.test', 'auth_session_persistence.test', 'test_miluim_and_moodle_sync', 'test_pass1_curriculum_hardening',
     'test_pass4_calendar_hardening', 'test_pass5_timetable_hardening', 'test_pass6_settings_global_hardening', 'test_pass7_native_stack_hardening',
     'test_ui_cleanup_v2_13_10.test', 'timetable_generator_test', 'test_technion_catalog_planner_e2e', 'verify_class_radar_15m_and_authentic_tasks.test',
-    'verify_classification_exams.test', 'course_colors.test', 'semester_names.test', 'verify_desktop_and_mobile_suite', 'verify_flowchart_course_tree_purity.test', 'verify_galaxy_watch_companion.test', 'qa_verify_watch_browser',
+    'verify_classification_exams.test', 'course_colors.test', 'semester_names.test', 'first_year_semester.test', 'verify_desktop_and_mobile_suite', 'verify_flowchart_course_tree_purity.test', 'verify_galaxy_watch_companion.test', 'qa_verify_watch_browser',
     'kmap_scroll.test', 'ai_planner_keeps.test',
     'planner_phone.test', // newer, but here it does not clash with the tests that other branches add above
     'timetable_week_fits.test', 'top_bar.test', 'task_filter_menus_phone.test', 'calendar_left_to_right.test', 'midterm_and_final.test', 'own_photo.test', 'audit_8_30_fixes.test', 'map_new_semester.test',

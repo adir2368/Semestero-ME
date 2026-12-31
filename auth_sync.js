@@ -2020,8 +2020,7 @@
                     id: 'guest', 
                     name: guestProfile.name || 'אורח', 
                     avatar: guestProfile.avatar || '🎓', 
-                    role: 'guest', 
-                    startingSemester: 1 
+                    role: 'guest'
                 };
             }
             const uid = localStorage.getItem(SESSION_USER_KEY);
@@ -2152,6 +2151,7 @@
             // Clean syllabus template for fresh student or guest
             if (typeof window.getCleanCurriculumState === 'function') {
                 const cleanState = window.getCleanCurriculumState(user.startingSemester || 1);
+                if (!user.startingSemester) cleanState.currentActiveSemester = null; // not chosen yet: app.js picks it
                 cleanState.student_name = user.name || (user.id === 'guest' ? 'אורח' : 'סטודנט');
                 cleanState.characterClass = 'סטודנט להנדסת מכונות - הטכניון';
                 return cleanState;
@@ -2666,6 +2666,7 @@
             // 3. Reset to clean empty syllabus
             if (typeof window.getCleanCurriculumState === 'function') {
                 const clean = window.getCleanCurriculumState(1);
+                clean.currentActiveSemester = null; // a guest did not choose one: app.js picks it
                 if (window.setGlobalGameState) {
                     window.setGlobalGameState(clean);
                 }
@@ -3071,6 +3072,7 @@
             // 4. Reset gameState to clean template
             if (typeof window.getCleanCurriculumState === 'function') {
                 const clean = window.getCleanCurriculumState();
+                clean.currentActiveSemester = null; // a guest did not choose one: app.js picks it
                 if (window.setGlobalGameState) {
                     window.setGlobalGameState(clean);
                 } else if (window.gameState) {

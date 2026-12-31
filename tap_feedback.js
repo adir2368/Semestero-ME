@@ -4,7 +4,7 @@
 (function() {
     const BUTTONS = 'button, [role="button"], [role="tab"], [role="switch"], [role="menuitem"], a.btn, summary, input[type="checkbox"], input[type="radio"]';
     const SHRINK_PX = 6, SMALLEST = 0.9; // the same few pixels for a small and a wide button
-    const PRESS_MS = 70, RELEASE_MS = 170, SHORTEST_PRESS_MS = 90, MOVED_PX = 10;
+    const PRESS_MS = 70, RELEASE_MS = 170, SHORTEST_PRESS_MS = 90, MOVED_PX = 10, FINGER_MOVES_PX = 3;
     const SAVE_WINDOW_MS = 1200; // the degree planner saves a moment after the tap
     const CHECK_MS = 850;
 
@@ -26,13 +26,19 @@
     }
 
     // Animations of the browser itself: they add nothing to the page, and keep running while the app is busy with the tap
-    function pressedLook(el) {
-        const width = el.getBoundingClientRect().width || 1, look = { filter: 'brightness(0.85)' };
-        if (!calm()) look.scale = String(Math.max(SMALLEST, 1 - SHRINK_PX / width));
+    function pressedLook(el, finger) {
+        const box = el.getBoundingClientRect(), look = { filter: 'brightness(0.85)' };
+        const scale = Math.max(SMALLEST, 1 - SHRINK_PX / (box.width || 1));
+        if (!calm() && !(finger && slipsAway(el, box, scale, finger))) look.scale = String(scale);
         return look;
     }
-    function pressIn(el) {
-        press = { el, look: pressedLook(el), at: performance.now() };
+    // The area that reacts to a finger shrinks with the button. At its edge the button would slip away from under the finger, and the tap would be lost.
+    function slipsAway(el, box, scale, finger) {
+        const from = (middle, at) => middle + (at - middle) / scale + Math.sign(at - middle) * FINGER_MOVES_PX;
+        return !el.contains(document.elementFromPoint(from(box.left + box.width / 2, finger.clientX), from(box.top + box.height / 2, finger.clientY)));
+    }
+    function pressIn(el, finger) {
+        press = { el, look: pressedLook(el, finger), at: performance.now() };
         press.animation = el.animate([{}, press.look], { duration: PRESS_MS, easing: 'ease-out', fill: 'forwards' });
     }
     function letGo() {
@@ -103,7 +109,7 @@
         if (e.button !== 0) return;
         const found = findPressable(e.target);
         if (!found || !found.isButton) return; // rows and cards wait for the click, or they would twitch at every scroll
-        pressIn(found.el);
+        pressIn(found.el, e);
         press.x = e.clientX; press.y = e.clientY;
     }, { capture: true, passive: true });
     document.addEventListener('pointermove', e => {
