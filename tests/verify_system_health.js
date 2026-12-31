@@ -2906,7 +2906,7 @@ async function run() {
 
                 return {
                     hasActiveClass: Boolean(activeCol && activeCol.classList.contains('planner-active-sem-col')),
-                    hasBadge: Boolean(badge && badge.innerText.includes('פעיל')),
+                    hasBadge: Boolean(badge && badge.title.includes('הפעיל')),
                     inactiveNoClass: Boolean(inactiveCol && !inactiveCol.classList.contains('planner-active-sem-col')),
                     distinctBorder: Boolean(activeBorder && inactiveBorder && activeBorder !== inactiveBorder),
                     distinctHeaderBg: Boolean(activeHdrBg && activeHdrBg !== inactiveHdrBg),

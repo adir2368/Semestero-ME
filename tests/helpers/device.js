@@ -1,6 +1,6 @@
 // A simulated device that runs the real auth_sync.js. net.online = false: no internet. net.status = 402: the cloud service refuses every call.
 const fs = require('fs'); const path = require('path'); const vm = require('vm');
-const source = fs.readFileSync(path.join(__dirname, '../../auth_sync.js'), 'utf8');
+const source = ['utils.js', 'auth_sync.js'].map(f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8')).join('\n'); // the page loads utils.js first
 
 function device(cloud, stored = {}) {
     const mem = new Map(Object.entries(stored)); const calls = []; const messages = []; const net = { online: true };

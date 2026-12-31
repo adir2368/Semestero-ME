@@ -46,9 +46,8 @@ window.fetchWithTimeoutAndDedup = fetchWithTimeoutAndDedup;
 function getHebrewSemesterMeta(sem) {
     const semNum = Number(sem);
     const yearLetters = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
-    const termLetters = ['', 'א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
     if (!Number.isFinite(semNum) || semNum < 1) {
-        return { sem: 1, year: 'שנה א׳', term: 'סמסטר א׳', isSummer: false, shortLabel: 'א׳', fullLabel: 'שנה א׳ - סמסטר א׳' };
+        return getHebrewSemesterMeta(1);
     }
     if (semNum % 1 !== 0) {
         const yearNum = Math.ceil(Math.floor(semNum) / 2);
@@ -64,14 +63,14 @@ function getHebrewSemesterMeta(sem) {
     }
     const yearNum = Math.ceil(semNum / 2);
     const yearLetter = yearLetters[yearNum - 1] || String(yearNum);
-    const termLetter = termLetters[semNum] || String(semNum);
+    const term = semesterName(semNum);
     return {
         sem: semNum,
         year: `שנה ${yearLetter}`,
-        term: `סמסטר ${termLetter}`,
+        term,
         isSummer: false,
-        shortLabel: termLetter,
-        fullLabel: `שנה ${yearLetter} - סמסטר ${termLetter}`
+        shortLabel: String(semNum),
+        fullLabel: `שנה ${yearLetter} - ${term}`
     };
 }
 window.getHebrewSemesterMeta = getHebrewSemesterMeta;
@@ -2303,20 +2302,6 @@ function getXpNeeded(level) {
     if (level === 7) return 3600;
     return level * 1000;
 }
-
-// Hebrew Semester Labels
-const SEMESTER_LABELS = {
-    1: "שנה א' - סמסטר א'",
-    2: "שנה א' - סמסטר ב'",
-    2.5: "שנה א׳ - סמסטר קיץ ☀️",
-    3: "שנה ב' - סמסטר ג'",
-    4: "שנה ב' - סמסטר ד'",
-    5: "שנה ג' - סמסטר ה'",
-    6: "שנה ג' - סמסטר ו'",
-    7: "שנה ד' - סמסטר ז'",
-    8: "שנה ד' - סמסטר ח'",
-    9: "שנה ה׳ - סמסטר 9"
-};
 
 // Course Status Labels
 const STATUS_LABELS = {
@@ -4916,7 +4901,7 @@ function _loadSavedStateImpl() {
             if (getSemesterStats(1).isCompleted) computedDefaultSem = 2;
             if (getSemesterStats(2).isCompleted) computedDefaultSem = 3;
         }
-        if (winterStarted) computedDefaultSem = Math.max(computedDefaultSem, 3);
+        if (winterStarted && !gameState.startedInSpring) computedDefaultSem = Math.max(computedDefaultSem, 3);
 
         const curUser = (window.AuthSync && window.AuthSync.getActiveUser()) ? window.AuthSync.getActiveUser() : null;
         if (gameState.currentActiveSemester === undefined || gameState.currentActiveSemester === null) {
@@ -5306,8 +5291,8 @@ function recalculateCourseStates() {
 
     // Automatic Technion Semester Transition: Winter semester 2026/2027 starts on 28.10.2026
     const winterStarted = isWinterSemesterStarted();
-    if (winterStarted) {
-        // From 28.10.2026 onwards: Auto-advance to Semester 3 (סמסטר ג / חורף)
+    if (winterStarted && !gameState.startedInSpring) {
+        // From 28.10.2026 onwards: Auto-advance to Semester 3 (winter). Whoever started in the spring is in an even semester now.
         if (!gameState.currentActiveSemester || gameState.currentActiveSemester < 3) {
             gameState.currentActiveSemester = 3;
             Object.values(gameState.courses).forEach(c => {
@@ -5720,7 +5705,7 @@ function updateHud() {
             const stats = getSemesterStats(s);
             if (stats.gpa > 0) {
                 const meta = getHebrewSemesterMeta(s);
-                completedGpaList.push(`${meta.term.replace(' ☀️', '')}: ${stats.gpa.toFixed(2)}`);
+                completedGpaList.push(`${meta.isSummer ? 'סמסטר ' + meta.shortLabel : 'סמסטר ' + s}: ${stats.gpa.toFixed(2)}`);
             }
         });
         if (completedGpaList.length > 0) {
@@ -8631,8 +8616,7 @@ function openCourseDetails(code) {
     const semBadge = document.getElementById("modal-course-semester-badge");
     if (semBadge) {
         const semNum = Number(course.semester) || 1;
-        const termLabel = semNum % 2 === 1 ? 'חורף' : 'אביב';
-        semBadge.innerText = `סמסטר ${semNum} (${termLabel})`;
+        semBadge.innerText = semesterName(semNum);
     }
 
     const intlBadge = document.getElementById("modal-course-intl-badge");
@@ -9122,7 +9106,7 @@ function openCourseDetails(code) {
             }, 3000);
         }
         const isSummerTarget = (newSem % 1 !== 0);
-        const semName = isSummerTarget ? "סמסטר קיץ ☀️" : `סמסטר ${newSem}`;
+        const semName = isSummerTarget ? "סמסטר קיץ ☀️" : semesterName(newSem);
         let summerWarning = '';
         if (isSummerTarget && typeof PLANNER_CATALOG !== 'undefined' && PLANNER_CATALOG.isCourseOfferedInSummer) {
             const sCheck = PLANNER_CATALOG.isCourseOfferedInSummer(course.code, course);
@@ -17263,22 +17247,17 @@ function syncNotionSemesterFilterOptions() {
         if (s % 1 === 0) return true;
         return Object.values((typeof gameState !== 'undefined' && gameState && gameState.courses) || {}).some(c => c && Number(c.semester) === s);
     });
-    const sig = semsForFilter.join(',');
+    const curActiveSem = Number((typeof gameState !== 'undefined' && gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 3);
+    const sig = [...semsForFilter, 'now', curActiveSem, semesterSeason(1)].join(','); // the names show the season and which one is now
     if (body.dataset.semSig === sig) return;
 
     const existingCbs = Array.from(body.querySelectorAll(".notion-sem-opt-cb"));
-    const existingSig = existingCbs.map(cb => Number(cb.getAttribute("data-sem"))).join(',');
-    if (!body.dataset.semSig && existingSig === sig) {
-        body.dataset.semSig = sig;
-        return;
-    }
     const checkedBefore = new Set();
     existingCbs.forEach(cb => {
         if (cb.checked) checkedBefore.add(Number(cb.getAttribute("data-sem")));
     });
     const allWereChecked = existingCbs.length > 0 && checkedBefore.size === existingCbs.length;
     const existingSet = new Set(existingCbs.map(cb => Number(cb.getAttribute("data-sem"))));
-    const curActiveSem = Number((typeof gameState !== 'undefined' && gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 3);
 
     if (hiddenSelect) {
         const prevVal = hiddenSelect.value || "active";
@@ -17312,6 +17291,7 @@ function syncNotionSemesterFilterOptions() {
         `;
     }).join('');
 
+    const firstTime = !body.dataset.semSig;
     body.dataset.semSig = sig;
     const selectAllBtn = document.getElementById("notion-semester-select-all");
     if (selectAllBtn) {
@@ -17320,6 +17300,7 @@ function syncNotionSemesterFilterOptions() {
         selectAllBtn.innerText = allChecked ? "בטל הכל" : "בחר הכל";
     }
     if (typeof updateSemesterFilterSummary === 'function') updateSemesterFilterSummary();
+    if (firstTime && hiddenSelect) hiddenSelect.value = "active"; // nothing was chosen yet
 }
 window.syncNotionSemesterFilterOptions = syncNotionSemesterFilterOptions;
 
@@ -17394,7 +17375,7 @@ function updateSemesterFilterSummary() {
     const checked = popover.querySelectorAll(".notion-sem-opt-cb:checked");
     const curActiveSem = String((typeof gameState !== 'undefined' && gameState && gameState.currentActiveSemester) ? gameState.currentActiveSemester : 3);
     
-    const semHebrewMap = { 1: 'א׳', 2: 'ב׳', 3: 'ג׳', 4: 'ד׳', 5: 'ה׳', 6: 'ו׳', 7: 'ז׳', 8: 'ח׳' };
+    const shortName = sem => getHebrewSemesterMeta(sem).shortLabel; // the button is small: only the number
     
     if (checked.length === checkboxes.length) {
         summary.innerText = "כל הסמסטרים";
@@ -17404,10 +17385,10 @@ function updateSemesterFilterSummary() {
         if (hiddenSelect) hiddenSelect.value = "none";
     } else if (checked.length === 1) {
         const sem = checked[0].getAttribute("data-sem");
-        summary.innerText = `סמסטר ${semHebrewMap[sem] || sem}${sem === curActiveSem ? ' (נוכחי)' : ''}`;
+        summary.innerText = `סמסטר ${shortName(sem)}${sem === curActiveSem ? ' (נוכחי)' : ''}`;
         if (hiddenSelect) hiddenSelect.value = sem;
     } else {
-        const names = Array.from(checked).map(cb => semHebrewMap[cb.getAttribute("data-sem")] || cb.getAttribute("data-sem"));
+        const names = Array.from(checked).map(cb => shortName(cb.getAttribute("data-sem")));
         summary.innerText = `סמסטר ` + names.join(', ');
         if (hiddenSelect) hiddenSelect.value = checked[0].getAttribute("data-sem");
     }
@@ -20635,7 +20616,7 @@ function generateFullICSString() {
             `DTSTAMP:${todayStr}T000000Z`,
             `DTSTART;VALUE=DATE:${todayStr}`,
             `DTEND;VALUE=DATE:${todayStr}`,
-            "SUMMARY:🎓 Academic Skill Tree: סמסטר ג' מחובר ומסונכרן",
+            "SUMMARY:🎓 Academic Skill Tree: סמסטר 3 מחובר ומסונכרן",
             "DESCRIPTION:יומן המשימות והמבחנים מחובר ומסונכרן אוטומטית. ברגע שתוסיף מועדי הגשה למשימות או מבחנים, הם יופיעו כאן אוטומטית!",
             "STATUS:CONFIRMED",
             "END:VEVENT"
@@ -21848,14 +21829,13 @@ function renderCourseModalRetakeSection(course) {
     }
 
     for (let s = baseAfterSem + 1; s <= Math.max(8, baseAfterSem + 4); s++) {
-        const termName = (s % 2 === 1) ? 'חורף' : 'אביב';
         const offeredRes = (window.PLANNER_CATALOG && typeof window.PLANNER_CATALOG.isCourseOfferedInSemester === 'function')
             ? window.PLANNER_CATALOG.isCourseOfferedInSemester(course.code, course, s)
             : { offered: true };
         if (offeredRes && offeredRes.offered) {
             futureOptions.push({
                 value: String(s),
-                label: `סמסטר ${s} (${termName})`
+                label: semesterName(s)
             });
         }
     }
@@ -21934,7 +21914,7 @@ function renderCourseModalRetakeSection(course) {
             course.previousSemester = curSem;
             course.retakeFromSemester = curSem;
             course.isRetake = true;
-            course.retakeTerm = isSummer ? 'קיץ' : ((nextSemNum % 2 === 1) ? 'חורף' : 'אביב');
+            course.retakeTerm = isSummer ? 'קיץ' : semesterSeason(nextSemNum);
             course.semester = nextSemNum;
             course.grade = null;
             course.isBinaryPass = false;
@@ -21956,7 +21936,7 @@ function renderCourseModalRetakeSection(course) {
             }
             if (typeof renderUI === 'function') renderUI();
             if (typeof showToastNotification === 'function') {
-                showToastNotification(`🔄 הקורס "${course.name}" שובץ מחדש לסמסטר ${isSummer ? 'קיץ' : nextSemNum} (${course.retakeTerm})!`, 'success');
+                showToastNotification(`🔄 הקורס "${course.name}" שובץ מחדש ל${isSummer ? 'סמסטר קיץ' : semesterName(nextSemNum)}!`, 'success');
             }
         };
     }
@@ -24447,7 +24427,17 @@ function renderSettingsPage() {
     const electronIdleSelect = document.getElementById("setting-electron-idle-close");
 
     if (displayVersion) displayVersion.textContent = `v${APP_CURRENT_REVISION.version} (${APP_CURRENT_REVISION.code})`;
-    if (activeSemSelect) activeSemSelect.value = gameState.currentActiveSemester || 3;
+    if (activeSemSelect) fillActiveSemesterSelect(activeSemSelect, gameState.currentActiveSemester || 3);
+    const springCheckbox = document.getElementById("setting-started-in-spring");
+    if (springCheckbox) {
+        springCheckbox.checked = Boolean(gameState.startedInSpring);
+        springCheckbox.onchange = () => {
+            gameState.startedInSpring = springCheckbox.checked;
+            if (activeSemSelect) fillActiveSemesterSelect(activeSemSelect, activeSemSelect.value);
+            syncNotionSemesterFilterOptions();
+            notifyStateChanged({ tab: 'settings' });
+        };
+    }
     if (guardModeSelect) guardModeSelect.value = gameState.semesterGuardMode || "locked";
     if (charClassInput) charClassInput.value = gameState.characterClass || "סטודנט להנדסת מכונות - הטכניון";
     if (electronIdleSelect) {
@@ -24658,6 +24648,13 @@ async function editRevisionDetails(rId) {
     saveState();
     renderSettingsPage();
     showToastNotification("פרטי הרוויזיה עודכנו בהצלחה!", "success");
+}
+
+function fillActiveSemesterSelect(select, chosen) {
+    const now = Number(gameState.currentActiveSemester || 3);
+    select.innerHTML = getOrderedDegreeSemesters({ includeSemester: now }).filter(s => s % 1 === 0)
+        .map(s => `<option value="${s}">${getHebrewSemesterMeta(s).fullLabel}${s === now ? ' (נוכחי)' : ''}</option>`).join('');
+    select.value = String(chosen);
 }
 
 // Save Section 1: Semester & System Controls
@@ -25680,6 +25677,7 @@ window.renderAnalyticsCharts = function() {
         semesterData.push({
             semester: s,
             name: termName,
+            shortName: meta.isSummer ? meta.shortLabel : 'סמסטר ' + s,
             gpa: stats.gpa || 0,
             hasData: hasGpa,
             gradedCredits: stats.gradedCredits || 0,
@@ -25689,7 +25687,7 @@ window.renderAnalyticsCharts = function() {
 
         if (hasGpa && stats.gpa > maxTermGpa) {
             maxTermGpa = stats.gpa;
-            bestTerm = { name: termName, gpa: stats.gpa.toFixed(2) };
+            bestTerm = { name: meta.isSummer ? termName : 'סמסטר ' + s, gpa: stats.gpa.toFixed(2) };
         }
     });
 
@@ -25791,7 +25789,7 @@ function renderGpaTrajectorySvg(semesterData, cumulativeGpa) {
     semesterData.forEach((d, idx) => {
         const x = getX(idx);
         svgHtml += `
-            <text x="${x}" y="${height - (isMobile ? 10 : 12)}" class="chart-axis-text" text-anchor="middle" fill="#94a3b8" font-size="${isMobile ? 11 : 12}" font-weight="600" font-family="'Rubik', sans-serif">${d.name || ('סמסטר ' + d.semester)}</text>
+            <text x="${x}" y="${height - (isMobile ? 10 : 12)}" class="chart-axis-text" text-anchor="middle" fill="#94a3b8" font-size="${isMobile ? 11 : 12}" font-weight="600" font-family="'Rubik', sans-serif">${d.shortName}</text>
         `;
     });
 
@@ -27973,7 +27971,7 @@ function updateDailyTimetableFocus() {
     if (headerSub) {
         const hasCheeseFork = !!getResolvedCheeseForkUrl();
         headerSub.innerText = hasCheeseFork
-            ? 'סנכרון מלא מחשבון CheeseFork | שנה ב׳ סמסטר א׳ (סמסטר 3) | הנדסת מכונות הטכניון'
+            ? 'סנכרון מלא מחשבון CheeseFork | שנה ב׳ - סמסטר 3 · חורף | הנדסת מכונות הטכניון'
             : 'לו״ז שבועי מקומי (CheeseFork אינו מחובר) | הנדסת מכונות הטכניון';
     }
     if (statsStrip) {
@@ -28000,7 +27998,7 @@ function updateDailyTimetableFocus() {
             statsStrip.innerHTML = `
                 <div class="timetable-stat-pill">
                     <span>🎯</span>
-                    <span>סמסטר פעיל: <strong>סמסטר ${activeSem}</strong></span>
+                    <span>סמסטר פעיל: <strong>${semesterName(activeSem)}</strong></span>
                 </div>
                 <div class="timetable-stat-pill">
                     <span>📚</span>
