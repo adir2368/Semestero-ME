@@ -21804,6 +21804,8 @@ body.mobile-keyboard-open .app-global-footer {
     justify-content: space-between;
     gap: 8px;
     padding: 8px 12px;
+    min-height: 58px;
+    box-sizing: border-box;
     background: #1a1e28;
     border: 1px solid rgba(238, 240, 245, 0.09);
     border-radius: 10px;
@@ -22145,11 +22147,20 @@ body.a11y-light-mode #v335-reader-shell .v340-reader-side-checklist {
     flex: 0 1 auto !important;
 }
 #sm-pen-tools {
+    position: relative;
     display: flex;
     flex: 0 0 auto;
-    gap: 6px;
+    align-items: center;
+    gap: 4px;
     margin: 0 auto;
-    padding: 0 6px;
+    padding: 0 4px;
+}
+#sm-pen-tools > .v339-icon-btn {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    border-radius: 8px !important;
 }
 .pen-tools-below > #sm-pen-tools {
     position: absolute;
@@ -22170,6 +22181,143 @@ body.a11y-light-mode #v335-reader-shell .v340-reader-side-checklist {
 }
 #sm-pen-tools > :disabled {
     opacity: 0.4;
+}
+#sm-pen-tools > .sm-pen-color-btn {
+    flex-direction: column !important;
+    gap: 2px !important;
+    padding: 2px 0 !important;
+}
+#sm-pen-tools > .sm-pen-color-btn > .ico {
+    width: 18px !important;
+    height: 18px !important;
+}
+#sm-pen-tools > .sm-pen-color-btn[aria-expanded="true"] {
+    background: rgba(167, 139, 250, 0.16) !important;
+    border-color: rgba(167, 139, 250, 0.55) !important;
+}
+.sm-pen-swatch {
+    display: block;
+    width: 20px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--pen-swatch, #fff);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+[data-pen-active-tool="highlighter"] .sm-pen-swatch {
+    height: 6px;
+    border-radius: 2px;
+}
+#sm-pen-palette {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(calc(-50% + var(--pal-shift, 0px)));
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+    background: #1a1e28;
+    border: 1px solid rgba(238, 240, 245, 0.14);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    direction: rtl;
+}
+#sm-pen-palette[hidden] {
+    display: none !important;
+}
+.sm-pen-pal-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.sm-pen-pal-sep {
+    width: 1px;
+    height: 24px;
+    margin-inline: 2px;
+    background: rgba(238, 240, 245, 0.14);
+    flex-shrink: 0;
+}
+#sm-pen-palette .sm-pen-pal-btn {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    border-radius: 8px !important;
+    background: transparent;
+    border: 1px solid transparent;
+    color: #cbd5e1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+    -webkit-tap-highlight-color: transparent;
+}
+#sm-pen-palette .sm-pen-pal-btn > .ico {
+    width: 20px;
+    height: 20px;
+    display: block;
+}
+#sm-pen-palette .sm-pen-pal-btn:hover {
+    background: rgba(238, 240, 245, 0.08);
+    color: #eef0f5;
+}
+#sm-pen-palette .sm-pen-pal-btn:active {
+    transform: scale(0.96);
+}
+#sm-pen-palette .sm-pen-pal-btn:focus-visible,
+#sm-pen-tools > button:focus-visible {
+    outline: 2px solid #a78bfa;
+    outline-offset: 2px;
+}
+#sm-pen-palette .sm-pen-tool-btn[aria-pressed="true"] {
+    background: #a78bfa !important;
+    border-color: #a78bfa !important;
+    color: #12091f !important;
+}
+.sm-pen-dot {
+    display: block;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--swatch, #fff);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-sizing: border-box;
+    transition: transform 120ms ease, box-shadow 140ms ease;
+}
+#sm-pen-palette .sm-pen-swatch-btn[aria-pressed="true"] .sm-pen-dot {
+    box-shadow: 0 0 0 2px #1a1e28, 0 0 0 4px #eef0f5;
+}
+body.a11y-light-mode .pen-tools-below > #sm-pen-tools,
+body.a11y-light-mode #sm-pen-palette {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+body.a11y-light-mode .sm-pen-pal-sep {
+    background: #cbd5e1;
+}
+body.a11y-light-mode #sm-pen-palette .sm-pen-pal-btn {
+    color: #334155;
+}
+body.a11y-light-mode #sm-pen-palette .sm-pen-pal-btn:hover {
+    background: rgba(15, 23, 42, 0.06);
+    color: #0f172a;
+}
+body.a11y-light-mode .sm-pen-swatch,
+body.a11y-light-mode .sm-pen-dot {
+    border-color: rgba(15, 23, 42, 0.28);
+}
+body.a11y-light-mode #sm-pen-palette .sm-pen-swatch-btn[aria-pressed="true"] .sm-pen-dot {
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #0f172a;
+}
+body.a11y-light-mode #sm-pen-tools > .sm-pen-color-btn[aria-expanded="true"] {
+    background: rgba(109, 40, 217, 0.12) !important;
+    border-color: rgba(109, 40, 217, 0.45) !important;
 }
 
 /* v3.3.13 Reader Body + Toggleable Quick-Notes Drawer */
