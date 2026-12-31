@@ -2112,6 +2112,9 @@
                 const localStateKey = this.getUserStorageKey(localMatch.id);
                 const localState = sanitizeInboundState(JSON.parse(localStorage.getItem(localStateKey) || '{}'), localMatch.id);
                 this.syncScopedIntegrationKeys(localMatch.id, localState);
+                if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.clearSignedOut === 'function') {
+                    window.AndroidBackup.clearSignedOut(localMatch.id);
+                }
                 if (window.setGlobalGameState && localState && localState.courses) {
                     window.setGlobalGameState(localState);
                 }
@@ -2199,6 +2202,9 @@
                 planner.resetToCleanSyllabus();
             }
             if (deviceState) await this.pullLatestStateFromCloud(false);
+            if (typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.clearSignedOut === 'function') {
+                window.AndroidBackup.clearSignedOut(uid);
+            }
 
             this.refreshAllAppViews();
             this.updateHudAuthControls();
@@ -2396,8 +2402,12 @@
                 }
             }
 
-            // 1. End the server session
-            const endedToken = getCloudToken(this.getActiveUser().id);
+            // 1. Mark account signed out in Android Auto Backup immediately, then end the server session
+            const activeUid = this.getActiveUser().id;
+            if (activeUid && activeUid !== 'guest' && typeof window !== 'undefined' && window.AndroidBackup && typeof window.AndroidBackup.markSignedOut === 'function') {
+                window.AndroidBackup.markSignedOut(activeUid);
+            }
+            const endedToken = getCloudToken(activeUid);
             if (endedToken) cloudRpc('sem_logout', { p_token: endedToken });
             clearTimeout(syncTimeout);
             syncTimeout = null;
@@ -2405,6 +2415,9 @@
             lastUploadedCanonical = '';
             lastKnownRemoteUpdatedAt = '';
             lastPullMetaCheckAt = 0;
+            offlineBackupOfferReady = false;
+            offlineBackupAccounts = [];
+            this.renderOfflineBackupBanner();
 
             // 2. Clear cryptographic session proof, developer flags, active integration mirrors, and set explicit guest state
             clearSessionProof();
@@ -3124,10 +3137,13 @@
         },
 
         openRestoredBackupAccount(uid) {
+            if (this.isLoggedIn()) return false;
             const cleanUid = String(uid || '').trim();
             if (!cleanUid || cleanUid === 'guest') return false;
             const backup = typeof window !== 'undefined' ? window.AndroidBackup : null;
             if (!backup || typeof backup.listRestorableAccounts !== 'function' || typeof backup.restoreAccount !== 'function') return false;
+            if (typeof backup.isAccountSignedOut === 'function' && backup.isAccountSignedOut(cleanUid)) return false;
+            if (typeof backup.hasLocalAccountData === 'function' && backup.hasLocalAccountData(cleanUid)) return false;
             const allowed = backup.listRestorableAccounts().some(a => a.uid === cleanUid);
             if (!allowed) return false;
 

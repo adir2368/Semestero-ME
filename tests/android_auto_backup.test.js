@@ -42,6 +42,7 @@ const FORBIDDEN_KEYS = [
 function createFakeStorage(initial = {}) {
     const mem = new Map(Object.entries(initial).map(([k, v]) => [k, String(v)]));
     const proto = {
+        get length() { return mem.size; },
         getItem(k) { return mem.has(String(k)) ? mem.get(String(k)) : null; },
         setItem(k, v) { mem.set(String(k), String(v)); },
         removeItem(k) { mem.delete(String(k)); },
@@ -49,7 +50,6 @@ function createFakeStorage(initial = {}) {
         key(i) { return [...mem.keys()][i] || null; }
     };
     const obj = Object.create(proto);
-    Object.defineProperty(obj, 'length', { get: () => mem.size });
     const proxied = new Proxy(obj, {
         ownKeys: () => [...mem.keys()],
         getOwnPropertyDescriptor: (t, k) => (mem.has(k) ? { enumerable: true, configurable: true, value: mem.get(k) } : undefined)
@@ -133,6 +133,7 @@ function createBackupSandbox({ stored = {}, backupBox, cloud = null, includeAuth
             autoBackupRead() { bridgeCalls.reads += 1; return backupBox.json || ''; },
             autoBackupWrite(json) {
                 bridgeCalls.writes += 1;
+                if (backupBox.failWrites) return false;
                 if (backupBox.json === json) return false;
                 backupBox.json = String(json);
                 return true;
@@ -731,14 +732,206 @@ async function testOfflineAccountRestoreAndPGliteMerge() {
     console.log('✓ multi-account offline backup selection opens only chosen account');
 }
 
+function testFailedWriteFollowedByRetry() {
+    const guestState = {
+        lastModified: 1700000010000,
+        courses: { 104031: { code: '104031', grade: 84, status: 'mastered', tasks: [] } }
+    };
+    const backupBox = { json: '', failWrites: true };
+    const dev = createBackupSandbox({
+        stored: {
+            ast_logged_in_user: 'guest',
+            ast_user_state_guest: JSON.stringify(guestState),
+            theme: 'light',
+            semestero_local_settings_updated_at: '1700000010000'
+        },
+        backupBox
+    });
+
+    assert.strictEqual(dev.win.AndroidBackup.saveNow(), false, 'Failed autoBackupWrite must return false');
+    assert.strictEqual(dev.bridgeCalls.writes, 1);
+    assert.strictEqual(backupBox.json, '', 'Snapshot must remain empty on failed write');
+    assert.strictEqual(dev.mem.get('semestero_auto_backup_known_at'), undefined, 'known_at must NOT be updated on failed write');
+
+    // Retry with identical data (no edits) once disk write succeeds again
+    backupBox.failWrites = false;
+    assert.strictEqual(dev.win.AndroidBackup.saveNow(), true, 'Retry with same data after failed write must write and return true');
+    assert.strictEqual(dev.bridgeCalls.writes, 2);
+    const saved = JSON.parse(backupBox.json);
+    assert.strictEqual(saved.accounts.guest.state.courses['104031'].grade, 84);
+    assert.strictEqual(dev.mem.get('semestero_auto_backup_known_at'), String(saved.savedAt), 'known_at must update after successful write');
+
+    // Third save with same data should dedup cleanly
+    assert.strictEqual(dev.win.AndroidBackup.saveNow(), false, 'Identical data after successful write must dedup');
+    assert.strictEqual(dev.bridgeCalls.writes, 2);
+    console.log('✓ failed write does not poison cache/known_at and retries cleanly with identical data');
+}
+
+async function testLogoutPrivacyAndPasswordReauth() {
+    const start = {
+        credits: 7,
+        gpa: 80,
+        lastModified: 1000,
+        currentActiveSemester: 3,
+        courses: {
+            104031: { status: 'active', tasks: [{ id: 'hw1', title: 'hw1', completed: false }] },
+            104032: { status: 'active', tasks: [] }
+        },
+        customCalendarEvents: [],
+        attendance: { records: {}, updatedAt: 1 },
+        examPrep: { updatedAt: 1 },
+        userSettings: { theme: 'dark', size: 1 },
+        pastExamsBank: {},
+        miluimDays: {},
+        degreePlan: [{ id: 1, courses: ['104031'] }],
+        degreePlanUpdatedAt: 1,
+        courseGradeSimulators: {}
+    };
+    const cloud = await createCloudDb({
+        students: [
+            { id: 'st_lo', name: 'נועה בר', email: 'lo@x.com', password: 'pass-lo', state: copy(start) },
+            { id: 'st_stay', name: 'עומר גל', email: 'stay@x.com', password: 'pass-stay', state: copy(start) }
+        ]
+    });
+    await cloud.close();
+
+    const row = async (uid) => (await cloud.db.query('select state_json, updated_at from public.user_states where user_id=$1', [uid])).rows[0];
+    const waitsForUpload = async (uid, check) => {
+        let last = null;
+        for (let i = 0; i < 60; i++) {
+            last = (await row(uid)).state_json;
+            if (check(last)) return last;
+            await wait(150);
+        }
+        assert.fail('Change never reached cloud for ' + uid + '; last=' + JSON.stringify(last));
+    };
+
+    // Case A: Logout and restart while offline (logout must write signedOut immediately without delay)
+    const box = { json: '' };
+    const d = createBackupSandbox({ stored: {}, backupBox: box, cloud, includeAuthSync: true });
+    assert.strictEqual(await d.win.AuthSync.loginWithPassword('lo@x.com', 'pass-lo'), true);
+    d.net.status = 402;
+    const edited = copy(d.win.gameState);
+    edited.courses['104031'].grade = 94;
+    edited.courses['104031'].status = 'mastered';
+    edited.lastModified = Date.now() + 1000;
+    d.win.gameState = edited;
+    // Save via saveActiveUserState only (scheduled, NOT saveNow) so we prove logout writes synchronously at once
+    d.win.AuthSync.saveActiveUserState(edited, { skipCloudSync: true });
+    assert.strictEqual(d.win.AuthSync.logout(true), true);
+
+    assert(box.json.length > 0, 'logout() must write snapshot immediately');
+    const afterLogoutSnap = JSON.parse(box.json);
+    assert.strictEqual(afterLogoutSnap.accounts.st_lo.signedOut, true, 'logout() must mark account signedOut in snapshot immediately');
+    assert.strictEqual(afterLogoutSnap.accounts.st_lo.state.courses['104031'].grade, 94, 'logout() must keep account data in backup');
+
+    // Restart same device offline after logout
+    const sameDeviceRestart = createBackupSandbox({ stored: Object.fromEntries(d.mem), backupBox: box, cloud, includeAuthSync: true });
+    sameDeviceRestart.net.status = 402;
+    assert.strictEqual(sameDeviceRestart.win.AuthSync.isLoggedIn(), false);
+    assert.strictEqual(sameDeviceRestart.win.AndroidBackup.listRestorableAccounts().length, 0, 'Signed-out account must not be listed after restart');
+    assert.strictEqual(await sameDeviceRestart.win.AuthSync.checkOfflineBackupOffer(), false);
+    assert.strictEqual(sameDeviceRestart.win.AuthSync.offlineBackupPanelHtml(false), '');
+    assert.strictEqual(sameDeviceRestart.win.AuthSync.openRestoredBackupAccount('st_lo'), false, 'openRestoredBackupAccount must refuse signed-out account');
+    assert.strictEqual(sameDeviceRestart.win.AuthSync.isLoggedIn(), false);
+    console.log('✓ logout marks snapshot immediately and blocks offline restore on same-device restart');
+
+    // Case B: Account already on this device (even without signedOut mark) is never offered; offline password login works and clears mark
+    const unmarkedSnap = JSON.parse(JSON.stringify(afterLogoutSnap));
+    delete unmarkedSnap.accounts.st_lo.signedOut;
+    const boxWithoutMark = { json: JSON.stringify(unmarkedSnap) };
+
+    const localPresent = createBackupSandbox({ stored: Object.fromEntries(d.mem), backupBox: boxWithoutMark, cloud, includeAuthSync: true });
+    localPresent.net.status = 402;
+    assert.strictEqual(localPresent.win.AndroidBackup.listRestorableAccounts().length, 0, 'Account already on this device must not be offered');
+    assert.strictEqual(await localPresent.win.AuthSync.checkOfflineBackupOffer(), false);
+    assert.strictEqual(localPresent.win.AuthSync.openRestoredBackupAccount('st_lo'), false, 'openRestoredBackupAccount must refuse account already on device');
+    assert.strictEqual(localPresent.win.AuthSync.isLoggedIn(), false);
+
+    // Existing offline password login still works and clears signedOut mark on the post-logout snapshot
+    const offlinePwBox = { json: box.json };
+    const offlinePw = createBackupSandbox({ stored: Object.fromEntries(d.mem), backupBox: offlinePwBox, cloud, includeAuthSync: true });
+    offlinePw.net.status = 402;
+    assert.strictEqual(await offlinePw.win.AuthSync.loginWithPassword('lo@x.com', 'pass-lo'), true, 'Offline password login must work when data is on device');
+    assert.strictEqual(offlinePw.win.AuthSync.getActiveUser().id, 'st_lo');
+    assert(!JSON.parse(offlinePwBox.json).accounts.st_lo.signedOut, 'Offline password login must remove signedOut mark');
+    console.log('✓ account already on device is skipped by banner and offline password login clears signedOut');
+
+    // Case C: Logout then reinstall while offline (also verify openRestoredBackupAccount independently rejects even if list is stubbed)
+    const reinstall = createBackupSandbox({ stored: {}, backupBox: box, cloud, includeAuthSync: true });
+    reinstall.net.status = 402;
+    assert.strictEqual(reinstall.win.AndroidBackup.listRestorableAccounts().length, 0, 'Signed-out account must not be listed after reinstall');
+    assert.strictEqual(await reinstall.win.AuthSync.checkOfflineBackupOffer(), false);
+    assert.strictEqual(reinstall.win.AuthSync.openRestoredBackupAccount('st_lo'), false);
+    const origList = reinstall.win.AndroidBackup.listRestorableAccounts;
+    reinstall.win.AndroidBackup.listRestorableAccounts = () => [{ uid: 'st_lo', name: 'נועה בר', email: 'lo@x.com', savedAt: 1 }];
+    assert.strictEqual(reinstall.win.AuthSync.openRestoredBackupAccount('st_lo'), false, 'openRestoredBackupAccount must check signedOut itself even if list is bypassed');
+    reinstall.win.AndroidBackup.listRestorableAccounts = origList;
+    assert.strictEqual(reinstall.mem.get('ast_user_state_st_lo'), undefined);
+    assert.strictEqual(reinstall.win.AuthSync.isLoggedIn(), false);
+    console.log('✓ logout then reinstall blocks offline restore in both list and openRestoredBackupAccount');
+
+    // Case D: Several accounts with one signed out -> only signed-in account offered
+    const mixedBox = {
+        json: JSON.stringify({
+            version: 1,
+            savedAt: afterLogoutSnap.savedAt + 1000,
+            settings: { updatedAt: afterLogoutSnap.savedAt + 1000, values: {} },
+            accounts: {
+                st_lo: Object.assign({}, afterLogoutSnap.accounts.st_lo, { signedOut: true }),
+                st_stay: {
+                    savedAt: afterLogoutSnap.savedAt + 1000,
+                    profile: { id: 'st_stay', name: 'עומר גל', email: 'stay@x.com' },
+                    state: { lastModified: afterLogoutSnap.savedAt + 1000, courses: { 104031: { code: '104031', grade: 87, status: 'mastered', tasks: [] } } },
+                    extras: {}
+                }
+            }
+        })
+    };
+    const mixed = createBackupSandbox({ stored: {}, backupBox: mixedBox, cloud, includeAuthSync: true });
+    mixed.net.status = 402;
+    const mixedList = mixed.win.AndroidBackup.listRestorableAccounts();
+    assert.strictEqual(mixedList.length, 1);
+    assert.strictEqual(mixedList[0].uid, 'st_stay');
+    assert.strictEqual(await mixed.win.AuthSync.checkOfflineBackupOffer(), true);
+    const mixedHtml = mixed.win.AuthSync.offlineBackupPanelHtml(false);
+    assert(mixedHtml.includes('עומר גל') && !mixedHtml.includes('נועה בר') && !mixedHtml.includes('restored-backup-account-select'));
+    assert.strictEqual(mixed.win.AuthSync.openRestoredBackupAccount('st_lo'), false);
+    assert.strictEqual(mixed.win.AuthSync.openRestoredBackupAccount('st_stay'), true);
+    assert.strictEqual(mixed.win.AuthSync.getActiveUser().id, 'st_stay');
+    assert.strictEqual(mixed.win.gameState.courses['104031'].grade, 87);
+    assert.strictEqual(mixed.mem.get('ast_user_state_st_lo'), undefined);
+    console.log('✓ multi-account backup with one signed out offers and opens only the signed-in account');
+
+    // Case E: Login with password after logout (reinstall + cloud returns) restores data and removes signedOut mark
+    const relogin = createBackupSandbox({ stored: {}, backupBox: box, cloud, includeAuthSync: true });
+    relogin.net.status = 0;
+    assert.strictEqual(await relogin.win.AuthSync.loginWithPassword('lo@x.com', 'pass-lo'), true);
+    assert.strictEqual(relogin.win.gameState.courses['104031'].grade, 94, 'Backed-up data must restore after verified password login');
+    assert(!JSON.parse(box.json).accounts.st_lo.signedOut, 'Password login must remove signedOut mark from snapshot');
+    await waitsForUpload('st_lo', (s) => s.courses['104031'].grade === 94);
+
+    // Reinstall again without logging out -> account is now offered again while offline
+    const reinstallAfterLogin = createBackupSandbox({ stored: {}, backupBox: box, cloud, includeAuthSync: true });
+    reinstallAfterLogin.net.status = 402;
+    const listAfterLogin = reinstallAfterLogin.win.AndroidBackup.listRestorableAccounts();
+    assert.strictEqual(listAfterLogin.length, 1);
+    assert.strictEqual(listAfterLogin[0].uid, 'st_lo');
+    assert.strictEqual(await reinstallAfterLogin.win.AuthSync.checkOfflineBackupOffer(), true);
+    assert.strictEqual(reinstallAfterLogin.win.AuthSync.openRestoredBackupAccount('st_lo'), true);
+    console.log('✓ password login after logout restores data, uploads to cloud, and clears signedOut mark');
+}
+
 (async () => {
     testManifestAndWiring();
     testAutoBackupStoreJava();
     testGuestBackupRestoreAndIsolation();
     testGuestBootPreservesLoggedInBackup();
     testRemovedSettingAndStartupFastPath();
+    testFailedWriteFollowedByRetry();
     await testCloudReturnIntegration();
     await testOfflineAccountRestoreAndPGliteMerge();
+    await testLogoutPrivacyAndPasswordReauth();
     console.log('Android Auto Backup tests passed');
     process.exit(0);
 })().catch((e) => {

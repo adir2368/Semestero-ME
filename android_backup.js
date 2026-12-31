@@ -110,6 +110,7 @@
 
     let cachedSnapshot = null;
     let lastWrittenJson = '';
+    let signedOutOverrides = Object.create(null);
     let saveTimer = null;
     let idleHandle = null;
     let restoring = false;
@@ -290,6 +291,36 @@
         return restoredAny;
     }
 
+    function cloneAccountsShallow(accounts) {
+        const out = {};
+        if (!accounts || typeof accounts !== 'object') return out;
+        const ids = Object.keys(accounts);
+        for (let i = 0; i < ids.length; i++) {
+            const k = ids[i];
+            const v = accounts[k];
+            out[k] = (v && typeof v === 'object') ? Object.assign({}, v) : v;
+        }
+        return out;
+    }
+
+    function hasLocalAccountData(uid) {
+        const cleanUid = String(uid || '').trim();
+        if (!cleanUid || cleanUid === 'guest') return false;
+        return hasCourses(parseJson(getRaw(getStateKeyForUid(cleanUid))));
+    }
+
+    function isAccountSignedOut(uid) {
+        const cleanUid = String(uid || '').trim();
+        if (!cleanUid || cleanUid === 'guest') return false;
+        if (Object.prototype.hasOwnProperty.call(signedOutOverrides, cleanUid)) {
+            return Boolean(signedOutOverrides[cleanUid]);
+        }
+        const snapshot = loadCachedSnapshot();
+        if (!snapshot || !snapshot.accounts) return false;
+        const acct = snapshot.accounts[cleanUid];
+        return Boolean(acct && acct.signedOut === true);
+    }
+
     function listRestorableAccounts() {
         const snapshot = loadCachedSnapshot();
         if (!snapshot || !snapshot.accounts) return [];
@@ -298,6 +329,8 @@
         for (let i = 0; i < ids.length; i++) {
             const uid = ids[i];
             if (!uid || uid === 'guest') continue;
+            if (isAccountSignedOut(uid)) continue;
+            if (hasLocalAccountData(uid)) continue;
             const acct = snapshot.accounts[uid];
             if (!acct || typeof acct !== 'object' || !hasCourses(acct.state)) continue;
             const profile = sanitizeProfile(acct.profile);
@@ -424,6 +457,9 @@
             state: state,
             extras: readAccountExtras(uid)
         };
+        if (existing && existing.signedOut === true) {
+            entry.signedOut = true;
+        }
         if (uid !== 'adir_moshe') {
             const prof = sanitizeProfile(parseJson(getRaw('ast_profile_' + uid)));
             if (prof) entry.profile = prof;
@@ -448,7 +484,7 @@
                     updatedAt: Number(existing.settings && existing.settings.updatedAt) || 0,
                     values: Object.assign({}, (existing.settings && existing.settings.values) || {})
                 },
-                accounts: Object.assign({}, existing.accounts || {})
+                accounts: cloneAccountsShallow(existing.accounts)
             }
             : emptySnapshot();
 
@@ -476,13 +512,41 @@
             if (updatedAcct) base.accounts[uid] = updatedAcct;
         }
 
+        let signedOutChanged = false;
+        const overrideIds = Object.keys(signedOutOverrides);
+        for (let i = 0; i < overrideIds.length; i++) {
+            const oUid = overrideIds[i];
+            if (!oUid || oUid === 'guest') continue;
+            const wantSignedOut = Boolean(signedOutOverrides[oUid]);
+            if (!base.accounts[oUid] && !global._isInitialBootLoading) {
+                const builtAcct = buildAccountEntry(oUid, null);
+                if (builtAcct) base.accounts[oUid] = builtAcct;
+            }
+            const targetAcct = base.accounts[oUid];
+            if (!targetAcct || typeof targetAcct !== 'object') continue;
+            if (wantSignedOut) {
+                if (targetAcct.signedOut !== true) {
+                    targetAcct.signedOut = true;
+                    signedOutChanged = true;
+                }
+            } else if (targetAcct.signedOut === true) {
+                delete targetAcct.signedOut;
+                signedOutChanged = true;
+            }
+        }
+
         let maxAccountAt = 0;
         const acctIds = Object.keys(base.accounts);
         for (let i = 0; i < acctIds.length; i++) {
             const t = Number(base.accounts[acctIds[i]] && base.accounts[acctIds[i]].savedAt) || 0;
             if (t > maxAccountAt) maxAccountAt = t;
         }
-        base.savedAt = Math.max(base.savedAt, base.settings.updatedAt, maxAccountAt);
+        base.savedAt = Math.max(
+            base.savedAt,
+            base.settings.updatedAt,
+            maxAccountAt,
+            signedOutChanged ? Math.max(Date.now(), base.savedAt + 1) : 0
+        );
 
         let json = JSON.stringify(base, sanitizeReplacer);
         if (exceedsBytes(json, COMPACT_BYTES) && base.accounts) {
@@ -509,24 +573,43 @@
         }
     }
 
-    function saveNow() {
+    function saveNow(targetUid) {
         cancelPendingSave();
         if (!canWrite() || restoring) return false;
-        const uid = getActiveUid();
+        const uid = targetUid || getActiveUid();
         const built = buildSnapshot(uid);
         if (!built) return false;
         if (built.json === lastWrittenJson) return false;
         try {
             const wrote = Boolean(bridge().autoBackupWrite(built.json));
+            if (!wrote) return false;
             cachedSnapshot = built.snapshot;
             lastWrittenJson = built.json;
+            signedOutOverrides = Object.create(null);
             restoring = true;
             try { setRaw(KNOWN_AT_KEY, String(built.snapshot.savedAt)); } finally { restoring = false; }
-            return wrote;
+            return true;
         } catch (e) {
             console.warn('[AndroidBackup] Failed to write snapshot:', e && e.message);
             return false;
         }
+    }
+
+    function markSignedOut(uid) {
+        const cleanUid = String(uid || '').trim();
+        if (!cleanUid || cleanUid === 'guest') return false;
+        signedOutOverrides[cleanUid] = true;
+        return saveNow(cleanUid);
+    }
+
+    function clearSignedOut(uid) {
+        const cleanUid = String(uid || '').trim();
+        if (!cleanUid || cleanUid === 'guest') return false;
+        if (!isAccountSignedOut(cleanUid) && !Object.prototype.hasOwnProperty.call(signedOutOverrides, cleanUid)) {
+            return false;
+        }
+        signedOutOverrides[cleanUid] = false;
+        return saveNow(cleanUid);
     }
 
     function scheduleSave() {
@@ -549,6 +632,7 @@
         cancelPendingSave();
         cachedSnapshot = null;
         lastWrittenJson = '';
+        signedOutOverrides = Object.create(null);
         deferredGuestRestore = false;
         if (canClear()) {
             try { bridge().autoBackupClear(); } catch (e) {}
@@ -625,6 +709,10 @@
         SETTING_KEYS: SETTING_KEYS.slice(),
         EXTRA_KEY_SPECS: EXTRA_KEY_SPECS.slice(),
         listRestorableAccounts,
+        isAccountSignedOut,
+        hasLocalAccountData,
+        markSignedOut,
+        clearSignedOut,
         restoreAccount,
         saveNow,
         scheduleSave,
