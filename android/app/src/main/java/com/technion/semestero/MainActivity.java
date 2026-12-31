@@ -428,6 +428,9 @@ public class MainActivity extends BridgeActivity {
 
         // Android Auto Backup snapshot (AutoBackup.java, android_backup.js)
         @JavascriptInterface
+        public String autoBackupSavedAt() { return String.valueOf(AutoBackup.savedAt(context.getApplicationContext())); }
+
+        @JavascriptInterface
         public String autoBackupRead() { return AutoBackup.read(context.getApplicationContext()); }
 
         @JavascriptInterface

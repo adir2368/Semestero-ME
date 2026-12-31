@@ -10,6 +10,7 @@
     const COMPACT_BYTES = 18 * 1024 * 1024;
     const SAVE_DEBOUNCE_MS = 1500;
 
+    const KNOWN_AT_KEY = 'semestero_auto_backup_known_at';
     const RESTORED_AT_KEY = 'semestero_auto_backup_restored_at';
     const RESTORED_UID_PREFIX = 'semestero_auto_backup_restored_uid_';
     const SETTINGS_AT_KEY = 'semestero_local_settings_updated_at';
@@ -98,6 +99,7 @@
     const rawRemove = proto ? proto.removeItem : (k) => store.removeItem(k);
 
     const bridge = () => global.SemesteroWidgetBridge;
+    const canPeek = () => Boolean(bridge() && typeof bridge().autoBackupSavedAt === 'function');
     const canRead = () => Boolean(bridge() && typeof bridge().autoBackupRead === 'function');
     const canWrite = () => Boolean(bridge() && typeof bridge().autoBackupWrite === 'function');
     const canClear = () => Boolean(bridge() && typeof bridge().autoBackupClear === 'function');
@@ -107,13 +109,20 @@
     const removeRaw = (key) => { try { rawRemove.call(store, key); } catch (e) {} };
 
     let cachedSnapshot = null;
+    let lastWrittenJson = '';
     let saveTimer = null;
+    let idleHandle = null;
     let restoring = false;
     let deferredGuestRestore = false;
 
     function byteLength(str) {
         if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str).length;
         return unescape(encodeURIComponent(str)).length;
+    }
+
+    function exceedsBytes(str, limit) {
+        if (str.length * 3 <= limit) return false;
+        return byteLength(str) > limit;
     }
 
     function containsForbiddenMarker(json) {
@@ -124,17 +133,9 @@
         return false;
     }
 
-    function sanitizeObject(node) {
-        if (Array.isArray(node)) return node.map(sanitizeObject);
-        if (!node || typeof node !== 'object') return node;
-        const out = {};
-        const keys = Object.keys(node);
-        for (let i = 0; i < keys.length; i++) {
-            const k = keys[i];
-            if (FORBIDDEN_FIELDS.has(k)) continue;
-            if (node[k] !== undefined) out[k] = sanitizeObject(node[k]);
-        }
-        return out;
+    function sanitizeReplacer(k, v) {
+        if (k && FORBIDDEN_FIELDS.has(k)) return undefined;
+        return v;
     }
 
     function sanitizeProfile(raw) {
@@ -154,7 +155,7 @@
 
     function parseSnapshot(raw) {
         if (!raw || typeof raw !== 'string') return null;
-        if (byteLength(raw) > MAX_BYTES || containsForbiddenMarker(raw)) return null;
+        if (exceedsBytes(raw, MAX_BYTES) || containsForbiddenMarker(raw)) return null;
         const parsed = parseJson(raw);
         if (!parsed || typeof parsed !== 'object' || parsed.version !== VERSION) return null;
         const settings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {};
@@ -174,6 +175,22 @@
             },
             accounts: accounts
         };
+    }
+
+    function loadCachedSnapshot() {
+        if (cachedSnapshot) return cachedSnapshot;
+        if (!canRead()) return null;
+        if (canPeek()) {
+            let diskSavedAt = 0;
+            try { diskSavedAt = Number(bridge().autoBackupSavedAt()) || 0; } catch (e) { return null; }
+            if (diskSavedAt <= 0) return null;
+        }
+        try {
+            cachedSnapshot = parseSnapshot(bridge().autoBackupRead());
+        } catch (e) {
+            cachedSnapshot = null;
+        }
+        return cachedSnapshot;
     }
 
     function emptySnapshot() {
@@ -273,13 +290,33 @@
         return restoredAny;
     }
 
+    function listRestorableAccounts() {
+        const snapshot = loadCachedSnapshot();
+        if (!snapshot || !snapshot.accounts) return [];
+        const out = [];
+        const ids = Object.keys(snapshot.accounts);
+        for (let i = 0; i < ids.length; i++) {
+            const uid = ids[i];
+            if (!uid || uid === 'guest') continue;
+            const acct = snapshot.accounts[uid];
+            if (!acct || typeof acct !== 'object' || !hasCourses(acct.state)) continue;
+            const profile = sanitizeProfile(acct.profile);
+            const name = (profile && profile.name)
+                || (acct.state && typeof acct.state.student_name === 'string' && acct.state.student_name.trim())
+                || (uid === 'adir_moshe' ? 'אדיר משה' : uid);
+            const email = (profile && typeof profile.email === 'string') ? profile.email : '';
+            const savedAt = Number(acct.savedAt) || Number(acct.state.lastModified) || 0;
+            out.push({ uid, name, email, savedAt });
+        }
+        out.sort((a, b) => b.savedAt - a.savedAt);
+        return out;
+    }
+
     function restoreAccount(uid) {
         if (!uid) return false;
-        if (!cachedSnapshot && canRead()) {
-            cachedSnapshot = parseSnapshot(bridge().autoBackupRead());
-        }
-        if (!cachedSnapshot || !cachedSnapshot.accounts) return false;
-        const acct = cachedSnapshot.accounts[uid];
+        const snapshot = loadCachedSnapshot();
+        if (!snapshot || !snapshot.accounts) return false;
+        const acct = snapshot.accounts[uid];
         if (!acct || typeof acct !== 'object' || !hasCourses(acct.state)) return false;
 
         const backupSavedAt = Number(acct.savedAt) || Number(acct.state.lastModified) || 0;
@@ -290,14 +327,15 @@
         const stateKey = getStateKeyForUid(uid);
         const localRaw = getRaw(stateKey);
         const localState = parseJson(localRaw);
-        const backupState = sanitizeObject(acct.state);
+        const cleanBackupJson = JSON.stringify(acct.state, sanitizeReplacer);
+        const backupState = parseJson(cleanBackupJson);
         if (!hasCourses(backupState)) return false;
 
         let changed = false;
         restoring = true;
         try {
             if (!hasCourses(localState)) {
-                setRaw(stateKey, JSON.stringify(backupState));
+                setRaw(stateKey, cleanBackupJson);
                 changed = true;
             } else {
                 const localLastMod = Number(localState.lastModified) || 0;
@@ -312,7 +350,7 @@
                     const merged = mergeFn(localState, backupState, { localFirst: false });
                     if (merged && hasCourses(merged)) {
                         merged.lastModified = Math.max(backupSavedAt, localLastMod);
-                        setRaw(stateKey, JSON.stringify(sanitizeObject(merged)));
+                        setRaw(stateKey, JSON.stringify(merged, sanitizeReplacer));
                         changed = true;
                     }
                 }
@@ -326,7 +364,7 @@
             if (uid !== 'guest' && acct.syncBase && typeof acct.syncBase === 'string' && getRaw(SYNC_BASE_PREFIX + uid) === null) {
                 const parsedBase = parseJson(acct.syncBase);
                 if (parsedBase && typeof parsedBase === 'object') {
-                    setRaw(SYNC_BASE_PREFIX + uid, JSON.stringify(sanitizeObject(parsedBase)));
+                    setRaw(SYNC_BASE_PREFIX + uid, JSON.stringify(parsedBase, sanitizeReplacer));
                 }
             }
             setRaw(markerKey, String(backupSavedAt));
@@ -339,6 +377,13 @@
 
     function restoreOnBoot() {
         if (!canRead()) return;
+        // Fast path: peek only the first 96 bytes on normal launches when nothing new is on disk
+        if (canPeek()) {
+            let diskSavedAt = 0;
+            try { diskSavedAt = Number(bridge().autoBackupSavedAt()) || 0; } catch (e) { return; }
+            const knownAt = Number(getRaw(KNOWN_AT_KEY) || 0) || 0;
+            if (diskSavedAt <= 0 || diskSavedAt <= knownAt) return;
+        }
         let raw = '';
         try { raw = bridge().autoBackupRead(); } catch (e) { return; }
         const snapshot = parseSnapshot(raw);
@@ -349,9 +394,16 @@
         if (snapshot.accounts && snapshot.accounts.guest) {
             restoreAccount('guest');
         }
-        if (!deferredGuestRestore && snapshot.savedAt > (Number(getRaw(RESTORED_AT_KEY) || 0) || 0)) {
-            restoring = true;
-            try { setRaw(RESTORED_AT_KEY, String(snapshot.savedAt)); } finally { restoring = false; }
+        restoring = true;
+        try {
+            if (!deferredGuestRestore && snapshot.savedAt > (Number(getRaw(RESTORED_AT_KEY) || 0) || 0)) {
+                setRaw(RESTORED_AT_KEY, String(snapshot.savedAt));
+            }
+            if (!deferredGuestRestore && snapshot.savedAt > 0) {
+                setRaw(KNOWN_AT_KEY, String(snapshot.savedAt));
+            }
+        } finally {
+            restoring = false;
         }
     }
 
@@ -367,10 +419,9 @@
             return existing;
         }
 
-        const cleanState = sanitizeObject(state);
         const entry = {
             savedAt: localLastMod || Date.now(),
-            state: cleanState,
+            state: state,
             extras: readAccountExtras(uid)
         };
         if (uid !== 'adir_moshe') {
@@ -381,25 +432,23 @@
             const baseRaw = getRaw(SYNC_BASE_PREFIX + uid);
             const parsedBase = parseJson(baseRaw);
             if (parsedBase && typeof parsedBase === 'object') {
-                entry.syncBase = JSON.stringify(sanitizeObject(parsedBase));
+                entry.syncBase = JSON.stringify(parsedBase, sanitizeReplacer);
             }
         }
         return entry;
     }
 
     function buildSnapshot(uid) {
-        if (!cachedSnapshot && canRead()) {
-            try { cachedSnapshot = parseSnapshot(bridge().autoBackupRead()); } catch (e) {}
-        }
-        const base = cachedSnapshot
+        const existing = loadCachedSnapshot();
+        const base = existing
             ? {
                 version: VERSION,
-                savedAt: Number(cachedSnapshot.savedAt) || 0,
+                savedAt: Number(existing.savedAt) || 0,
                 settings: {
-                    updatedAt: Number(cachedSnapshot.settings && cachedSnapshot.settings.updatedAt) || 0,
-                    values: Object.assign({}, (cachedSnapshot.settings && cachedSnapshot.settings.values) || {})
+                    updatedAt: Number(existing.settings && existing.settings.updatedAt) || 0,
+                    values: Object.assign({}, (existing.settings && existing.settings.values) || {})
                 },
-                accounts: Object.assign({}, cachedSnapshot.accounts || {})
+                accounts: Object.assign({}, existing.accounts || {})
             }
             : emptySnapshot();
 
@@ -408,8 +457,13 @@
         for (let i = 0; i < SETTING_KEYS.length; i++) {
             const key = SETTING_KEYS[i];
             const val = getRaw(key);
-            if (typeof val === 'string' && base.settings.values[key] !== val) {
-                base.settings.values[key] = val;
+            if (typeof val === 'string') {
+                if (base.settings.values[key] !== val) {
+                    base.settings.values[key] = val;
+                    settingsChanged = true;
+                }
+            } else if (Object.prototype.hasOwnProperty.call(base.settings.values, key)) {
+                delete base.settings.values[key];
                 settingsChanged = true;
             }
         }
@@ -423,38 +477,51 @@
         }
 
         let maxAccountAt = 0;
-        Object.keys(base.accounts).forEach((k) => {
-            const t = Number(base.accounts[k] && base.accounts[k].savedAt) || 0;
+        const acctIds = Object.keys(base.accounts);
+        for (let i = 0; i < acctIds.length; i++) {
+            const t = Number(base.accounts[acctIds[i]] && base.accounts[acctIds[i]].savedAt) || 0;
             if (t > maxAccountAt) maxAccountAt = t;
-        });
+        }
         base.savedAt = Math.max(base.savedAt, base.settings.updatedAt, maxAccountAt);
 
-        const clean = sanitizeObject(base);
-        let json = JSON.stringify(clean);
-        if (byteLength(json) > COMPACT_BYTES && clean.accounts) {
-            Object.keys(clean.accounts).forEach((k) => {
-                if (clean.accounts[k] && clean.accounts[k].state && Array.isArray(clean.accounts[k].state.revisions)) {
-                    clean.accounts[k].state.revisions = [];
+        let json = JSON.stringify(base, sanitizeReplacer);
+        if (exceedsBytes(json, COMPACT_BYTES) && base.accounts) {
+            for (let i = 0; i < acctIds.length; i++) {
+                const a = base.accounts[acctIds[i]];
+                if (a && a.state && Array.isArray(a.state.revisions)) {
+                    a.state = Object.assign({}, a.state, { revisions: [] });
                 }
-            });
-            json = JSON.stringify(clean);
+            }
+            json = JSON.stringify(base, sanitizeReplacer);
         }
-        if (byteLength(json) > MAX_BYTES || containsForbiddenMarker(json)) {
+        if (exceedsBytes(json, MAX_BYTES) || containsForbiddenMarker(json)) {
             console.warn('[AndroidBackup] Snapshot rejected (size or secret guard).');
             return null;
         }
-        return { snapshot: clean, json };
+        return { snapshot: base, json };
+    }
+
+    function cancelPendingSave() {
+        if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+        if (idleHandle && typeof global.cancelIdleCallback === 'function') {
+            global.cancelIdleCallback(idleHandle);
+            idleHandle = null;
+        }
     }
 
     function saveNow() {
-        if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+        cancelPendingSave();
         if (!canWrite() || restoring) return false;
         const uid = getActiveUid();
         const built = buildSnapshot(uid);
         if (!built) return false;
+        if (built.json === lastWrittenJson) return false;
         try {
             const wrote = Boolean(bridge().autoBackupWrite(built.json));
             cachedSnapshot = built.snapshot;
+            lastWrittenJson = built.json;
+            restoring = true;
+            try { setRaw(KNOWN_AT_KEY, String(built.snapshot.savedAt)); } finally { restoring = false; }
             return wrote;
         } catch (e) {
             console.warn('[AndroidBackup] Failed to write snapshot:', e && e.message);
@@ -464,16 +531,24 @@
 
     function scheduleSave() {
         if (!canWrite() || restoring) return;
-        if (saveTimer) clearTimeout(saveTimer);
+        cancelPendingSave();
         saveTimer = setTimeout(() => {
             saveTimer = null;
-            saveNow();
+            if (typeof global.requestIdleCallback === 'function') {
+                idleHandle = global.requestIdleCallback(() => {
+                    idleHandle = null;
+                    saveNow();
+                }, { timeout: 2500 });
+            } else {
+                saveNow();
+            }
         }, SAVE_DEBOUNCE_MS);
     }
 
     function clearBackup() {
-        if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+        cancelPendingSave();
         cachedSnapshot = null;
+        lastWrittenJson = '';
         deferredGuestRestore = false;
         if (canClear()) {
             try { bridge().autoBackupClear(); } catch (e) {}
@@ -537,18 +612,19 @@
     // 3. Flush pending backup when backgrounded or closing
     if (global.document && typeof global.document.addEventListener === 'function') {
         global.document.addEventListener('visibilitychange', () => {
-            if (global.document.hidden && saveTimer) saveNow();
+            if (global.document.hidden && (saveTimer || idleHandle)) saveNow();
         });
     }
     if (typeof global.addEventListener === 'function') {
         global.addEventListener('pagehide', () => {
-            if (saveTimer) saveNow();
+            if (saveTimer || idleHandle) saveNow();
         });
     }
 
     global.AndroidBackup = {
         SETTING_KEYS: SETTING_KEYS.slice(),
         EXTRA_KEY_SPECS: EXTRA_KEY_SPECS.slice(),
+        listRestorableAccounts,
         restoreAccount,
         saveNow,
         scheduleSave,

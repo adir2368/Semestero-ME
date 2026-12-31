@@ -20,6 +20,11 @@ final class AutoBackup {
         return changed;
     }
 
+    static long savedAt(Context context) {
+        if (context == null) return 0L;
+        return AutoBackupStore.peekSavedAt(context.getFilesDir());
+    }
+
     static String read(Context context) {
         if (context == null) return "";
         return AutoBackupStore.read(context.getFilesDir());

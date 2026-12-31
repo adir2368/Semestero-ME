@@ -62,18 +62,35 @@ function createBackupSandbox({ stored = {}, backupBox, cloud = null, includeAuth
     const calls = [];
     const messages = [];
     const net = { online: true, status: 0 };
-    const bridgeCalls = { reads: 0, writes: 0, clears: 0 };
+    const bridgeCalls = { peeks: 0, reads: 0, writes: 0, clears: 0 };
 
-    const el = () => ({
-        style: {},
-        classList: { add() {}, remove() {}, contains: () => false },
-        addEventListener() {},
-        appendChild() {},
-        querySelector: () => null,
-        querySelectorAll: () => [],
-        setAttribute() {},
-        innerHTML: ''
-    });
+    const domEls = new Map();
+    const el = (id = '') => {
+        const classes = new Set();
+        const node = {
+            id,
+            style: {},
+            children: [],
+            classList: {
+                add: (...cs) => cs.forEach((c) => classes.add(c)),
+                remove: (...cs) => cs.forEach((c) => classes.delete(c)),
+                toggle: (c, force) => (force === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (force ? classes.add(c) : classes.delete(c))),
+                contains: (c) => classes.has(c)
+            },
+            addEventListener() {},
+            appendChild(child) { node.children.push(child); },
+            insertAdjacentHTML() {},
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            setAttribute() {},
+            remove() { if (id) domEls.delete(id); },
+            innerHTML: '',
+            textContent: ''
+        };
+        return node;
+    };
+    domEls.set('auth-modal-content-container', el('auth-modal-content-container'));
+    domEls.set('auth-modal', el('auth-modal'));
 
     function StorageCtor() {}
     StorageCtor.prototype = proto;
@@ -88,12 +105,12 @@ function createBackupSandbox({ stored = {}, backupBox, cloud = null, includeAuth
             hidden: false,
             readyState: 'complete',
             addEventListener() {},
-            getElementById: (id) => (id === 'auth-modal-content-container' ? el() : null),
+            getElementById: (id) => domEls.get(id) || null,
             querySelector: () => null,
             querySelectorAll: () => [],
             createElement: el,
-            body: el(),
-            documentElement: el()
+            body: el('body'),
+            documentElement: el('html')
         },
         console: { log() {}, warn() {}, error() {} },
         alert: (m) => messages.push(m),
@@ -107,6 +124,12 @@ function createBackupSandbox({ stored = {}, backupBox, cloud = null, includeAuth
         TextEncoder: globalThis.TextEncoder,
         getCleanCurriculumState: (sem) => ({ courses: { 104031: { status: 'locked', tasks: [] } }, credits: 0, gpa: 0, currentActiveSemester: sem, lastModified: 0 }),
         SemesteroWidgetBridge: {
+            autoBackupSavedAt() {
+                bridgeCalls.peeks += 1;
+                if (!backupBox.json) return '0';
+                const m = backupBox.json.match(/"savedAt"\s*:\s*(\d{1,16})/);
+                return m ? m[1] : '0';
+            },
             autoBackupRead() { bridgeCalls.reads += 1; return backupBox.json || ''; },
             autoBackupWrite(json) {
                 bridgeCalls.writes += 1;
@@ -206,7 +229,9 @@ public class Check {
         File dir = Files.createTempDirectory("abstore").toFile();
         String okJson = "{\\"version\\":1,\\"savedAt\\":12345,\\"settings\\":{\\"updatedAt\\":12,\\"values\\":{\\"theme\\":\\"light\\"}},\\"accounts\\":{}}";
         check(AutoBackupStore.read(dir).equals(""), "missing file returns empty string");
+        check(AutoBackupStore.peekSavedAt(dir) == 0L, "missing file peekSavedAt returns 0");
         check(AutoBackupStore.write(dir, okJson), "first valid write returns true");
+        check(AutoBackupStore.peekSavedAt(dir) == 12345L, "peekSavedAt returns exact savedAt");
         check(!AutoBackupStore.write(dir, okJson), "identical write returns false");
         check(AutoBackupStore.read(dir).equals(okJson), "read returns written snapshot");
         check(new File(dir, "auto_backup/snapshot.json").isFile(), "snapshot lives under auto_backup/");
@@ -233,6 +258,7 @@ public class Check {
 
         check(AutoBackupStore.read(dir).equals(okJson), "rejected writes preserve previous good snapshot");
         check(AutoBackupStore.clear(dir), "clear removes snapshot");
+        check(AutoBackupStore.peekSavedAt(dir) == 0L, "peekSavedAt returns 0 after clear");
         check(!AutoBackupStore.clear(dir), "second clear returns false");
         check(AutoBackupStore.read(dir).equals(""), "read empty after clear");
         dir.delete();
@@ -511,12 +537,208 @@ async function testCloudReturnIntegration() {
     console.log('✓ cloud return: unchanged backup triggers zero redundant uploads');
 }
 
+function testRemovedSettingAndStartupFastPath() {
+    const backupBox = { json: '' };
+    const guestState = {
+        lastModified: 1700000005000,
+        courses: { 104031: { code: '104031', status: 'active', tasks: [] } }
+    };
+    const dev = createBackupSandbox({
+        stored: {
+            ast_logged_in_user: 'guest',
+            ast_user_state_guest: JSON.stringify(guestState),
+            theme: 'light',
+            semestero_tasks_filters_v1: '{"status":"open"}',
+            semestero_local_settings_updated_at: '1700000005000'
+        },
+        backupBox
+    });
+    assert.strictEqual(dev.win.AndroidBackup.saveNow(), true);
+    assert.strictEqual(JSON.parse(backupBox.json).settings.values.semestero_tasks_filters_v1, '{"status":"open"}');
+
+    // Remove the setting on device -> must be removed from snapshot.json too
+    dev.win.localStorage.removeItem('semestero_tasks_filters_v1');
+    assert.strictEqual(dev.win.AndroidBackup.saveNow(), true);
+    const snapAfterRemove = JSON.parse(backupBox.json);
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(snapAfterRemove.settings.values, 'semestero_tasks_filters_v1'), false, 'Removed setting must be deleted from snapshot.json');
+    assert.strictEqual(snapAfterRemove.settings.values.theme, 'light', 'Other settings must remain in snapshot.json');
+
+    // Reinstall -> removed setting must NOT come back
+    const reinstalled = createBackupSandbox({ stored: {}, backupBox });
+    assert.strictEqual(reinstalled.mem.get('semestero_tasks_filters_v1'), undefined, 'Removed setting must not return after reinstall');
+    assert.strictEqual(reinstalled.mem.get('theme'), 'light', 'Remaining setting must still restore');
+    console.log('✓ removed setting is deleted from snapshot and does not return on reinstall');
+
+    // Fast-path startup: when autoBackupSavedAt() <= knownAt, autoBackupRead() is called 0 times
+    const savedAt = String(snapAfterRemove.savedAt);
+    const normalLaunch = createBackupSandbox({
+        stored: {
+            ast_logged_in_user: 'guest',
+            ast_user_state_guest: JSON.stringify(guestState),
+            semestero_auto_backup_known_at: savedAt,
+            semestero_auto_backup_restored_at: savedAt,
+            semestero_auto_backup_restored_uid_guest: savedAt
+        },
+        backupBox
+    });
+    assert.strictEqual(normalLaunch.bridgeCalls.peeks, 1, 'Normal launch peeks savedAt once');
+    assert.strictEqual(normalLaunch.bridgeCalls.reads, 0, 'Normal launch must not read full snapshot.json when nothing to restore');
+    console.log('✓ zero-work startup skips full snapshot read when nothing new is on disk');
+}
+
+async function testOfflineAccountRestoreAndPGliteMerge() {
+    const start = {
+        credits: 7,
+        gpa: 80,
+        lastModified: 1000,
+        currentActiveSemester: 3,
+        courses: {
+            104031: { status: 'active', tasks: [{ id: 'hw1', title: 'hw1', completed: false }] },
+            104032: { status: 'active', tasks: [] }
+        },
+        customCalendarEvents: [],
+        attendance: { records: {}, updatedAt: 1 },
+        examPrep: { updatedAt: 1 },
+        userSettings: { theme: 'dark', size: 1 },
+        pastExamsBank: {},
+        miluimDays: {},
+        degreePlan: [{ id: 1, courses: ['104031'] }],
+        degreePlanUpdatedAt: 1,
+        courseGradeSimulators: {}
+    };
+    const cloud = await createCloudDb({
+        students: [{ id: 'st_down', name: 'דנה לוי', email: 'down@x.com', password: 'pass-down', state: copy(start) }]
+    });
+    await cloud.close();
+    const row = async () => (await cloud.db.query('select state_json, updated_at from public.user_states where user_id=$1', ['st_down'])).rows[0];
+    const waitsForUpload = async (check) => {
+        let last = null;
+        for (let i = 0; i < 60; i++) {
+            last = (await row()).state_json;
+            if (check(last)) return last;
+            await wait(150);
+        }
+        assert.fail('Offline edit after backup restore never merged to cloud; last=' + JSON.stringify(last));
+    };
+
+    // 1. Seed logged-in student backup (with offline edit), then uninstall
+    const box = { json: '' };
+    const phone1 = createBackupSandbox({ stored: {}, backupBox: box, cloud, includeAuthSync: true });
+    assert.strictEqual(await phone1.win.AuthSync.loginWithPassword('down@x.com', 'pass-down'), true);
+    phone1.net.status = 402;
+    await phone1.edit((s) => {
+        s.courses['104031'].grade = 91;
+        s.courses['104031'].status = 'mastered';
+        s.courses['104031'].tasks.push({ id: 'hw_bak', title: 'backed up task', completed: false });
+    });
+    assert(!box.json.includes('passwordHash') && !box.json.includes('ast_cloud_session_v1'));
+
+    // 2. Reinstall while Supabase is down (402): starts as guest, NEVER auto-opens account
+    const phone2 = createBackupSandbox({ stored: {}, backupBox: box, cloud, includeAuthSync: true });
+    phone2.net.status = 402;
+    assert.strictEqual(phone2.win.AuthSync.isLoggedIn(), false, 'Must start as guest after reinstall');
+    assert.strictEqual(phone2.mem.get('ast_user_state_st_down'), undefined, 'Must not materialize account before student tap');
+    const offer = await phone2.win.AuthSync.checkOfflineBackupOffer();
+    assert.strictEqual(offer, true, 'Must offer offline backup when cloud is down');
+    const html = phone2.win.AuthSync.offlineBackupPanelHtml(false);
+    assert(html.includes('דנה לוי') && html.includes('btn-open-restored-backup'), 'Banner must name account and include open button');
+    assert(!/הכל שוחזר|שוחזרו כל|!/.test(html), 'Banner must not promise everything was restored or use exclamation marks');
+
+    // 3. When cloud IS reachable, banner must NOT be shown
+    const phoneOnline = createBackupSandbox({ stored: {}, backupBox: box, cloud, includeAuthSync: true });
+    phoneOnline.net.status = 0;
+    const onlineOffer = await phoneOnline.win.AuthSync.checkOfflineBackupOffer();
+    assert.strictEqual(onlineOffer, false, 'Must NOT show offline restore offer when cloud is reachable');
+    assert.strictEqual(phoneOnline.win.AuthSync.isLoggedIn(), false, 'Must stay guest when cloud is reachable');
+
+    // 4. Student taps "open backup on this device" -> local-only session, NO cloud token, NO password hash
+    assert.strictEqual(phone2.win.AuthSync.openRestoredBackupAccount('st_down'), true);
+    assert.strictEqual(phone2.win.AuthSync.isLoggedIn(), true);
+    assert.strictEqual(phone2.win.AuthSync.getActiveUser().id, 'st_down');
+    assert.strictEqual(phone2.win.AuthSync.getCloudToken(), '', 'Must NOT create a cloud token');
+    assert.strictEqual(phone2.mem.get('ast_cloud_session_v1'), undefined, 'ast_cloud_session_v1 must remain absent');
+    assert(!String(phone2.mem.get('ast_profile_st_down') || '').includes('passwordHash'), 'Profile must not contain passwordHash');
+    assert.strictEqual(phone2.win.gameState.courses['104031'].grade, 91);
+
+    // 5. Student edits locally while cloud is still down -> saved on device only, restarts cleanly
+    const savesBefore = phone2.count('sem_save');
+    await phone2.edit((s) => {
+        s.courses['104031'].grade = 96;
+        s.pastExamsBank.offlineAfterRestore = 1;
+    });
+    assert.strictEqual(phone2.count('sem_save'), savesBefore, 'Local-only session must not attempt sem_save without cloud token');
+
+    const phoneRestarted = createBackupSandbox({ stored: Object.fromEntries(phone2.mem), backupBox: box, cloud, includeAuthSync: true });
+    phoneRestarted.net.status = 402;
+    phoneRestarted.win.gameState = phoneRestarted.win.AuthSync.loadActiveUserState();
+    assert.strictEqual(phoneRestarted.win.AuthSync.isLoggedIn(), true);
+    assert.strictEqual(phoneRestarted.win.AuthSync.getCloudToken(), '');
+    assert.strictEqual(phoneRestarted.win.gameState.courses['104031'].grade, 96);
+
+    // 6. Another device (PC) saves newer edits to cloud while phone was offline
+    const pc = createBackupSandbox({ stored: {}, backupBox: { json: '' }, cloud, includeAuthSync: true });
+    assert.strictEqual(await pc.win.AuthSync.loginWithPassword('down@x.com', 'pass-down'), true);
+    await wait(20);
+    await pc.edit((s) => {
+        s.courses['104032'].grade = 88;
+        s.courses['104032'].status = 'mastered';
+        s.userSettings.theme = 'pc-latest';
+    });
+    await waitsForUpload((s) => s.courses['104032'].grade === 88 && s.userSettings.theme === 'pc-latest');
+
+    // 7. Cloud returns -> student signs in with password -> both sides merge safely
+    phoneRestarted.net.status = 0;
+    assert.strictEqual(await phoneRestarted.win.AuthSync.loginWithPassword('down@x.com', 'pass-down'), true);
+    assert(phoneRestarted.win.AuthSync.getCloudToken().length > 0, 'Real cloud token issued after password login');
+    assert.strictEqual(phoneRestarted.win.gameState.courses['104031'].grade, 96, 'Phone offline edit kept');
+    assert.strictEqual(phoneRestarted.win.gameState.pastExamsBank.offlineAfterRestore, 1, 'Phone extra offline edit kept');
+    assert.strictEqual(phoneRestarted.win.gameState.courses['104032'].grade, 88, 'Newer cloud grade kept');
+    assert.strictEqual(phoneRestarted.win.gameState.userSettings.theme, 'pc-latest', 'Newer cloud setting kept');
+    await waitsForUpload((s) => s.courses['104031'].grade === 96 && s.pastExamsBank.offlineAfterRestore === 1 && s.courses['104032'].grade === 88 && s.userSettings.theme === 'pc-latest');
+    console.log('✓ offline backup restore prompt, local-only edits, restart, and PGlite cloud-return merge verified');
+
+    // 8. Multi-account backup: student chooses by name
+    const multiBox = {
+        json: JSON.stringify({
+            version: 1,
+            savedAt: 1700000090000,
+            settings: { updatedAt: 1700000090000, values: {} },
+            accounts: {
+                st_alpha: {
+                    savedAt: 1700000080000,
+                    profile: { id: 'st_alpha', name: 'דנה כהן', email: 'dana@x.com' },
+                    state: { lastModified: 1700000080000, courses: { 104031: { code: '104031', grade: 77, status: 'mastered', tasks: [] } } },
+                    extras: {}
+                },
+                st_beta: {
+                    savedAt: 1700000090000,
+                    profile: { id: 'st_beta', name: 'נועם לוי', email: 'noam@x.com' },
+                    state: { lastModified: 1700000090000, courses: { 104031: { code: '104031', grade: 95, status: 'mastered', tasks: [] } } },
+                    extras: {}
+                }
+            }
+        })
+    };
+    const multi = createBackupSandbox({ stored: {}, backupBox: multiBox, cloud, includeAuthSync: true });
+    multi.net.status = 402;
+    assert.strictEqual(await multi.win.AuthSync.checkOfflineBackupOffer(), true);
+    const multiHtml = multi.win.AuthSync.offlineBackupPanelHtml(false);
+    assert(multiHtml.includes('restored-backup-account-select') && multiHtml.includes('דנה כהן') && multiHtml.includes('נועם לוי'));
+    assert.strictEqual(multi.win.AuthSync.openRestoredBackupAccount('st_beta'), true);
+    assert.strictEqual(multi.win.AuthSync.getActiveUser().id, 'st_beta');
+    assert.strictEqual(multi.win.gameState.courses['104031'].grade, 95);
+    assert.strictEqual(multi.mem.get('ast_user_state_st_alpha'), undefined, 'Unselected account must not be materialized');
+    console.log('✓ multi-account offline backup selection opens only chosen account');
+}
+
 (async () => {
     testManifestAndWiring();
     testAutoBackupStoreJava();
     testGuestBackupRestoreAndIsolation();
     testGuestBootPreservesLoggedInBackup();
+    testRemovedSettingAndStartupFastPath();
     await testCloudReturnIntegration();
+    await testOfflineAccountRestoreAndPGliteMerge();
     console.log('Android Auto Backup tests passed');
     process.exit(0);
 })().catch((e) => {

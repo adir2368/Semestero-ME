@@ -25,6 +25,7 @@ final class AutoBackupStore {
     static final int MAX_BYTES = 20 * 1024 * 1024; // 20 MB cap (under Android Auto Backup's 25 MB limit)
 
     private static final Pattern VERSION_ONE_PATTERN = Pattern.compile("\"version\"\\s*:\\s*1(?:\\s*[,}])");
+    private static final Pattern SAVED_AT_PATTERN = Pattern.compile("\"savedAt\"\\s*:\\s*(\\d{1,16})");
     private static final String[] FORBIDDEN_MARKERS = {
         "\"semestero_byok_ai_config\"",
         "\"ast_cloud_session_v1\"",
@@ -95,6 +96,23 @@ final class AutoBackupStore {
                 if (tmp.exists()) tmp.delete();
             } catch (Exception ignored) {}
             return false;
+        }
+    }
+
+    /** Reads only the first 96 bytes of snapshot.json to return savedAt without reading the whole file. */
+    static synchronized long peekSavedAt(File filesDir) {
+        if (filesDir == null) return 0L;
+        File target = snapshotFile(filesDir);
+        if (!target.isFile() || target.length() <= 0 || target.length() > MAX_BYTES) return 0L;
+        byte[] head = new byte[96];
+        try (FileInputStream in = new FileInputStream(target)) {
+            int n = in.read(head);
+            if (n <= 0) return 0L;
+            String prefix = new String(head, 0, n, StandardCharsets.UTF_8);
+            java.util.regex.Matcher m = SAVED_AT_PATTERN.matcher(prefix);
+            return m.find() ? Long.parseLong(m.group(1)) : 0L;
+        } catch (IOException | NumberFormatException e) {
+            return 0L;
         }
     }
 
