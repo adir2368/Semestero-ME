@@ -1,4 +1,4 @@
-name: Trial of 4.3.0 (publishes nothing)
+name: Trial 2 of 4.3.0 (publishes nothing)
 
 on:
   push:
@@ -28,52 +28,23 @@ jobs:
         env:
           TEST_PART: ${{ matrix.part }}
 
-  build-android:
-    name: Build Android Phone, Tablet & Galaxy Watch APKs
-    runs-on: ubuntu-latest
+  pen:
+    name: Pen test 8 times, two at once
+    runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
-
-      - name: Setup Java 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic # the open-source cache; the v6 default is a proprietary one
-
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Sync Capacitor web bundle
-        run: npm run build:mobile
-
-      - name: Build Phone APK
+      - run: npm install --no-audit --no-fund
+      - shell: bash
         run: |
-          cd android
-          chmod +x ./gradlew
-          ./gradlew :app:assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk ../Semestero-ME.apk
-
-      - name: Build Tablet Clean APK
-        run: |
-          cd android
-          ./gradlew :app:assembleRelease -PtabletEdition --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk ../Semestero-ME-Tablet-Clean.apk
-
-      - name: Build Galaxy Watch 8 APK
-        run: |
-          cd android
-          ./gradlew :wear:assembleRelease --no-daemon
-          cp wear/build/outputs/apk/release/wear-release.apk ../Semestero-ME-Watch.apk
-
+          bad=0
+          for r in 1 2 3 4; do
+            TEST_PORT=$((30000 + r * 40)) node tests/pen_notes.test.js > a.txt 2>&1 & A=$!
+            TEST_PORT=$((30020 + r * 40)) node tests/pen_notes.test.js > b.txt 2>&1 & B=$!
+            wait $A || { bad=1; cat a.txt; }
+            wait $B || { bad=1; cat b.txt; }
+          done
+          exit $bad
