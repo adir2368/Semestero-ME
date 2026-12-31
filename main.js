@@ -15,7 +15,7 @@ if (app && app.commandLine && typeof app.commandLine.appendSwitch === 'function'
     app.commandLine.appendSwitch('disable-gpu-process-crash-limit');
 }
 
-const DEFAULT_IDLE_CLOSE_MINUTES = 30;
+const DEFAULT_IDLE_CLOSE_MINUTES = 30, QUIT_STUCK_MS = 3000;
 let mainWindow = null;
 let idleCloseMinutes = DEFAULT_IDLE_CLOSE_MINUTES;
 let lastAppActivityAt = Date.now();
@@ -107,7 +107,10 @@ async function gracefulIdleQuit(reason) {
             }
             if (tray) { tray.destroy(); tray = null; }
         } catch (_) {}
+        try { if (wifiServer) wifiServer.close(); } catch (_) {}
         if (app && typeof app.quit === 'function') {
+            // 2026-12-31: after the window and the icon were gone, the program stayed and kept Semestero from opening. All is saved by now, so it may not wait longer
+            setTimeout(() => app.exit(0), QUIT_STUCK_MS);
             app.quit();
         }
     }

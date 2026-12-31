@@ -70,7 +70,7 @@ try {
         $Until = (Get-Date).AddSeconds(10)
         while ((Get-Process -Name $Names -ErrorAction SilentlyContinue) -and (Get-Date) -lt $Until) { Start-Sleep -Milliseconds 300 }
     }
-    if (Get-Process -Name $Names -ErrorAction SilentlyContinue) { throw "Semestero ME is still open. Close it with a right click on its icon by the clock, then run this again." }
+    if (Get-Process -Name $Names -ErrorAction SilentlyContinue) { throw "Semestero ME is still running. Open it and close it completely, or, if no window or icon by the clock shows, end it in the Task Manager. Then run this again." }
 
     if (Test-Path $TargetDir) {
         if (Test-Path $OldDir) { Remove-Item -Path $OldDir -Recurse -Force }
