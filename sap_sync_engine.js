@@ -312,6 +312,23 @@
         return { ok: true, newestKey: nextNewest };
     }
 
+    // Spring is published while the winter exams are still ahead, so the newest semester is not always the one a course belongs to.
+    // running: the semester of this date. timetable: the one the student's timetable was imported from, when it is not an older one.
+    // previous: the semester that just ended, because some of its last exams are a few days after its official end.
+    const LATE_EXAM_DAYS = 21;
+    function pickSemesters(lastSemesters, timetableSemester, date = new Date()) {
+        const today = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        const sorted = (Array.isArray(lastSemesters) ? [...lastSemesters] : []).sort((a, b) => semesterOrderKey(a) - semesterOrderKey(b));
+        const started = sorted.filter(s => String(s.start || '') <= today); // without a start date a semester counts as started
+        const running = started[started.length - 1] || sorted[0] || { year: 2026, semester: 200 };
+        const before = started[started.length - 2];
+        const daysOver = before && before.end ? (Date.parse(today) - Date.parse(before.end)) / 86400000 : NaN;
+        const own = cfToSapSemester(timetableSemester);
+        const timetable = own && sorted.find(s => semesterOrderKey(s) === semesterOrderKey(own) && semesterOrderKey(s) >= semesterOrderKey(running));
+        const keyOf = s => s ? getSemesterKey(s.year, s.semester) : '';
+        return { today, running: keyOf(running), timetable: keyOf(timetable), previous: daysOver <= LATE_EXAM_DAYS ? keyOf(before) : '' };
+    }
+
     function countScheduledCourses(coursesArr) {
         if (!Array.isArray(coursesArr)) return 0;
         let count = 0;
@@ -760,18 +777,33 @@
         if (!state || !state.courses || !catalogMap || typeof catalogMap.get !== 'function') return diff;
 
         const nowTs = nextSyncTs();
-        const termLabel = String(opts.termKey || readMeta().activeTermKey || '');
+        const runningTerm = String(opts.termKey || readMeta().activeTermKey || '');
+        const findIn = (map, variants) => {
+            const code = map && variants.find(v => map.get(v) && map.get(v)._normalized);
+            return code ? map.get(code) : null;
+        };
+        // The catalog of the semester each course belongs to (see pickSemesters). Without `opts.timetable` and `opts.previous` it is always catalogMap.
+        const ownTimetable = opts.timetable || null, previous = opts.previous || null;
+        const inTimetable = new Set();
+        if (ownTimetable && state.timetable && Array.isArray(state.timetable.days)) {
+            state.timetable.days.forEach(d => ((d && d.classes) || []).forEach(slot => {
+                if (slot && slot.courseId) getCodeVariants(slot.courseId).forEach(v => inTimetable.add(v));
+            }));
+        }
+        const entryOf = (variants) => {
+            if (variants.some(v => inTimetable.has(v))) return { entry: findIn(ownTimetable.map, variants), term: ownTimetable.termKey };
+            if (previous && !previous.map) return { entry: null, term: '' }; // offline: an exam still ahead might be overwritten
+            const late = previous && findIn(previous.map, variants);
+            if (late && [late._normalized.exams.moedA, late._normalized.exams.moedB].some(x => x && x.isoDate >= opts.today)) return { entry: late, term: previous.termKey };
+            return { entry: findIn(catalogMap, variants), term: runningTerm };
+        };
 
         Object.keys(state.courses).forEach(codeKey => {
             const course = state.courses[codeKey];
             if (!course || typeof course !== 'object') return;
             const variants = getCodeVariants(course.code || codeKey);
-            let entry = null;
-            for (let i = 0; i < variants.length; i++) {
-                entry = catalogMap.get(variants[i]);
-                if (entry) break;
-            }
-            if (!entry || !entry._normalized) return;
+            const { entry, term: termLabel } = entryOf(variants);
+            if (!entry) return;
 
             diff.coursesChecked++;
             const norm = entry._normalized;
@@ -900,12 +932,8 @@
                 dayObj.classes.forEach(slot => {
                     if (!slot || slot.manualLocked || !slot.courseId) return;
                     const variants = getCodeVariants(slot.courseId);
-                    let entry = null;
-                    for (let i = 0; i < variants.length; i++) {
-                        entry = catalogMap.get(variants[i]);
-                        if (entry && entry._normalized) break;
-                    }
-                    if (!entry || !entry._normalized || !entry._normalized.schedule.length) return;
+                    const entry = findIn(ownTimetable ? ownTimetable.map : catalogMap, variants);
+                    if (!entry || !entry._normalized.schedule.length) return;
                     const grpNum = extractGroupNumber(slot.type);
                     const slotStart = String(slot.startTime || '').trim();
                     const match = entry._normalized.schedule.find(s => {
@@ -1067,12 +1095,10 @@
                     }
                 }
 
-                // 3. Pick active newest semester & fetch catalog JSON
-                const sortedSems = Array.isArray(meta.lastSemesters)
-                    ? [...meta.lastSemesters].sort((a, b) => semesterOrderKey(b) - semesterOrderKey(a))
-                    : [];
-                const activeSem = sortedSems[0] || { year: 2026, semester: 200 };
-                const activeKey = getSemesterKey(activeSem.year, activeSem.semester);
+                // 3. Pick the semester that is running now & fetch its catalog JSON
+                const savedTimetable = global.gameState && global.gameState.timetable;
+                const picked = pickSemesters(meta.lastSemesters, savedTimetable && savedTimetable.semester);
+                const activeKey = picked.running;
                 meta.activeTermKey = activeKey;
                 meta.lastCheckedAt = Date.now();
                 writeMeta(meta);
@@ -1080,8 +1106,18 @@
                 const catalogMap = await getSemesterCatalogMap(activeKey, { forceRefresh });
                 let diff = { coursesChecked: 0, catalogUpdated: 0, examsUpdated: 0, roomsUpdated: 0, driftedLockedCount: 0, metaUpdated: 0 };
 
+                // Usually empty: a second catalog is needed only around the change of semesters
+                const others = {};
+                for (const role of ['timetable', 'previous']) {
+                    const termKey = picked[role];
+                    if (catalogMap && termKey && termKey !== activeKey) others[role] = { termKey, map: await getSemesterCatalogMap(termKey) };
+                    else if (role === 'timetable' && termKey) others[role] = { termKey, map: catalogMap };
+                }
+
                 if (catalogMap && typeof global !== 'undefined' && global.gameState) {
                     diff = reconcileStateWithSap(global.gameState, catalogMap, {
+                        ...others,
+                        today: picked.today,
                         termKey: activeKey,
                         showToastOnDiff
                     });
@@ -1098,7 +1134,7 @@
                 writeMeta(meta);
 
                 if (!silent && typeof global !== 'undefined' && typeof global.showToastNotification === 'function') {
-                    const label = getHebrewTermLabel(activeSem.year, activeSem.semester);
+                    const label = getHebrewTermLabel(...activeKey.split('_'));
                     if (catalogMap) {
                         global.showToastNotification(`🏛️ סנכרון SAP הושלם (${label}) • ${diff.coursesChecked} קורסים נבדקו`, 'success');
                     } else {
@@ -1148,6 +1184,7 @@
         parseSapExamString,
         sanitizeCourseSchedule,
         validateLastSemesters,
+        pickSemesters,
         validateCatalogSnapshot,
         normalizeSapCourseEntry,
         buildCatalogMapFromArray,
