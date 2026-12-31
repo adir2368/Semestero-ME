@@ -485,12 +485,10 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             await press('write');
             assert((await ringInfo()).hidden, 'ring hides when eraser turned off');
             // Show while pen button is held, hide on release
-            await ev(`window.__held = true`);
-            await hover(w.x, w.y);
+            await pen('mouseMoved', w.x, w.y, { buttons: 2, button: 'right' });
             await delay(80);
             assert(!(await ringInfo()).hidden, 'ring shows while pen button is held');
-            await ev(`window.__held = false`);
-            await pen('mouseReleased', w.x, w.y);
+            await hover(w.x + 1, w.y);
             await delay(60);
             assert((await ringInfo()).hidden, 'ring hides after held button released');
             // Hide when page changes
@@ -509,6 +507,41 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
                 return JSON.stringify(all);
             });
             assert(!/eraser-ring/.test(dbStr), 'eraser ring must not be saved');
+        });
+
+        const eraseAndLift = async (w) => {
+            await pen('mousePressed', w.x, w.y);
+            await pen('mouseMoved', w.x + 12, w.y);
+            await delay(700);
+            assert(!(await ringInfo()).hidden, 'a pen that rests on the page keeps the circle');
+            await pen('mouseReleased', w.x + 12, w.y);
+            await delay(60);
+        };
+        await test('the eraser circle goes away with the pen, also when no further event comes', async () => {
+            await clearChapter(seven);
+            const w = await rect('#one', 10);
+            await draw([[w.x - 10, w.y], [w.x + 10, w.y]]); // shows the buttons
+            await press('erase');
+            await eraseAndLift(w);
+            assert((await ringInfo()).hidden, 'eraser button: gone after lifting the pen');
+            await hover(w.x, w.y);
+            await delay(80);
+            assert(!(await ringInfo()).hidden, 'eraser button: back when the pen hovers');
+            await delay(700);
+            assert((await ringInfo()).hidden, 'eraser button: gone when the pen left without an event');
+        });
+
+        await test('the eraser circle of the held pen button goes away with the pen', async () => {
+            await press('write');
+            // The Android app keeps saying "held" until the next stroke starts (PenButton.java).
+            const w = await rect('#one', 10);
+            await ev(`window.__held = true`);
+            await eraseAndLift(w);
+            assert((await ringInfo()).hidden, 'held button: gone after lifting the pen');
+            await hover(w.x + 14, w.y);
+            await delay(80);
+            assert((await ringInfo()).hidden, 'held button: the old answer of the app does not bring it back');
+            await ev(`window.__held = false`);
         });
 
         await test('single-tap dots: empty page, 10s after writing, jitter stays one dot, link, long press, undo, AI', async () => {
