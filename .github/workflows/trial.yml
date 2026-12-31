@@ -1,0 +1,79 @@
+name: Trial of 4.3.0 (publishes nothing)
+
+on:
+  push:
+    branches: [claude/project-thread-64yvjz]
+    paths: ['.github/workflows/trial.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Try ${{ matrix.try }}, part ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2, 3]
+        part: ['1/2', '2/2']
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+        env:
+          TEST_PART: ${{ matrix.part }}
+
+  build-android:
+    name: Build Android Phone, Tablet & Galaxy Watch APKs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic # the open-source cache; the v6 default is a proprietary one
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Sync Capacitor web bundle
+        run: npm run build:mobile
+
+      - name: Build Phone APK
+        run: |
+          cd android
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../Semestero-ME.apk
+
+      - name: Build Tablet Clean APK
+        run: |
+          cd android
+          ./gradlew :app:assembleRelease -PtabletEdition --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../Semestero-ME-Tablet-Clean.apk
+
+      - name: Build Galaxy Watch 8 APK
+        run: |
+          cd android
+          ./gradlew :wear:assembleRelease --no-daemon
+          cp wear/build/outputs/apk/release/wear-release.apk ../Semestero-ME-Watch.apk
+
