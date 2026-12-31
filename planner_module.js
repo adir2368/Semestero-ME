@@ -6044,9 +6044,12 @@
         renderAddElectivesSection: renderAddElectivesSection,
         setSearchQuery: (q) => { searchQuery = q; },
         getSearchQuery: () => searchQuery,
-        getFilterState: () => ({ category: selectedCategory, summerOnly: filterSummerOnly, unassignedOnly: filterUnassignedOnly, englishOnly: filterEnglishOnly }),        adoptPlanFromState: function(plan, unassigned) {
+        getFilterState: () => ({ category: selectedCategory, summerOnly: filterSummerOnly, unassignedOnly: filterUnassignedOnly, englishOnly: filterEnglishOnly }),        adoptPlanFromState: function(plan, unassigned, options) {
             const isAdir = isAdirAuthenticated();
+            const fromSync = Boolean(options && options.fromSync);
+            const forceSave = Boolean(options && options.forceSave);
             if (Array.isArray(plan) && plan.length > 0) {
+                const beforePlanJson = JSON.stringify([getPlan(), getUnassigned()]);
                 setPlan(JSON.parse(JSON.stringify(plan)));
                 setUnassigned(Array.isArray(unassigned) ? JSON.parse(JSON.stringify(unassigned)) : []);
                 if (getPlan()) {
@@ -6056,16 +6059,21 @@
                 }
                 setUnassigned(getUnassigned().filter(c => !isPurgedCourse(c.code, c.altCode)));
                 reconcileFacultyCourseLists(getPlan(), getUnassigned());
-                syncCompletedCoursesFromGameState();
-                saveCustomPlan(true);
+                if (!fromSync) syncCompletedCoursesFromGameState();
+                const afterPlanJson = JSON.stringify([getPlan(), getUnassigned()]);
+                if (fromSync) {
+                    removeOldPlanCopies();
+                } else if (forceSave || afterPlanJson !== beforePlanJson) {
+                    saveCustomPlan(true);
+                }
                 renderDegreePlanner();
-            } else if (!isAdir) {
+            } else if (!isAdir && !fromSync) {
                 this.resetToCleanSyllabus();
             }
         },
         // After a backup or an imported file replaced gameState
         adoptRestoredState: function() {
-            if (getPlan()) this.adoptPlanFromState(getPlan(), getUnassigned());
+            if (getPlan()) this.adoptPlanFromState(getPlan(), getUnassigned(), { forceSave: true });
         },
         resetToCleanSyllabus: function() {
             if (!global.PLANNER_CATALOG) return;
@@ -6098,8 +6106,11 @@
         },
         syncPlannerToTree: syncPlannerToTree,
         syncTreeToPlanner: () => {
+            const beforePlanJson = JSON.stringify([getPlan(), getUnassigned()]);
             syncAllCoursesFromGameState();
-            saveCustomPlan(true);
+            if (JSON.stringify([getPlan(), getUnassigned()]) !== beforePlanJson) {
+                saveCustomPlan(true);
+            }
             renderDegreePlanner();
         },
         removeCourse: (code) => {
