@@ -39,6 +39,10 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
     assert.deepStrictEqual(r.device, [1, 2], 'Progress merged from another device is missing: ' + JSON.stringify(r));
     await setUp({ done: [1], at: now }, { done: [1, 2], at: now - 5000 }); r = await open();
     assert.deepStrictEqual(r.device, [1], 'A removed mark came back from an older copy: ' + JSON.stringify(r));
+    // Marking a chapter as done gives one light vibration, removing the mark gives none
+    await setUp({ done: [1], at: now }, { done: [1], at: now }); await open();
+    await ev(`window.dones = 0; window.vibrateForDone = () => { dones++; }; document.querySelector('[data-v333-enter-course="${CODE}"]').click()`); await wait(400);
+    for (const what of ['Marking a chapter', 'Removing the mark']) { await ev(`document.querySelector('[data-v331-lec-done="2"]').click()`); await wait(200); assert.strictEqual(await ev(`dones`), 1, what + ' gave a wrong number of vibrations'); }
     // Removing a mark by tapping it stays removed
     await setUp({ done: [1, 2], at: now }, { done: [1, 2], at: now }); await open();
     await ev(`document.querySelector('[data-v333-enter-course="${CODE}"]').click()`); await wait(400);

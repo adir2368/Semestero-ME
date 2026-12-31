@@ -10750,6 +10750,7 @@ function renderModalTaskList(course) {
                 // XP changes
                 if (isDone && !wasCompleted) {
                     addXp(task.xp);
+                    vibrateForDone();
                 } else if (wasCompleted && !isDone) {
                     addXp(-task.xp);
                 }
@@ -13751,6 +13752,7 @@ function bulkSetTasksStatus(newStatus) {
     items.forEach(({ courseCode, taskId }) => {
         toggleTaskStatusInState(courseCode, taskId, newStatus, true);
     });
+    if (newStatus === 'done' || newStatus === 'submitted') vibrateForDone(); // once for all of them
 
     window.selectedTasksMap.clear();
     saveState();
@@ -14134,6 +14136,33 @@ function vibrateForSwipe(strength, ms = Math.round(8 + strength * 22)) {
     } catch (e) {}
 }
 
+// One light vibration when a task or a chapter is marked as done, under the same setting. Never for removing the mark.
+function vibrateForDone() { vibrateForSwipe(0.45, 18); }
+
+// Past the point where letting go does something, it buzzes wildly until the finger lifts or goes back.
+// It also stops by itself once isHeld says no: a list redrawn under the finger never reports that the finger lifted.
+function makeEndBuzz(isHeld) {
+    const BUZZ = [60, 35, 55, 25, 60, 45];
+    let buzz = null, beat = 0;
+    const stop = () => {
+        if (!buzz) return;
+        clearInterval(buzz);
+        buzz = null;
+        try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+    };
+    const pulse = () => {
+        if (!isHeld() || document.hidden) return stop();
+        vibrateForSwipe(1, BUZZ[beat++ % BUZZ.length]);
+    };
+    const start = () => {
+        if (buzz) return;
+        beat = 0;
+        buzz = setInterval(pulse, 75);
+        pulse();
+    };
+    return { start, stop };
+}
+
 // What a swipe does to this task, or null. Finished and failed exams also change the course, so only their status menu can touch them.
 function swipeStatusFor(task, toRight) {
     const done = task.status === 'done' || task.status === 'submitted';
@@ -14146,28 +14175,9 @@ function initPhoneTaskSwipe(tableBody) {
     const ENOUGH = 88, STEP = 11, EDGE = 24; // px. A swipe that starts at the edge of the screen is the phone's own "back"
     let drag = null;
     const taskOf = row => ((resolveCourseForTask(row.dataset.courseCode) || {}).tasks || []).find(t => t.id === row.dataset.taskId);
-    // Past the point where letting go marks the task, it buzzes wildly until the finger lifts or goes back.
-    // It also stops by itself: a list redrawn under the finger never reports that the finger lifted.
-    const BUZZ = [60, 35, 55, 25, 60, 45];
-    let buzz = null;
-    const stopBuzz = () => {
-        if (!buzz) return;
-        clearInterval(buzz);
-        buzz = null;
-        try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
-    };
-    const startBuzz = () => {
-        if (buzz) return;
-        let beat = 0;
-        const pulse = () => {
-            if (!drag || !drag.row.isConnected || document.hidden) return stopBuzz();
-            vibrateForSwipe(1, BUZZ[beat++ % BUZZ.length]);
-        };
-        buzz = setInterval(pulse, 75);
-        pulse();
-    };
+    const endBuzz = makeEndBuzz(() => drag && drag.row.isConnected);
     const release = () => {
-        stopBuzz();
+        endBuzz.stop();
         if (!drag) return;
         const { row, label } = drag;
         drag = null;
@@ -14201,13 +14211,14 @@ function initPhoneTaskSwipe(tableBody) {
         drag.dx = dx;
         drag.action = action;
         drag.row.style.transform = `translateX(${Math.sign(dx) * shown}px)`;
-        if (action && far >= ENOUGH) startBuzz(); else stopBuzz();
+        const atEnd = action && far >= ENOUGH;
+        if (atEnd) endBuzz.start(); else endBuzz.stop();
         if (!action) { if (drag.label) drag.label.remove(); drag.label = null; return; }
         if (!drag.label) { drag.label = document.createElement('td'); drag.label.setAttribute('aria-hidden', 'true'); drag.row.appendChild(drag.label); }
         drag.label.className = `phone-swipe-label ${dx > 0 ? 'from-left' : 'from-right'} to-${action.status}${far >= ENOUGH ? ' is-ready' : ''}`;
         drag.label.textContent = action.label;
         const step = Math.min(Math.floor(far / STEP), ENOUGH / STEP);
-        if (step > drag.step && !buzz) vibrateForSwipe(step / (ENOUGH / STEP));
+        if (step > drag.step && !atEnd) vibrateForSwipe(step / (ENOUGH / STEP));
         drag.step = step;
     }, { passive: false });
 
@@ -14220,7 +14231,7 @@ function initPhoneTaskSwipe(tableBody) {
         const task = taskOf(row);
         if (!task) return;
         const before = task.status || 'not_started';
-        toggleTaskStatusInState(courseCode, taskId, action.status);
+        toggleTaskStatusInState(courseCode, taskId, action.status, false, false, true);
         notifyStateChanged({ tab: 'tasks' });
         offerUndo(`${task.title}: ${action.label}`, () => toggleTaskStatusInState(courseCode, taskId, before, true), 'הסטטוס הוחזר');
     }, { passive: true });
@@ -14229,7 +14240,7 @@ function initPhoneTaskSwipe(tableBody) {
 
 // Pulling the task screen down from its top runs the same refresh as the "more" menu
 function initPhonePullToRefresh() {
-    const screen = document.getElementById('notion-tasks-workspace'), ENOUGH = 64, MOST = 84; // px the hint opens, about half of what the finger moves
+    const screen = document.getElementById('notion-tasks-workspace'), ENOUGH = 64, MOST = 84, STEP = 8; // px the hint opens, about half of what the finger moves
     if (!screen) return;
     const hint = document.createElement('div');
     hint.className = 'phone-pull-hint';
@@ -14237,7 +14248,9 @@ function initPhonePullToRefresh() {
     hint.innerHTML = `${uiIcon('refresh')} <span></span>`;
     screen.prepend(hint);
     let pull = null;
+    const endBuzz = makeEndBuzz(() => pull && pull.target.isConnected);
     const close = () => {
+        endBuzz.stop();
         pull = null;
         hint.classList.remove('is-pulled', 'is-ready');
         hint.style.height = '';
@@ -14247,7 +14260,7 @@ function initPhonePullToRefresh() {
         close();
         if (e.touches.length !== 1 || screen.scrollTop > 0 || !isPhoneTaskList()) return;
         if (e.target.closest('input, select, textarea, .notion-filter-popover, .tasks-more-menu') || document.getElementById('btn-refresh-tasks').disabled) return;
-        pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, open: 0 };
+        pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, open: 0, step: 0, target: e.target };
     }, { passive: true });
 
     screen.addEventListener('touchmove', e => {
@@ -14261,6 +14274,11 @@ function initPhonePullToRefresh() {
         hint.style.height = `${pull.open}px`;
         hint.classList.add('is-pulled');
         hint.classList.toggle('is-ready', pull.open >= ENOUGH);
+        // The same vibration as a task swipe: it grows with the pull, and goes wild where letting go refreshes
+        const step = Math.floor(pull.open / STEP);
+        if (pull.open >= ENOUGH) endBuzz.start(); else endBuzz.stop();
+        if (step > pull.step && pull.open < ENOUGH) vibrateForSwipe(step / (ENOUGH / STEP));
+        pull.step = step;
         hint.querySelector('span').textContent = pull.open >= ENOUGH ? 'שחרר לרענון' : 'משוך לרענון';
     }, { passive: false });
 
@@ -15350,7 +15368,8 @@ function showTaskCompletionVerificationModal(courseCode, task, newStatus) {
 window.showTaskCompletionVerificationModal = showTaskCompletionVerificationModal;
 
 // Modify status inside our global game state and handle XP triggers
-function toggleTaskStatusInState(courseCode, taskId, newStatus, skipRecalcAndSave = false, forceConfirmed = false) {
+// alreadyFelt: the finger felt this change already, as in a swipe, so marking as done doesn't vibrate again
+function toggleTaskStatusInState(courseCode, taskId, newStatus, skipRecalcAndSave = false, forceConfirmed = false, alreadyFelt = false) {
     const course = (typeof resolveCourseForTask === 'function' ? resolveCourseForTask(courseCode) : null) || (gameState && gameState.courses && gameState.courses[courseCode]);
     if (!course || !Array.isArray(course.tasks)) return;
     const task = course.tasks.find(t => t.id === taskId);
@@ -15385,6 +15404,7 @@ function toggleTaskStatusInState(courseCode, taskId, newStatus, skipRecalcAndSav
     // Add/remove XP
     if (!wasComplete && isComplete) {
         addXp(task.xp);
+        if (!skipRecalcAndSave && !alreadyFelt) vibrateForDone();
     } else if (wasComplete && !isComplete) {
         addXp(-task.xp);
     }
@@ -29566,6 +29586,7 @@ function completeTaskFromNotification(courseCode, taskId) {
         showToastNotification(`משימה הושלמה בהצלחה: "${task.title}" [${course.name}]`, 'success');
     }
 
+    vibrateForDone();
     notifyStateChanged();
     renderInAppNotificationHub();
 }
@@ -32180,6 +32201,7 @@ function setHomeworkComponentLifecycle(courseCode, sheetIndex, compType, newStat
         }
     }
     reviveSheetTaskFromTombstones(course.code, targetTask, nowTs);
+    if (targetTask.completed) vibrateForDone();
 
     if (typeof saveState === 'function') saveState();
 
@@ -32251,6 +32273,7 @@ function setHomeworkSheetLifecycle(courseCode, sheetIndex, newStatus) {
         }
     }
     reviveSheetTaskFromTombstones(course.code, targetTask, nowTs);
+    if (targetTask.completed) vibrateForDone();
 
     if (typeof saveState === 'function') saveState();
 
@@ -32326,6 +32349,7 @@ function toggleHomeworkSheetComponent(courseCode, sheetIndex, compType) {
         }
     }
     reviveSheetTaskFromTombstones(course.code, targetTask, nowTs);
+    if (targetTask.completed) vibrateForDone();
 
     if (typeof saveState === 'function') saveState();
 
