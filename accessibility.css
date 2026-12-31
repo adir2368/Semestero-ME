@@ -1126,8 +1126,18 @@ html.a11y-light-mode .campus-window {
     --map-ground: #eef2f7; --map-garden: #cfe8d5; --map-road: #ffffff; --map-path: #dbe3ee; --map-other: #dde4ee; --map-other-line: #c3cedd; --map-text: #0f172a; --map-under: #334155;
     --line: rgba(51, 65, 85, 0.25); --soft: rgba(51, 65, 85, 0.07); --quiet: #475569;
 }
-html.a11y-light-mode .campus-color-gray { --campus: #475569; } html.a11y-light-mode .campus-color-orange { --campus: #b45309; } html.a11y-light-mode .campus-color-purple { --campus: #6d28d9; } html.a11y-light-mode .campus-color-sky { --campus: #0369a1; }
-html.a11y-light-mode .campus-color-pink { --campus: #be185d; } html.a11y-light-mode .campus-color-green { --campus: #047857; } html.a11y-light-mode .campus-color-red { --campus: #c2410c; } html.a11y-light-mode .campus-color-yellow { --campus: #a16207; }
+html.a11y-light-mode .campus-color-gray { --campus: #475569; } html.a11y-light-mode .campus-color-gray.campus-shade-1 { --campus: #64748b; } html.a11y-light-mode .campus-color-gray.campus-shade-3 { --campus: #1e293b; }
+html.a11y-light-mode .campus-color-orange { --campus: #b45309; } html.a11y-light-mode .campus-color-orange.campus-shade-1 { --campus: #d97706; } html.a11y-light-mode .campus-color-orange.campus-shade-3 { --campus: #78350f; }
+html.a11y-light-mode .campus-color-purple { --campus: #5b21b6; } html.a11y-light-mode .campus-color-purple.campus-shade-1 { --campus: #7c3aed; } html.a11y-light-mode .campus-color-purple.campus-shade-3 { --campus: #3b0764; }
+html.a11y-light-mode .campus-color-sky { --campus: #07527c; } html.a11y-light-mode .campus-color-sky.campus-shade-1 { --campus: #0275b5; } html.a11y-light-mode .campus-color-sky.campus-shade-3 { --campus: #0b2f4a; }
+html.a11y-light-mode .campus-color-pink { --campus: #9d174d; } html.a11y-light-mode .campus-color-pink.campus-shade-1 { --campus: #db2777; } html.a11y-light-mode .campus-color-pink.campus-shade-3 { --campus: #630d32; }
+html.a11y-light-mode .campus-color-green { --campus: #166534; } html.a11y-light-mode .campus-color-green.campus-shade-1 { --campus: #15803d; } html.a11y-light-mode .campus-color-green.campus-shade-3 { --campus: #0b3d1e; }
+html.a11y-light-mode .campus-color-red { --campus: #991b1b; } html.a11y-light-mode .campus-color-red.campus-shade-1 { --campus: #dc2626; } html.a11y-light-mode .campus-color-red.campus-shade-3 { --campus: #610913; }
+html.a11y-light-mode .campus-color-yellow { --campus: #7a4906; } html.a11y-light-mode .campus-color-yellow.campus-shade-1 { --campus: #a16207; } html.a11y-light-mode .campus-color-yellow.campus-shade-3 { --campus: #543204; }
+html.a11y-light-mode .campus-color-teal { --campus: #0e524e; } html.a11y-light-mode .campus-color-teal.campus-shade-1 { --campus: #0f766e; } html.a11y-light-mode .campus-color-teal.campus-shade-3 { --campus: #072f2d; }
+html.a11y-light-mode .campus-color-bronze { --campus: #733c18; } html.a11y-light-mode .campus-color-bronze.campus-shade-1 { --campus: #9a5528; } html.a11y-light-mode .campus-color-bronze.campus-shade-3 { --campus: #4a240d; }
+html.a11y-light-mode .campus-color-lime { --campus: #365314; } html.a11y-light-mode .campus-color-lime.campus-shade-1 { --campus: #4d7c0f; } html.a11y-light-mode .campus-color-lime.campus-shade-3 { --campus: #1f330a; }
+html.a11y-light-mode .campus-color-indigo { --campus: #3730a3; } html.a11y-light-mode .campus-color-indigo.campus-shade-1 { --campus: #4f46e5; } html.a11y-light-mode .campus-color-indigo.campus-shade-3 { --campus: #1e1b4b; }
 html.a11y-light-mode body.a11y-light-mode .campus-search input { border: 0 !important; background: none !important; }
 
 /* Light mode repairs (2026-12-29). Texts that carry a pale color for the dark screen in their own style get the dark shade of the same color */

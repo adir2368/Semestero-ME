@@ -22,7 +22,11 @@ Code: `campus_map.js` (`BUILDINGS` are the course buildings, `MORE` has 74 other
 ## Left to do
 - The owner's yes to the look and to the version. No version bump was made.
 - A look on a real phone and tablet.
-- Unslop: one pass was done (spacing, weights, repeated words, focus ring). Open suggestion: colors repeat between faculties and kinds of places; one color for each kind would be clearer, but it changes a look the owner approved.
-- In "לימודים" at the opening zoom, 3 to 10 of the extra buildings have no name until zooming in, depending on the screen.
+- Done on 2026-12-30 (PR #114 follow-up):
+  - Non-faculty kinds each have a dedicated color unused by any faculty (`services`: teal, `dorms`: bronze, `gardens`: lime, `transport`: indigo), and red is clearly separated from orange.
+  - Neighbors within 25 metres (including dormitories and gardens) always differ in color or shade (3 shades per color), matching across the map, list, and building window in dark and light mode, verified by a geometry test in `tests/campus_map.test.js`.
+  - Labels never cover each other, visible icons, the pin, or the credit. Zoomed out on a phone shows only main buildings without the second line; zooming in reveals more names first, then the second line.
+  - Picking any filter zooms and centers the map on its results; "הכול" returns to the full view.
+  - List rows omit repeating second lines; "מפת הקמפוס" is vertically centered with the close button.
 
 `node docs/campus-map/screens_of_all_places.js` (needs Playwright) takes pictures at five sizes into the current folder.

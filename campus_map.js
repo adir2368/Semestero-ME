@@ -47,6 +47,65 @@
     const RESEARCH = 'מחקר', DORMS = 'מעונות סטודנטים', GARDEN = 'שטח ירוק', STOP = 'תחנת אוטובוס', AGRI = 'מבנה אקדמי', AERO = 'הפקולטה להנדסת אווירונוטיקה וחלל', MECHANICAL = 'הפקולטה להנדסת מכונות';
     const more = (kind, color, list) => list.map(([id, short, name, faculty, under, at, osm, extra]) => ({ id, short, name, faculty, onMap: [short, under], color, at, osm, kind, places: [], ...extra }));
     const DORM_AT = {'dorm-rifkin': [32.77791, 35.01902], 'dorm-dejur': [32.77675, 35.01911], 'dorm-senate': [32.77615, 35.02003], 'dorm-hasmacha': [32.77719, 35.01829], 'dorm-palm-beach': [32.77766, 35.01652], 'dorm-neve-america': [32.77701, 35.01557], 'dorm-graduates': [32.77371, 35.01573], 'dorm-east-old': [32.7738, 35.02728], 'dorm-east-new': [32.77334, 35.02819], 'dorm-staff': [32.78043, 35.0209], 'dorm-canada': [32.78108, 35.02085], 'dorm-broshim': [32.78043, 35.02207], 'dorm-towers': [32.78059, 35.01902]};
+    const SHADES = {
+        // Purple (Electrical): Meyer, Fishbach, Zisapel are all within 25m
+        meyer: 1, fishbach: 2, zisapel: 3,
+        // Orange (Civil)
+        rabin: 1, borowitz: 2, environmental: 2, marine: 3, 'transport-research': 1,
+        // Green (Data & Biology)
+        bloomfield: 1, cooper: 2, emerson: 1, biology: 2,
+        // Red (Mechanical & Materials)
+        'lady-davis': 1, kahn: 2, manufacturing: 2,
+        // Sky (Aerospace)
+        'aero-labs': 1, turbo: 2, rocket: 1,
+        // Gray (Shared / Academic)
+        ullmann: 1, 'computer-center': 2, international: 1, agricultural: 2, 'agricultural-old': 1,
+        // Teal (Services & Sports)
+        library: 1, senate: 2, synagogue: 1, employees: 2, counseling: 1, daycare: 2,
+        'sports-hall': 1, pool: 2, 'sports-woolf': 2, gymnasium: 3, tennis: 1,
+        // Bronze (Dormitories)
+        'dorm-dejur': 1, 'dorm-senate': 2, 'dorm-hasmacha': 2,
+        'dorm-palm-beach': 1, 'dorm-neve-america': 2,
+        'dorm-east-old': 1, 'dorm-east-new': 2,
+        'dorm-staff': 1, 'dorm-canada': 2, 'dorm-broshim': 3,
+        // Lime (Gardens)
+        'garden-lokey': 1, 'garden-schacht': 2
+    };
+    const LIST_SUB_OVERRIDE = {
+        synagogue: 'ספרייה תורנית',
+        neaman: 'מכון מחקר ובית הארחה',
+        mechina: 'המכינה',
+        sherman: 'מדע וטכנולוגיה',
+        environmental: 'הפקולטה להנדסה אזרחית',
+        josepho: '',
+        'gate-east': '',
+        'gate-north': '',
+        'taub-humanities': '',
+        counseling: ''
+    };
+    const LIST_STOP = new Set(['הפקולטה', 'פקולטה', 'המחלקה', 'מחלקה', 'בניין', 'בנין', 'מבנה', 'מרכז', 'יום', 'לימודי', 'תחנת', 'סטודנטים', 'עש']);
+    const heVariants = w => {
+        const clean = w.replace(/["'״׳`.,()\-–־:]/g, '').trim();
+        const out = new Set([clean]);
+        for (const p of ['ה', 'ל', 'ב', 'ו', 'מ', 'ש', 'לה', 'ול', 'וב', 'ומ', 'מה', 'בה']) {
+            if (clean.length > p.length + 2 && clean.startsWith(p)) out.add(clean.slice(p.length));
+        }
+        return out;
+    };
+    const wordsMatch = (a, b) => {
+        const va = heVariants(a), vb = heVariants(b);
+        for (const x of va) if (vb.has(x)) return true;
+        return false;
+    };
+    const listSubtitle = b => {
+        if (Object.prototype.hasOwnProperty.call(LIST_SUB_OVERRIDE, b.id)) return LIST_SUB_OVERRIDE[b.id];
+        if (!b.faculty) return '';
+        if (b.kind === 'dorms' && b.name.startsWith('מעונות ')) return '';
+        const nameWords = plain(b.name).split(' ').filter(w => w.length > 1);
+        const meaningful = plain(b.faculty).split(' ').filter(w => w && !LIST_STOP.has(w) && w.length > 1);
+        if (!meaningful.length) return '';
+        return meaningful.every(fw => nameWords.some(nw => wordsMatch(fw, nw))) ? '' : b.faculty;
+    };
     const MORE = [
         ...more('study', 'purple', [['zisapel', 'זיסאפל', 'בניין זיסאפל', ELECTRICAL, 'חשמל ומחשבים', [32.77611, 35.02441], 'בניין זיסאפל להנדסת חשמל']]),
         ...more('study', 'green', [['biology', 'ביולוגיה', 'בניין ביולוגיה', 'הפקולטה לביולוגיה', 'הפקולטה לביולוגיה', [32.77698, 35.02659], 'בניין ביולוגיה']]),
@@ -73,7 +132,7 @@
             ['handasaim', 'הנדסאים', 'בית הספר הארצי להנדסאים', 'לימודי הנדסאים', 'בית ספר', [32.77612, 35.02858], 'בית הספר הארצי להנדסאים'],
             ['josepho', 'יוזפו', 'מרכז יוזפו למחקר תעשייתי', 'מחקר ותעשייה', RESEARCH, [32.77687, 35.02892], 'Ganna & Anatol Josepho Industrial Research Center'],
             ['gutwirth', 'גוטווירט', 'מרכז גוטווירט לתעשייה עתירת מדע', 'חמישה בניינים', 'תעשייה ומדע', [32.77848, 35.02848], ['A', 'B', 'C', 'D', 'E'].map(x => 'Gutwirth Science-Based Industry Center- ' + x)]]),
-        ...more('services', 'yellow', [
+        ...more('services', 'teal', [
             ['library', 'הספרייה', 'הספרייה המרכזית ע״ש אלישר', 'ספרייה', 'המרכזית', [32.77576, 35.02253], 'הספרייה המרכזית ע"ש אלישר'],
             ['senate', 'הסנאט', 'בניין הסנאט', 'הנהלת הטכניון', 'הנהלה', [32.77582, 35.02188], 'בנין הסנאט'],
             ['visitors', 'מרכז המבקרים', 'מרכז המבקרים ע״ש פולק', 'מרכז מבקרים', 'ע״ש פולק', [32.77442, 35.02461], 'מרכז המבקרים ע”ש דייוויד וג’נט פולק'],
@@ -95,18 +154,18 @@
             ['clinic', 'קופת חולים', 'קופת חולים כללית', 'מרפאה ובית מרקחת', 'מרפאה', [32.77708, 35.02393], null, { sign: 'clinic' }],
             ['post', 'הדואר', 'סניף הדואר', 'ליד הספרייה המרכזית', 'ליד הספרייה', [32.77607, 35.02252], null, { sign: 'post' }],
             ['atm', 'כספומט', 'כספומט', 'בבית הסטודנט', 'בית הסטודנט', [32.77648, 35.02272], null, { sign: 'atm' }]]),
-        ...more('dorms', 'pink', [
+        ...more('dorms', 'bronze', [
             ['dorm-rifkin', 'ריפקין', 'מעונות ריפקין', 'מעונות ריפקין'], ['dorm-dejur', 'דה ז׳ור', 'מעונות דה ז׳ור', "מעונות דה ז'ור"], ['dorm-senate', 'הסנאט', 'מעונות הסנאט', 'מעונות הסנאט'],
             ['dorm-hasmacha', 'כפר הסמכה', 'כפר הסמכה', 'מעונות כפר הסמכה'], ['dorm-palm-beach', 'פאלם ביץ׳', 'מעונות פאלם ביץ׳', 'מעונות פלמביץ'], ['dorm-neve-america', 'נווה אמריקה', 'מעונות נווה אמריקה', 'מעונות נווה אמריקה'],
             ['dorm-graduates', 'כפר המשתלמים', 'כפר המשתלמים ע״ש זילוני', 'מעונות כפר המשתלמים'], ['dorm-east-old', 'מזרח ישן', 'מעונות מזרח ישן', 'מעונות מזרח ישן'], ['dorm-east-new', 'מזרח חדש', 'מעונות מזרח חדש', 'מעונות מזרח חדש'],
             ['dorm-staff', 'סגל זוטר', 'מעונות סגל זוטר', 'מעונות סגל זוטר'], ['dorm-canada', 'קנדה', 'מעונות קנדה', 'מעונות קנדה'], ['dorm-broshim', 'הברושים', 'מעונות הברושים', 'מעונות הברושים'], ['dorm-towers', 'המגדלים', 'מעונות המגדלים', 'מגדלים']
         ].map(([id, short, name, osm]) => [id, short, name, DORMS, 'מעונות', DORM_AT[id], osm, { area: true }])),
-        ...more('gardens', 'green', [
+        ...more('gardens', 'lime', [
             ['garden-ecological', 'הגן האקולוגי', 'הגן האקולוגי ע״ש גוטווירט', GARDEN, '', [32.7782, 35.02433], 'טכניון הגן האקולוגי', { area: true }],
             ['garden-kislak', 'גן קיסלק', 'גן קיסלק', GARDEN, '', [32.77569, 35.02386], 'גן קיסלק', { area: true }],
             ['garden-lokey', 'גן לוקיי', 'גן לוקיי', GARDEN, '', [32.7752, 35.02088], 'גן לוקיי', { area: true }],
             ['garden-schacht', 'גן שכט', 'גן שכט', GARDEN, '', [32.77542, 35.02173], 'גן שכט', { area: true }]]),
-        ...more('transport', 'sky', [
+        ...more('transport', 'indigo', [
             ['gate-west', 'שער וילסטין', 'שער וילסטין (מערב)', 'הכניסה הראשית לקמפוס', 'הכניסה הראשית', [32.77885, 35.01524], null, { sign: 'gate' }],
             ['gate-east', 'שער מרטנס', 'שער מרטנס (מזרח)', 'הכניסה המזרחית לקמפוס', 'הכניסה המזרחית', [32.77453, 35.02892], null, { sign: 'gate' }],
             ['gate-north', 'שער קנדה', 'שער קנדה (צפון)', 'הכניסה הצפונית לקמפוס', 'הכניסה הצפונית', [32.78135, 35.02286], null, { sign: 'gate' }],
@@ -117,6 +176,8 @@
     ];
     BUILDINGS.forEach(b => { b.kind = 'study'; b.main = true; });
     const ALL = [...BUILDINGS, ...MORE];
+    ALL.forEach(b => { b.shade = SHADES[b.id] || 2; });
+    const colorClass = b => `campus-color-${b.color} campus-shade-${b.shade || 2}`;
     const KINDS = [['', 'הכול'], ['study', 'לימודים'], ['dorms', 'מעונות'], ['gardens', 'גנים'], ['services', 'שירותים וספורט'], ['transport', 'שערים ותחבורה']];
 
     const el = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text) e.textContent = text; return e; };
@@ -160,17 +221,31 @@
     const BIG = b => b.sign === 'gate' || b.sign === 'cable';
     const CLOSE = 1.7; // half metres in a pixel: closer than this, bus stops, parking and the small services show too
 
-    // Where a building's words may stand, in pixels from its middle
-    const AROUND = []; for (let dx = -72; dx <= 72; dx += 6) for (let dy = -48; dy <= 48; dy += 6) AROUND.push([dx, dy]);
+    // Where a building's words may stand, in pixels from its middle (closest first)
+    const AROUND = []; for (let dx = -84; dx <= 84; dx += 6) for (let dy = -54; dy <= 54; dy += 6) AROUND.push([dx, dy]);
+    AROUND.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
 
     // Draws the map in "box". With "chosen", it starts around that building; otherwise it shows the whole campus. onPick is called with a tapped building.
     function drawMap(box, data, chosen, onPick) {
-        const colorOf = b => `campus-color-${b.color}`, onMap = ALL.filter(b => !b.away), signs = [...onMap.filter(b => b.sign), ...data.parking.map(at => ({ sign: 'parking', at, color: 'gray' }))];
-        const shapeOf = b => { const d = data.buildings[b.id] || data.areas[b.id]; return d ? `<path class="${b.area ? 'campus-area' : 'campus-building'} ${colorOf(b)}${b === chosen ? ' is-chosen' : ''}" data-kind="${b.kind}" data-building="${b.id}" d="${d}"/>` : ''; };
+        const onMap = ALL.filter(b => !b.away), signs = [...onMap.filter(b => b.sign), ...data.parking.map(at => ({ sign: 'parking', at, color: 'gray', shade: 2 }))];
+        const shapeOf = b => { const d = data.buildings[b.id] || data.areas[b.id]; return d ? `<path class="${b.area ? 'campus-area' : 'campus-building'} ${colorClass(b)}${b === chosen ? ' is-chosen' : ''}" data-kind="${b.kind}" data-building="${b.id}" d="${d}"/>` : ''; };
+        const boundsOf = items => {
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            const add = (px, py) => { if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; };
+            items.forEach(b => {
+                const d = data.buildings[b.id] || data.areas[b.id];
+                if (d) d.split('z').filter(Boolean).forEach(ring => {
+                    const n = ring.match(/-?\d+/g).map(Number); let cx = n[0], cy = n[1]; add(cx, cy);
+                    for (let i = 2; i < n.length; i += 2) { cx += n[i]; cy += n[i + 1]; add(cx, cy); }
+                });
+                else add(...toGrid(b.at));
+            });
+            return [x0, y0, x1, y1];
+        };
         let kind = '';
         box.innerHTML = `<svg class="campus-map-svg" role="img" aria-label="${chosen ? 'מפה: ' + chosen.name.replace(/"/g, '&quot;') : 'מפת קמפוס הטכניון'}">
             <path class="campus-garden" d="${data.gardens}"/>${onMap.filter(b => b.area).map(shapeOf).join('')}<path class="campus-path" d="${data.paths}"/><path class="campus-road" d="${data.roads}"/><path class="campus-other" d="${data.other}"/>
-            ${onMap.filter(b => !b.area).map(shapeOf).join('')}<g class="campus-signs">${signs.map(b => `<g class="campus-sign is-${b.sign} ${colorOf(b)}" data-kind="${b.kind || 'transport'}"${b.id ? ` data-building="${b.id}"` : ''}><circle r="${BIG(b) ? 11 : b.sign === 'dot' ? 4 : 8}"/><g transform="scale(${BIG(b) ? .62 : .46}) translate(-12 -12)">${SIGNS[b.sign]}</g></g>`).join('')}</g><g class="campus-labels"></g></svg>
+            ${onMap.filter(b => !b.area).map(shapeOf).join('')}<g class="campus-signs">${signs.map(b => `<g class="campus-sign is-${b.sign} ${colorClass(b)}" data-kind="${b.kind || 'transport'}"${b.id ? ` data-building="${b.id}"` : ''}><circle r="${BIG(b) ? 11 : b.sign === 'dot' ? 4 : 8}"/><g transform="scale(${BIG(b) ? .62 : .46}) translate(-12 -12)">${SIGNS[b.sign]}</g></g>`).join('')}</g><g class="campus-labels"></g></svg>
             <a class="campus-credit" dir="ltr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>`;
         const svg = box.firstElementChild, labels = svg.querySelector('.campus-labels'), signsOnMap = [...svg.querySelectorAll('.campus-sign')], pen = document.createElement('canvas').getContext('2d');
         const family = getComputedStyle(box).fontFamily;
@@ -185,50 +260,92 @@
             svg.style.setProperty('--campus-road', Math.min(8, 14 * width / w) + 'px');
             nameThem();
         };
-        // Every building has its name, and its faculty on the line under it. The words keep their size at every zoom, so they are arranged again
-        // after a zoom, but not when the map only moves. Where buildings are close, the words go to the nearest free spot, with a line to the building.
+        // Labels never overlap each other, any visible sign, the pin, or the credit. Zoomed out on a phone, only main buildings show without the
+        // second line; zooming in reveals more names first, then the second line.
         let arrangedFor = '';
         const nameThem = (first = []) => {
             const unit = view.width / width, now = unit.toFixed(3) + kind; if (!first.length && now === arrangedFor) return; arrangedFor = now;
+            const isPhone = width < 600, MORE_NAMES_UNIT = 3.1, SECOND_LINE_UNIT = isPhone ? 2.1 : 2.6;
+            const showExtra = Boolean(chosen) || Boolean(kind) || unit < MORE_NAMES_UNIT;
+            const showUnderFor = b => Boolean(b.onMap[1]) && (b === chosen || unit < SECOND_LINE_UNIT);
             const small = b => b.sign && !BIG(b), visible = b => b === chosen || !small(b) || kind === (b.kind || 'transport') || (!kind && unit < CLOSE);
-            const drawn = [];
+            const drawn = [], visibleSignRects = [];
             signsOnMap.forEach((g, i) => { // a parking sign that would touch another sign waits for a closer look
-                const b = signs[i], [x, y] = toGrid(b.at), show = visible(b) && !(b.sign === 'parking' && drawn.some(([p, q]) => Math.hypot(x - p, y - q) < 19 * unit)); if (show) drawn.push([x, y]); g.style.display = show ? '' : 'none'; g.setAttribute('transform', `translate(${x} ${y}) scale(${unit})`);
+                const b = signs[i], [x, y] = toGrid(b.at), isVisible = visible(b) && !(b.sign === 'parking' && drawn.some(([p, q]) => Math.hypot(x - p, y - q) < 19 * unit));
+                if (isVisible) {
+                    drawn.push([x, y]);
+                    const px = x / unit, py = y / unit, r = (BIG(b) ? 11 : b.sign === 'dot' ? 4 : 8) + 4;
+                    visibleSignRects.push([px - r, py - r, px + r, py + r]);
+                }
+                g.style.display = isVisible ? '' : 'none';
+                g.setAttribute('transform', `translate(${x} ${y}) scale(${unit})`);
             });
-            // The buildings of the courses must all have a name, or everything of another kind that was picked. The rest is named where there is room: the closer the map, the more
-            const must = onMap.filter(b => kind && kind !== 'study' ? b.kind === kind : b.main), extra = onMap.filter(b => !must.includes(b) && visible(b) && (!kind || b.kind === kind)), shown = [...must, ...extra];
-            const taken = [], parts = [], leftOut = [], spots = new Map(shown.map(b => [b, toGrid(b.at).map(v => v / unit)]));
-            shown.forEach(b => { if (b.sign) { const [x, y] = spots.get(b), r = small(b) ? 8 : 11; taken.push([x - r, y - r, x + r, y + r]); } });
+            // Must-name set: picked non-study kind, or the main course buildings. Extra names appear when zoomed in or inside a filter.
+            const must = onMap.filter(b => kind && kind !== 'study' ? b.kind === kind : b.main);
+            const extra = showExtra ? onMap.filter(b => !must.includes(b) && visible(b) && (!kind || b.kind === kind)) : [];
+            const shown = [...new Set([...(chosen ? [chosen] : []), ...must, ...extra])];
+            const taken = [...visibleSignRects], parts = [], leftOut = [], spots = new Map(shown.map(b => [b, toGrid(b.at).map(v => v / unit)]));
             const [left, top, right, bottom] = [frame.x / unit + 3, frame.y / unit + 3, (frame.x + frame.width) / unit - 3, (frame.y + frame.height) / unit - 3];
-            taken.push([left, bottom - 14, left + 160, bottom + 3]); // the credit
-            if (chosen) { const [x, y] = spots.get(chosen); taken.push([x - 13, y - 34, x + 13, y + 2]); }
+            taken.push([left, bottom - 16, left + 165, bottom + 4]); // the credit
+            if (chosen) { const [cx, cy] = spots.get(chosen); taken.push([cx - 15, cy - 36, cx + 15, cy + 4]); }
             [...new Set([...(chosen ? [chosen] : []), ...first, ...shown])].forEach(b => {
-                const main = b === chosen, size = main ? 15 : width < 600 ? 11.5 : 13, under = main ? 12.5 : width < 600 ? 10 : 11.5, [x, y] = spots.get(b), optional = !main && !must.includes(b);
+                const main = b === chosen, size = main ? 15 : isPhone ? 11.5 : 13, under = main ? 12.5 : isPhone ? 10 : 11.5, [x, y] = spots.get(b), optional = !main && !must.includes(b);
+                const hasUnder = showUnderFor(b);
                 const measure = (text, weight, px) => { pen.font = `${weight} ${px}px ${family}`; return pen.measureText(text).width; };
-                const w = Math.max(measure(b.onMap[0], 600, size), measure(b.onMap[1], 500, under)) + 5, h = size + (b.onMap[1] ? under : 0) + 5;
+                const w = Math.ceil(Math.max(measure(b.onMap[0], 600, size), hasUnder ? measure(b.onMap[1], 500, under) : 0) * 1.08) + 10;
+                const lineGap = 2.5, h = hasUnder ? Math.ceil(size * 1.25 + lineGap + under * 1.35) + 8 : Math.ceil(size * 1.35) + 6;
                 const inFrame = x > left && x < right && y > top && y < bottom; let best = null;
-                for (const [dx, dy] of main ? [[0, h / 2 + 5]] : AROUND) {
-                    if (optional && Math.hypot(dx, dy) > 30) continue;
-                    const r = [x + dx - w / 2, y + dy - h / 2, x + dx + w / 2, y + dy + h / 2]; if (inFrame ? r[0] < left || r[1] < top || r[2] > right || r[3] > bottom : r[2] > left && r[0] < right && r[3] > top && r[1] < bottom) continue;
-                    if (taken.some(t => r[2] > t[0] && r[0] < t[2] && r[3] > t[1] && r[1] < t[3])) continue;
-                    let cost = Math.hypot(dx, dy); spots.forEach(([p, q], other) => { if (other !== b && p > r[0] - 4 && p < r[2] + 4 && q > r[1] - 4 && q < r[3] + 4) cost += 30; else if (other !== b && Math.hypot(x + dx / 2 - p, y + dy / 2 - q) < 20) cost += 15; }); // not on another building, and not behind one
+                const candidates = main ? [[0, h / 2 + 7], [0, -(36 + h / 2 + 5)], ...AROUND] : AROUND;
+                for (const [dx, dy] of candidates) {
+                    if (optional && Math.hypot(dx, dy) > 36) continue;
+                    const r = [x + dx - w / 2, y + dy - h / 2, x + dx + w / 2, y + dy + h / 2];
+                    if (inFrame ? r[0] < left || r[1] < top || r[2] > right || r[3] > bottom : r[2] > left && r[0] < right && r[3] > top && r[1] < bottom) continue;
+                    if (taken.some(t => r[2] + 2 > t[0] && r[0] - 2 < t[2] && r[3] + 2 > t[1] && r[1] - 2 < t[3])) continue;
+                    let cost = Math.hypot(dx, dy);
+                    spots.forEach(([p, q], other) => { if (other !== b && p > r[0] - 4 && p < r[2] + 4 && q > r[1] - 4 && q < r[3] + 4) cost += 30; else if (other !== b && Math.hypot(x + dx / 2 - p, y + dy / 2 - q) < 20) cost += 15; });
                     if (!best || cost < best.cost) best = { r, cost, dx, dy };
                 }
-                if (!best) { if (!optional) leftOut.push(b); return; } const { r, dx, dy } = best, mid = x + dx; taken.push(r);
-                if (Math.abs(dx) > w / 2 || Math.abs(dy) > h / 2 + (b.sign ? 14 : 5)) parts.push(`<path class="campus-to-building" d="M${x * unit} ${y * unit}L${Math.min(Math.max(x, r[0] + 6), r[2] - 6) * unit} ${Math.min(Math.max(y, r[1]), r[3]) * unit}"/>`);
-                const line = (text, at, px, name) => `<text class="${name}" x="${mid * unit}" y="${at * unit}" font-size="${px * unit}" stroke-width="${3 * unit}">${text}</text>`;
-                parts.push(`<g data-name="${b.id}">${line(b.onMap[0], r[1] + size, size, 'campus-name')}${b.onMap[1] ? line(b.onMap[1], r[1] + size + under + 1.5, under, 'campus-under') : ''}</g>`);
+                if (!best) { if (!optional) leftOut.push(b); return; }
+                const { r, dx, dy } = best, mid = x + dx; taken.push(r);
+                if (Math.abs(dx) > w / 2 || Math.abs(dy) > h / 2 + (b.sign ? 14 : 5)) parts.push(`<path class="campus-to-building" data-line-for="${b.id}" d="M${x * unit} ${y * unit}L${Math.min(Math.max(x, r[0] + 6), r[2] - 6) * unit} ${Math.min(Math.max(y, r[1]), r[3]) * unit}"/>`);
+                const line = (text, at, px, name) => `<text class="${name}" x="${mid * unit}" y="${at * unit}" font-size="${px * unit}" stroke-width="${3.2 * unit}">${text}</text>`;
+                parts.push(`<g data-name="${b.id}">${line(b.onMap[0], r[1] + size + 1, size, 'campus-name')}${hasUnder ? line(b.onMap[1], r[1] + size + 1 + under + lineGap, under, 'campus-under') : ''}</g>`);
             });
             if (leftOut.length && first.length < 12) return nameThem([...leftOut, ...first]); // once more, starting with the ones that found no spot
             if (chosen) { const [x, y] = toGrid(chosen.at); parts.push(`<g class="campus-pin" transform="translate(${x} ${y}) scale(${unit})"><path d="M0 0C-4-8-11-13-11-21a11 11 0 1 1 22 0C11-13 4-8 0 0Z"/><circle cy="-21" r="4"/></g>`); }
             labels.innerHTML = parts.join('');
+            // Post-render DOM safety pass: drop any label whose actual rendered glyph box still overlaps a sign, pin, credit, or higher-priority label
+            const boxRect = box.getBoundingClientRect();
+            if (boxRect.width > 0 && boxRect.height > 0) {
+                const toRect = r => [r.left, r.top, r.right, r.bottom];
+                const overlaps = (a, b, pad = 1) => a[2] + pad > b[0] && a[0] - pad < b[2] && a[3] + pad > b[1] && a[1] - pad < b[3];
+                const obstacles = signsOnMap.filter(g => g.style.display !== 'none').map(g => toRect(g.getBoundingClientRect()));
+                const pinEl = labels.querySelector('.campus-pin'); if (pinEl) obstacles.push(toRect(pinEl.getBoundingClientRect()));
+                const creditEl = box.querySelector('.campus-credit'); if (creditEl) obstacles.push(toRect(creditEl.getBoundingClientRect()));
+                const accepted = [];
+                [...labels.querySelectorAll('[data-name]')].forEach(g => {
+                    const rects = [...g.children].map(t => toRect(t.getBoundingClientRect()));
+                    if (!rects.length) return;
+                    const u = [Math.min(...rects.map(r => r[0])), Math.min(...rects.map(r => r[1])), Math.max(...rects.map(r => r[2])), Math.max(...rects.map(r => r[3]))];
+                    if (obstacles.some(o => overlaps(u, o, 1)) || accepted.some(a => overlaps(u, a, 1))) {
+                        const line = labels.querySelector(`[data-line-for="${g.dataset.name}"]`);
+                        if (line) line.remove();
+                        g.remove();
+                    } else accepted.push(u);
+                });
+            }
         };
         const start = () => {
-            // The buildings of the courses, or everything of the kind that was picked, or the chosen place and its neighbours
+            // The chosen place and its neighbours, a filtered kind fitted & centered to its shapes, or the full opening view for "הכול"
             let [x, y] = chosen ? toGrid(chosen.at) : [-10, 0], w = chosen ? Math.max(560, 1.35 * width) : Math.max(1540, 1400 * width / height);
-            if (kind && kind !== 'study') {
-                const at = onMap.filter(b => b.kind === kind).map(b => toGrid(b.at)), [xs, ys] = [0, 1].map(i => at.map(p => p[i])), mid = v => (Math.min(...v) + Math.max(...v)) / 2, long = v => Math.max(...v) - Math.min(...v);
-                x = mid(xs); y = mid(ys); w = Math.max(700, long(xs) * width / (width - 110), long(ys) * width / (height - 80));
+            if (!chosen && kind) {
+                const items = onMap.filter(b => b.kind === kind);
+                if (items.length) {
+                    const [x0, y0, x1, y1] = boundsOf(items);
+                    const padX = Math.min(72, width * 0.14), padY = Math.min(56, height * 0.14);
+                    x = (x0 + x1) / 2; y = (y0 + y1) / 2;
+                    w = Math.max(600, (x1 - x0) * width / Math.max(60, width - 2 * padX), (y1 - y0) * width / Math.max(60, height - 2 * padY));
+                }
             }
             arrangedFor = ''; show({ x: x - w / 2, y: y - w * height / width / 2, width: w, height: w * height / width }, true);
         };
@@ -292,7 +409,7 @@
     // lesson: { course, room, time }, all optional
     function showBuilding(building, lesson) {
         fromList = isOpen(); openWindow();
-        const faculty = el('p', `campus-faculty campus-color-${building.color}`, building.faculty);
+        const faculty = el('p', `campus-faculty ${colorClass(building)}`, building.faculty);
         content.className = 'modal-content campus-window is-building'; content.replaceChildren(head(building.name, faculty));
         const about = lesson && [lesson.course, lesson.room && 'חדר ' + lesson.room, lesson.time].filter(Boolean);
         if (about && about.length) { const row = el('p', 'campus-lesson'); row.append(icon('place')); about.forEach((text, i) => { if (i) row.append(el('span', '', '•')); row.append(el('bdi', '', text)); }); content.append(row); }
@@ -315,7 +432,9 @@
             const fits = sorted.filter(b => { if (kind && b.kind !== kind) return false; const text = plain([b.name, b.short, b.faculty, ...b.places].join(' ')); return words.every(w => text.includes(w)); });
             list.replaceChildren(...fits.map(b => {
                 const row = el('button', 'campus-row'), text = el('span', 'campus-row-text'); row.type = 'button'; row.dataset.building = b.id;
-                text.append(el('strong', '', b.name), el('small', '', b.faculty)); row.append(el('i', `campus-dot campus-color-${b.color}`), text, icon('left')); row.onclick = () => showBuilding(b); return row;
+                const sub = listSubtitle(b);
+                text.append(el('strong', '', b.name)); if (sub) text.append(el('small', '', sub));
+                row.append(el('i', `campus-dot ${colorClass(b)}`), text, icon('left')); row.onclick = () => showBuilding(b); return row;
             }));
             if (!fits.length) list.append(el('p', 'campus-empty', 'לא נמצא מקום כזה. אפשר לחפש לפי שם המקום או הפקולטה.'));
         };
@@ -346,5 +465,5 @@
         e.preventDefault(); e.stopPropagation(); openFrom(e.target);
     }, true);
 
-    window.CampusMap = { find, open: showList, isOpen, goBack, close, BUILDINGS, MORE };
+    window.CampusMap = { find, open: showList, isOpen, goBack, close, BUILDINGS, MORE, listSubtitle };
 })();
