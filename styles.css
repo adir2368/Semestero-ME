@@ -24474,11 +24474,13 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
     --line: rgba(148, 163, 184, 0.28); --soft: rgba(148, 163, 184, 0.12); --quiet: #a8b5c8;
     display: flex; flex-direction: column; width: 480px; max-width: 94vw; max-height: 92vh; max-height: 92dvh; padding: 0; overflow: hidden auto; border-radius: 20px;
 }
-.campus-window.is-list { width: 960px; height: 640px; }
+.campus-window:is(.is-list, .is-large) { width: 960px; height: 640px; }
 .campus-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 12px; }
 .campus-window.is-list .campus-head { align-items: center; }
 .campus-head h2 { margin: 0; font-size: 1.35rem; font-weight: 600; line-height: 1.25; outline: 0; }
 .campus-close.modal-close { position: static; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; font-size: 1.1rem; }
+.campus-head-buttons { display: flex; flex: none; gap: 8px; }
+.is-large .campus-map { flex: 1 1 0; height: auto; }
 .campus-faculty { margin: 4px 0 0; font-weight: 600; font-size: 0.98rem; color: var(--campus); }
 .campus-lesson { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 16px 16px; padding: 8px 12px; border-radius: 12px; background: var(--soft); font-size: 0.92rem; }
 .campus-away { margin: 0 16px 8px; line-height: 1.6; }
@@ -24566,7 +24568,7 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
     #campus-map-modal { align-items: flex-end; }
     .campus-window.modal-content { width: 100%; max-width: 100%; border-radius: 20px 20px 0 0; }
     .campus-window.is-building .campus-actions { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-    .campus-window.is-list { height: 100vh; height: 100dvh; max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top); overflow: hidden; }
+    .campus-window:is(.is-list, .is-large) { height: 100vh; height: 100dvh; max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top); overflow: hidden; }
     .campus-kinds { flex-wrap: nowrap; margin: 0; padding: 0 16px 12px; overflow-x: auto; scrollbar-width: none; }
     .campus-kind { flex: none; min-height: 44px; }
     .is-list .campus-map { flex: 0 0 46%; height: auto; }
@@ -24574,7 +24576,7 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
 }
 @media (max-height: 520px) {
     .campus-window.is-building .campus-map { height: 220px; flex: none; }
-    @media (max-width: 759px) { .campus-window.is-list { overflow-y: auto; } .is-list .campus-map { flex: 0 0 220px; } .is-list .campus-list { flex: none; overflow: visible; } }
+    @media (max-width: 759px) { .campus-window:is(.is-list, .is-large) { overflow-y: auto; } .is-list .campus-map { flex: 0 0 220px; } .is-list .campus-list { flex: none; overflow: visible; } }
 }
 
 /* A window that grew out of a card, and one on its way back to it (screen_motion.js) */
