@@ -740,6 +740,98 @@ html.a11y-light-mode body.a11y-light-mode .planner-sidebar-card {
     color: #0f172a !important;
 }
 
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone {
+    background: #f8fafc !important;
+    border-color: #94a3b8 !important;
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone .fc-new-sem-icon {
+    background: #e2e8f0 !important;
+    border-color: #cbd5e1 !important;
+    color: #334155 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone .fc-new-sem-title {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone .fc-new-sem-badge {
+    background: #e0f2fe !important;
+    border-color: #7dd3fc !important;
+    color: #0369a1 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone .fc-new-sem-sub {
+    color: #475569 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone.fc-drop-target {
+    background: #e0f2fe !important;
+    border-color: #0284c7 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone.fc-drop-target .fc-new-sem-icon {
+    background: #bae6fd !important;
+    border-color: #0284c7 !important;
+    color: #075985 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone.fc-drop-target .fc-new-sem-sub {
+    color: #0c4a6e !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone.fc-drop-target-invalid {
+    background: #fef2f2 !important;
+    border-color: #dc2626 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone.fc-drop-target-invalid .fc-new-sem-icon {
+    background: #fee2e2 !important;
+    border-color: #dc2626 !important;
+    color: #991b1b !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone.fc-drop-target-invalid .fc-new-sem-badge {
+    background: #fee2e2 !important;
+    border-color: #fca5a5 !important;
+    color: #991b1b !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-new-semester-dropzone.fc-drop-target-invalid .fc-new-sem-sub {
+    color: #7f1d1d !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-drag-ghost {
+    background: #ffffff !important;
+    border-color: #0284c7 !important;
+    color: #0f172a !important;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16) !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-drag-ghost-title {
+    color: #0f172a !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-drag-ghost-sub {
+    color: #475569 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-drag-ghost-target {
+    background: #f1f5f9 !important;
+    color: #334155 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-drag-ghost-target.valid {
+    background: #dcfce7 !important;
+    color: #166534 !important;
+}
+
+html.a11y-light-mode body.a11y-light-mode .fc-drag-ghost-target.invalid {
+    background: #fee2e2 !important;
+    color: #991b1b !important;
+}
+
 html.a11y-light-mode body.a11y-light-mode #tab-calendar [style*="color: #6ee7b7"],
 html.a11y-light-mode body.a11y-light-mode #tab-calendar [style*="color: #34d399"] {
     color: #047857 !important;

@@ -3784,14 +3784,21 @@
                                 <div class="form-group" style="margin-bottom: 8px;">
                                     <label style="display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px;">איזה סמסטר אתה לומד עכשיו?</label>
                                     <select id="edit-profile-sem" class="form-select" style="width: 100%; padding: 6px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 0.86rem;">
-                                        <option value="1" ${currentSem === 1 ? 'selected' : ''}>סמסטר א׳ (שנה א׳)</option>
-                                        <option value="2" ${currentSem === 2 ? 'selected' : ''}>סמסטר ב׳ (שנה א׳)</option>
-                                        <option value="3" ${currentSem === 3 ? 'selected' : ''}>סמסטר ג׳ (שנה ב׳)</option>
-                                        <option value="4" ${currentSem === 4 ? 'selected' : ''}>סמסטר ד׳ (שנה ב׳)</option>
-                                        <option value="5" ${currentSem === 5 ? 'selected' : ''}>סמסטר ה׳ (שנה ג׳)</option>
-                                        <option value="6" ${currentSem === 6 ? 'selected' : ''}>סמסטר ו׳ (שנה ג׳)</option>
-                                        <option value="7" ${currentSem === 7 ? 'selected' : ''}>סמסטר ז׳ (שנה ד׳)</option>
-                                        <option value="8" ${currentSem === 8 ? 'selected' : ''}>סמסטר ח׳ (שנה ד׳)</option>
+                                        ${(() => {
+                                            const planSems = Array.isArray(window.gameState && window.gameState.degreePlan)
+                                                ? window.gameState.degreePlan.map(s => Number(s && s.semester)).filter(n => Number.isInteger(n) && n >= 1)
+                                                : [];
+                                            const maxOptSem = Math.min(12, Math.max(8, currentSem || 1, ...planSems));
+                                            const semNames = ['', 'א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
+                                            const yearNames = ['', 'שנה א׳', 'שנה ב׳', 'שנה ג׳', 'שנה ד׳', 'שנה ה׳', 'שנה ו׳'];
+                                            const opts = [];
+                                            for (let s = 1; s <= maxOptSem; s++) {
+                                                const yLabel = yearNames[Math.ceil(s / 2)] || `שנה ${Math.ceil(s / 2)}`;
+                                                const sLabel = semNames[s] ? `סמסטר ${semNames[s]}` : `סמסטר ${s}`;
+                                                opts.push(`<option value="${s}" ${currentSem === s ? 'selected' : ''}>${sLabel} (${yLabel})</option>`);
+                                            }
+                                            return opts.join('');
+                                        })()}
                                     </select>
                                 </div>
                                 <div class="form-group" style="margin-bottom: 10px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 8px 10px;">
