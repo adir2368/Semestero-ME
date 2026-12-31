@@ -229,7 +229,7 @@ tuesday.classes[0].room = 'דן קאהן- מכונות 217'; tuesday.classes[1].
         })()`);
         assert.deepEqual(hits, [], `${label}: overlaps found`);
     };
-    const readWords = () => ev(`(() => { const m = document.querySelector('.campus-map').getBoundingClientRect(); return [...document.querySelectorAll('.campus-labels [data-name]')].map(g => { const [a, second] = [...g.children].map(t => t.getBoundingClientRect()), b = second || a; return { id: g.dataset.name, lines: [...g.children].map(t => t.textContent), under: !second || b.y > a.y + 4 && Math.abs(a.x + a.width / 2 - b.x - b.width / 2) < 2, box: [Math.min(a.x, b.x) - m.x, a.y - m.y, Math.max(a.right, b.right) - m.x, b.bottom - m.y], map: [m.width, m.height] }; }); })()`);
+    const readWords = () => ev(`(() => { const m = document.querySelector('.campus-map').getBoundingClientRect(); return [...document.querySelectorAll('.campus-labels [data-name]')].filter(g => g.style.display !== 'none').map(g => { const [a, second] = [...g.children].map(t => t.getBoundingClientRect()), b = second || a; return { id: g.dataset.name, lines: [...g.children].map(t => t.textContent), under: !second || b.y > a.y + 4 && Math.abs(a.x + a.width / 2 - b.x - b.width / 2) < 2, box: [Math.min(a.x, b.x) - m.x, a.y - m.y, Math.max(a.right, b.right) - m.x, b.bottom - m.y], map: [m.width, m.height] }; }); })()`);
     const viewOf = () => ev(`document.querySelector('.campus-map-svg').getAttribute('viewBox').split(' ').map(Number)`);
 
     // Title "מפת הקמפוס" vertically centered with the close button (Point 5)
@@ -259,13 +259,31 @@ tuesday.classes[0].room = 'דן קאהן- מכונות 217'; tuesday.classes[1].
         await checkNoOverlaps(`${width}x${height} all`);
     }
 
+    // Every name stands on its own building and stays there at every zoom, zooming in only adds names, and after two steps all main buildings have one
+    const spotsNow = () => ev(`(() => { const svg = document.querySelector('.campus-map-svg'), v = svg.viewBox.baseVal, map = document.querySelector('.campus-map'), unit = v.width / map.clientWidth; return { unit, names: [...document.querySelectorAll('.campus-labels [data-name]')].map(g => { const t = g.firstElementChild, size = +t.getAttribute('font-size') / unit; return { id: g.dataset.name, lines: g.children.length, x: +t.getAttribute('x'), y: +t.getAttribute('y') - size * .34 * unit }; }) }; })()`);
+    const insideShape = (b, x, y) => parseRings(shapes.buildings[b.id] || shapes.areas[b.id]).reduce((inside, ring) => inside !== pointInRing(x, y, ring), false);
+    const checkSpots = (now, label) => now.names.forEach(({ id: name, x, y }) => { const b = ALL.find(q => q.id === name); if (!b.sign) assert(insideShape(b, x, y), `${label}: the name of ${name} is not on its building`); });
+    for (const [width, height] of [[360, 640], [390, 844], [876, 1180], [1440, 820]]) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 900 }); await wait(300); await ev(`CampusMap.close(); CampusMap.open()`); await wait(500);
+        let last = await spotsNow(); checkSpots(last, `${width} opening`); assert.equal(await ev(`document.querySelectorAll('.campus-to-building').length`), 0, 'lines to buildings');
+        for (let step = 1; step <= 18; step++) { // three of these are one zoom step, closer by half
+            await ev(`(() => { const m = document.querySelector('.campus-map-svg'), r = m.getBoundingClientRect(); m.dispatchEvent(new WheelEvent('wheel', { deltaY: -${Math.log(1.5) / 3 / .004}, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true })); })()`);
+            const now = await spotsNow(); checkSpots(now, `${width} step ${step}`); if (step % 3 === 0) await checkNoOverlaps(`${width}x${height} step ${step}`);
+            last.names.forEach(was => { const is = now.names.find(n => n.id === was.id); assert(is, `${width}: ${was.id} disappeared on zooming in`); assert(Math.hypot(is.x - was.x, is.y - was.y) <= (ALL.find(b => b.id === was.id).sign ? 80 : .5), `${width}: ${was.id} jumped`); assert(is.lines >= was.lines, `${width}: ${was.id} lost its second line`); });
+            if (step === 6) assert.deepEqual(inRange.filter(b => !now.names.some(n => n.id === b.id)).map(b => b.id), [], `${width}: main buildings without a name after two zoom steps`);
+            last = now;
+        }
+        // The ATM is inside the student house, whose own name comes first. The services button shows it
+        assert.equal(ALL.filter(b => !b.away && b.id !== 'atm' && !last.names.some(n => n.id === b.id)).map(b => b.id).join(), "", `${width}: places that never show a name`);
+    }
+
     // Progressive zoom on phone: stage 1 reveals more names, stage 2 reveals second lines, zero overlaps at both stages
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await wait(300); await ev(`CampusMap.close(); CampusMap.open()`); await wait(500);
-    const zoomedOutCount = (await readWords()).length;
+    const zoomedOutCount = (await spotsNow()).names.length;
     const [mx, my] = await ev(`(() => { const r = document.querySelector('.campus-map').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     for (let i = 0; i < 3; i++) await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mx, y: my, deltaX: 0, deltaY: -45 });
     await wait(350);
-    const stage1 = await readWords();
+    const stage1 = (await spotsNow()).names;
     assert(stage1.length > zoomedOutCount && stage1.some(w => !inRange.some(b => b.id === w.id)), `zoom stage 1 should show more names (${stage1.length} vs ${zoomedOutCount})`);
     await checkNoOverlaps('phone zoom stage 1');
     for (let i = 0; i < 6; i++) await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mx, y: my, deltaX: 0, deltaY: -45 });

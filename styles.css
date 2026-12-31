@@ -24229,7 +24229,6 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
 .campus-labels { pointer-events: none; }
 .campus-labels text { fill: var(--map-text); stroke: var(--map-ground); paint-order: stroke; stroke-linejoin: round; font-weight: 600; text-anchor: middle; direction: rtl; }
 .campus-labels .campus-under { font-weight: 500; fill: var(--map-under); }
-.campus-to-building { fill: none; stroke: var(--map-under); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .campus-pin path { fill: #f43f5e; stroke: #fff; stroke-width: 1.5; }
 .campus-pin circle { fill: #fff; }
 .campus-credit { position: absolute; left: 8px; bottom: 3px; font-size: 10px; color: var(--quiet); text-decoration: none; }

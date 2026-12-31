@@ -26,6 +26,7 @@ Code: `campus_map.js` (`BUILDINGS` are the course buildings, `MORE` has 74 other
   - Non-faculty kinds each have a dedicated color unused by any faculty (`services`: teal, `dorms`: bronze, `gardens`: lime, `transport`: indigo), and red is clearly separated from orange.
   - Neighbors within 25 metres (including dormitories and gardens) always differ in color or shade (3 shades per color), matching across the map, list, and building window in dark and light mode, verified by a geometry test in `tests/campus_map.test.js`.
   - Labels never cover each other, visible icons, the pin, or the credit. Zoomed out on a phone shows only main buildings without the second line; zooming in reveals more names first, then the second line.
+- Done on 2026-12-31: every name has one fixed spot inside its own building (`insideOf` and `planNames` in `campus_map.js`), without lines to buildings. A name without room waits until the student zooms in. In a filter on a phone, such as services, few names fit at first; the list below names all of them.
   - Picking any filter zooms and centers the map on its results; "הכול" returns to the full view.
   - List rows omit repeating second lines; "מפת הקמפוס" is vertically centered with the close button.
 

@@ -221,9 +221,54 @@
     const BIG = b => b.sign === 'gate' || b.sign === 'cable';
     const CLOSE = 1.7; // half metres in a pixel: closer than this, bus stops, parking and the small services show too
 
-    // Where a building's words may stand, in pixels from its middle (closest first)
-    const AROUND = []; for (let dx = -84; dx <= 84; dx += 6) for (let dy = -54; dy <= 54; dy += 6) AROUND.push([dx, dy]);
-    AROUND.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+    // Where the name of a place stands: the point inside its own shape with the most room for a line of words, so on a wing of a building with a yard.
+    // The spots after the first one have a bit less room, for a name whose best spot is too close to another name.
+    // Room to the sides counts half as much as room above and below, because words are wide. Without a shape it is the marked spot
+    const spotsOf = new Map(), middleOf = (b, d) => insideOf(b, d)[0];
+    function insideOf(b, d) {
+        if (!d) return [toGrid(b.at)];
+        if (spotsOf.has(b)) return spotsOf.get(b);
+        const sides = [];
+        d.split('z').filter(Boolean).forEach(ring => {
+            const n = ring.match(/-?\d+/g).map(Number), points = [[n[0] / 2, n[1]]];
+            for (let i = 2; i < n.length; i += 2) points.push([points[points.length - 1][0] + n[i] / 2, points[points.length - 1][1] + n[i + 1]]);
+            points.forEach((p, i) => sides.push([...p, ...points[(i + 1) % points.length]]));
+        });
+        const room = (x, y) => { // how far the nearest side is; below zero outside the shape
+            let near = Infinity, inside = false;
+            for (const [x1, y1, x2, y2] of sides) {
+                const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
+                near = Math.min(near, Math.hypot(x - x1 - t * dx, y - y1 - t * dy));
+                if ((y1 > y) !== (y2 > y) && x < dx * (y - y1) / dy + x1) inside = !inside;
+            }
+            return inside ? near : -near;
+        };
+        const xs = sides.map(p => p[0]), ys = sides.map(p => p[1]), at = toGrid(b.at); let best = [at[0] / 2, at[1]], most = room(...best);
+        let [x, y, w, h] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+        const box = [x, y, w, h], others = [];
+        for (let round = 0; round < 3; round++) {
+            for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) { const p = [x + (i / 24 - .5) * w, y + (j / 24 - .5) * h], r = room(...p); if (r > most) { most = r; best = p; } }
+            [x, y] = best; w /= 8; h /= 8;
+        }
+        [x, y, w, h] = box;
+        for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const p = [x + (i / 10 - .5) * w, y + (j / 10 - .5) * h]; if (room(...p) > most * .55) others.push(p); }
+        const from = p => Math.hypot(p[0] - best[0], p[1] - best[1]), spots = [best, ...others.sort((p, q) => from(p) - from(q))].map(p => [p[0] * 2, p[1]]);
+        spotsOf.set(b, spots); return spots;
+    }
+
+    // Two things on the map, each a spot and boxes around it in pixels. Returns the zoom (half metres in a pixel) from which on, closer, they never touch
+    function apartFrom(a, aBoxes, b, bBoxes) {
+        let zoom = Infinity;
+        for (const p of aBoxes) for (const q of bBoxes) {
+            let from = 0, to = Infinity; // pixels in half a metre, for which the two boxes touch
+            for (const i of [0, 1]) {
+                const away = b[i] - a[i], low = p[i] - q[i + 2], high = p[i + 2] - q[i];
+                if (Math.abs(away) < 1e-6) { if (low >= 0 || high <= 0) to = 0; } else { from = Math.max(from, Math.min(low / away, high / away)); to = Math.min(to, Math.max(low / away, high / away)); }
+            }
+            if (to > from) zoom = Math.min(zoom, 1 / to);
+        }
+        return zoom;
+    }
 
     // Draws the map in "box". With "chosen", it starts around that building; otherwise it shows the whole campus. onPick is called with a tapped building.
     function drawMap(box, data, chosen, onPick) {
@@ -249,91 +294,86 @@
             <a class="campus-credit" dir="ltr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>`;
         const svg = box.firstElementChild, labels = svg.querySelector('.campus-labels'), signsOnMap = [...svg.querySelectorAll('.campus-sign')], pen = document.createElement('canvas').getContext('2d');
         const family = getComputedStyle(box).fontFamily;
-        let view = null, width = 0, height = 0, frame = null; // frame: what the map shows when it opens. Words of buildings in it are not cut at its edges
+        let view = null, width = 0, height = 0;
 
-        const show = (next, opening) => {
+        const show = next => {
             const w = Math.min(Math.max(next.width, MIN_WIDTH), Math.max(CAMPUS.width, CAMPUS.height * width / height)), h = w * height / width;
             const keep = (at, size, from, all) => size >= all ? from + (all - size) / 2 : Math.min(Math.max(at, from), from + all - size);
             view = { width: w, height: h, x: keep(next.x + (next.width - w) / 2, w, CAMPUS.x, CAMPUS.width), y: keep(next.y + (next.height - h) / 2, h, CAMPUS.y, CAMPUS.height) };
-            if (opening) frame = view;
             svg.setAttribute('viewBox', `${view.x} ${view.y} ${w} ${h}`);
             svg.style.setProperty('--campus-road', Math.min(8, 14 * width / w) + 'px');
             nameThem();
         };
-        // Labels never overlap each other, any visible sign, the pin, or the credit. Zoomed out on a phone, only main buildings show without the
-        // second line; zooming in reveals more names first, then the second line.
-        let arrangedFor = '';
-        const nameThem = (first = []) => {
-            const unit = view.width / width, now = unit.toFixed(3) + kind; if (!first.length && now === arrangedFor) return; arrangedFor = now;
-            const isPhone = width < 600, MORE_NAMES_UNIT = 3.1, SECOND_LINE_UNIT = isPhone ? 2.1 : 2.6;
-            const showExtra = Boolean(chosen) || Boolean(kind) || unit < MORE_NAMES_UNIT;
-            const showUnderFor = b => Boolean(b.onMap[1]) && (b === chosen || unit < SECOND_LINE_UNIT);
-            const small = b => b.sign && !BIG(b), visible = b => b === chosen || !small(b) || kind === (b.kind || 'transport') || (!kind && unit < CLOSE);
-            const drawn = [], visibleSignRects = [];
-            signsOnMap.forEach((g, i) => { // a parking sign that would touch another sign waits for a closer look
-                const b = signs[i], [x, y] = toGrid(b.at), isVisible = visible(b) && !(b.sign === 'parking' && drawn.some(([p, q]) => Math.hypot(x - p, y - q) < 19 * unit));
-                if (isVisible) {
-                    drawn.push([x, y]);
-                    const px = x / unit, py = y / unit, r = (BIG(b) ? 11 : b.sign === 'dot' ? 4 : 8) + 4;
-                    visibleSignRects.push([px - r, py - r, px + r, py + r]);
+        // Every name has one spot, on its own building, at every zoom. What has no room waits: planNames finds for each name, second line and sign
+        // the zoom from which on it is shown, the important ones first. So zooming in only adds names, and none of them jumps or flickers.
+        let plan = null, drawnAt = '', opening = 0; // opening: the zoom at which the map opens
+        const planNames = () => {
+            const isPhone = width < 600, shapeOfPlace = b => data.buildings[b.id] || data.areas[b.id], MORE_NAMES = chosen || kind ? Infinity : 3.1, SECOND_LINE = isPhone ? 2.1 : 2.6;
+            const measure = (text, weight, px) => { pen.font = `${weight} ${px}px ${family}`; return pen.measureText(text).width * 1.04 + 6; };
+            const radius = b => BIG(b) ? 11 : b.sign === 'dot' ? 4 : 8, placed = [], centers = onMap.filter(b => data.buildings[b.id] && (!kind || b.kind === kind)).map(b => [b, middleOf(b, data.buildings[b.id])]);
+            const zoomFor = (item, boxes) => placed.reduce((zoom, other) => { // the closest look at which something more important is in the way
+                if (other.b === item.b) return zoom;
+                const apart = apartFrom(item.at, boxes, other.at, other.boxes); zoom = other.from > apart ? Math.min(zoom, apart) : zoom;
+                if (!other.second) return zoom;
+                const both = apartFrom(item.at, boxes, other.at, other.second); return other.secondFrom > both ? Math.min(zoom, both) : zoom;
+            }, Infinity);
+            const addSign = b => {
+                const r = radius(b) + 2, item = { b, at: toGrid(b.at), boxes: [[-r, -r, r, r]] };
+                item.from = b === chosen ? Infinity : Math.min(zoomFor(item, item.boxes), BIG(b) || (kind && kind === (b.kind || 'transport')) ? Infinity : kind ? 0 : CLOSE);
+                placed.push(item); return item;
+            };
+            const addName = (b, most, sign) => {
+                const main = b === chosen, size = main ? 15 : isPhone ? 11.5 : 13, under = main ? 12.5 : isPhone ? 10 : 11.5, half = size * .62 + 2, item = { b, size, under }, spots = insideOf(b, shapeOfPlace(b));
+                item.drop = b.sign ? radius(b) + 3 + half : 0; // the words of a sign stand below it
+                const w = measure(b.onMap[0], 600, size) / 2, box = [-w, item.drop - half, w, item.drop + half];
+                item.pin = main ? (b.sign ? 0 : -half) : null;
+                item.boxes = main ? [box, [-13, item.pin - 35, 13, item.pin]] : [box];
+                const covers = boxes => centers.reduce((zoom, [other, at]) => other === b ? zoom : Math.min(zoom, apartFrom(item.at, boxes, at, [[0, 0, 0, 0]])), Infinity);
+                for (const at of main ? spots.slice(0, 1) : spots) { // the best spot, or the nearest one that lets the name show earlier
+                    const was = item.at; item.at = at;
+                    const from = main ? Infinity : Math.min(most, zoomFor(item, item.boxes), covers(item.boxes), sign ? sign.from : Infinity);
+                    if (was && from <= item.from * 1.05) item.at = was; else item.from = from;
+                    if (item.from >= Math.min(most, opening)) break;
                 }
-                g.style.display = isVisible ? '' : 'none';
-                g.setAttribute('transform', `translate(${x} ${y}) scale(${unit})`);
+                placed.push(item); return item;
+            };
+            const picked = b => kind && kind !== 'study' ? b.kind === kind : b.main, names = [], signItems = new Map(), sizeOf = b => { const [x0, y0, x1, y1] = boundsOf([b]); return (x1 - x0) * (y1 - y0); };
+            const bySize = list => list.map(b => [b, sizeOf(b)]).sort((p, q) => q[1] - p[1]).map(p => p[0]);
+            const early = signs.filter(b => b === chosen || BIG(b) || (kind && b.kind === kind));
+            if (chosen) names.push(addName(chosen, Infinity));
+            const name = (b, most) => { if (b !== chosen && !names.some(item => item.b === b)) names.push(addName(b, most, signItems.get(b))); };
+            early.filter(b => b === chosen || BIG(b)).forEach(b => signItems.set(b, addSign(b)));
+            if (kind) early.filter(b => BIG(b) && b.kind === kind).forEach(b => name(b, Infinity)); // gates come before the bus stops around them
+            early.filter(b => !signItems.has(b)).forEach(b => signItems.set(b, addSign(b)));
+            bySize(onMap.filter(picked)).forEach(b => name(b, Infinity));
+            bySize(onMap.filter(b => !picked(b) && (!kind || b.kind === kind) && (!b.sign || BIG(b)))).forEach(b => name(b, MORE_NAMES));
+            signs.filter(b => !signItems.has(b)).forEach(b => signItems.set(b, addSign(b)));
+            if (!kind) onMap.filter(b => b.sign && !BIG(b)).forEach(b => name(b, CLOSE));
+            names.forEach(item => { // the second line comes last, so it never costs another place its name
+                const { b, at, size, under, drop } = item; item.secondFrom = 0; if (!b.onMap[1]) return;
+                const w = measure(b.onMap[1], 500, under) / 2, first = item.boxes[0], second = [[Math.min(first[0], -w), first[1], Math.max(first[2], w), first[3] + under * 1.3], ...item.boxes.slice(1)];
+                const covers = centers.reduce((zoom, [other, spot]) => other === b ? zoom : Math.min(zoom, apartFrom(at, second, spot, [[0, 0, 0, 0]])), Infinity);
+                item.secondFrom = b === chosen ? Infinity : Math.min(item.from, SECOND_LINE, zoomFor(item, second), covers); item.second = second;
             });
-            // Must-name set: picked non-study kind, or the main course buildings. Extra names appear when zoomed in or inside a filter.
-            const must = onMap.filter(b => kind && kind !== 'study' ? b.kind === kind : b.main);
-            const extra = showExtra ? onMap.filter(b => !must.includes(b) && visible(b) && (!kind || b.kind === kind)) : [];
-            const shown = [...new Set([...(chosen ? [chosen] : []), ...must, ...extra])];
-            const taken = [...visibleSignRects], parts = [], leftOut = [], spots = new Map(shown.map(b => [b, toGrid(b.at).map(v => v / unit)]));
-            const [left, top, right, bottom] = [frame.x / unit + 3, frame.y / unit + 3, (frame.x + frame.width) / unit - 3, (frame.y + frame.height) / unit - 3];
-            taken.push([left, bottom - 16, left + 165, bottom + 4]); // the credit
-            if (chosen) { const [cx, cy] = spots.get(chosen); taken.push([cx - 15, cy - 36, cx + 15, cy + 4]); }
-            [...new Set([...(chosen ? [chosen] : []), ...first, ...shown])].forEach(b => {
-                const main = b === chosen, size = main ? 15 : isPhone ? 11.5 : 13, under = main ? 12.5 : isPhone ? 10 : 11.5, [x, y] = spots.get(b), optional = !main && !must.includes(b);
-                const hasUnder = showUnderFor(b);
-                const measure = (text, weight, px) => { pen.font = `${weight} ${px}px ${family}`; return pen.measureText(text).width; };
-                const w = Math.ceil(Math.max(measure(b.onMap[0], 600, size), hasUnder ? measure(b.onMap[1], 500, under) : 0) * 1.08) + 10;
-                const lineGap = 2.5, h = hasUnder ? Math.ceil(size * 1.25 + lineGap + under * 1.35) + 8 : Math.ceil(size * 1.35) + 6;
-                const inFrame = x > left && x < right && y > top && y < bottom; let best = null;
-                const candidates = main ? [[0, h / 2 + 7], [0, -(36 + h / 2 + 5)], ...AROUND] : AROUND;
-                for (const [dx, dy] of candidates) {
-                    if (optional && Math.hypot(dx, dy) > 36) continue;
-                    const r = [x + dx - w / 2, y + dy - h / 2, x + dx + w / 2, y + dy + h / 2];
-                    if (inFrame ? r[0] < left || r[1] < top || r[2] > right || r[3] > bottom : r[2] > left && r[0] < right && r[3] > top && r[1] < bottom) continue;
-                    if (taken.some(t => r[2] + 2 > t[0] && r[0] - 2 < t[2] && r[3] + 2 > t[1] && r[1] - 2 < t[3])) continue;
-                    let cost = Math.hypot(dx, dy);
-                    spots.forEach(([p, q], other) => { if (other !== b && p > r[0] - 4 && p < r[2] + 4 && q > r[1] - 4 && q < r[3] + 4) cost += 30; else if (other !== b && Math.hypot(x + dx / 2 - p, y + dy / 2 - q) < 20) cost += 15; });
-                    if (!best || cost < best.cost) best = { r, cost, dx, dy };
-                }
-                if (!best) { if (!optional) leftOut.push(b); return; }
-                const { r, dx, dy } = best, mid = x + dx; taken.push(r);
-                if (Math.abs(dx) > w / 2 || Math.abs(dy) > h / 2 + (b.sign ? 14 : 5)) parts.push(`<path class="campus-to-building" data-line-for="${b.id}" d="M${x * unit} ${y * unit}L${Math.min(Math.max(x, r[0] + 6), r[2] - 6) * unit} ${Math.min(Math.max(y, r[1]), r[3]) * unit}"/>`);
-                const line = (text, at, px, name) => `<text class="${name}" x="${mid * unit}" y="${at * unit}" font-size="${px * unit}" stroke-width="${3.2 * unit}">${text}</text>`;
-                parts.push(`<g data-name="${b.id}">${line(b.onMap[0], r[1] + size + 1, size, 'campus-name')}${hasUnder ? line(b.onMap[1], r[1] + size + 1 + under + lineGap, under, 'campus-under') : ''}</g>`);
-            });
-            if (leftOut.length && first.length < 12) return nameThem([...leftOut, ...first]); // once more, starting with the ones that found no spot
-            if (chosen) { const [x, y] = toGrid(chosen.at); parts.push(`<g class="campus-pin" transform="translate(${x} ${y}) scale(${unit})"><path d="M0 0C-4-8-11-13-11-21a11 11 0 1 1 22 0C11-13 4-8 0 0Z"/><circle cy="-21" r="4"/></g>`); }
-            labels.innerHTML = parts.join('');
-            // Post-render DOM safety pass: drop any label whose actual rendered glyph box still overlaps a sign, pin, credit, or higher-priority label
-            const boxRect = box.getBoundingClientRect();
-            if (boxRect.width > 0 && boxRect.height > 0) {
-                const toRect = r => [r.left, r.top, r.right, r.bottom];
-                const overlaps = (a, b, pad = 1) => a[2] + pad > b[0] && a[0] - pad < b[2] && a[3] + pad > b[1] && a[1] - pad < b[3];
-                const obstacles = signsOnMap.filter(g => g.style.display !== 'none').map(g => toRect(g.getBoundingClientRect()));
-                const pinEl = labels.querySelector('.campus-pin'); if (pinEl) obstacles.push(toRect(pinEl.getBoundingClientRect()));
-                const creditEl = box.querySelector('.campus-credit'); if (creditEl) obstacles.push(toRect(creditEl.getBoundingClientRect()));
-                const accepted = [];
-                [...labels.querySelectorAll('[data-name]')].forEach(g => {
-                    const rects = [...g.children].map(t => toRect(t.getBoundingClientRect()));
-                    if (!rects.length) return;
-                    const u = [Math.min(...rects.map(r => r[0])), Math.min(...rects.map(r => r[1])), Math.max(...rects.map(r => r[2])), Math.max(...rects.map(r => r[3]))];
-                    if (obstacles.some(o => overlaps(u, o, 1)) || accepted.some(a => overlaps(u, a, 1))) {
-                        const line = labels.querySelector(`[data-line-for="${g.dataset.name}"]`);
-                        if (line) line.remove();
-                        g.remove();
-                    } else accepted.push(u);
-                });
+            return { names, signs: signs.map(b => signItems.get(b)) };
+        };
+        const nameThem = () => {
+            const unit = view.width / width; if (!plan) { plan = planNames(); drawnAt = ''; }
+            if (drawnAt !== unit.toFixed(4)) {
+                drawnAt = unit.toFixed(4);
+                signsOnMap.forEach((g, i) => { const item = plan.signs[i]; g.style.display = unit <= item.from ? '' : 'none'; g.setAttribute('transform', `translate(${item.at[0]} ${item.at[1]}) scale(${unit})`); });
+                labels.innerHTML = plan.names.filter(item => unit <= item.from).map(({ b, at: [x, y], size, under, drop, secondFrom }) => {
+                    const line = (text, down, px, name) => `<text class="${name}" x="${x}" y="${y + (drop + down) * unit}" font-size="${px * unit}" stroke-width="${3.2 * unit}">${text}</text>`;
+                    return `<g data-name="${b.id}">${line(b.onMap[0], size * .34, size, 'campus-name')}${unit <= secondFrom ? line(b.onMap[1], size * .34 + under * 1.3, under, 'campus-under') : ''}</g>`;
+                }).join('') + plan.names.filter(item => item.pin !== null).map(({ at: [x, y], pin }) => `<g class="campus-pin" transform="translate(${x} ${y + pin * unit}) scale(${unit})"><path d="M0 0C-4-8-11-13-11-21a11 11 0 1 1 22 0C11-13 4-8 0 0Z"/><circle cy="-21" r="4"/></g>`).join('');
             }
+            // A name that the edge of the map or the credit would cut waits until the map is moved
+            const credit = box.lastElementChild, edge = [credit.offsetLeft + credit.offsetWidth + 4, credit.offsetTop - 2], shown = new Map([...labels.querySelectorAll('[data-name]')].map(g => [g.dataset.name, g]));
+            plan.names.forEach(item => {
+                const g = shown.get(item.b.id); if (!g || item.b === chosen) return;
+                const [x0, y0, x1, y1] = (unit <= item.secondFrom ? item.second : item.boxes)[0], x = (item.at[0] - view.x) / unit, y = (item.at[1] - view.y) / unit;
+                g.style.display = x + x0 < 0 || x + x1 > width || y + y0 < 0 || y + y1 > height || (x + x0 < edge[0] && y + y1 > edge[1]) ? 'none' : '';
+            });
         };
         const start = () => {
             // The chosen place and its neighbours, a filtered kind fitted & centered to its shapes, or the full opening view for "הכול"
@@ -347,12 +387,12 @@
                     w = Math.max(600, (x1 - x0) * width / Math.max(60, width - 2 * padX), (y1 - y0) * width / Math.max(60, height - 2 * padY));
                 }
             }
-            arrangedFor = ''; show({ x: x - w / 2, y: y - w * height / width / 2, width: w, height: w * height / width }, true);
+            plan = null; opening = w / width; show({ x: x - w / 2, y: y - w * height / width / 2, width: w, height: w * height / width });
         };
         const zoom = (factor, x, y) => show({ x: view.x + x / width * view.width * (1 - factor), y: view.y + y / height * view.height * (1 - factor), width: view.width * factor, height: view.height * factor });
         new ResizeObserver(() => {
             const w = box.clientWidth, h = box.clientHeight; if (!w || !h || (w === width && h === height)) return;
-            const before = view, share = width; width = w; height = h;
+            const before = view, share = width; width = w; height = h; plan = null;
             if (before) show({ ...before, width: before.width * w / share, height: before.width * h / share }); else start();
         }).observe(box);
 
