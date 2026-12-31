@@ -1353,3 +1353,33 @@ html.a11y-light-mode body.a11y-light-mode .notif-sap-exam-row {
 html.a11y-light-mode body.a11y-light-mode .notif-sap-exam-date {
     color: #475569 !important;
 }
+
+/* Required Android APK install screen: keep readable and unclipped in high contrast & large text */
+body.a11y-high-contrast #required-install-screen {
+    background: #000000 !important;
+    color: #ffffff !important;
+}
+body.a11y-high-contrast .required-install-card,
+body.a11y-high-contrast .required-install-ver-box,
+body.a11y-high-contrast .required-install-note {
+    background: #000000 !important;
+    border-color: #ffff00 !important;
+    color: #ffffff !important;
+}
+body.a11y-high-contrast .required-install-primary,
+body.a11y-high-contrast .required-install-continue {
+    background: #000000 !important;
+    color: #ffff00 !important;
+    border: 2px solid #ffff00 !important;
+}
+body.a11y-large-text .required-install-card {
+    max-width: 560px;
+}
+body.a11y-large-text .required-install-versions {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+body.a11y-large-text .required-install-steps li::before {
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+}

@@ -213,6 +213,32 @@
     </script>
 </head>
 <body class="" data-active-tab="curriculum">
+    <div id="required-install-screen" class="required-install-screen" role="alertdialog" aria-modal="true" aria-labelledby="required-install-title" aria-describedby="required-install-desc" hidden>
+        <div class="required-install-card">
+            <h1 class="required-install-title" id="required-install-title" tabindex="-1">נדרש עדכון לאפליקציה</h1>
+            <p class="required-install-desc" id="required-install-desc">הגרסה הזו כוללת גיבוי אוטומטי באנדרואיד ושינויים באפליקציה עצמה, ולכן צריך להתקין קובץ חדש.</p>
+            <div class="required-install-versions">
+                <div class="required-install-ver-box">
+                    <span class="required-install-ver-label">מותקנת אצלך</span>
+                    <strong class="required-install-ver-value" dir="ltr"><bdi id="required-install-current-ver"></bdi></strong>
+                </div>
+                <div class="required-install-ver-box">
+                    <span class="required-install-ver-label">נדרשת</span>
+                    <strong class="required-install-ver-value" dir="ltr"><bdi id="required-install-target-ver"></bdi></strong>
+                </div>
+            </div>
+            <ol class="required-install-steps">
+                <li>לוחצים על &quot;הורדה והתקנה&quot; כדי להוריד את הקובץ.</li>
+                <li>פותחים את הקובץ שירד מההתראות או מתיקיית ההורדות.</li>
+                <li>מאשרים את ההתקנה מעל האפליקציה הקיימת.</li>
+            </ol>
+            <p class="required-install-note">הנתונים שלך נשמרים. אין להסיר את האפליקציה לפני ההתקנה.</p>
+            <div class="required-install-actions">
+                <button type="button" class="required-install-primary" id="btn-required-install-download">הורדה והתקנה</button>
+                <button type="button" class="required-install-continue" id="btn-required-install-continue" hidden>להמשיך בינתיים</button>
+            </div>
+        </div>
+    </div>
     <!-- Icons: use <svg class="ico"><use href="#i-name"/></svg>, or uiIcon(name) in app.js. From Solar by 480 Design (CC BY 4.0, credited in Settings); the last ones are our own. -->
     <svg width="0" height="0" style="position: absolute;" aria-hidden="true">
         <symbol id="i-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path d="M18.7491 9.70957V9.00496C18.7491 5.13623 15.7274 2 12 2C8.27256 2 5.25087 5.13623 5.25087 9.00496V9.70957C5.25087 10.5552 5.00972 11.3818 4.5578 12.0854L3.45036 13.8095C2.43882 15.3843 3.21105 17.5249 4.97036 18.0229C9.57274 19.3257 14.4273 19.3257 19.0296 18.0229C20.789 17.5249 21.5612 15.3843 20.5496 13.8095L19.4422 12.0854C18.9903 11.3818 18.7491 10.5552 18.7491 9.70957Z"/><path d="M7.5 19C8.15503 20.7478 9.92246 22 12 22C14.0775 22 15.845 20.7478 16.5 19"/></g></symbol>

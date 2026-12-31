@@ -150,8 +150,12 @@ test('P7-15 (v3.2.19): Capacitor 8 SystemBars insetsHandling disabled, DARK styl
         'Phone MainActivity must set dark DecorView/NavigationBar colors and expose getNativeApkVersion bridge'
     );
     assert(
-        appJs.includes("MIN_REQUIRED_NATIVE_APK_VERSION = '3.2.19'"),
-        'app.js must check installed native APK version against MIN_REQUIRED_NATIVE_APK_VERSION'
+        /const APP_CURRENT_REVISION = \{[\s\S]{0,400}const MIN_REQUIRED_NATIVE_APK_VERSION = '4\.3\.0';/.test(appJs),
+        'app.js must define MIN_REQUIRED_NATIVE_APK_VERSION near APP_CURRENT_REVISION'
+    );
+    assert(
+        appJs.includes('compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installed) > 0') && appJs.includes('window.RequiredInstall.checkAtStartup()'),
+        'app.js must compare installed native APK version against MIN_REQUIRED_NATIVE_APK_VERSION at startup'
     );
     assert(
         releaseYml.includes('SEMESTERO_KEYSTORE_BASE64'),

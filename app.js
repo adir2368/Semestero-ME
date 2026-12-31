@@ -24306,6 +24306,9 @@ const APP_CURRENT_REVISION = {
 };
 window.APP_VERSION = APP_CURRENT_REVISION.version;
 window.APP_CURRENT_REVISION = APP_CURRENT_REVISION;
+// Raise ONLY in a release that adds native Android changes students need; never raise for site-only releases.
+const MIN_REQUIRED_NATIVE_APK_VERSION = '4.3.0';
+window.MIN_REQUIRED_NATIVE_APK_VERSION = MIN_REQUIRED_NATIVE_APK_VERSION;
 
 function isSemesteroTabletApkEnvironment() {
     try {
@@ -24359,6 +24362,312 @@ function getSemesteroApkDownloadUrl() {
 window.isSemesteroTabletApkEnvironment = isSemesteroTabletApkEnvironment;
 window.getSemesteroApkFilename = getSemesteroApkFilename;
 window.getSemesteroApkDownloadUrl = getSemesteroApkDownloadUrl;
+
+// Full-screen required APK install gate for native Android (phone and tablet).
+// Checks locally at startup before the main UI or any other window; never blocks on the network.
+window.RequiredInstall = (function() {
+    const REQUIRED_APK_READY_KEY = 'semestero_required_apk_ready';
+    const LATEST_RELEASE_URL = 'https://api.github.com/repos/adir2368/Semestero-ME/releases/latest';
+    const RELEASE_FETCH_TIMEOUT_MS = 8000;
+    const A11Y_PREFS_KEY = 'semestero_a11y_prefs';
+
+    let dismissedForThisOpening = false;
+    let inFlightCheck = null;
+    let wired = false;
+    let returnListenersWired = false;
+
+    const getEl = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+
+    const isElectronApp = () => Boolean(
+        window.electronAPI ||
+        (window.process && window.process.type === 'renderer') ||
+        (typeof navigator !== 'undefined' && navigator.userAgent && navigator.userAgent.includes('Electron'))
+    );
+
+    const isNativeAndroidApkApp = () => !isElectronApp() && Boolean(
+        window.SemesteroWidgetBridge && typeof window.SemesteroWidgetBridge.getNativeApkVersion === 'function'
+    );
+
+    const isOnlineNow = () => (typeof navigator === 'undefined' || navigator.onLine !== false);
+
+    function needsNativeApkUpgrade() {
+        if (!isNativeAndroidApkApp()) return false;
+        const installed = getInstalledApkVersion();
+        return Boolean(installed) && compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installed) > 0;
+    }
+
+    function hasCachedReady(requiredVer = MIN_REQUIRED_NATIVE_APK_VERSION, filename = getSemesteroApkFilename()) {
+        try {
+            const raw = localStorage.getItem(REQUIRED_APK_READY_KEY);
+            if (!raw) return false;
+            const data = JSON.parse(raw);
+            return Boolean(
+                data &&
+                data.requiredVersion === requiredVer &&
+                data.filename === filename &&
+                compareSemver(data.releaseVersion || '0.0.0', requiredVer) >= 0
+            );
+        } catch (_) {
+            return false;
+        }
+    }
+
+    function saveCachedReady(requiredVer, releaseVer, filename) {
+        try {
+            localStorage.setItem(REQUIRED_APK_READY_KEY, JSON.stringify({
+                requiredVersion: requiredVer,
+                releaseVersion: releaseVer,
+                filename,
+                verifiedAt: Date.now()
+            }));
+        } catch (_) {}
+    }
+
+    function isUserUsingApp() {
+        if (typeof window.isPageInUse === 'function' && window.isPageInUse()) return true;
+        if (typeof document === 'undefined') return false;
+        const a = document.activeElement;
+        if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return true;
+        return Boolean(document.querySelector(
+            '.modal-overlay.active, .modal-backdrop.active, .a11y-modal-overlay.active, ' +
+            '.privacy-modal-overlay.active, #task-side-peek.active, #tour-welcome-prompt'
+        ));
+    }
+
+    function applySavedA11yClassesEarly() {
+        try {
+            const raw = localStorage.getItem(A11Y_PREFS_KEY);
+            if (!raw) return;
+            const prefs = JSON.parse(raw);
+            if (!prefs || typeof prefs !== 'object') return;
+            const root = document.documentElement;
+            const body = document.body;
+            const pairs = [
+                ['a11y-light-mode', prefs.lightMode],
+                ['a11y-large-text', prefs.largeText],
+                ['a11y-high-contrast', prefs.highContrast],
+                ['a11y-readable-font', prefs.readableFont],
+                ['a11y-stop-animations', prefs.stopAnimations]
+            ];
+            pairs.forEach(([cls, on]) => {
+                if (on) {
+                    if (root) root.classList.add(cls);
+                    if (body) body.classList.add(cls);
+                }
+            });
+        } catch (_) {}
+    }
+
+    function isOpen() {
+        const screen = getEl('required-install-screen');
+        return Boolean(screen && !screen.hidden && screen.classList.contains('is-open'));
+    }
+
+    function setBackgroundBlocked(blocked) {
+        const root = document.documentElement;
+        const body = document.body;
+        if (root) root.classList.toggle('required-install-active', blocked);
+        if (body) body.classList.toggle('required-install-active', blocked);
+        const hud = typeof document !== 'undefined' ? document.querySelector('.hud-container') : null;
+        if (hud) {
+            hud.inert = blocked;
+            if (blocked) hud.setAttribute('aria-hidden', 'true');
+            else hud.removeAttribute('aria-hidden');
+        }
+    }
+
+    function open(installedVer) {
+        if (dismissedForThisOpening) return false;
+        const screen = getEl('required-install-screen');
+        if (!screen) return false;
+
+        wireUi();
+        wireReturnListeners();
+        applySavedA11yClassesEarly();
+
+        const currentEl = getEl('required-install-current-ver');
+        const targetEl = getEl('required-install-target-ver');
+        const continueBtn = getEl('btn-required-install-continue');
+
+        if (currentEl) currentEl.textContent = installedVer || getInstalledApkVersion() || '';
+        if (targetEl) targetEl.textContent = MIN_REQUIRED_NATIVE_APK_VERSION;
+        if (continueBtn) continueBtn.hidden = true;
+
+        screen.hidden = false;
+        screen.classList.add('is-open');
+        setBackgroundBlocked(true);
+
+        if (window.VersionWindow && typeof window.VersionWindow.hideBanner === 'function') {
+            window.VersionWindow.hideBanner();
+        }
+
+        const titleEl = getEl('required-install-title');
+        if (titleEl && typeof titleEl.focus === 'function') {
+            titleEl.focus({ preventScroll: true });
+        }
+        return true;
+    }
+
+    function close({ allowForOpening = false } = {}) {
+        if (allowForOpening) dismissedForThisOpening = true;
+        const screen = getEl('required-install-screen');
+        if (screen) {
+            screen.hidden = true;
+            screen.classList.remove('is-open');
+        }
+        setBackgroundBlocked(false);
+    }
+
+    function wireUi() {
+        if (wired || typeof document === 'undefined') return;
+        const screen = getEl('required-install-screen');
+        const downloadBtn = getEl('btn-required-install-download');
+        const continueBtn = getEl('btn-required-install-continue');
+        if (!screen || !downloadBtn || !continueBtn) return;
+        wired = true;
+
+        downloadBtn.addEventListener('click', () => {
+            continueBtn.hidden = false;
+            window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl());
+        });
+
+        continueBtn.addEventListener('click', () => {
+            close({ allowForOpening: true });
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (!isOpen()) return;
+            if (e.key === 'Escape' || e.code === 'Escape') {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                return;
+            }
+            if (e.key === 'Tab') {
+                const focusables = Array.from(screen.querySelectorAll('button')).filter(b => !b.hidden && !b.disabled);
+                if (!focusables.length) return;
+                const idx = focusables.indexOf(document.activeElement);
+                if (e.shiftKey) {
+                    if (idx <= 0) {
+                        e.preventDefault();
+                        focusables[focusables.length - 1].focus({ preventScroll: true });
+                    }
+                } else if (idx === -1 || idx >= focusables.length - 1) {
+                    e.preventDefault();
+                    focusables[0].focus({ preventScroll: true });
+                }
+            }
+        }, true);
+    }
+
+    function checkVersionOnReturn() {
+        if (!isOpen()) return false;
+        const installed = getInstalledApkVersion();
+        if (!isNativeAndroidApkApp() || !installed || compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installed) <= 0) {
+            close({ allowForOpening: false });
+            try { syncApplicationVersionDOM(); } catch (_) {}
+            return true;
+        }
+        const currentEl = getEl('required-install-current-ver');
+        if (currentEl) currentEl.textContent = installed;
+        return false;
+    }
+
+    function wireReturnListeners() {
+        if (returnListenersWired || typeof document === 'undefined') return;
+        returnListenersWired = true;
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') checkVersionOnReturn();
+        });
+        window.addEventListener('focus', () => checkVersionOnReturn());
+        window.addEventListener('pageshow', () => checkVersionOnReturn());
+        document.addEventListener('resume', () => checkVersionOnReturn());
+
+        try {
+            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && typeof window.Capacitor.Plugins.App.addListener === 'function') {
+                window.Capacitor.Plugins.App.addListener('appStateChange', (state) => {
+                    if (state && state.isActive) checkVersionOnReturn();
+                });
+            }
+        } catch (_) {}
+    }
+
+    function verifyReleaseInBackground() {
+        if (!needsNativeApkUpgrade() || !isOnlineNow()) return Promise.resolve(false);
+        if (inFlightCheck) return inFlightCheck;
+
+        const requiredVer = MIN_REQUIRED_NATIVE_APK_VERSION;
+        const filename = getSemesteroApkFilename();
+
+        inFlightCheck = (async () => {
+            const controller = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), RELEASE_FETCH_TIMEOUT_MS) : null;
+            try {
+                const resp = await fetch(LATEST_RELEASE_URL, {
+                    cache: 'no-store',
+                    headers: { 'Accept': 'application/vnd.github.v3+json' },
+                    signal: controller ? controller.signal : undefined
+                });
+                if (!resp || !resp.ok) return false;
+                const data = await resp.json();
+                const tagMatch = data && data.tag_name ? String(data.tag_name).match(/(\d+\.\d+\.\d+)/) : null;
+                if (!tagMatch) return false;
+                const releaseVer = tagMatch[1];
+                if (compareSemver(releaseVer, requiredVer) < 0) return false;
+                const assets = Array.isArray(data.assets) ? data.assets : [];
+                const hasAsset = assets.some(a => a && a.name === filename && (!a.state || a.state === 'uploaded'));
+                if (!hasAsset) return false;
+
+                saveCachedReady(requiredVer, releaseVer, filename);
+                if (needsNativeApkUpgrade() && isOnlineNow() && !dismissedForThisOpening && !isUserUsingApp() && !isOpen()) {
+                    open(getInstalledApkVersion());
+                }
+                return true;
+            } catch (_) {
+                return false;
+            } finally {
+                if (timer) clearTimeout(timer);
+                inFlightCheck = null;
+            }
+        })();
+
+        return inFlightCheck;
+    }
+
+    function checkAtStartup() {
+        if (!needsNativeApkUpgrade()) return false;
+        wireUi();
+        wireReturnListeners();
+        if (!isOnlineNow()) return false;
+        if (hasCachedReady(MIN_REQUIRED_NATIVE_APK_VERSION, getSemesteroApkFilename())) {
+            return open(getInstalledApkVersion());
+        }
+        verifyReleaseInBackground();
+        return false;
+    }
+
+    return {
+        MIN_VERSION: MIN_REQUIRED_NATIVE_APK_VERSION,
+        isOpen,
+        open,
+        close,
+        checkAtStartup,
+        verifyReleaseInBackground,
+        checkVersionOnReturn,
+        needsNativeApkUpgrade,
+        hasCachedReady
+    };
+})();
+
+try {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            try { window.RequiredInstall.checkAtStartup(); } catch (_) {}
+        });
+    } else {
+        window.RequiredInstall.checkAtStartup();
+    }
+} catch (_) {}
 
 function syncApplicationVersionDOM() {
     const ver = APP_CURRENT_REVISION.version;
@@ -26293,7 +26602,6 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
             throw new Error("לא התקבלה תשובת גרסה מאף אחד משרתי GitHub");
         }
 
-        const MIN_REQUIRED_NATIVE_APK_VERSION = '3.2.19';
         const isNewer = compareSemver(remoteVer, currentVer) > 0;
 
         if (isNewer) {
@@ -26307,11 +26615,12 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                 statusTextEl.innerHTML = `<span style="color: #34d399; font-weight: bold;">🎉 גרסה v${remoteVer} זמינה ב-GitHub!</span>`;
             }
 
-            if (isManualCheck) window.VersionWindow.showNew(remoteVer, currentVer);
+            const requiredInstallOpen = Boolean(window.RequiredInstall && typeof window.RequiredInstall.isOpen === 'function' && window.RequiredInstall.isOpen());
+            if (isManualCheck && !requiredInstallOpen) window.VersionWindow.showNew(remoteVer, currentVer);
 
             // The Android app shows the live site, so the banner's button reloads the page; a new APK would not change what is shown.
             const isNativeAndroid = (window.Capacitor || window.location.protocol === 'capacitor:' || /Android/i.test(navigator.userAgent));
-            if (isNativeAndroid) window.VersionWindow.offerNew(remoteVer, currentVer);
+            if (isNativeAndroid && !requiredInstallOpen) window.VersionWindow.offerNew(remoteVer, currentVer);
 
             // AUTO-UPDATE for background checks only (unattended web browsers / PWA only)
             // A page that is being used never loads again by itself: the student would lose the screen, the scroll and typed words
@@ -26349,31 +26658,15 @@ window.checkRemoteAppVersion = async function(isManualCheck = false) {
                 }, 1000);
             }
         } else {
-            // Truly up to date on Web/PWA — on native Android, still verify installed APK binary version
+            // Truly up to date on Web/PWA — on native Android, verify required APK release availability in background
             try {
                 Object.keys(localStorage).forEach(k => {
                     if (k.startsWith('semestero_auto_updated_to_')) localStorage.removeItem(k);
                 });
             } catch (e) {}
-            // An app that can't say its version gets no notice: not knowing the version doesn't mean that it is old.
-            const installedApk = getInstalledApkVersion();
-            const openedKey = 'semestero_apk_notice_opened_' + installedApk;
-            let fileWasOpened = false;
-            try { fileWasOpened = Boolean(localStorage.getItem(openedKey)); } catch (e) {}
-            const needsNativeApkUpgrade = Boolean(installedApk) && compareSemver(MIN_REQUIRED_NATIVE_APK_VERSION, installedApk) > 0 && !fileWasOpened;
-            if (needsNativeApkUpgrade) {
-                const device = isSemesteroTabletApkEnvironment() ? 'לטאבלט ' : '';
-                window.VersionWindow.showBanner({
-                    version: remoteVer,
-                    text: `נדרש עדכון APK ${device}לתיקון תצוגת המקלדת`,
-                    button: { id: 'mobile-apk-download', label: 'הורדה', onTap: () => {
-                        try { localStorage.setItem(openedKey, 'true'); } catch (e) {} // asked once for each installed version
-                        window.VersionWindow.hideBanner();
-                        window.openExternalUrlOrBrowser(getSemesteroApkDownloadUrl());
-                    } }
-                });
-            } else {
-                window.VersionWindow.hideBanner();
+            window.VersionWindow.hideBanner();
+            if (window.RequiredInstall && typeof window.RequiredInstall.needsNativeApkUpgrade === 'function' && window.RequiredInstall.needsNativeApkUpgrade() && !window.RequiredInstall.hasCachedReady()) {
+                window.RequiredInstall.verifyReleaseInBackground();
             }
 
             if (statusTextEl) {
