@@ -44,5 +44,31 @@ let browser; const stop = code => { if (browser) browser.kill(); process.exit(co
     await ev(`document.querySelector('[data-v333-enter-course="${CODE}"]').click()`); await wait(400);
     await ev(`document.querySelector('[data-v331-lec-done="2"]').click()`); await wait(200); r = await open();
     assert.deepStrictEqual([r.device, r.account], [[1], [1]], 'A removed mark came back: ' + JSON.stringify(r));
+    // Only lectures count, and the place to continue from moves with the marks. PDE has lectures 0 to 7, then homework and exams.
+    const CARD = `document.querySelector('[data-v333-enter-course="104228"]')`;
+    const cardWith = p => ev(`(() => { const key = getSemesteroStudyStoreKey(), progress = { '104228': ${JSON.stringify({ pangea: [], review: [], ...p })} };
+        localStorage.setItem(key, JSON.stringify({ subTab: 'tracker', viewMode: 'courses', progress, notes: {}, bookmarks: [], updatedAt: ${now} })); gameState.studyTracking = null;
+        renderV331StudyWorkspace({ resetToCourses: true }); const text = ${CARD}.innerText; return [text.match(/\\d+\\/\\d+/)[0], text.match(/המשך מפרק \\d+|כל ההרצאות סומנו/)[0]]; })()`);
+    for (const [p, want] of [
+        [{ resume: 0, done: [] }, ['0/8', 'המשך מפרק 0']],
+        [{ resume: 0, done: [0, 1, 2] }, ['3/8', 'המשך מפרק 3']],
+        [{ resume: 0, done: [0, 1, 10, 11] }, ['2/8', 'המשך מפרק 2']], // 10 and 11 are an exercise and an exam
+        [{ resume: 5, done: [0, 1] }, ['2/8', 'המשך מפרק 5']], // pinned before pins were marked as such
+        [{ resume: 1, resumePinned: true, done: [0, 1, 2] }, ['3/8', 'המשך מפרק 1']],
+        [{ resume: 0, done: [0, 1, 2, 3, 4, 5, 6, 7] }, ['8/8', 'כל ההרצאות סומנו']]
+    ]) assert.deepStrictEqual(await cardWith(p), want, JSON.stringify(p));
+    await cardWith({ resume: 2, resumePinned: true, done: [0, 1] }); await ev(`${CARD}.click()`); await wait(400);
+    const boxes = await ev(`document.querySelectorAll('[data-v331-lec-done]').length`); assert.strictEqual(boxes, 8, 'Only lectures can be marked, found ' + boxes);
+    await ev(`document.querySelector('[data-v331-lec-done="2"]').click()`); await wait(200);
+    const next = await ev(`document.querySelector('.v331-lec-row.is-resume [data-v331-lec-done]').dataset.v331LecDone`); assert.strictEqual(next, '3', 'Marking the pinned lecture must move the pin on');
+    // The same in the open reader, which is updated without drawing it again
+    await ev(`document.querySelector('[data-v331-open-url]').click()`); await wait(400);
+    await ev(`document.querySelector('#v340-reader-side-checklist [data-v331-lec-done="3"]').click()`); await wait(200);
+    const side = await ev(`[document.getElementById('v340-side-progress-badge').textContent, document.querySelector('#v340-reader-side-checklist .is-resume').dataset.v340LecRow, document.querySelectorAll('#v340-reader-side-checklist .is-resume').length]`);
+    assert.deepStrictEqual(side, ['4/8 (50%)', '4', 1]);
+    // The writer of the summaries is named, with a link
+    await ev(`renderV331StudyWorkspace({ resetToCourses: true })`);
+    const credit = await ev(`(() => { const c = document.querySelector('#v331-study-container .pangea-credit'); return [c.innerText, c.querySelector('a').href]; })()`);
+    assert.deepStrictEqual(credit, ['הסיכומים מתוך פנגייה, מאת עידו פנג בנטוב', 'https://idofangbentov.uk/']);
     console.log('Study progress from another device test passed'); stop(0);
 })().catch(e => { console.error('✗', e.message); stop(1); });
