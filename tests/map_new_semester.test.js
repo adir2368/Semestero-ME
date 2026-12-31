@@ -516,6 +516,25 @@ async function runLegacySummerAndTitleChecks(site) {
     assert.equal(dev1.count('sem_save'), saves1Before, 'dev1 must NOT repeatedly upload legacy-summer normalization');
     assert.equal(dev2.count('sem_save'), saves2Before, 'dev2 must NOT repeatedly upload legacy-summer normalization');
 
+    // Old data that is written while the download is on its way: the merge reads the saved record again, so it must meet 2.5 there too
+    await dev2.edit(s => { s.pastExamsBank = { fresh: 1 }; });
+    const key = dev1.A.getUserStorageKey('st_leg9'), late = JSON.parse(dev1.mem.get(key)), old = buildOldSummerState(false), summerOf = s => [Number(s.courses['104041'].semester), s.degreePlan.filter(p => p.isSummer).map(p => Number(p.semester)).join()].join('/');
+    Object.assign(late, { degreePlan: old.degreePlan, courses: old.courses, miluimDays: { '2027-01-03': true }, lastModified: Date.now() }); assert.equal(summerOf(late), '9/9', 'the record in this test is not an old one');
+    const pull = dev1.A.pullLatestStateFromCloud(false); dev1.mem.set(key, JSON.stringify(late)); await pull;
+    const mergedSummer = JSON.parse(dev1.mem.get(key)); assert.equal(summerOf(mergedSummer), '2.5/2.5', 'old data that arrived during the download kept semester 9');
+    assert(mergedSummer.pastExamsBank.fresh && mergedSummer.miluimDays['2027-01-03'], 'a change was lost while old data was repaired');
+    const cloudSummer = async () => (await cloud.db.query("select state_json from public.user_states where user_id = 'st_leg9'")).rows[0].state_json; assert.equal(summerOf(await cloudSummer()), '2.5/2.5', 'the cloud got semester 9 back');
+    for (let i = 0; i < 2; i++) { await dev2.A.pullLatestStateFromCloud(false); await dev1.A.pullLatestStateFromCloud(false); }
+    const calm = dev1.count('sem_save') + dev2.count('sem_save');
+    for (let i = 0; i < 3; i++) { await dev1.A.pullLatestStateFromCloud(false); await dev2.A.pullLatestStateFromCloud(false); }
+    assert.equal(dev1.count('sem_save') + dev2.count('sem_save'), calm, 'two devices keep uploading after old data was repaired');
+
+    // Signing out while an upload waits: nothing of it may be sent afterwards, and the backup knows the account signed out
+    const dev3 = await login(), marked = []; dev3.win.AndroidBackup = { markSignedOut: uid => marked.push(uid), clearSignedOut() {}, scheduleSave() {}, listRestorableAccounts: () => [] };
+    const waiting = JSON.parse(JSON.stringify(dev3.win.gameState)); waiting.pastExamsBank = { waiting: 1 }; waiting.lastModified = Date.now(); dev3.A.triggerDebouncedCloudSync(waiting, 150);
+    const sent = dev3.count('sem_save'); assert.equal(dev3.A.logout(true), true); await new Promise(r => setTimeout(r, 400)); await dev3.A.flushPendingCloudSync();
+    assert.equal(dev3.count('sem_save'), sent, 'an upload that waited was sent after signing out'); assert.deepEqual(marked, ['st_leg9'], 'the backup was not told about signing out');
+
     // Wi-Fi settle check between dev1 and dev2
     const wifiSrc = ['wifi_history', 'wifi_host', 'wifi_sync'].map(f => fs.readFileSync(path.join(ROOT, f + '.js'), 'utf8')).join('\n');
     const loadWifi = (d, extra) => {
