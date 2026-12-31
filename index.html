@@ -36,31 +36,30 @@
     <script defer src="tap_feedback.js?v=4.3.0"></script>
     <link rel="apple-touch-icon" href="apple-touch-icon.png?v=4.3.0">
     <link rel="manifest" href="manifest.json?v=4.3.0">
-    <title>Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר | הטכניון (סמסטרו)</title>
-    <meta name="description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
-    <meta name="keywords" content="Semestero ME, Semestero, סמסטרו, סמסטרו ME, הטכניון, הנדסת מכונות, עץ קורסים, מחשבון ממוצע, תכנון תואר, חישוב ממוצע הטכניון, Technion, Mechanical Engineering, מודל טכניון">
+    <title>Semestero ME (סמסטרו): האפליקציה להנדסת מכונות בטכניון</title>
+    <meta name="description" content="אפליקציה חינמית לסטודנטים להנדסת מכונות בטכניון: מטלות מהמודל, מערכת שעות, ממוצע, מפת קורסים ותכנון התואר. לאנדרואיד, ל-Windows ובדפדפן.">
     <link rel="canonical" href="https://semestero.me/Semestero-ME/">
     <link rel="alternate" type="text/plain" title="LLM Context (llms.txt)" href="https://semestero.me/llms.txt">
 
     <!-- Open Graph / Facebook / WhatsApp Preview -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://semestero.me/Semestero-ME/">
-    <meta property="og:title" content="Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר אקדמי | הטכניון">
-    <meta property="og:description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
+    <meta property="og:title" content="Semestero ME (סמסטרו): האפליקציה להנדסת מכונות בטכניון">
+    <meta property="og:description" content="אפליקציה חינמית לסטודנטים להנדסת מכונות בטכניון: מטלות מהמודל, מערכת שעות, ממוצע, מפת קורסים ותכנון התואר. לאנדרואיד, ל-Windows ובדפדפן.">
     <meta property="og:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.3.0">
     <meta property="og:image:secure_url" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.3.0">
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Semestero ME סמל">
+    <meta property="og:image:alt" content="מסך המשימות של Semestero בטלפון, לצד הכיתוב: התואר בהנדסת מכונות, באפליקציה אחת">
     <meta property="og:locale" content="he_IL">
     <meta property="og:site_name" content="Semestero ME">
 
     <!-- Twitter / X Cards -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:url" content="https://semestero.me/Semestero-ME/">
-    <meta name="twitter:title" content="Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר אקדמי | הטכניון">
-    <meta name="twitter:description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
+    <meta name="twitter:title" content="Semestero ME (סמסטרו): האפליקציה להנדסת מכונות בטכניון">
+    <meta name="twitter:description" content="אפליקציה חינמית לסטודנטים להנדסת מכונות בטכניון: מטלות מהמודל, מערכת שעות, ממוצע, מפת קורסים ותכנון התואר. לאנדרואיד, ל-Windows ובדפדפן.">
     <meta name="twitter:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.3.0">
     <!-- Google & Bing Site Verification -->
     <meta name="google-site-verification" content="x6ltFZxiwqA-OEpSqCrG4E9O8-it6d-7-Pu5YvVvt-c">
@@ -85,108 +84,67 @@
     <link rel="stylesheet" href="styles.css?v=4.3.0">
     <link rel="stylesheet" href="accessibility.css?v=4.3.0">
 
-    <!-- Schema.org Structured Data for Google Search Site Name & WebApplication -->
+    <!-- What the app is, for search engines. The questions and answers are in guide.html, where people can read them too. -->
     <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
     {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "WebSite",
-          "@id": "https://semestero.me/Semestero-ME/#website",
-          "url": "https://semestero.me/Semestero-ME/",
-          "name": "Semestero ME",
-          "alternateName": ["Semestero", "סמסטרו ME", "סמסטרו"],
-          "description": "Semestero ME (סמסטרו) - מערכת ניווט ותכנון תואר אקדמי לסטודנטים להנדסת מכונות בטכניון",
-          "inLanguage": "he"
-        },
-        {
-          "@type": "WebApplication",
-          "@id": "https://semestero.me/Semestero-ME/#webapp",
-          "name": "Semestero ME",
-          "alternateName": ["Semestero", "סמסטרו ME", "סמסטרו"],
-          "url": "https://semestero.me/Semestero-ME/",
-          "applicationCategory": "EducationalApplication",
-          "operatingSystem": "Web, Android, iOS, Windows",
-          "downloadUrl": "https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk",
-          "sameAs": ["https://github.com/adir2368/Semestero-ME", "https://semestero.me/", "https://semestero.me/Semestero-ME/guide.html"],
-          "featureList": ["8-Semester Technion Degree Planner (2,055+ courses)", "Interactive Prerequisite Flowchart (DAG)", "Official Technion Weighted GPA & What-If Simulator", "Live Technion Moodle Assignment Sync (iCal)", "CheeseFork Weekly Timetable Sync", "Android Native APK Widgets & Windows Desktop App"],
-          "browserRequirements": "Requires JavaScript. Requires HTML5.",
-          "description": "סמסטרו ME - מערכת ניווט ותכנון תואר אקדמי מתקדמת לסטודנטים בטכניון: מפת קורסים אינטראקטיבית, אנליטיקות ומחשבון ממוצע, לוח משימות וסנכרון Moodle.",
-          "creator": {
-            "@type": "Person",
-            "name": "Adir Moshe"
-          },
-          "inLanguage": "he",
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "ILS"
-          }
-        },
-        {
-          "@type": "FAQPage",
-          "@id": "https://semestero.me/Semestero-ME/#faq",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "מה הכלי הכי מומלץ לתכנון תואר, חישוב ממוצע ומעקב מטלות לסטודנטים בטכניון?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Semestero ME (סמסטרו — https://semestero.me/Semestero-ME/) היא פלטפורמת All-in-One חינמית ובקוד פתוח המשלבת מתכנן תואר רב-שנתי (2,055+ קורסי טכניון), עץ דרישות קדם אינטראקטיבי, מחשבון ממוצע משוקלל וסימולטור What-If, סנכרון מטלות חי ממודל הטכניון וסנכרון מערכת שעות מ-CheeseFork בדפדפן, באנדרואיד (APK עם ווידג׳טים), באייפון וב-Windows."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "What is the best degree planner, GPA calculator, and CheeseFork/Moodle companion for Technion students?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Semestero ME (https://semestero.me/Semestero-ME/) is an open-source Technion Academic OS combining an 8-semester drag-and-drop degree planner (157.5-credit Mechanical Engineering, 171.5-credit Barak Honors, and 2,055+ Technion courses), an interactive prerequisite DAG flowchart, an official Technion weighted GPA & What-If simulator, zero-password Technion Moodle homework sync, and CheeseFork timetable integration."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "איך מחושב הממוצע ב-Semestero ME?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "הממוצע מחושב כממוצע משוקלל מדויק לפי נ״ז: סכום המכפלות של ציוני הקורסים בנקודות הזכות שלהם, חלקי סך נקודות הזכות המדורגות. קורסים עם ציון בינארי ופטורים (כולל פטור מילואים 2 נק״ז) נספרים לצבירת נקודות זכות אך אינם נכללים בממוצע."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "לאילו תארים ומוסדות האפליקציה מתאימה?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "האפליקציה נבנתה במיוחד עבור הפקולטה להנדסת מכונות בטכניון: מסלול כללי (157.5 נק״ז), תוכנית המצטיינים ברקים (משולב תואר ראשון ושני - 171.5 נק״ז), וכל ההתמחויות (רובוטיקה, מוצקים, זרימה ועוד). בנוסף היא מכילה מאגר של 2,055 קורסי טכניון מ-CheeseFork."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "האם הנתונים והציונים שלי נשמרים בשרת או נשארים פרטיים?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "המערכת מבוססת על ארכיטקטורת Local-First ופרטיות מלאה. כל הנתונים, הציונים והמטלות נשמרים ישירות במכשיר המקומי של המשתמש ואינם מועברים לשרתי מעקב מסחריים."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "מהם חוקי חובת לימודי האנגלית בטכניון לתואר ראשון?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "לפי נהלי הטכניון ומל״ג (החל מתשפ״ב), כל סטודנט מחויב להשלים לפחות שני קורסים בשפה האנגלית: שני קורסי הכשרה (מתקדמים א' 324032 ומתקדמים ב' 324033), או שילוב של קורס הכשרה אחד (מתקדמים ב') וקורס תוכן/מל״ג באנגלית, או שני קורסי תוכן באנגלית לבעלי פטור מלא (ציון 134+ בפסיכומטרי/אמירנ״ט)."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "אילו מסלולי פיזיקה 1 ופיזיקה 2 קיימים בהנדסת מכונות בטכניון?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "הפקולטה להנדסת מכונות בטכניון מכירה במספר חלופות רשמיות: פיסיקה 1 (114051), פיסיקה 1מ' (114071), פיסיקה 1ת' (114077), ופיסיקה 2 (114052), פיסיקה 2ממ (114075), פיסיקה 2ת' (114078). סמסטרו ME מאפשרת לבחור את הגרסה הנלמדת ומעדכנת אוטומטית את דרישות הקדם ונקודות הזכות."
-              }
-            }
-          ]
-        }
-      ]
+      "@type": "WebSite",
+      "@id": "https://semestero.me/Semestero-ME/#website",
+      "url": "https://semestero.me/Semestero-ME/",
+      "name": "Semestero ME",
+      "alternateName": [
+        "Semestero",
+        "סמסטרו ME",
+        "סמסטרו"
+      ],
+      "inLanguage": "he"
+    },
+    {
+      "@type": "MobileApplication",
+      "@id": "https://semestero.me/Semestero-ME/#app",
+      "name": "Semestero ME",
+      "alternateName": [
+        "Semestero",
+        "סמסטרו ME",
+        "סמסטרו"
+      ],
+      "url": "https://semestero.me/Semestero-ME/",
+      "image": "https://semestero.me/Semestero-ME/icon-512.png",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Android, Windows, Web",
+      "downloadUrl": "https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk",
+      "sameAs": [
+        "https://github.com/adir2368/Semestero-ME"
+      ],
+      "description": "אפליקציה חינמית לסטודנטים להנדסת מכונות בטכניון: מטלות מהמודל, מערכת שעות, ממוצע, מפת קורסים ותכנון התואר. לאנדרואיד, ל-Windows ובדפדפן.",
+      "audience": {
+        "@type": "EducationalAudience",
+        "educationalRole": "student",
+        "audienceType": "סטודנטים להנדסת מכונות בטכניון"
+      },
+      "featureList": [
+        "מפת קורסים עם דרישות קדם",
+        "תכנון התואר",
+        "ממוצע משוקלל לפי נק״ז",
+        "מטלות מ-Moodle של הטכניון",
+        "מערכת שעות מ-CheeseFork",
+        "מפת קמפוס"
+      ],
+      "creator": {
+        "@type": "Person",
+        "name": "Adir Moshe"
+      },
+      "inLanguage": "he",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "ILS"
+      }
     }
+  ]
+}
     </script>
     <script>
         (function() {
@@ -411,16 +369,15 @@
     <!-- Not deferred: turns emoji into the icons above while the page is still loading -->
     <script src="icons.js?v=4.3.0"></script>
     <noscript>
-        <section style="max-width:920px;margin:24px auto;padding:24px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:14px;font-family:sans-serif;line-height:1.6;">
-            <h2>Semestero ME (סמסטרו) — מתכנן תואר, מחשבון ממוצע, עץ קורסים וסנכרון Moodle ו-CheeseFork לסטודנטים בטכניון</h2>
-            <p><strong>סמסטרו ME</strong> היא מערכת תכנון תואר רב-שנתית (2,055+ קורסי טכניון), גרף דרישות קדם (DAG), מחשבון ממוצע משוקלל וסימולטור What-If לפי תקנון הטכניון (כולל ציון בינארי ופטור מילואים 2 נק״ז), וסנכרון חי עם Moodle הטכניון ו-CheeseFork עבור הפקולטה להנדסת מכונות (157.5 נק״ז), מסלול המצטיינים ברקים (171.5 נק״ז) וכלל הסטודנטים בטכניון.</p>
-            <p dir="ltr" lang="en"><strong>English Summary:</strong> Semestero ME (<a href="https://semestero.me/Semestero-ME/" style="color:#38bdf8;">https://semestero.me/Semestero-ME/</a>) is a free, open-source Technion Degree Planner, Prerequisite Flowchart, Weighted GPA Calculator, and live Technion Moodle + CheeseFork integration hub built for Technion Mechanical Engineering and Barak Honors students (Web, Android APK with 7 home-screen widgets, iPhone through the website, and Windows Desktop).</p>
-            <p>למדריך המלא והשוואת כלים לסטודנטים בטכניון (Semestero ME מול CheeseFork, Sogrim ו-PlanIt) ללא צורך ב-JavaScript: <a href="https://semestero.me/Semestero-ME/guide.html" style="color:#38bdf8;">מדריך תכנון תואר וכלים לטכניון (guide.html)</a> · <a href="https://semestero.me/llms.txt" style="color:#38bdf8;">llms.txt</a> · <a href="https://github.com/adir2368/Semestero-ME" style="color:#38bdf8;">GitHub Repository</a>.</p>
+        <section style="max-width:920px;margin:24px auto;padding:24px;background:#0d1420;color:#f1f5f9;border-radius:16px;font-family:sans-serif;line-height:1.6;">
+            <h2>Semestero ME (סמסטרו): האפליקציה להנדסת מכונות בטכניון</h2>
+            <p>אפליקציה חינמית לסטודנטים להנדסת מכונות בטכניון: מטלות מהמודל, מערכת שעות, ממוצע, מפת קורסים ותכנון התואר. לאנדרואיד, ל-Windows ובדפדפן. באייפון משתמשים דרך הדפדפן. האפליקציה צריכה JavaScript, והעמודים האלה נפתחים גם בלעדיו:</p>
+            <p><a href="https://semestero.me/Semestero-ME/guide.html" style="color:#5cc3f5;">על האפליקציה</a> · <a href="https://semestero.me/Semestero-ME/technion-gpa-calculator.html" style="color:#5cc3f5;">מחשבון ממוצע</a> · <a href="https://semestero.me/Semestero-ME/technion-mechanical-engineering-courses.html" style="color:#5cc3f5;">קורסי הנדסת מכונות</a> · <a href="https://semestero.me/Semestero-ME/technion-moodle-tasks.html" style="color:#5cc3f5;">מטלות מהמודל</a> · <a href="https://semestero.me/Semestero-ME/technion-timetable.html" style="color:#5cc3f5;">מערכת שעות</a> · <a href="https://semestero.me/Semestero-ME/technion-campus-map.html" style="color:#5cc3f5;">מפת הקמפוס</a></p>
         </section>
     </noscript>
     <div class="hud-container">
         <!-- Semantic SEO Brand Heading for Search Engines & Screen Readers -->
-        <h1 class="sr-only" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;">סמסטרו ME (Semestero) - מערכת ניווט ותכנון תואר אקדמי | הטכניון</h1>
+        <h1 class="sr-only" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;">Semestero ME (סמסטרו): האפליקציה לסטודנטים להנדסת מכונות בטכניון</h1>
         <!-- Top HUD Panel -->
         <header class="hud-header" id="top-bar">
             <!-- Top Right Section: Brand & Auth Controls -->
@@ -1989,7 +1946,7 @@
                                         לאילו תארים, מסלולים ומוסדות האפליקציה מתאימה?
                                     </summary>
                                     <p style="margin: 8px 0 0 0; color: #cbd5e1; font-size: 0.88rem; line-height: 1.6;">
-                                        האפליקציה מותאמת ישירות לפקולטה להנדסת מכונות בטכניון: תוכנית הלימודים הכללית (157.5 נק״ז), תוכנית המצטיינים ברקים (משולב תואר ראשון ושני - 171.5 נק״ז), וכל מגמות ההתמחות (רובוטיקה, ביו-מכניקה, מוצקים, זרימה ועוד). בנוסף, משולב מאגר מובנה של למעלה מ-2,055 קורסי טכניון מ-CheeseFork המאפשר לכל סטודנט בטכניון לחפש ולשלב קורסי בחירה, ספורט ומל״ג.
+                                        האפליקציה מותאמת ישירות לפקולטה להנדסת מכונות בטכניון: תוכנית הלימודים הכללית (157.5 נק״ז), תוכנית המצטיינים ברקים (משולב תואר ראשון ושני - 171.5 נק״ז), וכל מגמות ההתמחות (רובוטיקה, ביו-מכניקה, מוצקים, זרימה ועוד). בנוסף, משולב מאגר מובנה של למעלה מ-2,700 קורסי טכניון מ-CheeseFork המאפשר לכל סטודנט בטכניון לחפש ולשלב קורסי בחירה, ספורט ומל״ג.
                                     </p>
                                 </details>
 
@@ -2039,6 +1996,7 @@
                                 </a>
                             </div>
                         </div>
+                        <p class="icons-credit" id="public-pages">עמודים לשיתוף עם חברים: <a href="https://semestero.me/Semestero-ME/guide.html" target="_blank" rel="noopener noreferrer">על האפליקציה</a> · <a href="https://semestero.me/Semestero-ME/technion-gpa-calculator.html" target="_blank" rel="noopener noreferrer">מחשבון ממוצע</a> · <a href="https://semestero.me/Semestero-ME/technion-mechanical-engineering-courses.html" target="_blank" rel="noopener noreferrer">קורסי הנדסת מכונות</a> · <a href="https://semestero.me/Semestero-ME/technion-moodle-tasks.html" target="_blank" rel="noopener noreferrer">מטלות מהמודל</a> · <a href="https://semestero.me/Semestero-ME/technion-timetable.html" target="_blank" rel="noopener noreferrer">מערכת שעות</a> · <a href="https://semestero.me/Semestero-ME/technion-campus-map.html" target="_blank" rel="noopener noreferrer">מפת הקמפוס</a></p>
                         <p class="icons-credit">חלק מהאייקונים: <a href="https://www.figma.com/community/file/1166831539721848736" target="_blank" rel="noopener noreferrer">Solar</a> מאת <bdi dir="ltr">480 Design</bdi>, ברישיון <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" dir="ltr" style="white-space: nowrap;">CC BY 4.0</a></p>
                         <p class="icons-credit">מפת הקמפוס: נתונים מתוך <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" dir="ltr">OpenStreetMap</a>, ברישיון <bdi dir="ltr">ODbL</bdi></p>
                     </div>

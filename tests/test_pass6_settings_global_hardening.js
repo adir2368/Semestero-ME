@@ -95,6 +95,8 @@ assert.ok(guideHtml.includes(`favicon.svg?v=${pkgVer}`), `P6-10: guide.html must
 assert.ok(notFoundHtml.includes(`favicon.svg?v=${pkgVer}`) && notFoundHtml.includes('100dvh'), `P6-10: 404.html must match v${pkgVer} and 100dvh`);
 assert.ok(llmsTxt.includes(`v${pkgVer}`), `P6-10: llms.txt must match v${pkgVer}`);
 assert.ok(privacyMd.includes('Supabase Auth') && !privacyMd.includes('Firebase'), 'P6-10: PRIVACY_POLICY.md must document Supabase Auth instead of Firebase');
-assert.ok(sitemapXml.includes('watch.html') && sitemapXml.includes('widgets.html'), 'P6-10: sitemap.xml must list watch.html and widgets.html');
+// Previews inside the app: Google showed watch.html to people who searched for other things (2026-12-31), so search engines leave both out
+assert.ok(!/watch\.html|widgets\.html|\?tab=/.test(sitemapXml), 'P6-10: sitemap.xml lists only pages for a search');
+for (const html of [watchHtml, widgetsHtml]) assert.ok(html.includes('<meta name="robots" content="noindex">'), 'P6-10: watch.html and widgets.html stay out of search results');
 
 console.log('✅ All Pass 6 Settings, Global Modals, Light Mode & Web hardening assertions passed!');
