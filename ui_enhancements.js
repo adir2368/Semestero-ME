@@ -688,6 +688,15 @@
         }
 
         const handleGlobalKeyDown = (e) => {
+            if (window.RequiredInstall && typeof window.RequiredInstall.isOpen === 'function' && window.RequiredInstall.isOpen()) {
+                const keyLow = (e.key || '').toLowerCase();
+                const cd = e.code || '';
+                if (e.key === 'Escape' || cd === 'Escape' || e.key === '/' || cd === 'Slash' || cd === 'NumpadDivide' || ((e.ctrlKey || e.metaKey) && (cd === 'KeyK' || keyLow === 'k' || e.key === 'ל' || cd === 'KeyS' || keyLow === 's' || e.key === 'ד'))) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                return;
+            }
             const activeEl = document.activeElement;
             const isTyping = activeEl && (
                 ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) || 
@@ -1784,6 +1793,9 @@
         },
 
         handleBack: function() {
+            if (window.RequiredInstall && typeof window.RequiredInstall.isOpen === 'function' && window.RequiredInstall.isOpen()) {
+                return true;
+            }
             // A. Check active onboarding / guided tour
             if (window.InteractiveTour && typeof window.InteractiveTour.isActive === 'function' && window.InteractiveTour.isActive()) {
                 window.InteractiveTour.endTour(true);
