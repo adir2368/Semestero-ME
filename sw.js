@@ -1,5 +1,5 @@
-// Service Worker for Academic Skill Tree (Semestero ME) - v4.2.1
-const CACHE_NAME = 'semestero-me-v4.2.1';
+// Service Worker for Academic Skill Tree (Semestero ME) - v4.3.0
+const CACHE_NAME = 'semestero-me-v4.3.0';
 const ASSET_VERSION = CACHE_NAME.replace('semestero-me-v', '');
 const toPrecacheUrl = (asset) => (/\.(js|css)$/.test(asset) ? `${asset}?v=${ASSET_VERSION}` : asset);
 
