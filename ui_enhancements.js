@@ -3352,7 +3352,8 @@
                                 num: (typeof l.number === 'number' ? l.number : flatItems.length + 1),
                                 title: l.displayTitle || l.name || `${label} ${idx + 1}`,
                                 url: l.url || cData.url || '',
-                                group: key
+                                group: key,
+                                isLecture: key === 'lectures'
                             };
                             flatItems.push(entry);
                             return entry;
@@ -3369,6 +3370,57 @@
                     }
                 }
                 return { baseUrl: (cData && cData.url) ? cData.url : 'https://idofangbentov.uk/', items: [], groups: [] };
+            };
+
+            // Progress counts the lectures only. Homework, exams and other pages can be opened, but not marked.
+            // Marks that were saved on such pages in the past stay in the record and are not counted.
+            const getLectureProgress = (code, prog) => {
+                const nums = [...new Set(getChaptersForCourse(code).items.filter(it => it.isLecture).map(it => it.num))];
+                const marked = new Set((prog && prog.done) || []), done = nums.filter(n => marked.has(n)).length;
+                const total = Math.max(1, nums.length);
+                // Where to continue: the lecture the student pinned, otherwise the first unmarked one after the last marked one.
+                // null when every lecture is marked. Pins from before this have no resumePinned, and the first lecture was set without a tap.
+                const pin = prog ? prog.resume : undefined;
+                const pinCounts = nums.includes(pin) && (prog.resumePinned || (pin !== nums[0] && !marked.has(pin)));
+                const last = nums.reduce((at, n, i) => marked.has(n) ? i : at, -1);
+                const next = nums.slice(last + 1).concat(nums).find(n => !marked.has(n));
+                return { done, total, pct: Math.round((done / total) * 100), resume: pinCounts ? pin : (next ?? (nums.length ? null : 1)) };
+            };
+            const resumeText = (num) => num === null ? 'כל ההרצאות סומנו' : `המשך מפרק ${num}`;
+            const setLectureDone = (prog, num, isDone) => {
+                prog.done = prog.done.filter(n => n !== num);
+                if (isDone) prog.done.push(num);
+                if (isDone && prog.resume === num) prog.resumePinned = false; // finished, so the pin moves on
+            };
+            // Updates the open reader in place: drawing it again would reload the page the student is reading
+            const paintReaderProgress = (code, prog) => {
+                const { done, total, pct, resume } = getLectureProgress(code, prog);
+                const badge = document.getElementById('v340-side-progress-badge');
+                const fill = document.getElementById('v340-side-progress-fill');
+                if (badge) badge.textContent = `${done}/${total} (${pct}%)`;
+                if (fill) fill.style.width = `${pct}%`;
+                document.querySelectorAll('#v340-reader-side-checklist .v331-lec-row').forEach(row => {
+                    const mark = row.querySelector('span[title="נקודת עצירה"]'), btn = row.querySelector('button[data-v331-lec-pin]');
+                    if (!mark && !btn) return; // not a lecture
+                    const num = Number(row.dataset.v340LecRow), isResume = num === resume;
+                    row.classList.toggle('is-resume', isResume);
+                    if (isResume && btn) {
+                        const sp = document.createElement('span');
+                        sp.title = 'נקודת עצירה';
+                        sp.style.fontSize = '0.76rem';
+                        sp.textContent = '📌';
+                        btn.replaceWith(sp);
+                    } else if (!isResume && mark) {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'v331-lec-chip';
+                        b.dataset.v331LecPin = String(num);
+                        b.title = 'סמן נקודת המשך';
+                        b.style.cssText = 'padding:1px 4px; font-size:0.7rem;';
+                        b.textContent = '📌';
+                        mark.replaceWith(b);
+                    }
+                });
             };
 
             const syncStudyFsTopOffset = () => {
@@ -3967,7 +4019,7 @@ ${closeTag}`;
                 if (extA) extA.href = activeUrl;
                 const doneBtn = document.getElementById('v338-study-mark-done-btn');
                 if (doneBtn && Array.isArray(items) && lp) {
-                    const curNum = matchedItem ? matchedItem.num : null;
+                    const curNum = matchedItem && matchedItem.isLecture ? matchedItem.num : null; // only a lecture can be marked
                     const isCurDone = curNum !== null && (lp.done || []).includes(curNum);
                     doneBtn.hidden = curNum === null;
                     doneBtn.style.display = curNum === null ? 'none' : '';
@@ -4117,18 +4169,19 @@ ${closeTag}`;
 
                 st.progress[curCourse.code] = st.progress[curCourse.code] || { resume: items[0]?.num ?? 1, done: [], pangea: [], review: [] };
                 const lp = st.progress[curCourse.code];
-                const total = Math.max(1, items.length);
-                const pct = Math.round((lp.done.length / total) * 100);
+                const { done: doneCount, total, pct, resume: resumeNum } = getLectureProgress(curCourse.code, lp);
 
                 if (!Array.isArray(st.history) || st.history.length === 0) {
-                    const seedItem = items.find(x => x.num === lp.resume) || items[0] || { title: curCourse.name, url: baseUrl };
+                    const seedItem = items.find(x => x.isLecture && x.num === resumeNum) || items[0] || { title: curCourse.name, url: baseUrl };
                     st.history = [{ title: seedItem.title, url: seedItem.url || baseUrl, code: curCourse.code }];
                     st.histIdx = 0;
                 }
                 const curHist = st.history[Math.max(0, Math.min(st.histIdx, st.history.length - 1))] || { title: curCourse.name, url: baseUrl };
 
+                // The summaries are not ours: their writer is named wherever the list of courses or chapters is shown
+                const pangeaCreditHtml = `<div class="pangea-credit">הסיכומים מתוך <a class="pangea-credit-link" href="https://idofangbentov.uk/" target="_blank" rel="noopener noreferrer">פנגייה</a>, מאת עידו פנג בנטוב</div>`;
                 const navBarHtml = `
-                    <div class="v331-subtabs-bar" role="tablist" aria-label="מעקב למידה">
+                    <div class="v331-subtabs-bar" role="tablist" aria-label="סיכומים">
                         <button type="button" class="v331-subtab ${st.subTab === 'tracker' ? 'active' : ''}" data-v331-study-sub="tracker">📖 מעקב הרצאות ופנגייה</button>
                         <button type="button" class="v331-subtab ${st.subTab === 'knowledge' ? 'active' : ''}" data-v331-study-sub="knowledge">🕸️ מפת ידע (קישורי פנגייה)</button>
                     </div>
@@ -4218,8 +4271,7 @@ ${closeTag}`;
 
                     let rawNodes = [...nodeSet].map(code => {
                         const c = allCoursesMap[code] || { code, name: code, semester: curSem, status: 'planned' };
-                        const ch = getChaptersForCourse(code);
-                        const prog = st.progress[code] || { done: [] };
+                        const lectures = getLectureProgress(code, st.progress[code]);
                         const hasPangea = Boolean(getPangeaSafe(code));
                         return {
                             id: code,
@@ -4228,8 +4280,8 @@ ${closeTag}`;
                             sem: Number(c.semester) >= 1 && Number(c.semester) <= 10 ? Number(c.semester) : curSem,
                             st: c.status || 'planned',
                             hasPangea,
-                            doneCount: (prog.done || []).length,
-                            totalCount: ch.items.length
+                            doneCount: lectures.done,
+                            totalCount: lectures.total
                         };
                     });
                     if (kSearch) {
@@ -4404,7 +4456,7 @@ ${closeTag}`;
                                         <div style="font-size:0.75rem; color:#a3a9b8; font-weight:700;">פרקים בפנגייה (${selChapters.length}):</div>
                                         ${selChapters.slice(0, 20).map(ch => `
                                             <button type="button" class="v340-kmap-ch-btn" data-v340-kopen-ch-course="${studyEsc(selNode.id)}" data-v340-kopen-ch-url="${studyEsc(ch.url)}" data-v340-kopen-ch-title="${studyEsc(ch.title)}">
-                                                <span>${(selProg.done || []).includes(ch.num) ? '✓' : '○'}</span>
+                                                <span>${!ch.isLecture ? '•' : (selProg.done || []).includes(ch.num) ? '✓' : '○'}</span>
                                                 <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${studyEsc(ch.title)}</span>
                                             </button>
                                         `).join('')}
@@ -4465,8 +4517,9 @@ ${closeTag}`;
                         ${bookmarksHtml}
                         <div class="v331-study-header-card">
                             <div>
-                                <div style="font-size:1.05rem; font-weight:800;">📖 מעקב למידה</div>
+                                <div style="font-size:1.05rem; font-weight:800;">📖 סיכומים</div>
                                 <div style="font-size:0.8rem; color:#a3a9b8; margin-top:2px;">לחיצה על קורס פותחת את ההרצאות בפנגייה</div>
+                                ${pangeaCreditHtml}
                             </div>
                             <button type="button" class="btn btn-sm btn-outline" onclick="if(window.PangeaHub) window.PangeaHub.openGlobalSearch();">🔍 חיפוש מושגים בפנגייה</button>
                         </div>
@@ -4474,8 +4527,7 @@ ${closeTag}`;
                             ${courses.map(c => {
                                 const ch = getChaptersForCourse(c.code);
                                 const prog = st.progress[c.code] || { resume: ch.items[0]?.num ?? 1, done: [], pangea: [], review: [] };
-                                const tot = Math.max(1, ch.items.length);
-                                const p = Math.round((prog.done.length / tot) * 100);
+                                const lectures = getLectureProgress(c.code, prog), p = lectures.pct;
                                 return `
                                     <button type="button" class="v333-study-course-card" data-v333-enter-course="${studyEsc(c.code)}">
                                         <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; width:100%;">
@@ -4483,14 +4535,14 @@ ${closeTag}`;
                                                 <div style="font-size:0.95rem; font-weight:800; color:inherit;">${studyEsc(c.name || c.code)}</div>
                                                 <div style="font-size:0.74rem; color:#8b93a8; margin-top:2px;" dir="ltr">${studyEsc(c.code)}</div>
                                             </div>
-                                            <span style="padding:3px 8px; border-radius:999px; font-size:0.72rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text-light); border:1px solid rgba(148,163,184,0.35); white-space:nowrap;">${prog.done.length}/${tot}</span>
+                                            <span style="padding:3px 8px; border-radius:999px; font-size:0.72rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text-light); border:1px solid rgba(148,163,184,0.35); white-space:nowrap;">${lectures.done}/${lectures.total}</span>
                                         </div>
                                         <div class="v331-study-progress-track"><div class="v331-study-progress-fill" style="width:${p}%;"></div></div>
                                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; font-size:0.75rem; color:#a3a9b8; flex-wrap:wrap;">
-                                            <span>המשך מפרק ${prog.resume}</span>
+                                            <span>${resumeText(lectures.resume)}</span>
                                             <span style="color:#4cc38a;">${p}% הושלם</span>
                                         </div>
-                                        <div style="font-size:0.78rem; font-weight:700; color:#38bdf8; text-align:right; width:100%;">לרשימת העמודים (${tot}) ←</div>
+                                        <div style="font-size:0.78rem; font-weight:700; color:#38bdf8; text-align:right; width:100%;">לרשימת העמודים (${ch.items.length}) ←</div>
                                     </button>
                                 `;
                             }).join('')}
@@ -4521,7 +4573,7 @@ ${closeTag}`;
                                         <button type="button" class="btn btn-sm btn-outline v339-icon-btn" id="v333-study-back-to-courses" title="כל הקורסים" aria-label="כל הקורסים">${uiIcon('reader-courses')}</button>
                                         <span style="font-size:1rem; font-weight:800;">📖 ${studyEsc(curCourse.name || curCourse.code)}</span>
                                     </div>
-                                    <span style="font-size:0.82rem; font-weight:700; color:#a78bfa;">${lp.done.length}/${total} (${pct}%)</span>
+                                    <span style="font-size:0.82rem; font-weight:700; color:#a78bfa;">${doneCount}/${total} (${pct}%)</span>
                                 </div>
                                 <div class="v331-study-progress-track"><div class="v331-study-progress-fill" style="width:${pct}%;"></div></div>
                             </div>
@@ -4534,22 +4586,23 @@ ${closeTag}`;
                         </div>
                         <div class="v331-study-grid">
                             <div class="v331-study-panel" style="grid-column: 1 / -1;">
-                                <div style="font-size:0.82rem; font-weight:700; color:#a3a9b8; margin-bottom:4px;">לחץ על עמוד לפתיחה בחלון הקריאה (לחיצה על הריבוע מסמנת כהושלם בלבד)</div>
+                                <div style="font-size:0.82rem; font-weight:700; color:#a3a9b8; margin-bottom:4px;">לחץ על עמוד לפתיחה בחלון הקריאה (לחיצה על הריבוע מסמנת הרצאה כהושלמה)</div>
+                                ${pangeaCreditHtml}
                                 ${(groups && groups.length > 0 ? groups : [{ key: 'all', label: 'עמודים', items }]).map(grp => `
                                     <div style="margin-top:10px;">
                                         <div style="font-size:0.84rem; font-weight:800; color:#38bdf8; margin-bottom:6px; border-bottom:1px solid rgba(238,240,245,0.08); padding-bottom:4px;">${studyEsc(grp.label)} (${grp.items.length})</div>
                                         <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:8px;">
                                             ${grp.items.map(it => {
-                                                const isDone = lp.done.includes(it.num);
-                                                const isResume = lp.resume === it.num;
+                                                const isDone = it.isLecture && lp.done.includes(it.num);
+                                                const isResume = it.isLecture && resumeNum === it.num;
                                                 return `
                                                     <div class="v331-lec-row ${isResume ? 'is-resume' : ''}">
                                                         <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
                                                             <div style="display:flex; align-items:flex-start; gap:8px; flex:1; min-width:0;">
-                                                                <input type="checkbox" data-v331-lec-done="${it.num}" ${isDone ? 'checked' : ''} aria-label="סמן כהושלם" title="סמן כהושלם" style="margin-top:3px; width:16px; height:16px; cursor:pointer; flex-shrink:0;">
+                                                                ${it.isLecture ? `<input type="checkbox" data-v331-lec-done="${it.num}" ${isDone ? 'checked' : ''} aria-label="סמן כהושלם" title="סמן כהושלם" style="margin-top:3px; width:16px; height:16px; cursor:pointer; flex-shrink:0;">` : ''}
                                                                 <button type="button" data-v331-open-url="${studyEsc(it.url)}" data-v331-open-title="${studyEsc(it.title)}" style="background:none; border:none; padding:0; text-align:right; color:inherit; font-family:inherit; font-size:0.84rem; font-weight:600; cursor:pointer; ${isDone ? 'text-decoration:line-through; opacity:0.65;' : ''}">${studyEsc(it.title)}</button>
                                                             </div>
-                                                            ${isResume ? `<span title="נקודת עצירה">📌</span>` : `<button type="button" class="v331-lec-chip" data-v331-lec-pin="${it.num}" title="סמן נקודת המשך">📌</button>`}
+                                                            ${isResume ? `<span title="נקודת עצירה">📌</span>` : !it.isLecture ? '' : `<button type="button" class="v331-lec-chip" data-v331-lec-pin="${it.num}" title="סמן נקודת המשך">📌</button>`}
                                                         </div>
                                                     </div>
                                                 `;
@@ -4591,7 +4644,7 @@ ${closeTag}`;
                                     <button type="button" class="btn btn-sm btn-outline" id="v333-study-back-to-courses">← כל הקורסים</button>
                                     <span style="font-size:1rem; font-weight:800;">📖 ${studyEsc(curCourse.name || curCourse.code)}</span>
                                 </div>
-                                <span style="font-size:0.82rem; font-weight:700; color:#a78bfa;">${lp.done.length}/${total} (${pct}%)</span>
+                                <span style="font-size:0.82rem; font-weight:700; color:#a78bfa;">${doneCount}/${total} (${pct}%)</span>
                             </div>
                             <div class="v331-study-progress-track"><div class="v331-study-progress-fill" style="width:${pct}%;"></div></div>
                         </div>
@@ -4599,7 +4652,7 @@ ${closeTag}`;
                             <select id="v331-study-course-sel" class="notion-filter-btn" style="padding:6px 10px;">
                                 ${courses.map(c => `<option value="${studyEsc(c.code)}" ${c.code === curCourse.code ? 'selected' : ''}>${studyEsc(c.name || c.code)} (${studyEsc(c.code)})</option>`).join('')}
                             </select>
-                            <span style="padding:5px 10px; border-radius:999px; font-size:0.76rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text-light); border:1px solid rgba(148,163,184,0.35);">📌 המשך מפרק ${lp.resume}</span>
+                            <span style="padding:5px 10px; border-radius:999px; font-size:0.76rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text-light); border:1px solid rgba(148,163,184,0.35);">📌 ${resumeText(resumeNum)}</span>
                             <button type="button" class="btn btn-sm btn-outline" onclick="if(window.PangeaHub) window.PangeaHub.openGlobalSearch();">🔍 חיפוש מושגים</button>
                         </div>
                     </div>
@@ -4618,7 +4671,7 @@ ${closeTag}`;
                                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
                                         ${(() => {
                                             const activeUrl = window.unwrapCleanPangeaUrl(curHist.url || baseUrl);
-                                            const matchedItem = findReaderItem(items, activeUrl);
+                                            const openItem = findReaderItem(items, activeUrl), matchedItem = openItem && openItem.isLecture ? openItem : null; // only a lecture can be marked
                                             const curNum = matchedItem ? matchedItem.num : '';
                                             const isCurDone = Boolean(matchedItem) && lp.done.includes(curNum);
                                             const isBm = (st.bookmarks || []).some(b => pangeaPageKey(b.url) === pangeaPageKey(activeUrl));
@@ -4640,7 +4693,7 @@ ${closeTag}`;
                                         <div style="display:flex; flex-direction:column; gap:6px; border-bottom:1px solid rgba(238,240,245,0.08); padding-bottom:8px;">
                                             <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
                                                 <span style="font-size:0.84rem; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${studyEsc(curCourse.name || curCourse.code)}</span>
-                                                <span id="v340-side-progress-badge" style="font-size:0.74rem; font-weight:700; color:#a78bfa; white-space:nowrap;">${lp.done.length}/${total} (${pct}%)</span>
+                                                <span id="v340-side-progress-badge" style="font-size:0.74rem; font-weight:700; color:#a78bfa; white-space:nowrap;">${doneCount}/${total} (${pct}%)</span>
                                             </div>
                                             <div class="v331-study-progress-track"><div class="v331-study-progress-fill" id="v340-side-progress-fill" style="width:${pct}%;"></div></div>
                                             <select id="v331-study-course-sel" class="notion-filter-btn" style="padding:4px 8px; font-size:0.76rem; width:100%;">
@@ -4652,19 +4705,19 @@ ${closeTag}`;
                                                 <div style="margin-top:6px;">
                                                     <div style="font-size:0.74rem; font-weight:800; color:#38bdf8; margin-bottom:4px; padding:2px 4px;">${studyEsc(grp.label)} (${grp.items.length})</div>
                                                     ${grp.items.map(it => {
-                                                        const isDone = lp.done.includes(it.num);
-                                                        const isResume = lp.resume === it.num;
+                                                        const isDone = it.isLecture && lp.done.includes(it.num);
+                                                        const isResume = it.isLecture && resumeNum === it.num;
                                                         const isCurOpen = pangeaPageKey(it.url) === pangeaPageKey(curHist.url || baseUrl);
                                                         return `
                                                             <div class="v331-lec-row ${isResume ? 'is-resume' : ''} ${isCurOpen ? 'is-active-reading' : ''}" data-v340-lec-row="${it.num}">
                                                                 <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:6px;">
                                                                     <div style="display:flex; align-items:flex-start; gap:7px; flex:1; min-width:0;">
-                                                                        <input type="checkbox" data-v331-lec-done="${it.num}" ${isDone ? 'checked' : ''} aria-label="סמן כהושלם" title="סמן כהושלם" style="margin-top:3px; width:15px; height:15px; cursor:pointer; flex-shrink:0;">
+                                                                        ${it.isLecture ? `<input type="checkbox" data-v331-lec-done="${it.num}" ${isDone ? 'checked' : ''} aria-label="סמן כהושלם" title="סמן כהושלם" style="margin-top:3px; width:15px; height:15px; cursor:pointer; flex-shrink:0;">` : ''}
                                                                         ${it.url
                                                                             ? `<button type="button" data-v331-open-url="${studyEsc(it.url)}" data-v331-open-title="${studyEsc(it.title)}" style="background:none; border:none; padding:0; text-align:right; color:inherit; font-family:inherit; font-size:0.78rem; font-weight:${isCurOpen ? '800' : '600'}; cursor:pointer; ${isDone ? 'text-decoration:line-through; opacity:0.62;' : ''}">${studyEsc(it.title)}</button>`
                                                                             : `<span style="font-size:0.78rem; font-weight:600; ${isDone ? 'text-decoration:line-through; opacity:0.62;' : ''}">${studyEsc(it.title)}</span>`}
                                                                     </div>
-                                                                    ${isResume ? `<span title="נקודת עצירה" style="font-size:0.76rem;">📌</span>` : `<button type="button" class="v331-lec-chip" data-v331-lec-pin="${it.num}" title="סמן נקודת המשך" style="padding:1px 4px; font-size:0.7rem;">📌</button>`}
+                                                                    ${isResume ? `<span title="נקודת עצירה" style="font-size:0.76rem;">📌</span>` : !it.isLecture ? '' : `<button type="button" class="v331-lec-chip" data-v331-lec-pin="${it.num}" title="סמן נקודת המשך" style="padding:1px 4px; font-size:0.7rem;">📌</button>`}
                                                                 </div>
                                                             </div>
                                                         `;
@@ -4918,34 +4971,12 @@ ${closeTag}`;
                 if (pin) {
                     const st = loadStudyState();
                     const pinNum = Number(pin.dataset.v331LecPin);
-                    (st.progress[st.courseCode] = st.progress[st.courseCode] || { resume: 1, done: [], pangea: [], review: [] }).resume = pinNum;
+                    (st.progress[st.courseCode] = st.progress[st.courseCode] || { resume: 1, done: [], pangea: [], review: [] });
+                    Object.assign(st.progress[st.courseCode], { resume: pinNum, resumePinned: true });
                     saveStudyState(st);
                     const sideDrawer = document.getElementById('v340-reader-side-checklist');
                     if (st.subTab === 'tracker' && st.viewMode === 'reader' && sideDrawer && document.getElementById('v331-study-iframe')) {
-                        sideDrawer.querySelectorAll('.v331-lec-row').forEach(row => {
-                            const rNum = Number(row.dataset.v340LecRow);
-                            const isRes = rNum === pinNum;
-                            row.classList.toggle('is-resume', isRes);
-                            const existingBadge = row.querySelector('span[title="נקודת עצירה"]');
-                            const existingBtn = row.querySelector('button[data-v331-lec-pin]');
-                            const outer = existingBadge ? existingBadge.parentElement : (existingBtn ? existingBtn.parentElement : null);
-                            if (outer && isRes && existingBtn) {
-                                const sp = document.createElement('span');
-                                sp.title = 'נקודת עצירה';
-                                sp.style.fontSize = '0.76rem';
-                                sp.textContent = '📌';
-                                existingBtn.replaceWith(sp);
-                            } else if (outer && !isRes && existingBadge) {
-                                const b = document.createElement('button');
-                                b.type = 'button';
-                                b.className = 'v331-lec-chip';
-                                b.dataset.v331LecPin = String(rNum);
-                                b.title = 'סמן נקודת המשך';
-                                b.style.cssText = 'padding:1px 4px; font-size:0.7rem;';
-                                b.textContent = '📌';
-                                existingBadge.replaceWith(b);
-                            }
-                        });
+                        paintReaderProgress(st.courseCode, st.progress[st.courseCode]);
                         notify('סומן כנקודת המשך', 'success');
                     } else {
                         window.renderV331StudyWorkspace();
@@ -5013,13 +5044,11 @@ ${closeTag}`;
                     const prog = (st.progress[st.courseCode] = st.progress[st.courseCode] || { resume: 1, done: [], pangea: [], review: [] });
                     if (!markDoneBtn.dataset.doneNum) return;
                     const n = Number(markDoneBtn.dataset.doneNum);
-                    const i = prog.done.indexOf(n);
-                    const isNowDone = i < 0;
+                    const isNowDone = !prog.done.includes(n);
+                    setLectureDone(prog, n, isNowDone);
                     if (!isNowDone) {
-                        prog.done.splice(i, 1);
                         notify('הסימון הוסר', 'info');
                     } else {
-                        prog.done.push(n);
                         notify('סומן כהושלם ✓', 'success');
                     }
                     saveStudyState(st);
@@ -5037,13 +5066,7 @@ ${closeTag}`;
                                 }
                             }
                         }
-                        const ch = getChaptersForCourse(st.courseCode);
-                        const tot = Math.max(1, ch.items.length);
-                        const pct = Math.round((prog.done.length / tot) * 100);
-                        const badge = document.getElementById('v340-side-progress-badge');
-                        const fill = document.getElementById('v340-side-progress-fill');
-                        if (badge) badge.textContent = `${prog.done.length}/${tot} (${pct}%)`;
-                        if (fill) fill.style.width = `${pct}%`;
+                        paintReaderProgress(st.courseCode, st.progress[st.courseCode]);
                     } else {
                         window.renderV331StudyWorkspace();
                     }
@@ -5173,11 +5196,9 @@ ${closeTag}`;
                 }
                 if (t.dataset && t.dataset.v331LecDone !== undefined) {
                     const st = loadStudyState();
-                    const arr = (st.progress[st.courseCode] = st.progress[st.courseCode] || { resume: 1, done: [], pangea: [], review: [] }).done;
+                    const prog = (st.progress[st.courseCode] = st.progress[st.courseCode] || { resume: 1, done: [], pangea: [], review: [] });
                     const n = Number(t.dataset.v331LecDone);
-                    const i = arr.indexOf(n);
-                    if (t.checked && i < 0) arr.push(n);
-                    if (!t.checked && i >= 0) arr.splice(i, 1);
+                    setLectureDone(prog, n, t.checked);
                     saveStudyState(st);
                     // In-place update inside reader so checking off a lecture NEVER reloads Pangea iframe!
                     if (st.subTab === 'tracker' && st.viewMode === 'reader' && document.getElementById('v331-study-iframe')) {
@@ -5189,13 +5210,7 @@ ${closeTag}`;
                                 lbl.style.opacity = t.checked ? '0.62' : '1';
                             }
                         }
-                        const ch = getChaptersForCourse(st.courseCode);
-                        const tot = Math.max(1, ch.items.length);
-                        const pct = Math.round((arr.length / tot) * 100);
-                        const badge = document.getElementById('v340-side-progress-badge');
-                        const fill = document.getElementById('v340-side-progress-fill');
-                        if (badge) badge.textContent = `${arr.length}/${tot} (${pct}%)`;
-                        if (fill) fill.style.width = `${pct}%`;
+                        paintReaderProgress(st.courseCode, st.progress[st.courseCode]);
                         const doneBtn = document.getElementById('v338-study-mark-done-btn');
                         if (doneBtn && Number(doneBtn.dataset.doneNum) === n) paintDoneButton(doneBtn, t.checked);
                     } else {

@@ -23,7 +23,7 @@
         planner: { label: 'תכנון תואר', icon: '📐', color: '#818cf8' },
         tasks: { label: 'משימות והגשות', icon: '✅', color: '#34d399' },
         calendar: { label: 'מערכת ולוח שנה', icon: '🗓️', color: '#fbbf24' },
-        study: { label: 'מעקב למידה (פנגייה)', icon: '📖', color: '#c084fc' },
+        study: { label: 'סיכומים (פנגייה)', icon: '📖', color: '#c084fc' },
         today: { label: 'היום / דשבורד', icon: '📅', color: '#22d3ee' },
         settings: { label: 'הגדרות וחיבורים', icon: '⚙️', color: '#94a3b8' }
     };
@@ -1141,7 +1141,7 @@
 
                 if (pct(studyOrAttCount) < 35) {
                     improvements.push({
-                        title: `חשיפה נמוכה למעקב למידה (פנגייה) ונוכחות (${pct(studyOrAttCount)}%)`,
+                        title: `חשיפה נמוכה לסיכומים (פנגייה) ונוכחות (${pct(studyOrAttCount)}%)`,
                         detail: `רק ${studyOrAttCount} משתמשים סימנו פרקי פנגייה או נוכחות — מומלץ להוסיף כרטיס קישור קצר מדשבורד ״היום״.`
                     });
                 } else {
@@ -1505,7 +1505,7 @@
             if (!u.hasCheeseFork) uFrictions.push('לא חיבר מערכת שעות CheeseFork.');
             if (!u.hasDegreePlan) uFrictions.push('עדיין לא התחיל תכנון תואר או סימון קורסים.');
             if (u.daysSinceActive !== null && u.daysSinceActive > 14) uFrictions.push(`לא חזר למערכת כבר ${u.daysSinceActive} ימים.`);
-            if (!u.hasAttendance && (u.pangeaChaptersDone || 0) === 0) uFrictions.push('טרם התנסה במעקב למידה (פנגייה) או נוכחות.');
+            if (!u.hasAttendance && (u.pangeaChaptersDone || 0) === 0) uFrictions.push('טרם התנסה בסיכומים (פנגייה) או נוכחות.');
 
             const dateFormatted = u.updatedAt
                 ? new Date(u.updatedAt).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
