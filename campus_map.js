@@ -143,10 +143,12 @@
             ['daycare', 'מעון ילדים', 'מעון הילדים ע״ש פפ', 'מעון יום לילדים', 'ע״ש פפ', [32.7806, 35.02009], 'מעון ילדים ע"ש פפ'],
             ['warehouse', 'המחסן הכללי', 'המחסן הכללי ומחלקת הרכש', 'שירותי הטכניון', 'רכש וציוד', [32.77423, 35.02746], 'מחלקת רכש, מחסן כללי ומדור ציוד'],
             ['sports-hall', 'היכל הספורט', 'היכל הספורט ע״ש עמוס חורב', 'ספורט', 'ע״ש חורב', [32.77923, 35.01957], 'היכל הספורט ע"ש עמוס חורב'],
-            ['pool', 'הבריכה', 'בריכת השחייה', 'ספורט', 'שחייה', [32.7797, 35.01905], [[32.7797, 35.01905], [32.77978, 35.01953]]],
+            ['pool', 'הבריכה', 'בריכת השחייה', 'ספורט', 'שחייה', [32.7797, 35.01905], [[32.7797, 35.01905], [32.77978, 35.01953]], { places: ['בריכת הטכניון'] }],
             ['sports-woolf', 'אולם וולף', 'אולם הספורט ע״ש וולף', 'ספורט', 'ספורט', [32.77909, 35.01908], [[32.77909, 35.01908]]],
             ['gymnasium', 'אולם ההתעמלות', 'אולם ההתעמלות ע״ש מירוצ׳ניק', 'ספורט', 'ספורט', [32.77932, 35.01889], [[32.77932, 35.01889]]],
-            ['tennis', 'הטניס', 'מגרשי הטניס', 'ספורט', 'מגרשים', [32.77932, 35.01774], [32.77932, 35.01774], { area: true }],
+// The halls and the pool stand side by side. In which of them a class is, the course list does not say
+            ['sports-center', 'מרכז הספורט', 'מרכז הספורט', 'היכל הספורט, האולמות והבריכה', 'האולמות והבריכה', [32.7793, 35.01928], null, { sign: 'sports', places: ['מרכז הספורט הטכניוני', 'מרכז הספורט - חדר מכשירים', 'מרכז הספורט - מכשירים'] }],
+                        ['tennis', 'הטניס', 'מגרשי הטניס', 'ספורט', 'מגרשים', [32.77932, 35.01774], [32.77932, 35.01774], { area: true }],
             ['employees', 'מועדון העובדים', 'מועדון העובדים ע״ש אלפרט', 'מועדון עובדים', 'ע״ש אלפרט', [32.7767, 35.0208], [[32.7767, 35.0208]]],
             ['daycare-village', 'מעון ילדים', 'מעון הילדים בכפר המשתלמים', 'מעון יום לילדים', 'כפר המשתלמים', [32.77528, 35.01569], 'מק"מ, גן נעמת כפר משתלמים'],
             ['chemical-store', 'המחסן', 'מחסן הכימיה', 'שירותי הטכניון', 'כימיה', [32.778, 35.0247], 'מחסן כימיה'],
@@ -185,14 +187,22 @@
 
     // ---- Which building is it? ----
     const plain = text => String(text || '').replace(/["'״׳`]/g, '').replace(/[-–־.,]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^בניי?ן /, '');
-    const PLACES = BUILDINGS.flatMap(b => b.places.map(place => [plain(place), b])).sort((a, b) => b[0].length - a[0].length);
-    // The name has to be at the start, and only a room number, or nothing, may follow it: "כימיה 3", not "כימיה פיזיקלית"
+    // Names that fit more than one place, or that say too little, never open the map: a wrong building is worse than none
+    const UNCLEAR = ['agricultural', 'agricultural-old', 'biology', 'zisapel', 'daycare', 'daycare-village', 'dorm-senate'];
+    const PLACES = [...new Map(ALL.filter(b => b.kind !== 'transport' && !UNCLEAR.includes(b.id)).flatMap(b => [b.name, ...(b.main ? [b.short] : []), ...b.places].map(place => [plain(place), b]))).entries()].sort((a, b) => b[0].length - a[0].length);
+    // In the course list "טאוב" with one digit is always computer science. The rooms in humanities are 10, 11 and 100
+    PLACES.push(['טאוב', BUILDINGS.find(b => b.id === 'taub-cs'), /^[1-9]$/]);
+    const ROOM = /^[\dא-תA-Za-z]{0,2}\d+[א-תA-Za-z]?$/, ABOUT_ROOM = /^(חדר|אולם|כיתה|מעבדה|אודיטוריום|קומה)$/;
+    // Before or after the name only a room may stand, or nothing: "כימיה 3" and "חדר 3 כימיה", not "כימיה פיזיקלית"
     function find(place) {
-        const text = plain(place);
-        for (const [name, building] of PLACES) {
+        const words = plain(plain(place).replace(/📍/gu, '').replace(/\//g, ' ')).split(' ').filter(Boolean), before = [];
+        while (words.length > 1 && (ROOM.test(words[0]) || (ABOUT_ROOM.test(words[0]) && ROOM.test(words[1])))) before.push(words.shift());
+        const written = words.join(' ');
+        for (const text of before.length && written.startsWith('ב') ? [written, plain(written.slice(1))] : [written]) for (const [name, building, only] of PLACES) {
             if (text !== name && !text.startsWith(name + ' ')) continue;
-            const room = text.slice(name.length).trim().replace(/^(חדר|אולם|כיתה) /, '');
-            if (!room || /^[\dא-תA-Za-z]{0,2}\d+[א-תA-Za-z]?$/.test(room)) return { building, room };
+            const about = [...before, ...text.slice(name.length).split(' ').filter(Boolean)]; if (!about.every(word => ROOM.test(word) || ABOUT_ROOM.test(word))) continue;
+            const room = about.some(word => ROOM.test(word)) ? about.join(' ').replace(/^(חדר|אולם|כיתה) /, '') : ''; if (only && !only.test(room)) continue;
+            return { building, room };
         }
         return null;
     }
@@ -216,9 +226,10 @@
     const SIGNS = {
         gate: '<path d="M5 20V8a7 7 0 0 1 14 0v12M5 13h14M10 6v14M14 6v14"/>', stop: '<path d="M5 5h14v12H5zM5 12h14M8 17v2.5M16 17v2.5"/>',
         clinic: '<path d="M12 5v14M5 12h14"/>', post: '<path d="M4 6.500h16v11H4zM4 7l8 6 8-6"/>', atm: '<path d="M4 6.500h16v11H4zM4 11h16"/>', dot: '',
+        sports: '<path d="M7 6v12M17 6v12M4 9v6M20 9v6M7 12h10"/>',
         cable: '<path d="M3 6 21 3M12 4.500V9M6 9h12v10H6zM6 14h12"/>', parking: '<path d="M8.500 20V5h4.500a4.500 4.500 0 0 1 0 9H8.500"/>'
     };
-    const BIG = b => b.sign === 'gate' || b.sign === 'cable';
+    const BIG = b => b.sign === 'gate' || b.sign === 'cable' || b.sign === 'sports';
     const CLOSE = 1.7; // half metres in a pixel: closer than this, bus stops, parking and the small services show too
 
     // Where the name of a place stands: the point inside its own shape with the most room for a line of words, so on a wing of a building with a yard.

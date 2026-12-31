@@ -19,6 +19,12 @@ Code: `campus_map.js` (`BUILDINGS` are the course buildings, `MORE` has 74 other
 - Course places מרכז קרסו, ביולוגיה אגף חדש, מרכז להנ' חקלאית, סמינר ב 60: still unconfirmed, stay plain text.
 - Never guess a name, a faculty or a spot.
 
+## Which class locations open the map (2026-12-31)
+- Of the 5,500 meetings in the course list, 4,283 name a building and 4,213 of these open the map. The other 1,217 name no place at all.
+- `find` in `campus_map.js` also reads other spellings ("חדר 506 אולמן", "אולמן 506, קומה 5"). "טאוב" with one digit is computer science: the rooms in humanities are 10, 11 and 100.
+- "מרכז הספורט" opens the group of halls beside the pool, not one hall.
+- Still plain text, because the building is not certain: the four course places above, אולם קנדה, סטודיו 1/2, מגרשי טניס (there are two groups of courts), הנדסת מכונות, חוות מחשבים, ארכיטקטורה 2. The athletics stadium is north of the area that the map shows.
+
 ## Left to do
 - The owner's yes to the look and to the version. No version bump was made.
 - A look on a real phone and tablet.

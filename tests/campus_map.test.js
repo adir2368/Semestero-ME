@@ -14,7 +14,11 @@ assert.deepEqual(unknown.filter(name => !UNCONFIRMED.includes(name)), [], 'New b
 UNCONFIRMED.forEach(name => assert.equal(idOf(name + ' 7'), null, name));
 assert.equal(idOf('אולמן 506'), 'ullmann:506'); assert.equal(idOf('בניין אולמן, חדר 506'), 'ullmann:506'); assert.equal(idOf('טאוב- מדמ"ח 2'), 'taub-cs:2'); assert.equal(idOf('טאוב-הומניסטים 11'), 'taub-humanities:11');
 assert.equal(idOf('הנדסה כימית 1'), 'chemical:1'); assert.equal(idOf('כימיה 3'), 'chemistry:3'); assert.equal(idOf("בית צ׳רצ׳יל"), 'churchill');
-['טאוב 2', 'מרכז הספורט', 'כימיה פיזיקלית', 'זום', '', null, '<b>'].forEach(place => assert.equal(idOf(place), null, String(place)));
+['טאוב', 'טאוב 11', 'טאוב 100', 'אולם קנדה', 'אצטדיון הטכניון', 'מגרשי טניס', 'סטודיו 2', 'הנדסת מכונות', 'ביולוגיה 101', 'הנדסה חקלאית 7', 'חוות מחשבים', 'אולם 1', 'כיתת טכניון', 'טכניון', 'כימיה פיזיקלית', 'זום', '', null, '<b>'].forEach(place => assert.equal(idOf(place), null, String(place)));
+// The same place written in other ways, as it can stand in a timetable that was filled in by hand
+[['חדר 506 אולמן', 'ullmann:506'], ['506 באולמן', 'ullmann:506'], ['📍 אולמן 506', 'ullmann:506'], ['אולמן 506, קומה 5', 'ullmann:506 קומה 5'], ['פיזיקה מעבדה 12', 'physics:מעבדה 12'], ['צ׳רצ׳יל אודיטוריום', 'churchill'], ['בניין טאוב למדעי המחשב 3', 'taub-cs:3'], ['טאוב 2', 'taub-cs:2'],
+    ['מרכז הספורט', 'sports-center'], ['מרכז הספורט - חדר מכשירים', 'sports-center'], ['בריכת הטכניון', 'pool'], ['הספרייה המרכזית ע״ש אלישר', 'library'], ['בורוביץ הנדסה אזרחית 220', 'borowitz:220'], ['הנ׳ כימית 4', 'chemical:4']].forEach(([place, id]) => assert.equal(idOf(place), id, place));
+BUILDINGS.forEach(b => [b.name, b.short, ...b.places].forEach(place => ['', ' 101', ' - 101א', ', חדר 7'].forEach(room => assert.equal((find(place + room) || { building: {} }).building.id, b.id, place + room))));
 const ALL = [...BUILDINGS, ...MORE]; assert.equal(new Set(ALL.map(b => b.id)).size, ALL.length, 'the same id twice');
 assert.deepEqual(Object.keys(shapes.buildings).sort(), ALL.filter(b => b.osm && !b.area).map(b => b.id).sort(), 'shapes and list differ'); assert.deepEqual(Object.keys(shapes.areas).sort(), MORE.filter(b => b.area).map(b => b.id).sort(), 'grounds and list differ');
 MORE.forEach(b => assert(b.name && b.short && b.faculty && b.onMap[0] && (b.onMap[1] || b.kind === 'gardens') && b.at.length === 2 && (b.osm || b.sign) && ['study', 'dorms', 'services', 'transport', 'gardens'].includes(b.kind), 'something is missing for ' + b.id));

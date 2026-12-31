@@ -24509,7 +24509,7 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
 .campus-sign circle { fill: #4338ca; stroke: #fff; stroke-width: 1.2; }
 .campus-sign path { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .campus-sign.is-stop circle { fill: #3730a3; }
-.campus-sign:is(.is-clinic, .is-post, .is-atm, .is-dot) circle { fill: #0f766e; }
+.campus-sign:is(.is-clinic, .is-post, .is-atm, .is-dot, .is-sports) circle { fill: #0f766e; }
 .campus-sign.is-parking { cursor: inherit; }
 .campus-sign.is-parking circle { fill: #475569; }
 .campus-map-svg[data-only]:not([data-only=""]) :is(.campus-building, .campus-area, .campus-sign) { opacity: 0.25; }
