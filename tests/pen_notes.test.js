@@ -60,6 +60,7 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
         await send('Page.enable');
         await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
             if (window.top !== window) return;
+            sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); // the login window opens a second after each start, at times over the page that the pen writes on
             const real = window.fetch.bind(window);
             const FORMULA = ${JSON.stringify(FORMULA)}, WORDS = ${JSON.stringify(WORDS)}, SVG = ${JSON.stringify(SVG)}, page = ${PAGE.toString()};
             window.__ai = []; window.__extra = '';
