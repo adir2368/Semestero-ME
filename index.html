@@ -12,7 +12,8 @@
     <meta name="background-color" content="#07080d">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="Semestero ME">
-    <script src="safe_storage.js?v=4.2.1"></script> <!-- first: it watches every change that is saved -->
+    <script src="safe_storage.js?v=4.3.0"></script> <!-- first: it watches every change that is saved -->
+    <script src="android_backup.js?v=4.3.0"></script>
     <script>
         (function() {
             var isCap = !!(window.Capacitor && ((window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || window.Capacitor.Plugins));
@@ -30,11 +31,11 @@
         })();
     </script>
     <!-- Sentry SDK & Autonomous Crash Reporting Engine -->
-    <script src="sentry_logger.js?v=4.2.1"></script>
-    <script src="utils.js?v=4.2.1"></script>
-    <script defer src="tap_feedback.js?v=4.2.1"></script>
-    <link rel="apple-touch-icon" href="apple-touch-icon.png?v=4.2.1">
-    <link rel="manifest" href="manifest.json?v=4.2.1">
+    <script src="sentry_logger.js?v=4.3.0"></script>
+    <script src="utils.js?v=4.3.0"></script>
+    <script defer src="tap_feedback.js?v=4.3.0"></script>
+    <link rel="apple-touch-icon" href="apple-touch-icon.png?v=4.3.0">
+    <link rel="manifest" href="manifest.json?v=4.3.0">
     <title>Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר | הטכניון (סמסטרו)</title>
     <meta name="description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
     <meta name="keywords" content="Semestero ME, Semestero, סמסטרו, סמסטרו ME, הטכניון, הנדסת מכונות, עץ קורסים, מחשבון ממוצע, תכנון תואר, חישוב ממוצע הטכניון, Technion, Mechanical Engineering, מודל טכניון">
@@ -46,8 +47,8 @@
     <meta property="og:url" content="https://semestero.me/Semestero-ME/">
     <meta property="og:title" content="Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר אקדמי | הטכניון">
     <meta property="og:description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
-    <meta property="og:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.2.1">
-    <meta property="og:image:secure_url" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.2.1">
+    <meta property="og:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.3.0">
+    <meta property="og:image:secure_url" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.3.0">
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -60,18 +61,18 @@
     <meta name="twitter:url" content="https://semestero.me/Semestero-ME/">
     <meta name="twitter:title" content="Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר אקדמי | הטכניון">
     <meta name="twitter:description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
-    <meta name="twitter:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.2.1">
+    <meta name="twitter:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.3.0">
     <!-- Google & Bing Site Verification -->
     <meta name="google-site-verification" content="x6ltFZxiwqA-OEpSqCrG4E9O8-it6d-7-Pu5YvVvt-c">
     <meta name="google-site-verification" content="gHPsEngg21senAVyljBoLil8QvKYE_NXv-_TcgXRNoc">
     <meta name="msvalidate.01" content="60181300D7D39A031CF2770ADB794B19">
 
-    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4.2.1">
-    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=4.2.1">
-    <link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=4.2.1">
-    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=4.2.1">
-    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=4.2.1">
-    <link rel="shortcut icon" href="favicon.ico?v=4.2.1">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4.3.0">
+    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=4.3.0">
+    <link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=4.3.0">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=4.3.0">
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=4.3.0">
+    <link rel="shortcut icon" href="favicon.ico?v=4.3.0">
     <!-- Resource Hints & Critical Asset Preload for High Performance (LCP & Latency Optimization) -->
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
     <link rel="dns-prefetch" href="https://asxpbepuvhbafsjlogag.supabase.co">
@@ -79,10 +80,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Rubik:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
-    <link rel="preload" as="image" href="icon_small.webp?v=4.2.1" type="image/webp" fetchpriority="high">
+    <link rel="preload" as="image" href="icon_small.webp?v=4.3.0" type="image/webp" fetchpriority="high">
 
-    <link rel="stylesheet" href="styles.css?v=4.2.1">
-    <link rel="stylesheet" href="accessibility.css?v=4.2.1">
+    <link rel="stylesheet" href="styles.css?v=4.3.0">
+    <link rel="stylesheet" href="accessibility.css?v=4.3.0">
 
     <!-- Schema.org Structured Data for Google Search Site Name & WebApplication -->
     <script type="application/ld+json">
@@ -388,6 +389,7 @@
         <!-- The chapter bar of the book reader (ui_enhancements.js), drawn for this app -->
         <symbol id="i-reader-outside" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M11 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4M12 12l8.5-8.5M15.5 3.5h5v5"/></g></symbol>
         <symbol id="i-pen-write" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M4 20l1.2-4.6L15.8 4.8a2.3 2.3 0 0 1 3.3 3.3L8.6 18.8zM14 6.6l3.4 3.4"/></g></symbol>
+        <symbol id="i-pen-highlight" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M15.5 4.5l4 4L10 18l-5 1.5L6.5 14.5zM13 7l4 4M4 20h7"/></g></symbol>
         <symbol id="i-pen-erase" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M8.5 20l-4.4-4.4a2 2 0 0 1 0-2.8l8.7-8.7a2 2 0 0 1 2.8 0l4.3 4.3a2 2 0 0 1 0 2.8L11.3 20zM8.3 8.6l7.1 7.1M8.5 20H20"/></g></symbol>
         <symbol id="i-pen-undo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M8 4L3.5 8.5 8 13M4 8.5h10a5.75 5.75 0 0 1 0 11.5H8"/></g></symbol>
         <symbol id="i-pen-ask" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path stroke-dasharray="3.4 2.9" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/><path fill="currentColor" stroke-width="1" d="M12 7.2l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5L7.2 12l3.5-1.3z"/></g></symbol>
@@ -407,7 +409,7 @@
         <symbol id="i-reader-window" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M8 8V6a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-2"/><rect x="3" y="8" width="13" height="13" rx="3"/></g></symbol>
     </svg>
     <!-- Not deferred: turns emoji into the icons above while the page is still loading -->
-    <script src="icons.js?v=4.2.1"></script>
+    <script src="icons.js?v=4.3.0"></script>
     <noscript>
         <section style="max-width:920px;margin:24px auto;padding:24px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:14px;font-family:sans-serif;line-height:1.6;">
             <h2>Semestero ME (סמסטרו) — מתכנן תואר, מחשבון ממוצע, עץ קורסים וסנכרון Moodle ו-CheeseFork לסטודנטים בטכניון</h2>
@@ -425,8 +427,8 @@
             <div class="hud-top-right-bar" id="hud-top-right-bar">
                 <div class="hud-logo" style="display: flex; align-items: center; gap: 12px;">
                     <picture>
-                        <source srcset="icon_small.webp?v=4.2.1" type="image/webp">
-                        <img src="icon_small.png?v=4.2.1" alt="סמסטרו ME - סמל המערכת" class="hud-brand-logo-img" width="44" height="44" style="width: 44px; height: 44px; object-fit: contain; border-radius: 8px; flex-shrink: 0;" loading="eager" fetchpriority="high" decoding="async">
+                        <source srcset="icon_small.webp?v=4.3.0" type="image/webp">
+                        <img src="icon_small.png?v=4.3.0" alt="סמסטרו ME - סמל המערכת" class="hud-brand-logo-img" width="44" height="44" style="width: 44px; height: 44px; object-fit: contain; border-radius: 8px; flex-shrink: 0;" loading="eager" fetchpriority="high" decoding="async">
                     </picture>
                     <div class="hud-logo-text-col" style="display: flex; flex-direction: column; justify-content: center;">
                         <span class="degree-title-text" style="font-size: 1.125rem; font-weight: 600; letter-spacing: 0; color: #eef0f5; font-family: 'Rubik', sans-serif; line-height: 1.2;">Semestero <span style="color: #38bdf8; font-weight: 600;">ME</span></span>
@@ -531,7 +533,7 @@
             </div>
 
             <div class="hud-stats">
-                <div class="stat-item" id="stat-item-completed-courses" role="button" tabindex="0" title="השבוע הנוכחי בסמסטר האקדמי - לחץ לפתיחת דוח וניתוח נוכחות (v4.2.1)" style="cursor: pointer;" onclick="if(window.AttendanceHub && typeof window.AttendanceHub.openModal === 'function') window.AttendanceHub.openModal('stats'); else if(typeof window.setActiveMainTab === 'function') window.setActiveMainTab('calendar');">
+                <div class="stat-item" id="stat-item-completed-courses" role="button" tabindex="0" title="השבוע הנוכחי בסמסטר האקדמי - לחץ לפתיחת דוח וניתוח נוכחות (v4.3.0)" style="cursor: pointer;" onclick="if(window.AttendanceHub && typeof window.AttendanceHub.openModal === 'function') window.AttendanceHub.openModal('stats'); else if(typeof window.setActiveMainTab === 'function') window.setActiveMainTab('calendar');">
                     <span class="stat-label" id="stat-semester-week-label">שבוע</span>
                     <span class="stat-value" id="stat-semester-week"><bdi dir="ltr">4/13</bdi></span>
                     <div class="stat-gpa-sub" id="stat-semester-week-hint" style="font-size: 0.62rem; color: #38bdf8; margin-top: 2px; direction: rtl; font-weight: 600;"></div>
@@ -541,7 +543,7 @@
                     <span class="stat-label">משימות</span>
                     <span class="stat-value" id="stat-open-tasks">0</span>
                 </div>
-                <div class="stat-item" id="stat-item-gpa" title="ממוצע תואר וממוצעי סמסטרים שהושלמו - לחץ לפתיחת מרכז ביצועים ונתוני תואר (v4.2.1)" style="cursor: pointer;">
+                <div class="stat-item" id="stat-item-gpa" title="ממוצע תואר וממוצעי סמסטרים שהושלמו - לחץ לפתיחת מרכז ביצועים ונתוני תואר (v4.3.0)" style="cursor: pointer;">
                     <span class="stat-label">ממוצע</span>
                     <span class="stat-value" id="stat-gpa">0.00</span>
                     <div class="stat-gpa-sub" id="stat-gpa-semesters-hint" style="font-size: 0.62rem; color: #38bdf8; margin-top: 2px; direction: rtl; font-weight: 600;"></div>
@@ -1605,13 +1607,13 @@
                         <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px;">
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <span style="font-size: 0.82rem; color: #94a3b8;">גרסת מערכת פעילה:</span>
-                                <span style="font-weight: 700; color: #38bdf8; font-family: monospace; font-size: 0.88rem;" id="display-system-version">v4.2.1</span>
+                                <span style="font-weight: 700; color: #38bdf8; font-family: monospace; font-size: 0.88rem;" id="display-system-version">v4.3.0</span>
                             </div>
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <button type="button" class="btn btn-xs" id="btn-force-update-app" onclick="if(window.forceUpdateApp) { window.forceUpdateApp(); } else { window.location.reload(true); }" style="background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #38bdf8; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.76rem; font-weight: 700;">
                                     🔄 רענן גרסה ונקה מטמון
                                 </button>
-                                <span class="app-version-badge" style="font-size: 0.66rem; background: rgba(15, 23, 42, 0.6); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc;">v4.2.1 פעילה</span>
+                                <span class="app-version-badge" style="font-size: 0.66rem; background: rgba(15, 23, 42, 0.6); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc;">v4.3.0 פעילה</span>
                             </div>
                         </div>
                         <div class="settings-card" id="settings-card-whats-new" style="border-color: rgba(56, 189, 248, 0.35); background: #0b1329;">
@@ -1619,9 +1621,10 @@
                                 <div class="settings-card-title" style="color: #38bdf8; font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
                                     <span>📢</span> <span>מה חדש?</span>
                                 </div>
-                                <span class="app-version-badge" style="font-size: 0.65rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">גרסה אחרונה v4.2.1</span>
+                                <span class="app-version-badge" style="font-size: 0.65rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">גרסה אחרונה v4.3.0</span>
                             </div>
                             <ul class="whats-new-list" data-keep-emoji style="list-style-type: disc; padding-right: 22px; margin: 0; color: #e2e8f0; font-size: 0.88rem; line-height: 1.85;">
+                                <li><strong>v4.3.0 (31/12/2026):</strong> מפת הקורסים: גוררים קורס אל מתחת לסמסטר האחרון, ונפתח סמסטר חדש עם הקורס. אפשר לבטל בלחיצה אחת. העט בפנגיה: אפשר לבחור צבע, ויש גם מדגיש. עיגול סביב המחק מראה מה יימחק. מפת הקמפוס: נוספו עוד 74 מקומות, כמו שירותים, מעונות ותחנות אוטובוס. לבניינים שכנים יש צבעים שונים, וכל שם עומד בתוך הבניין שלו. גיבוי באנדרואיד: Android יכול לכלול את הקורסים והמשימות בגיבוי של המכשיר לחשבון Google. בשביל זה צריך להתקין את הגרסה החדשה של האפליקציה, ושהגיבוי יהיה פעיל בהגדרות המכשיר. הסמל ליד השעון ב-Windows: נראה עכשיו כמו הסמל בשורת המשימות. צריך להתקין את הגרסה החדשה במחשב. מועדי מבחן: שינוי תאריך ב-SAP מופיע ברשימת ההתראות, ולא מכסה כפתורים בפתיחה. תוקן: הסנכרון מוריד הרבה פחות נתונים מהענן. תוקן: טקסטים וכפתורים שהיו קשים לקריאה במצב בהיר. תוקן: עם טקסט גדול השמות בתפריט התחתון לא עולים זה על זה. תוקן: מקש Esc סוגר גם את חלון הנוכחות, את ההתראות ואת פרטי המשימה.</li>
                                 <li><strong>v4.2.1 (29/12/2026):</strong> השורה התחתונה בטלפון: מופיעה עכשיו בכל המסכים, עם מספר הגרסה. לוח השנה משמאל לימין: ההגדרה הופכת עכשיו רק את תצוגת החודש. השבוע, היום ומערכת השעות נשארים מימין לשמאל. ספר בפנגיה: בטלפון העמוד ממלא את המסך. נוסחה ארוכה זזה לצדדים עם פס גלילה משלה. עוזר ה-AI בפנגיה: בטלפון ובמחשב מסמנים טקסט ושואלים, בלי עט. מפתח AI: מפתח תקין נשמר מיד. כשהמפתח נדחה מופיע הסבר בעברית, עם מקום להדביק מפתח חדש. תוקן: בוחן אמצע ומבחן סופי של אותו קורס לא מתערבבים יותר, וקורסים שבהם זה קרה מסתדרים לבד. תוקן: תפריטי הסינון של המשימות נפתחים בתוך המסך בטלפון. תוקן: אפשר להגיע לכפתורים האחרונים בחלון החשבון ובחלונות נוספים.</li>
                                 <li><strong>v4.2.0 (29/12/2026):</strong> הסרגל העליון: המספרים עומדים בלי מסגרות, מימין לשמאל לפי שבוע, משימות, נק״ז וממוצע. לחיצה על הנק״ז פותחת את סטטיסטיקת התואר, ושם נמצא גם האחוז. כל המסכים והחלונות: מראה רגוע יותר, בלי זוהר ובלי צבעים מעורבבים. לוח השנה במחשב: הפלוס מופיע על היום הנוכחי, ובשאר הימים כשהעכבר עליהם. טלפון על הצד: יש יותר מקום לקורסים במפה ובתכנון התואר, והתפריט הוא שורה דקה למטה. תוקן: בתכנון התואר אפשר ללחוץ על קורסים גם כשהטלפון מוחזק על הצד. תוקן: תיבות שחורות וטקסט לא קריא במצב בהיר.</li>
                                 <li><strong>v4.1.0 (29/12/2026):</strong> הסרגל העליון: התמונה עגולה ובצד ימין, כל המספרים בשורה אחת וכל הכפתורים באותו גובה. תמונת פרופיל: אפשר להוסיף תמונה שלך בחלון החשבון. היא נשמרת רק במכשיר שבו בחרת אותה, ולא נשלחת לענן. לוח השנה ומערכת השעות: אפשר להציג אותם משמאל לימין, בהגדרות, תחת ״תצוגה ונוחות״. הסמל ב-Windows: בשורת המשימות הוא נראה עכשיו כמו הסמל בטלפון. צריך להתקין את הגרסה החדשה במחשב.</li>
@@ -1850,7 +1853,7 @@
                             <div class="bug-report-card-btn" id="card-btn-check-update">
                                 <div class="btn-title">
                                     <span>🔄 בדיקת עדכוני גרסה</span>
-                                    <span class="app-version-badge" style="font-size: 0.64rem;">v4.2.1</span>
+                                    <span class="app-version-badge" style="font-size: 0.64rem;">v4.3.0</span>
                                 </div>
                                 <div class="btn-desc">
                                     בדיקה ישירה מול שרתי GitHub אם קיימת גרסה חדשה יותר להורדה או רענון.
@@ -2019,8 +2022,8 @@
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(56, 189, 248, 0.1); border: 2px solid #38bdf8; display: flex; align-items: center; justify-content: center; box-shadow: none; flex-shrink: 0; overflow: hidden;">
                                         <picture>
-                                            <source srcset="adir_avatar_small.webp?v=4.2.1" type="image/webp">
-                                            <img src="adir_avatar_small.png?v=4.2.1" alt="אדיר משה - סמל אישי" width="52" height="52" style="width: 100%; height: 100%; object-fit: contain; padding: 4px; filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.4));" loading="lazy" decoding="async">
+                                            <source srcset="adir_avatar_small.webp?v=4.3.0" type="image/webp">
+                                            <img src="adir_avatar_small.png?v=4.3.0" alt="אדיר משה - סמל אישי" width="52" height="52" style="width: 100%; height: 100%; object-fit: contain; padding: 4px; filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.4));" loading="lazy" decoding="async">
                                         </picture>
                                     </div>
                                     <div>
@@ -2527,7 +2530,7 @@
                         <div class="v331-overflow-wrap">
                             <button type="button" class="btn-sync-action icon-only" id="btn-tt-overflow-toggle" aria-expanded="false" aria-haspopup="true" title="עוד: כלים, ייצוא וחיבורים" aria-label="עוד פעולות">⋯</button>
                             <div class="v331-overflow-menu" id="v331-tt-overflow-menu" hidden role="menu">
-                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-open-campus-map" role="menuitem"><span>🗺️ מפת הקמפוס</span><small>כל הבניינים, הפקולטות והוראות הליכה</small></button>
+                                <button type="button" class="v331-overflow-item" data-delegate-click="btn-open-campus-map" role="menuitem"><span>🗺️ מפת הקמפוס</span><small>בניינים, מעונות, שערים, תחנות והוראות הליכה</small></button>
                                 <button type="button" class="v331-overflow-item" data-delegate-click="btn-toggle-office-hours-timetable" role="menuitemcheckbox" aria-checked="false"><span>🗣️ שעות קבלה</span><small>מציג או מסתיר אותן בתוך המערכת</small></button>
                                 <button type="button" class="v331-overflow-item" data-delegate-click="btn-export-timetable-png" role="menuitem"><span>📸 שמור כתמונה</span><small>תמונה של המערכת, לשמירה או לשליחה</small></button>
                                 <button type="button" class="v331-overflow-item" data-delegate-click="btn-export-timetable-ics" role="menuitem"><span>📲 סנכרון ליומן הטלפון</span><small>קובץ שמתאים ל-Samsung, ל-Apple ול-Google</small></button>
@@ -2592,7 +2595,7 @@
         <!-- App Global Footer (Developer Credit & Version) -->
         <footer class="app-global-footer">
             <div class="footer-credit-content">
-                <span class="credit-text" style="display: inline-flex; align-items: center; gap: 5px;">by <strong>Adir Moshe</strong> <picture><source srcset="adir_avatar_small.webp?v=4.2.1" type="image/webp"><img src="adir_avatar_small.png?v=4.2.1" alt="Adir" width="15" height="15" style="width: 15px; height: 15px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.5));" loading="lazy" decoding="async"></picture></span>
+                <span class="credit-text" style="display: inline-flex; align-items: center; gap: 5px;">by <strong>Adir Moshe</strong> <picture><source srcset="adir_avatar_small.webp?v=4.3.0" type="image/webp"><img src="adir_avatar_small.png?v=4.3.0" alt="Adir" width="15" height="15" style="width: 15px; height: 15px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.5));" loading="lazy" decoding="async"></picture></span>
                 <a href="https://www.linkedin.com/in/adir-moshe?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" class="footer-linkedin-btn" title="Adir Moshe on LinkedIn" aria-label="Adir Moshe LinkedIn Profile">
                     <svg class="linkedin-svg-icon" viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
                         <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.25c-.9 0-1.63.73-1.63 1.63s.73 1.63 1.63 1.63 1.63-.73 1.63-1.63c-.01-.9-.74-1.63-1.63-1.63Z"/>
@@ -2602,14 +2605,14 @@
             <div class="footer-left-version" style="display: inline-flex; align-items: center; gap: 8px;">
                 <button type="button" class="app-version-badge" id="footer-report-btn" onclick="window.openBugReportModal()" title="דיווח על תקלה" style="cursor: pointer;">🐛 דיווח תקלה</button>
                 <button type="button" class="app-version-badge" id="btn-accessibility-trigger" onclick="window.openAccessibilityModal()" title="הצהרת נגישות והתאמות" aria-label="פתח תפריט נגישות והתאמות" style="cursor: pointer;">♿ נגישות</button>
-                <button type="button" class="app-version-badge" id="footer-version-badge" title="לחץ לבדיקת עדכונים ורענון המערכת (v4.2.1)" aria-label="בדיקת עדכוני גרסה ורענון המערכת" style="cursor: pointer;">v4.2.1</button>
+                <button type="button" class="app-version-badge" id="footer-version-badge" title="לחץ לבדיקת עדכונים ורענון המערכת (v4.3.0)" aria-label="בדיקת עדכוני גרסה ורענון המערכת" style="cursor: pointer;">v4.3.0</button>
             </div>
         </footer>
 
     </div>
 
     <!-- Course Details Modal -->
-    <div class="modal-overlay" id="course-modal">
+    <div class="modal-overlay" id="course-modal" role="dialog" aria-modal="true">
         <div class="modal-content">
             <button type="button" class="modal-close" id="course-modal-close" aria-label="סגור חלון">&times;</button>
             
@@ -2879,7 +2882,7 @@
     </div>
 
     <!-- Add/Edit Course Modal -->
-    <div class="modal-overlay" id="add-course-modal">
+    <div class="modal-overlay" id="add-course-modal" role="dialog" aria-modal="true">
         <div class="modal-content small">
             <div class="modal-header">
                 <h2 id="add-course-modal-title">הוספת קורס חדש</h2>
@@ -2987,7 +2990,7 @@
     <!-- Level Up Splash Removed -->
 
     <!-- Import Modal -->
-    <div class="modal-overlay" id="import-modal">
+    <div class="modal-overlay" id="import-modal" role="dialog" aria-modal="true">
         <div class="modal-content small">
             <div class="modal-header">
                 <h2>ייבוא שמירה (JSON)</h2>
@@ -3001,7 +3004,7 @@
     </div>
 
     <!-- Slide-in Side Peek Panel (Notion style) -->
-    <div class="task-side-peek" id="task-side-peek">
+    <div class="task-side-peek" id="task-side-peek" role="dialog" aria-modal="true">
         <div class="peek-content">
             <button class="peek-close-btn" id="peek-close-btn" title="סגור">&times;</button>
             <!-- Icon and Editable Title -->
@@ -3149,7 +3152,7 @@
 
 
     <!-- Past Exams Manager & Study Scheduler Modal -->
-    <div class="modal-overlay" id="past-exams-modal">
+    <div class="modal-overlay" id="past-exams-modal" role="dialog" aria-modal="true">
         <div class="modal-content medium-large">
             <div class="modal-header">
                 <div>
@@ -3570,7 +3573,7 @@
     </div>
 
     <!-- Add Custom Task Modal (With Type Selector & Auto-Numbering) -->
-    <div class="modal-overlay" id="modal-add-custom-task">
+    <div class="modal-overlay" id="modal-add-custom-task" role="dialog" aria-modal="true">
         <div class="modal-content medium" style="max-width: 520px;">
             <div class="modal-header">
                 <div>
@@ -3695,7 +3698,7 @@
     </div>
 
         <!-- Moodle Live Sync Modal -->
-    <div class="modal-overlay" id="moodle-sync-modal">
+    <div class="modal-overlay" id="moodle-sync-modal" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 540px; border: 1px solid var(--accent-blue); box-shadow: none; border-radius: 12px; background: #0f172a;">
             <div class="modal-header" style="border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 15px;">
                 <div style="display: flex; align-items: center; gap: 8px;">
@@ -3766,7 +3769,7 @@
     </div>
 
     <!-- Technion Miluim (Reservist) Rights & Grade Conversion Simulator Modal -->
-    <div class="modal-overlay" id="modal-miluim-rights" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
+    <div class="modal-overlay" id="modal-miluim-rights" role="dialog" aria-modal="true" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
         <div class="modal-content" style="max-width: 640px; width: 92%; max-height: 90vh; overflow-y: auto; border: 1px solid rgba(16, 185, 129, 0.45); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7); border-radius: 14px; background: #0f172a; padding: 24px;">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 14px; margin-bottom: 16px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -3918,7 +3921,7 @@
     </div>
 
     <!-- Calendar Cloud Auto-Sync Modal (Google Calendar Webcal) -->
-    <div class="modal-overlay" id="calendar-sync-modal" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
+    <div class="modal-overlay" id="calendar-sync-modal" role="dialog" aria-modal="true" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
         <div class="modal-content" style="max-width: 580px; border: 1px solid rgba(16, 185, 129, 0.4); box-shadow: 0 20px 45px rgba(0,0,0,0.6); border-radius: 12px; background: #0f172a;">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 14px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
@@ -4012,7 +4015,7 @@
     </div>
 
     <!-- Notion Course Icon & Color Picker Modal -->
-    <div id="notion-icon-picker-modal" class="modal-overlay" style="display: none;">
+    <div id="notion-icon-picker-modal" class="modal-overlay" role="dialog" aria-modal="true" style="display: none;">
         <div class="notion-icon-picker-card">
             <!-- Header -->
             <div class="icon-picker-header">
@@ -4073,7 +4076,7 @@
 
     <!-- Mobile Notification Hub Drawer -->
     <div class="notif-drawer-overlay" id="notif-drawer-overlay" style="display: none;">
-        <div class="notif-drawer-panel" id="notif-drawer-panel" dir="rtl">
+        <div class="notif-drawer-panel" id="notif-drawer-panel" role="dialog" aria-modal="true" dir="rtl">
             <div class="notif-drawer-header">
                 <div class="notif-drawer-header-top">
                     <div class="notif-drawer-title-group">
@@ -4157,6 +4160,19 @@
                     <div id="notif-system-update-desc" style="font-size: 0.78rem; color: #cbd5e1; line-height: 1.48;"></div>
                 </div>
 
+                <!-- SAP Exam Date Changes Card (shown only when SAP reports a changed exam date) -->
+                <div class="notif-card notif-sap-exams-card" id="notif-card-sap-exams" hidden>
+                    <div class="notif-sap-exams-header">
+                        <span class="notif-sap-exams-title">
+                            <svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>
+                            <span>עדכוני מועדי בחינה מ-SAP</span>
+                            <span class="notif-count-pill" id="notif-count-sap-exams">0</span>
+                        </span>
+                        <button type="button" class="btn btn-xs btn-outline" id="btn-dismiss-sap-exam-changes">סמן כנקרא</button>
+                    </div>
+                    <div class="notif-sap-exams-list" id="notif-list-sap-exams"></div>
+                </div>
+
                 <!-- Card 1: Today's Remaining Lectures / Tutorials -->
                 <div class="notif-card" id="notif-card-lectures">
                     <div class="notif-card-header" id="notif-header-lectures" tabindex="0" role="button" aria-expanded="false">
@@ -4207,7 +4223,7 @@
     </div>
 
     <!-- Single-User Authentication & Profile Modal -->
-    <div class="modal-overlay" id="auth-modal">
+    <div class="modal-overlay" id="auth-modal" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 480px; background: #0f172a;">
             <div class="modal-header-actions">
                 <button type="button" class="modal-close" onclick="AuthSync.closeAuthModal()" aria-label="סגור חלון">&times;</button>
@@ -4217,7 +4233,7 @@
     </div>
 
     <!-- Onboarding Wizard Modal for New Students -->
-    <div class="modal-overlay" id="onboarding-wizard-modal">
+    <div class="modal-overlay" id="onboarding-wizard-modal" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 640px; max-height: 90vh; display: flex; flex-direction: column;">
             <div class="modal-header">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; width: 100%;">
@@ -4391,7 +4407,7 @@
     </div>
 
     <!-- Calendar Day Details & Hourly Event Creation Modal -->
-    <div class="modal-overlay" id="calendar-day-modal" style="display: none; z-index: 10000;">
+    <div class="modal-overlay" id="calendar-day-modal" role="dialog" aria-modal="true" style="display: none; z-index: 10000;">
         <div class="modal-content" style="max-width: 500px; width: 92%; padding: 0; border-radius: 14px; direction: rtl; background: #111728; border: 1px solid rgba(56, 189, 248, 0.25); box-shadow: 0 16px 40px rgba(0,0,0,0.75); display: flex; flex-direction: column; overflow: hidden;">
             <div class="modal-header day-modal-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); padding: 16px 18px 12px; flex-shrink: 0; background: #111728;">
                 <div>
@@ -4559,8 +4575,8 @@
         </div>
     </div>
 
-    <!-- Site Audience & Telemetry Modal (v4.2.1) -->
-    <div class="modal-overlay" id="site-analytics-modal" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
+    <!-- Site Audience & Telemetry Modal (v4.3.0) -->
+    <div class="modal-overlay" id="site-analytics-modal" role="dialog" aria-modal="true" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
         <div class="modal-content v342-sa-modal-shell" style="max-width: 1040px; width: 96%; max-height: 92vh; display: flex; flex-direction: column; background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78); overflow: hidden; padding: 0;">
             <div class="modal-header" style="background: rgba(56, 189, 248, 0.1); border-bottom: 1px solid rgba(56, 189, 248, 0.25); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;">
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -4579,7 +4595,7 @@
     </div>
 
     <!-- Degree Analytics & Performance Hub Modal (v2.10.2 Bklit UI / Shadcn Charts) -->
-    <div class="modal-overlay" id="analytics-modal">
+    <div class="modal-overlay" id="analytics-modal" role="dialog" aria-modal="true">
         <div class="modal-content analytics-modal-content">
             <div class="analytics-header-banner">
                 <div class="analytics-title-group">
@@ -4754,7 +4770,7 @@
     </div>
 
     <!-- Direct Download Modal for Phones & Desktop -->
-    <div class="modal-overlay" id="direct-download-modal" style="display: none; align-items: center; justify-content: center; z-index: 100050;">
+    <div class="modal-overlay" id="direct-download-modal" role="dialog" aria-modal="true" style="display: none; align-items: center; justify-content: center; z-index: 100050;">
         <div class="modal-content" style="max-width: 580px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.4); box-shadow: 0 20px 50px rgba(0,0,0,0.8); border-radius: 16px; direction: rtl;">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
                 <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.25rem; color: #f8fafc; font-weight: 800;">
@@ -4793,7 +4809,7 @@
                             <span style="font-size: 1.3rem;">💻</span>
                             <span style="font-weight: 700; color: #f1f5f9; font-size: 0.95rem;">גרסת שולחן עבודה למחשב (Windows)</span>
                         </div>
-                        <span class="analytics-badge-v2" style="font-size: 0.65rem; background: #075985; box-shadow: none; white-space: nowrap; color: #e0f2fe;">v4.2.1 • x64</span>
+                        <span class="analytics-badge-v2" style="font-size: 0.65rem; background: #075985; box-shadow: none; white-space: nowrap; color: #e0f2fe;">v4.3.0 • x64</span>
                     </div>
                     <p style="font-size: 0.8rem; color: #94a3b8; margin: 0 0 10px 0;">
                         הורדה ישירה של האפליקציה השולחנית למחשב. מורידים את הקובץ, פותחים את התיקייה שבתוכו ומפעילים את Semestero ME.exe.
@@ -4834,7 +4850,7 @@
     </div>
 
     <!-- SmartScreen Windows Defender Guide Modal -->
-    <div class="modal-overlay" id="smartscreen-guide-modal">
+    <div class="modal-overlay" id="smartscreen-guide-modal" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 620px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.35);">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 12px;">
                 <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.22rem; color: #f8fafc;">
@@ -4882,7 +4898,7 @@
     </div>
 
     <!-- Bug Report & Technion System Changes Modal -->
-    <div class="modal-overlay" id="bug-report-modal">
+    <div class="modal-overlay" id="bug-report-modal" role="dialog" aria-modal="true">
         <div class="modal-content" style="max-width: 600px; background: #0f172a; border: 1px solid rgba(245, 158, 11, 0.35);">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 12px;">
                 <h2 style="display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.22rem; color: #f8fafc;">
@@ -5024,36 +5040,36 @@
     </div>
 
     <!-- Supabase JS Client for Cloud Sync -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
     <!-- Preloaded Authentic User State (Adir Moshe) -->
-    <script defer src="preloaded_user_state.js?v=4.2.1"></script>
+    <script defer src="preloaded_user_state.js?v=4.3.0"></script>
     <!-- Clean Curriculum Template -->
-    <script defer src="curriculum_template.js?v=4.2.1"></script>
+    <script defer src="curriculum_template.js?v=4.3.0"></script>
     <!-- Multi-User Identity & Sync Engine -->
-    <script defer src="own_photo.js?v=4.2.1"></script>
-    <script defer src="auth_sync.js?v=4.2.1"></script>
+    <script defer src="own_photo.js?v=4.3.0"></script>
+    <script defer src="auth_sync.js?v=4.3.0"></script>
     <!-- Site Telemetry & Audience Analytics Engine -->
-    <script defer src="site_analytics.js?v=4.2.1"></script>
+    <script defer src="site_analytics.js?v=4.3.0"></script>
     <!-- Modal & Feature Interactive Help Guide Engine -->
-    <script defer src="pangea_knowledge_hub.js?v=4.2.1"></script>
-    <script defer src="attendance_hub.js?v=4.2.1"></script>
-    <script defer src="exam_readiness_hub.js?v=4.2.1"></script>
-    <script defer src="calendar_sync_engine.js?v=4.2.1"></script>
-    <script defer src="modal_help.js?v=4.2.1"></script>
+    <script defer src="pangea_knowledge_hub.js?v=4.3.0"></script>
+    <script defer src="attendance_hub.js?v=4.3.0"></script>
+    <script defer src="exam_readiness_hub.js?v=4.3.0"></script>
+    <script defer src="calendar_sync_engine.js?v=4.3.0"></script>
+    <script defer src="modal_help.js?v=4.3.0"></script>
     <!-- Interactive Guided Tour Engine -->
-    <script defer src="interactive_tour.js?v=4.2.1"></script>
+    <script defer src="interactive_tour.js?v=4.3.0"></script>
     <!-- Moodle Live Calendar & Tasks Sync Engine -->
-    <script defer src="moodle_sync.js?v=4.2.1"></script>
+    <script defer src="moodle_sync.js?v=4.3.0"></script>
     <!-- Technion ME 2025/2026 Catalog & Electives Database -->
-    <script defer src="planner_catalog.js?v=4.2.1"></script>
+    <script defer src="planner_catalog.js?v=4.3.0"></script>
     <!-- Degree Planner Drag & Drop Engine -->
-    <script defer src="planner_module.js?v=4.2.1"></script>
+    <script defer src="planner_module.js?v=4.3.0"></script>
     <!-- Technion Official Academic Calendar & Holidays Engine -->
-    <script defer src="technion_academic_calendar.js?v=4.2.1"></script>
-    <script defer src="sap_sync_engine.js?v=4.2.1"></script>
+    <script defer src="technion_academic_calendar.js?v=4.3.0"></script>
+    <script defer src="sap_sync_engine.js?v=4.3.0"></script>
     <!-- Algorithmic Timetable Generator & Combinations Studio -->
-    <script defer src="thinking_orbs.js?v=4.2.1"></script>
-    <script defer src="timetable_generator.js?v=4.2.1"></script>
+    <script defer src="thinking_orbs.js?v=4.3.0"></script>
+    <script defer src="timetable_generator.js?v=4.3.0"></script>
     <!-- Core Application Logic -->
 
     <!-- Accessibility Modal (הצהרת נגישות ותפריט התאמות) -->
@@ -5180,24 +5196,24 @@
         </div>
     </div>
 
-    <script defer src="ui_enhancements.js?v=4.2.1"></script>
-    <script defer src="accessibility.js?v=4.2.1"></script>
-    <script defer src="campus_map.js?v=4.2.1"></script>
-    <script defer src="app.js?v=4.2.1"></script>
-    <script defer src="whats_new.js?v=4.2.1"></script>
-    <script defer src="version_window.js?v=4.2.1"></script>
-    <script defer src="wifi_history.js?v=4.2.1"></script>
-    <script defer src="wifi_host.js?v=4.2.1"></script>
-    <script defer src="wifi_sync.js?v=4.2.1"></script>
-    <script defer src="phone_calendar.js?v=4.2.1"></script>
-    <script defer src="phone_reminders.js?v=4.2.1"></script>
-    <script defer src="ai_render.js?v=4.2.1"></script>
-    <script defer src="ai_assistant.js?v=4.2.1"></script>
-    <script defer src="pen_circle.js?v=4.2.1"></script>
-    <script defer src="pen_notes.js?v=4.2.1"></script>
-    <script defer src="screen_motion.js?v=4.2.1"></script>
-    <script defer src="ai_study_panel.js?v=4.2.1"></script>
-    <script defer src="grade_sheet.js?v=4.2.1"></script>
+    <script defer src="ui_enhancements.js?v=4.3.0"></script>
+    <script defer src="accessibility.js?v=4.3.0"></script>
+    <script defer src="campus_map.js?v=4.3.0"></script>
+    <script defer src="app.js?v=4.3.0"></script>
+    <script defer src="whats_new.js?v=4.3.0"></script>
+    <script defer src="version_window.js?v=4.3.0"></script>
+    <script defer src="wifi_history.js?v=4.3.0"></script>
+    <script defer src="wifi_host.js?v=4.3.0"></script>
+    <script defer src="wifi_sync.js?v=4.3.0"></script>
+    <script defer src="phone_calendar.js?v=4.3.0"></script>
+    <script defer src="phone_reminders.js?v=4.3.0"></script>
+    <script defer src="ai_render.js?v=4.3.0"></script>
+    <script defer src="ai_assistant.js?v=4.3.0"></script>
+    <script defer src="pen_circle.js?v=4.3.0"></script>
+    <script defer src="pen_notes.js?v=4.3.0"></script>
+    <script defer src="screen_motion.js?v=4.3.0"></script>
+    <script defer src="ai_study_panel.js?v=4.3.0"></script>
+    <script defer src="grade_sheet.js?v=4.3.0"></script>
     <!-- PWA Service Worker Registration & Live Auto-Update (Engine 2.0) -->
     <script>
         // True from the first touch, click, key or scroll. After that, the page never loads again by itself.
@@ -5224,7 +5240,7 @@
                 else window.location.reload();
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=4.2.1', { updateViaCache: 'none' })
+                navigator.serviceWorker.register('./sw.js?v=4.3.0', { updateViaCache: 'none' })
                     .then(reg => {
                         console.log('[PWA] Service Worker registered with scope:', reg.scope);
                         reg.update().catch(() => {});
@@ -5279,7 +5295,7 @@
     </div>
 
     <!-- Move to Course Modal -->
-    <div class="modal-overlay" id="task-move-modal" style="display: none;">
+    <div class="modal-overlay" id="task-move-modal" role="dialog" aria-modal="true" style="display: none;">
         <div class="modal-content" style="max-width: 440px; padding: 20px; border-radius: 16px; background: #0f172a; border: 1px solid rgba(168, 85, 247, 0.4); box-shadow: 0 20px 40px rgba(0,0,0,0.75);">
             <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0; border: none;">
                 <div style="display: flex; align-items: center; gap: 8px;">

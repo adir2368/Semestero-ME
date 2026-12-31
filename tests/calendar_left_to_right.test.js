@@ -54,6 +54,8 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
     const wheel = async (x, y, steps) => { for (const [deltaX, deltaY] of steps) { await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX, deltaY }); } await wait(500); };
     const title = () => ev(`document.getElementById('cal-current-month-title').textContent.trim()`), tab = () => ev(`window.currentActiveTab`);
     const view = async name => { await ev(`setActiveMainTab('calendar'); document.getElementById('cal-nav-today').click(); document.getElementById('btn-view-${name}').click(); (document.querySelector('.cal-timegrid-scroll-x') || {}).scrollLeft = 0; document.getElementById('finals-calendar-container').scrollIntoView({ block: 'start', behavior: 'instant' })`); await wait(500); };
+    // A height at which a finger does not start on one's own event: that is dragged on purpose and does not turn the day. Where the event is depends on the weekday
+    const free = async x => { const y = await ev(`[420, 380, 460, 340, 500, 540, 580, 620].find(y => { const e = document.elementFromPoint(${x}, y); return e && e.closest('#finals-calendar-grid') && !e.closest('.cal-timegrid-personal'); }) || 0`); assert(y, 'no free place to start a swipe at ' + x); return y; };
     const scroller = `document.querySelector('#finals-calendar-grid .cal-timegrid-scroll-x')`, left = () => ev(`Math.round(${scroller}.scrollLeft)`);
     // Where the days are on the screen, from left to right
     const order = (find, name) => ev(`[...document.querySelectorAll('${find}')].filter(e => e.offsetWidth).map(e => [e.getBoundingClientRect().left, ${name}]).sort((a, b) => a[0] - b[0]).map(p => p[1]).join()`);
@@ -97,9 +99,9 @@ state.customCalendarEvents = [{ id: 'e1', title: 'פגישה', icon: '🔵', dat
     for (const name of ['month', 'day']) {
         const way = name === 'month' ? 1 : -1; // the day keeps today's direction
         await view(name); const start = await title(); await ev(`document.getElementById('cal-nav-next').click()`); const next = await title(); await view(name); await ev(`document.getElementById('cal-nav-prev').click()`); const prev = await title(); await view(name);
-        await ev('seen = []; 0'); await swipe(200 + 80 * way, 420, -160 * way, 12); check(await title() === next && next !== start, `${name}: a swipe forward gave ${await title()}, not ${next}`);
+        await ev('seen = []; 0'); await swipe(200 + 80 * way, await free(200 + 80 * way), -160 * way, 12); check(await title() === next && next !== start, `${name}: a swipe forward gave ${await title()}, not ${next}`);
         const from = await ev(`(seen.filter(s => s[0] === 'finals-calendar-grid').map(s => s[1].effect.getKeyframes()[0].transform))[0]`); check(from === `translateX(${36 * way}px)`, `${name}: the next one came in from the wrong side: ${from}`);
-        await view(name); await swipe(200 - 80 * way, 420, 160 * way, 12); check(await title() === prev, `${name}: a swipe back gave ${await title()}, not ${prev}`); await picture(name + '-ltr');
+        await view(name); await swipe(200 - 80 * way, await free(200 - 80 * way), 160 * way, 12); check(await title() === prev, `${name}: a swipe back gave ${await title()}, not ${prev}`); await picture(name + '-ltr');
     }
     // A week wider than the screen scrolls first and then turns, as it does without the choice
     await view('week'); const week = await title(); await swipe(120, 500, 160); check(await title() === week && await left() < -50, `the first swipe did not scroll the week: ${await title()} ${await left()}`);

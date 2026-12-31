@@ -426,6 +426,19 @@ public class MainActivity extends BridgeActivity {
             context.startActivity(intent);
         }
 
+        // Android Auto Backup snapshot (AutoBackup.java, android_backup.js)
+        @JavascriptInterface
+        public String autoBackupSavedAt() { return String.valueOf(AutoBackup.savedAt(context.getApplicationContext())); }
+
+        @JavascriptInterface
+        public String autoBackupRead() { return AutoBackup.read(context.getApplicationContext()); }
+
+        @JavascriptInterface
+        public boolean autoBackupWrite(String json) { return AutoBackup.write(context.getApplicationContext(), json); }
+
+        @JavascriptInterface
+        public void autoBackupClear() { AutoBackup.clear(context.getApplicationContext()); }
+
         // Reminders that work while the app is closed (phone_reminders.js, Reminders.java)
         @JavascriptInterface
         public void remindersPlan(String json) { Reminders.setPlan(context.getApplicationContext(), json); }

@@ -11,7 +11,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <link rel="manifest" href="manifest.json?v=4.2.1">
+    <link rel="manifest" href="manifest.json?v=4.3.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800;900&family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -894,7 +894,7 @@
     <!-- Top Navigation Bar -->
     <header class="tecme-navbar">
         <a href="index.html" class="tecme-brand-wrap" title="חזרה לאפליקציה הראשית">
-            <img src="icon-192.png?v=4.2.1" alt="Semestero ME Logo" class="tecme-brand-logo">
+            <img src="icon-192.png?v=4.3.0" alt="Semestero ME Logo" class="tecme-brand-logo">
             <div class="tecme-brand-title">
                 <h1>Semestero Widgets</h1>
                 <span>recommended · vibrant</span>
@@ -934,6 +934,9 @@
 
     <!-- Main Widgets Board -->
     <main class="tecme-widget-board" id="tecme-board">
+        <div id="widgets-sample-banner" hidden style="grid-column: 1 / -1; width: 100%; box-sizing: border-box; background: rgba(2, 132, 199, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #e2e8f0; border-radius: 10px; padding: 10px 14px; font-size: 0.84rem; line-height: 1.45; text-align: right; direction: rtl;">
+            <strong>תצוגה לדוגמה:</strong> הנתונים המוצגים בעמוד זה הם לדוגמה בלבד. התחבר/י ל-Semestero כדי לראות את המועדים והמשימות שלך.
+        </div>
 
         <!-- ================= SECTION 1: SMALL WIDGETS (S) ================= -->
         <div class="tecme-section-wrap" data-section-size="s">
@@ -1516,6 +1519,7 @@
                 };
 
                 return {
+                    isSample: false,
                     semesterName: semName,
                     termWeek: `Week ${weekNum} of 13`,
                     termSub: `Finals start in ${weeksToFinals} weeks`,
@@ -1536,6 +1540,7 @@
             }
 
             return {
+                isSample: true,
                 semesterName: 'SEMESTER C',
                 termWeek: 'Week 3 of 13',
                 termSub: 'Finals start in 10 weeks',
@@ -1595,6 +1600,8 @@
         // Render Functions
         function renderAllWidgets() {
             const data = getTecMeData();
+            const sampleBanner = document.getElementById('widgets-sample-banner');
+            if (sampleBanner) sampleBanner.hidden = !data.isSample;
 
             const summaryGpaEl = document.getElementById('stat-overall-gpa-s');
             if (summaryGpaEl) summaryGpaEl.textContent = data.overallGpa;
@@ -1798,8 +1805,8 @@
                     </div>
 
                     <div class="tecme-l-footer-bar">
-                        <span>🗓️ Next test: <strong style="color: #fff;">מכניקת מוצקים 1 Moed A</strong></span>
-                        <span>in 115 days</span>
+                        <span>Next test: <strong style="color: #fff;">${escHtml(data.nextExam.courseName)}</strong></span>
+                        <span>in ${escHtml(data.nextExam.daysLeft)} days</span>
                     </div>
                 `;
             } else {

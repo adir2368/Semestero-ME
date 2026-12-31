@@ -199,23 +199,29 @@
                 return true;
             });
 
-            // Group into semesters 1..8 plus summer (2.5 / 9)
+            // Group into semesters 1..maxSem (at least 8) plus any active summer semesters
             const semesters = {};
-            for (let s = 1; s <= 8; s++) {
+            const allPlanSems = Array.isArray(window.gameState && window.gameState.degreePlan)
+                ? window.gameState.degreePlan.map(s => Number(s && s.semester)).filter(n => Number.isFinite(n) && n >= 1)
+                : [];
+            const allCourseSems = list.map(c => Number(c.semester || 1)).filter(n => Number.isFinite(n) && n >= 1);
+            const maxRegSem = Math.max(8, ...allPlanSems.filter(n => Number.isInteger(n)), ...allCourseSems.filter(n => Number.isInteger(n)));
+            for (let s = 1; s <= maxRegSem; s++) {
                 semesters[s] = { semester: s, name: this.getSemesterName(s), courses: [] };
             }
 
             list.forEach(c => {
                 let s = Number(c.semester || 1);
-                if (s === 2.5 || s === 9) s = 2.5;
+                if (!Number.isFinite(s) || s < 1) s = 1;
                 if (!semesters[s]) {
                     semesters[s] = { semester: s, name: this.getSemesterName(s), courses: [] };
                 }
                 semesters[s].courses.push(c);
             });
 
-            // Sort courses inside each semester by code
-            Object.values(semesters).forEach(sem => {
+            // Sort semesters numerically and courses inside each semester by code
+            const sortedSemesters = Object.values(semesters).sort((a, b) => Number(a.semester) - Number(b.semester));
+            sortedSemesters.forEach(sem => {
                 sem.courses.sort((a, b) => String(a.code).localeCompare(String(b.code)));
             });
 
@@ -226,7 +232,7 @@
             let totalSimulatedGradedCredits = 0;
             let totalSimulatedQualityPoints = 0;
 
-            const semesterReports = Object.values(semesters).map(sem => {
+            const semesterReports = sortedSemesters.map(sem => {
                 let semEarnedCredits = 0;
                 let semGradedCredits = 0;
                 let semQualityPoints = 0;
@@ -350,7 +356,13 @@
 
         getSemesterName(semNumber) {
             const num = Number(semNumber);
-            if (num === 2.5 || num === 9) return 'סמסטר קיץ';
+            if (!Number.isFinite(num)) return `סמסטר ${semNumber}`;
+            if (num % 1 !== 0) {
+                const yearNum = Math.ceil(Math.floor(num) / 2);
+                const hebrewYears = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
+                const yearLabel = hebrewYears[yearNum - 1] || `${yearNum}`;
+                return `סמסטר קיץ ${yearLabel}`;
+            }
             const names = {
                 1: 'סמסטר 1 (חורף א׳)',
                 2: 'סמסטר 2 (אביב א׳)',
@@ -361,7 +373,12 @@
                 7: 'סמסטר 7 (חורף ד׳)',
                 8: 'סמסטר 8 (אביב ד׳)'
             };
-            return names[num] || `סמסטר ${num}`;
+            if (names[num]) return names[num];
+            const yearNum = Math.ceil(num / 2);
+            const hebrewYears = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
+            const yearLabel = hebrewYears[yearNum - 1] || `${yearNum}`;
+            const season = num % 2 === 1 ? 'חורף' : 'אביב';
+            return `סמסטר ${num} (${season} ${yearLabel})`;
         },
 
         openModal(options = {}) {

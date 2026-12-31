@@ -4,6 +4,7 @@ const path = require('path');
 const os = require('os');
 
 const PORT = Number(process.env.PORT) || 8080;
+const HOST = process.env.HOST || (process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1');
 const BASE_DIR = __dirname;
 const RESOLVED_BASE_DIR = path.resolve(BASE_DIR);
 
@@ -436,14 +437,18 @@ nav.subject-navigation { margin: 0.45rem 0 0.9rem !important; padding: 0.45rem 0
     });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-    const ip = getLocalIp();
+server.listen(PORT, HOST, () => {
     console.log('====================================================');
-    console.log('🚀 Academic Skill Tree - Mobile PWA Server Live!');
+    console.log('🚀 Academic Skill Tree - Local PWA Server Live!');
     console.log('====================================================');
-    console.log(`📱 On your phone (same Wi-Fi), open:`);
-    console.log(`   👉 http://${ip}:${PORT}`);
-    console.log('');
+    if (HOST === '0.0.0.0') {
+        const ip = getLocalIp();
+        console.log(`📱 On your phone (same Wi-Fi), open:`);
+        console.log(`   👉 http://${ip}:${PORT}`);
+        console.log('');
+    } else {
+        console.log(`🔒 Bound to ${HOST} only (pass --lan or HOST=0.0.0.0 for Wi-Fi access).`);
+    }
     console.log(`💻 On your PC browser, open:`);
     console.log(`   👉 http://localhost:${PORT}`);
     console.log('====================================================');

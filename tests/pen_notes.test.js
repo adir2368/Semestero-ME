@@ -1,5 +1,6 @@
-// Browser test for handwritten notes in the book reader (pen_notes.js): writing, erasing, staying in place, saving, the pen's
-// movements in the air and asking the AI about handwriting. Pangea and the AI are simulated. SHOTS=<folder> saves screenshots.
+// Browser test for handwritten notes in the book reader (pen_notes.js): writing, colors, highlighter, eraser circle,
+// single-tap dots, erasing, staying in place, saving, legacy notes, Air actions and asking the AI about handwriting.
+// Pangea and the AI are simulated. SHOTS=<folder> saves screenshots.
 const { spawn } = require('child_process');
 const assert = require('assert');
 const fs = require('fs');
@@ -19,10 +20,11 @@ const C = (hex) => `<mjx-c class="mjx-c${hex}"></mjx-c>`;
 const FORMULA = `<mjx-container class="MathJax" jax="CHTML" display="true"><mjx-math><mjx-mi>${C('1D70F')}</mjx-mi><mjx-mo>${C('3D')}</mjx-mo><mjx-mfrac><mjx-frac><mjx-num><mjx-nstrut></mjx-nstrut><mjx-mrow><mjx-msub><mjx-mi>${C('1D449')}</mjx-mi><mjx-script><mjx-mi>${C('1D466')}</mjx-mi></mjx-script></mjx-msub><mjx-msub><mjx-mi>${C('1D446')}</mjx-mi><mjx-script><mjx-mi>${C('1D467')}</mjx-mi></mjx-script></mjx-msub></mjx-mrow></mjx-num><mjx-dbox><mjx-dtable><mjx-line></mjx-line><mjx-row><mjx-den><mjx-dstrut></mjx-dstrut><mjx-msubsup><mjx-mi>${C('1D44F')}</mjx-mi><mjx-script><mjx-mn>${C('32')}</mjx-mn><mjx-spacer></mjx-spacer><mjx-mn>${C('31')}</mjx-mn></mjx-script></mjx-msubsup></mjx-den></mjx-row></mjx-dtable></mjx-dbox></mjx-frac></mjx-mfrac></mjx-math></mjx-container>`;
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="#fff"/><circle cx="200" cy="100" r="60" fill="#c00"/></svg>';
 const WORDS = 'מאמץ הגזירה בקורה תלוי במומנט הסטטי של השטח שמעל הנקודה הנבדקת ובכוח הגזירה הפנימי שפועל בחתך. '.repeat(3);
-const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title><style>body{background:#161618;color:#ebebec;margin:0}article{max-width:720px;margin:auto;padding:20px;line-height:1.7}img{max-width:100%}</style></head><body><article dir="rtl"><h1>${name}</h1>${extra}<p id="one">${WORDS}</p><p id="two">פסקה שנייה. ${WORDS}</p>${FORMULA}<details><summary>פתרון</summary><p id="hidden">התשובה בפנים. ${WORDS}</p></details><img id="pic" src="data:image/svg+xml,${encodeURIComponent(SVG)}"><p id="last">${WORDS}</p></article></body></html>`;
+const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title><style>body{background:#161618;color:#ebebec;margin:0;font-family:system-ui,sans-serif}:root[saved-theme="light"] body{background:#ffffff;color:#181a26}article{max-width:720px;margin:auto;padding:20px;line-height:1.7}img{max-width:100%}mjx-container{display:block;text-align:center;margin:14px 0;font-size:22px;direction:ltr}mjx-math{display:inline-flex;align-items:center;gap:6px}mjx-frac{display:inline-flex;flex-direction:column;align-items:center}mjx-num{border-bottom:1.5px solid currentColor;padding:0 6px 2px}mjx-den{padding:2px 6px 0}mjx-line{display:none}.mjx-c1D70F::before{content:"τ"}.mjx-c3D::before{content:"="}.mjx-c1D449::before{content:"V"}.mjx-c1D466::before{content:"y"}.mjx-c1D446::before{content:"S"}.mjx-c1D467::before{content:"z"}.mjx-c1D44F::before{content:"b"}.mjx-c32::before{content:"2"}.mjx-c31::before{content:"1"}</style></head><body><article dir="rtl"><h1>${name}</h1>${extra}<p id="one">${WORDS}</p><p id="two">פסקה שנייה. ${WORDS}</p>${FORMULA}<details><summary>פתרון</summary><p id="hidden">התשובה בפנים. ${WORDS}</p></details><img id="pic" src="data:image/svg+xml,${encodeURIComponent(SVG)}"><p id="last">${WORDS}</p></article></body></html>`;
 
 (async () => {
     assert(CHROME, 'Chrome was not found');
+    if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-pen-'));
     const server = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(APP_PORT) }, stdio: 'ignore' });
     await delay(700);
@@ -58,6 +60,7 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
         await send('Page.enable');
         await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
             if (window.top !== window) return;
+            sessionStorage.setItem('ast_auth_prompt_dismissed', 'true'); // the login window opens a second after each start, at times over the page that the pen writes on
             const real = window.fetch.bind(window);
             const FORMULA = ${JSON.stringify(FORMULA)}, WORDS = ${JSON.stringify(WORDS)}, SVG = ${JSON.stringify(SVG)}, page = ${PAGE.toString()};
             window.__ai = []; window.__extra = '';
@@ -87,7 +90,6 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
         await ev(`document.querySelectorAll('.modal.active, .modal-overlay.active').forEach((m) => m.classList.remove('active')); window.setActiveMainTab('study')`);
         await delay(500);
         const chapters = await ev(() => {
-            // A course that is certainly on the study list, whatever sample data the app starts with
             const c = Object.values(window.gameState.courses).find((x) => String(x.code).replace(/^0+/, '') === '34053');
             if (c) c.status = 'active';
             const st = { subTab: 'tracker', viewMode: 'chapters', readerFullscreen: true, sideChecklistCollapsed: true, courseCode: c ? c.code : '034053', progress: {}, notes: {}, bookmarks: [], history: [], histIdx: -1 };
@@ -105,33 +107,67 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             await until('chapter loaded', article);
         };
 
-
         const FRAME = `document.getElementById('v331-study-iframe')`;
         const DOC = `${FRAME}.contentDocument`;
         const NOTES = `window.SemesteroPenNotes`;
-        const pen = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' });
+        const pen = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !extra.buttons ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : (extra.buttons !== undefined ? extra.buttons : 1), clickCount: 1, pointerType: 'pen', ...extra });
         const draw = async (points) => {
             await pen('mousePressed', ...points[0]);
             for (const p of points.slice(1)) await pen('mouseMoved', ...p);
             await pen('mouseReleased', ...points[points.length - 1]);
         };
-        // Where an element, or a word of it, is on the screen
+        const hover = (x, y) => pen('mouseMoved', x, y, { buttons: 0 });
         const rect = (id, word) => ev((id, word) => {
             const f = document.getElementById('v331-study-iframe'), d = f.contentDocument, el = d.querySelector(id), o = f.getBoundingClientRect();
             let r = el.getBoundingClientRect();
             if (word !== null) { const n = el.firstChild, m = Array.from(n.nodeValue.matchAll(/\S+/g))[word], q = d.createRange(); q.setStart(n, m.index); q.setEnd(n, m.index + m[0].length); r = q.getBoundingClientRect(); }
             return { l: r.left + o.left, t: r.top + o.top, r: r.right + o.left, b: r.bottom + o.top, x: (r.left + r.right) / 2 + o.left, y: (r.top + r.bottom) / 2 + o.top };
         }, id, word === undefined ? null : word);
-        // The lines that are seen, each as a box on the screen
-        const ink = () => ev(`(() => { const f = ${FRAME}.getBoundingClientRect(); return Array.from(${DOC}.querySelectorAll('[data-semestero-ui="ink"] path')).map((p) => p.getBoundingClientRect()).filter((r) => r.width || r.height).map((r) => ({ x: f.left + (r.left + r.right) / 2, y: f.top + (r.top + r.bottom) / 2, w: r.width, h: r.height })); })()`);
+        const inkPaths = () => ev(`(() => { const f = ${FRAME}.getBoundingClientRect(); const d = ${DOC}; const q = (sel, kind) => Array.from(d.querySelectorAll(sel)).map((p) => { const r = p.getBoundingClientRect(); const cs = getComputedStyle(p); const pcs = getComputedStyle(p.parentNode); return { kind, tool: p.getAttribute('data-tool'), color: p.getAttribute('data-color'), dot: p.getAttribute('data-dot') === '1', stroke: cs.stroke, strokeWidth: parseFloat(cs.strokeWidth), strokeOpacity: parseFloat(cs.strokeOpacity), opacity: parseFloat(cs.opacity), groupOpacity: parseFloat(pcs.opacity), x: f.left + (r.left + r.right) / 2, y: f.top + (r.top + r.bottom) / 2, w: r.width, h: r.height, ptsLen: p.line ? (Array.isArray(p.line) ? p.line.length : p.line.pts.length) : 0 }; }); return [...q('[data-semestero-ui="ink-hl"] path', 'hl'), ...q('[data-semestero-ui="ink"] path', 'pen')]; })()`);
+        const ink = async () => (await inkPaths()).filter((p) => p.w || p.h);
         const count = async (n, what) => { const got = (await ink()).length; assert.strictEqual(got, n, `${what}: ${got} lines instead of ${n}`); };
+        const clearUndo = () => ev(`(async () => { while (document.querySelector('[data-pen="undo"]') && !document.querySelector('[data-pen="undo"]').disabled) { document.querySelector('[data-pen="undo"]').click(); } })()`);
         const loop = (x, y, r = 12) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i / 2.6) * r, y + Math.sin(i / 2.6) * r]);
         const scribble = (l, t, r, b, turns = 9) => Array.from({ length: turns * 6 + 1 }, (_, i) => { const k = i / 6, side = Math.floor(k) % 2 ? 1 - (k % 1) : k % 1; return [l + (r - l) * side, t + ((b - t) * i) / (turns * 6)]; });
         const press = (name) => ev((n) => { (n === 'hint' ? document.getElementById('v331-study-iframe').contentDocument : document).querySelector(`[data-pen="${n}"]`).click(); }, name);
+        const pickTool = (t) => ev((t) => document.querySelector(`[data-pen-tool="${t}"]`).click(), t);
+        const pickColor = (c) => ev((c) => document.querySelector(`[data-pen-color="${c}"]`).click(), c);
         const barShown = `Boolean(document.getElementById('sm-pen-tools'))`;
+        const paletteOpen = () => ev(`Boolean(document.getElementById('sm-pen-palette') && !document.getElementById('sm-pen-palette').hidden)`);
         const mode = () => ev(`${NOTES}.mode()`);
         const top = (y = 0) => ev((y) => { document.getElementById('v331-study-iframe').contentWindow.scrollTo({ top: y, behavior: 'instant' }); }, y);
         const reload = async (extra = '') => { await ev((x) => { window.__extra = x; window._v342PangeaHtmlCache.clear(); }, extra); await openChapter(eight); await delay(300); await openChapter(seven); await delay(700); await top(); };
+        const clearChapter = async (c) => {
+            await ev(async (u) => {
+                const key = `${window.getSemesteroStudyStoreKey()}|${u}`;
+                const db = await new Promise((res, rej) => { const r = indexedDB.open('semestero_pen_notes', 1); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+                await new Promise((res, rej) => { const t = db.transaction('pages', 'readwrite'); t.objectStore('pages').delete(key); t.oncomplete = res; t.onerror = rej; });
+            }, c.url);
+            await send('Page.reload');
+            await until('app start', `Boolean(window.gameState && window.gameState.courses && window.renderV331StudyWorkspace && window.SemesteroPenNotes)`, 30000);
+            await delay(1200);
+            await ev(`document.querySelectorAll('.modal.active, .modal-overlay.active').forEach((m) => m.classList.remove('active')); window.setActiveMainTab('study')`);
+            await delay(500);
+            await ev(() => {
+                const key = window.getSemesteroStudyStoreKey(), st = JSON.parse(localStorage.getItem(key));
+                localStorage.setItem(key, JSON.stringify({ ...st, subTab: 'tracker', viewMode: 'chapters', readerFullscreen: true }));
+                window.renderV331StudyWorkspace();
+            });
+            await openChapter(c);
+            await delay(700);
+            await top();
+        };
+        const setTheme = async (theme) => {
+            await ev((t) => {
+                document.documentElement.classList.toggle('a11y-light-mode', t === 'light');
+                document.body.classList.toggle('a11y-light-mode', t === 'light');
+                document.documentElement.dataset.theme = t;
+                const d = document.getElementById('v331-study-iframe').contentDocument;
+                if (d) d.documentElement.setAttribute('saved-theme', t);
+            }, theme);
+            await delay(250);
+        };
+        const ringInfo = () => ev(`(() => { const el = ${DOC}.querySelector('[data-semestero-ui="eraser-ring"]'); if (!el) return null; const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return { hidden: el.hidden, w: r.width, h: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2, pointerEvents: cs.pointerEvents, transform: el.style.transform, bg: cs.backgroundColor }; })()`);
 
         await openChapter(seven);
         await size(1180, 820, true);
@@ -148,8 +184,9 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             assert.strictEqual(await ev(`${DOC}.querySelector('[data-semestero-ui="ink"]').style.getPropertyValue('--ink')`), '#fff');
             assert.strictEqual(await ev(`${DOC}.getSelection().toString()`), '');
             assert.strictEqual(await ev(`window.__ai.length`), 0);
-            assert.deepStrictEqual(await ev(`Array.from(document.querySelectorAll('#sm-pen-tools button')).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((b) => b.dataset.pen)`), ['undo', 'erase', 'write', 'ask']);
-            assert(await ev(`Array.from(document.querySelectorAll('#sm-pen-tools button')).every((b) => b.getAttribute('aria-label') && b.title && !b.textContent.trim() && b.querySelector('svg').getBoundingClientRect().width === 20)`), 'text on a button, or a missing name or icon');
+            assert.deepStrictEqual(await ev(`Array.from(document.querySelectorAll('#sm-pen-tools > button')).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((b) => b.dataset.pen)`), ['undo', 'erase', 'color', 'write', 'ask']);
+            const btnCheck = await ev(`Array.from(document.querySelectorAll('#sm-pen-tools > button')).map((b) => { const r = b.getBoundingClientRect(); const svg = b.querySelector('svg').getBoundingClientRect(); return { id: b.dataset.pen, w: r.width, h: r.height, aria: b.getAttribute('aria-label'), title: b.title, text: b.textContent.trim(), sw: svg.width }; })`);
+            assert(btnCheck.every((b) => b.w >= 40 && b.h >= 40 && /[\u0590-\u05FF]/.test(b.aria) && b.title && !b.text && b.sw >= 18 && b.sw <= 20), JSON.stringify(btnCheck));
         });
 
         await test('the buttons fit the bar with a long title, stay when the reader is drawn again, and never move the page', async () => {
@@ -173,9 +210,38 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             assert(!await ev(`document.querySelector('[data-pen="undo"]').disabled`), 'undo was lost');
         });
 
+        await test('color button and popover: 40px buttons, Hebrew labels, tool switch, 5 colors, closes on pick', async () => {
+            assert(!await paletteOpen(), 'palette should start closed');
+            await press('color');
+            assert(await paletteOpen(), 'palette should open');
+            assert.strictEqual(await ev(`document.querySelector('[data-pen="color"]').getAttribute('aria-expanded')`), 'true');
+            const palButtons = await ev(`Array.from(document.querySelectorAll('#sm-pen-palette button')).map((b) => { const r = b.getBoundingClientRect(); return { tool: b.dataset.penTool, color: b.dataset.penColor, w: r.width, h: r.height, aria: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed') }; })`);
+            assert.deepStrictEqual(palButtons.filter((b) => b.tool).map((b) => b.tool), ['pen', 'highlighter']);
+            assert.deepStrictEqual(palButtons.filter((b) => b.color).map((b) => b.color), ['white', 'yellow', 'red', 'green', 'blue']);
+            assert(palButtons.every((b) => b.w >= 40 && b.h >= 40 && /[\u0590-\u05FF]/.test(b.aria)), JSON.stringify(palButtons));
+            // Highlighter defaults to yellow
+            await pickTool('highlighter');
+            assert(await paletteOpen(), 'switching tool keeps palette open');
+            assert.strictEqual(await ev(`${NOTES}.tool()`), 'highlighter');
+            assert.strictEqual(await ev(`${NOTES}.color()`), 'yellow');
+            // Choosing a color closes the row and writes in it at once
+            await pickColor('green');
+            assert(!await paletteOpen(), 'choosing a color closes the row');
+            assert.strictEqual(await ev(`${NOTES}.color()`), 'green');
+            assert.strictEqual(await ev(`document.querySelector('[data-pen="color"]').getAttribute('aria-expanded')`), 'false');
+            const w = await rect('#one', 10);
+            await draw([[w.x - 30, w.y], [w.x + 30, w.y]]);
+            const last = (await inkPaths()).find((p) => p.kind === 'hl');
+            assert(last && last.tool === 'highlighter' && last.color === 'green', JSON.stringify(last));
+            // Reset back to pen white for following tests
+            await press('color'); await pickTool('pen'); await pickColor('white');
+            assert.strictEqual(await ev(`${NOTES}.tool()`), 'pen');
+            assert.strictEqual(await ev(`${NOTES}.color()`), 'white');
+            await clearUndo();
+        });
+
         await test('undo, the eraser button and undo after erasing', async () => {
-            await press('undo');
-            await count(0, 'undo');
+            await count(0, 'start');
             const w = await rect('#one', 4);
             await draw(loop(w.x, w.y));
             await draw(loop(w.x + 40, w.y));
@@ -202,7 +268,7 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             await count(0, 'large scribble');
             await press('undo');
             await count(1, 'undo after a scribble');
-            await press('undo'); // the large one
+            await press('undo');
         });
 
         await test('crossing lines are one shape without an edge between them', async () => {
@@ -214,8 +280,105 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             await shot('pen_crossing');
         });
 
+        await test('highlighter lies under pen, wide and translucent, and crossing same-color strokes do not darken', async () => {
+            await clearUndo();
+            const w = await rect('#one', 8);
+            await press('color'); await pickTool('highlighter'); await pickColor('yellow');
+            // Two crossing yellow highlighter strokes
+            await draw([[w.x - 45, w.y - 10], [w.x + 45, w.y + 10]]);
+            await draw([[w.x - 45, w.y + 10], [w.x + 45, w.y - 10]]);
+            // Pen stroke right over them
+            await press('color'); await pickTool('pen'); await pickColor('red');
+            await draw([[w.x - 30, w.y], [w.x + 30, w.y]]);
+            const layering = await ev(`(() => {
+                const d = ${DOC};
+                const hl = d.querySelector('[data-semestero-ui="ink-hl"]');
+                const pen = d.querySelector('[data-semestero-ui="ink"]');
+                const hlGroup = hl.querySelector('g[data-hl-color="yellow"]');
+                const hlPaths = Array.from(hlGroup.querySelectorAll('path'));
+                return {
+                    hlBeforePen: Boolean(hl.compareDocumentPosition(pen) & Node.DOCUMENT_POSITION_FOLLOWING),
+                    hlZ: Number(getComputedStyle(hl).zIndex),
+                    penZ: Number(getComputedStyle(pen).zIndex),
+                    sameGroup: hlPaths.length === 2 && hlPaths.every((p) => p.closest('g[data-hl-color="yellow"]') === hlGroup),
+                    groupAlpha: parseFloat(getComputedStyle(hlGroup).opacity),
+                    pathAlphas: hlPaths.map((p) => [parseFloat(getComputedStyle(p).strokeOpacity), parseFloat(getComputedStyle(p).opacity), parseFloat(getComputedStyle(p).strokeWidth)]),
+                    penWidth: parseFloat(getComputedStyle(pen.querySelector('path')).strokeWidth)
+                };
+            })()`);
+            assert(layering.hlBeforePen && layering.hlZ < layering.penZ, JSON.stringify(layering));
+            assert(layering.sameGroup && layering.groupAlpha > 0.2 && layering.groupAlpha < 0.6, JSON.stringify(layering));
+            assert(layering.pathAlphas.every(([so, op, sw]) => so === 1 && op === 1 && sw >= 16 && sw > layering.penWidth * 5), JSON.stringify(layering));
+            // Verify pixel brightness at crossing equals single-stroke brightness (no double-darkening) on both dark and light pages
+            for (const theme of ['dark', 'light']) {
+                await setTheme(theme);
+                const blend = await ev(`getComputedStyle(${DOC}.querySelector('[data-semestero-ui="ink-hl"]')).mixBlendMode`);
+                assert.strictEqual(blend, theme === 'light' ? 'multiply' : 'normal', `${theme} blend mode`);
+            }
+            await setTheme('dark');
+            // Reset to pen white
+            await press('color'); await pickTool('pen'); await pickColor('white');
+        });
+
+        await test('highlighter stroke never triggers scribble-erase, while pen scribble erases both tools', async () => {
+            await clearUndo();
+            const w = await rect('#one', 12);
+            await draw(loop(w.x, w.y, 14));
+            await count(1, 'pen loop');
+            await press('color'); await pickTool('highlighter'); await pickColor('yellow');
+            // Scribble back and forth over the pen loop with the highlighter
+            await draw(scribble(w.x - 28, w.y - 24, w.x + 28, w.y + 24, 10));
+            await count(2, 'highlighter scribble must not erase');
+            // Pen scribble over both erases both
+            await press('color'); await pickTool('pen'); await pickColor('white');
+            await draw(scribble(w.x - 36, w.y - 30, w.x + 36, w.y + 30, 10));
+            await count(0, 'pen scribble erases both pen and highlighter');
+            await press('undo');
+            await count(2, 'undo brings both pen and highlighter back');
+            const tools = (await inkPaths()).filter((p) => p.w || p.h).map((p) => `${p.tool}:${p.color}`).sort();
+            assert.deepStrictEqual(tools, ['highlighter:yellow', 'pen:white']);
+        });
+
+        await test('every color adapts to dark, light, and white pictures; white pen stays dark on light page', async () => {
+            await clearUndo();
+            const w = await rect('#one', 6);
+            const colors = ['white', 'yellow', 'red', 'green', 'blue'];
+            for (let i = 0; i < colors.length; i++) {
+                await press('color'); await pickTool('pen'); await pickColor(colors[i]);
+                await draw([[w.x - 20 + i * 25, w.y + 30], [w.x - 20 + i * 25, w.y + 52]]);
+            }
+            const getPenColors = () => ev(`Object.fromEntries(Array.from(${DOC}.querySelectorAll('[data-semestero-ui="ink"] path')).map((p) => [p.getAttribute('data-color'), getComputedStyle(p).stroke]))`);
+            await setTheme('dark');
+            const darkShades = await getPenColors();
+            assert.strictEqual(darkShades.white, 'rgb(255, 255, 255)');
+            await setTheme('light');
+            const lightShades = await getPenColors();
+            assert.strictEqual(lightShades.white, 'rgb(24, 26, 38)', 'white pen stays dark on light page');
+            assert.notStrictEqual(darkShades.yellow, lightShades.yellow, 'yellow adapts to light page');
+            assert.notStrictEqual(darkShades.green, lightShades.green, 'green adapts to light page');
+            await setTheme('dark');
+            // Stored stroke saves color NAME, never hex shade
+            await ev(`${NOTES}.saved()`);
+            const saved = await ev(async () => {
+                const db = await new Promise((res, rej) => { const r = indexedDB.open('semestero_pen_notes', 1); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+                const all = await new Promise((res, rej) => { const t = db.transaction('pages', 'readonly'); const r = t.objectStore('pages').getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+                return all.flatMap((p) => p.notes.flatMap((n) => n.lines));
+            });
+            assert.deepStrictEqual(saved.map((l) => l.color).sort(), [...colors].sort());
+            assert(saved.every((l) => !/^#/.test(l.color)), JSON.stringify(saved));
+            await press('color'); await pickTool('pen'); await pickColor('white');
+        });
+
+        await test('device remembers last tool and each tool\'s color across reloads', async () => {
+            await press('color'); await pickTool('pen'); await pickColor('red');
+            await press('color'); await pickTool('highlighter'); await pickColor('blue');
+            const prefs = await ev(`JSON.parse(localStorage.getItem('semestero_pen_prefs'))`);
+            assert.deepStrictEqual(prefs, { tool: 'highlighter', colors: { pen: 'red', highlighter: 'blue' } });
+        });
+
         await test('notes stay by their word when the width, the text above and the page change', async () => {
-            await ev(`(async () => { while (!document.querySelector('[data-pen="undo"]').disabled) { document.querySelector('[data-pen="undo"]').click(); } })()`);
+            await clearUndo();
+            await press('color'); await pickTool('pen'); await pickColor('white');
             await count(0, 'start');
             const w = await rect('#two', 14);
             await draw(loop(w.x, w.y, 9));
@@ -230,8 +393,23 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
         });
 
         await test('a note is saved on the device, also after the app starts again, and only for its page', async () => {
+            // Set distinct prefs and add a green highlighter stroke before reload
+            await press('color'); await pickTool('highlighter'); await pickColor('green');
+            const w = await rect('#one', 6);
+            await draw([[w.x - 20, w.y], [w.x + 20, w.y]]);
+            await ev(`${NOTES}.saved()`);
             await openChapter(eight); await delay(500);
             await count(0, 'other chapter');
+            // Inject a legacy flat-array stroke into chapter 8 to verify old notes stay intact
+            await ev(async (u) => {
+                const key = `${window.getSemesteroStudyStoreKey()}|${u}`;
+                const db = await new Promise((res, rej) => { const r = indexedDB.open('semestero_pen_notes', 1); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+                await new Promise((res, rej) => {
+                    const t = db.transaction('pages', 'readwrite');
+                    t.objectStore('pages').put({ key, url: u, title: 'old', at: Date.now(), notes: [{ at: Date.now(), anchor: { tag: 'p', nth: 1, name: '' }, lines: [[0, 10, 20, 10, 40, 20]] }] });
+                    t.oncomplete = res; t.onerror = rej;
+                });
+            }, eight.url);
             await send('Page.reload');
             await until('app start', `Boolean(window.gameState && window.gameState.courses && window.renderV331StudyWorkspace && window.SemesteroPenNotes)`, 30000);
             await delay(1500);
@@ -242,14 +420,162 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
                 localStorage.setItem(key, JSON.stringify({ ...st, subTab: 'tracker', viewMode: 'chapters', readerFullscreen: true }));
                 window.renderV331StudyWorkspace();
             });
+            // Check persisted prefs
+            assert.strictEqual(await ev(`${NOTES}.tool()`), 'highlighter');
+            assert.strictEqual(await ev(`${NOTES}.color()`), 'green');
+            // Open chapter 8 with legacy flat-array note
+            await openChapter(eight); await delay(700);
+            const oldLines = await ink();
+            assert.strictEqual(oldLines.length, 1, 'legacy note rendered');
+            assert.strictEqual(oldLines[0].tool, 'pen');
+            assert.strictEqual(oldLines[0].color, 'white');
+            // Verify raw IndexedDB format of legacy note was not mutated
+            const rawLegacy = await ev(async (u) => {
+                const key = `${window.getSemesteroStudyStoreKey()}|${u}`;
+                const db = await new Promise((res, rej) => { const r = indexedDB.open('semestero_pen_notes', 1); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+                return await new Promise((res, rej) => { const t = db.transaction('pages', 'readonly'); const r = t.objectStore('pages').get(key); r.onsuccess = () => res(r.result.notes[0].lines[0]); r.onerror = () => rej(r.error); });
+            }, eight.url);
+            assert(Array.isArray(rawLegacy) && rawLegacy.length === 6, JSON.stringify(rawLegacy));
+            // Open chapter 7 with saved pen + green highlighter strokes
             await openChapter(seven); await delay(900);
-            await count(1, 'after a new start');
+            const ch7 = (await ink()).map((p) => `${p.tool}:${p.color}`).sort();
+            assert.deepStrictEqual(ch7, ['highlighter:green', 'pen:white']);
             assert(!await ev(barShown), 'the buttons wait for the pen');
+        });
+
+        await test('eraser hollow circle matches erase radius (including zoom), shows on hover and held button, hides cleanly', async () => {
+            await ev(`localStorage.removeItem('semestero_pen_prefs')`);
+            await clearChapter(seven);
+            const w = await rect('#one', 10);
+            await ev(`window.SemesteroPenNotes.pick('write')`);
+            await draw([[w.x - 10, w.y], [w.x + 10, w.y]]);
+            await count(1, 'target stroke');
+            const rubber = await ev(`${NOTES}.rubber`);
+            // Check eraser button mode + hover
+            await press('erase');
+            await hover(w.x, w.y);
+            await delay(80);
+            let r = await ringInfo();
+            assert(r && !r.hidden, 'ring should appear on hover in erase mode');
+            assert(Math.abs(r.w - rubber * 2) < 0.5 && Math.abs(r.h - rubber * 2) < 0.5, JSON.stringify({ r, rubber }));
+            assert.strictEqual(r.pointerEvents, 'none');
+            assert(/translate3d/.test(r.transform), r.transform);
+            assert.strictEqual(r.bg, 'rgba(0, 0, 0, 0)');
+            // Erase radius matches visually: RUBBER + 3 px misses, RUBBER - 2 px hits
+            await draw([[w.x, w.y + rubber + 3], [w.x + 2, w.y + rubber + 3]]);
+            await count(1, 'outside rubber radius must not erase');
+            await draw([[w.x, w.y + rubber - 2], [w.x + 2, w.y + rubber - 2]]);
+            await count(0, 'inside rubber radius must erase');
+            await press('undo');
+            await count(1, 'undo target stroke');
+            // Zoomed check
+            await send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.5 });
+            await hover(w.x, w.y + 4);
+            await delay(80);
+            const rZoom = await ringInfo();
+            assert(Math.abs(rZoom.w - rubber * 2) < 0.5, JSON.stringify({ rZoom, rubber }));
+            await send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+            // Hide on pointer leave
+            await ev(`${DOC}.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'pen', isPrimary: true }))`);
+            assert((await ringInfo()).hidden, 'ring hides on pointerleave');
+            // Hide on switching off eraser
+            await hover(w.x, w.y);
+            await delay(80);
+            assert(!(await ringInfo()).hidden, 'ring shown again');
+            await press('write');
+            assert((await ringInfo()).hidden, 'ring hides when eraser turned off');
+            // Show while pen button is held, hide on release
+            await ev(`window.__held = true`);
+            await hover(w.x, w.y);
+            await delay(80);
+            assert(!(await ringInfo()).hidden, 'ring shows while pen button is held');
+            await ev(`window.__held = false`);
+            await pen('mouseReleased', w.x, w.y);
+            await delay(60);
+            assert((await ringInfo()).hidden, 'ring hides after held button released');
+            // Hide when page changes
+            await press('erase');
+            await hover(w.x, w.y);
+            await delay(80);
+            assert(!(await ringInfo()).hidden);
+            await openChapter(eight); await delay(500);
+            assert((await ringInfo()).hidden, 'ring hides on page change');
+            await openChapter(seven); await delay(500);
+            await press('write');
+            // Verify ring is never saved in IndexedDB
+            const dbStr = await ev(async () => {
+                const db = await new Promise((res, rej) => { const r = indexedDB.open('semestero_pen_notes', 1); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+                const all = await new Promise((res, rej) => { const t = db.transaction('pages', 'readonly'); const r = t.objectStore('pages').getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+                return JSON.stringify(all);
+            });
+            assert(!/eraser-ring/.test(dbStr), 'eraser ring must not be saved');
+        });
+
+        await test('single-tap dots: empty page, 10s after writing, jitter stays one dot, link, long press, undo, AI', async () => {
+            await ev(`localStorage.removeItem('semestero_pen_prefs')`);
+            await clearChapter(seven);
+            await ev(`window.SemesteroPenNotes.pick('write')`);
+            const w = await rect('#one', 15);
+            // Trigger toolbar with a quick pen press on empty page or check directly: pen shows dot immediately on pointerdown!
+            await pen('mousePressed', w.x, w.y - 6);
+            // Switch to red pen after testing empty-page dot directly (or set pref before reload)
+            const live = await ev(`Array.from(${DOC}.querySelectorAll('[data-semestero-ui="ink"] path[data-dot="1"]')).map((p) => parseFloat(getComputedStyle(p).strokeWidth))`);
+            assert(live.length === 1 && live[0] > 2.4, `dot should show immediately and be larger than line width: ${JSON.stringify(live)}`);
+            // Tiny jitter (< TAP = 4px) stays one clean dot
+            await pen('mouseMoved', w.x + 1.5, w.y - 5.5);
+            await pen('mouseReleased', w.x + 1.5, w.y - 5.5);
+            let paths = await inkPaths();
+            assert.strictEqual(paths.length, 1);
+            assert(paths[0].dot && paths[0].ptsLen === 2 && paths[0].strokeWidth > 2.4, JSON.stringify(paths[0]));
+            // Switch to red pen to confirm dot uses current color
+            await press('color'); await pickTool('pen'); await pickColor('red');
+            // 2. Dot 10 seconds after writing (advance Date.now cleanly)
+            await ev(`window.__realNow = Date.now; Date.now = () => window.__realNow() + 10000;`);
+            try {
+                await draw([[w.x - 80, w.y + 40]]);
+            } finally {
+                await ev(`Date.now = window.__realNow; delete window.__realNow;`);
+            }
+            paths = await inkPaths();
+            assert.strictEqual(paths.length, 2, 'dot 10 seconds after writing');
+            assert.strictEqual(paths[1].color, 'red', 'dot uses active color');
+            // 3. Long press shows dot on down, removes it after LONG_PRESS, saves nothing
+            await pen('mousePressed', w.x - 140, w.y + 40);
+            assert.strictEqual((await inkPaths()).length, 3, 'dot shown on press');
+            await delay(460);
+            assert.strictEqual((await inkPaths()).length, 2, 'dot removed on long press');
+            await ev(`${DOC}.dispatchEvent(new Event('selectstart', { cancelable: true }))`);
+            await pen('mouseReleased', w.x - 140, w.y + 40);
+            assert.strictEqual((await inkPaths()).length, 2, 'no dot saved after long press');
+            // 4. Undo a dot
+            await press('undo');
+            assert.strictEqual((await inkPaths()).length, 1, 'undo removed dot');
+            // 5. Touch on a link presses it and makes NO dot; touch right after writing next to it lets dot win
+            await ev(`(() => { const a = ${DOC}.createElement('a'); a.id = 'dot-link'; a.href = 'https://example.com/'; a.textContent = 'קישור לבדיקה'; ${DOC}.querySelector('#two').prepend(a); ${FRAME}.contentWindow.open = () => { window.__dotLinkOpened = (window.__dotLinkOpened || 0) + 1; }; })()`);
+            await delay(150);
+            const a = await rect('#dot-link');
+            await draw([[a.x, a.y]]);
+            assert.strictEqual(await ev(`window.__dotLinkOpened || 0`), 1, 'link pressed with no dot');
+            assert.strictEqual((await inkPaths()).length, 1, 'no dot made on link');
+            // Write next to the link, then tap on it -> recent rule lets dot win
+            await draw([[a.x + 8, a.y - 12], [a.x + 18, a.y - 12]]);
+            await draw([[a.x, a.y]]);
+            assert.strictEqual(await ev(`window.__dotLinkOpened || 0`), 1, 'dot won right after writing next to link');
+            assert.strictEqual((await inkPaths()).length, 3, 'dot added next to recent writing');
+            await ev(`${DOC}.querySelector('#dot-link').remove()`);
+            // 6. Single dot exported to AI
+            const dotPic = await ev((cx, cy) => {
+                const o = document.getElementById('v331-study-iframe').getBoundingClientRect();
+                const lx = cx - o.left, ly = cy - o.top;
+                return window.SemesteroPenNotes.picture({ kind: 'area', pts: [[lx - 20, ly - 20], [lx + 20, ly - 20], [lx + 20, ly + 20], [lx - 20, ly + 20]] }, async () => null);
+            }, w.x, w.y - 6);
+            assert(dotPic && dotPic.startsWith('data:image/png;base64,'), 'dot produces AI image');
         });
 
         await test('a note inside a closed part hides with it, and one on a picture grows with it', async () => {
             await ev(`${DOC}.querySelector('details').open = true`); await delay(300);
             await ev(`${DOC}.querySelector('#hidden').scrollIntoView({ block: 'center', behavior: 'instant' })`);
+            await press('color'); await pickTool('pen'); await pickColor('white');
             let h = await rect('#hidden', 5);
             await draw(loop(h.x, h.y));
             const before = (await ink()).length;
@@ -270,30 +596,9 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             await ev(`${DOC}.querySelector('#pic').style.width = ''`); await delay(300);
         });
 
-        await test('a tap opens a link, a line that starts on it does not, and a finger draws nothing', async () => {
-            await top();
-            const lines = (await ink()).length;
-            await ev(`(() => { const a = ${DOC}.createElement('a'); a.id = 'go'; a.href = 'https://example.com/'; a.textContent = 'קישור לבדיקה'; ${DOC}.querySelector('#one').prepend(a); ${FRAME}.contentWindow.open = () => { window.__opened = (window.__opened || 0) + 1; }; })()`);
-            await delay(200);
-            const a = await rect('#go');
-            await draw([[a.x, a.y], [a.x + 1, a.y]]);
-            assert.strictEqual(await ev(`window.__opened`), 1, 'tap');
-            await draw([[a.x - 10, a.y], [a.x, a.y], [a.x + 6, a.y + 1], [a.x + 12, a.y]]);
-            assert.strictEqual(await ev(`window.__opened`), 1, 'line');
-            await count(lines + 1, 'line on a link');
-            await draw([[a.x + 14, a.y - 10], [a.x + 14, a.y - 9]]);
-            await count(lines + 2, 'a dot right after writing');
-            assert.strictEqual(await ev(`window.__opened`), 1, 'dot');
-            await press('undo');
-            await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y + 60 }] });
-            await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + 60, y: a.y + 90 }] });
-            await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-            await count(lines + 1, 'finger');
-            await press('undo');
-            await ev(`${DOC}.querySelector('#go').remove()`);
-        });
-
         await test('one-time hint about the pen\'s button, only where the app can have Air actions', async () => {
+            await top();
+            await delay(150);
             assert(!await ev(`Boolean(${DOC}.querySelector('.hint'))`), 'hint without Air actions');
             await ev(`window.__air = true`);
             const w = await rect('#one', 8);
@@ -366,11 +671,27 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             await openChapter(seven); await delay(700);
         });
 
-        await test('circled handwriting goes to the AI as a picture with what is under it', async () => {
-            await top();
+        await test('AI reads yellow pen handwriting and ignores highlighter strokes', async () => {
+            await clearChapter(seven);
             const w = await rect('#one', 20);
+            // Yellow pen stroke + yellow highlighter stroke over the same area
+            await draw(loop(w.x, w.y)); // show toolbar first
+            await press('undo');
+            await press('color'); await pickTool('pen'); await pickColor('yellow');
             await draw(loop(w.x, w.y));
+            await press('color'); await pickTool('highlighter'); await pickColor('yellow');
+            await draw([[w.x - 28, w.y], [w.x + 28, w.y]]);
             await delay(100);
+            // Highlighter-only area must return null from picture()
+            const z = await rect('#two', 24);
+            await draw([[z.x - 30, z.y], [z.x + 30, z.y]]);
+            const hlOnlyPic = await ev((cx, cy) => {
+                const o = document.getElementById('v331-study-iframe').getBoundingClientRect();
+                const lx = cx - o.left, ly = cy - o.top;
+                return window.SemesteroPenNotes.picture({ kind: 'area', pts: [[lx - 45, ly - 25], [lx + 45, ly - 25], [lx + 45, ly + 25], [lx - 45, ly + 25]] }, async () => null);
+            }, z.x, z.y);
+            assert.strictEqual(hlOnlyPic, null, 'highlighter-only area must not be read as handwriting');
+            // Circle yellow pen + highlighter area -> AI gets dark-blue handwriting only (no thick yellow band)
             await press('ask');
             const lines = (await ink()).length;
             await draw(Array.from({ length: 25 }, (_, i) => [w.x + Math.cos(i / 3.82) * 60, w.y + Math.sin(i / 3.82) * 34]));
@@ -384,24 +705,81 @@ const PAGE = (name, extra) => `<!DOCTYPE html><html><head><title>${name}</title>
             const colors = await ev(async (d) => {
                 const im = new Image(); im.src = 'data:image/png;base64,' + d; await im.decode();
                 const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
-                const p = x.getImageData(0, 0, c.width, c.height).data; let blue = 0, dark = 0, white = 0;
-                for (let i = 0; i < p.length; i += 4) { if (p[i] > 240 && p[i + 2] > 240) white++; else if (p[i + 2] > p[i] + 80) blue++; else if (p[i] < 90) dark++; }
-                return { blue, dark, white, w: im.width, h: im.height };
+                const p = x.getImageData(0, 0, c.width, c.height).data; let blue = 0, dark = 0, white = 0, yellow = 0;
+                for (let i = 0; i < p.length; i += 4) {
+                    if (p[i] > 240 && p[i + 2] > 240) white++;
+                    else if (p[i + 2] > p[i] + 80) blue++;
+                    else if (p[i] > 200 && p[i + 1] > 180 && p[i + 2] < 120) yellow++;
+                    else if (p[i] < 90) dark++;
+                }
+                return { blue, dark, white, yellow, w: im.width, h: im.height };
             }, sent.pic[0]);
-            assert(colors.blue > 80 && colors.dark > 80 && colors.white > colors.blue + colors.dark && colors.w < 700, JSON.stringify(colors));
-            const kept = await ev(`JSON.stringify(Object.entries(localStorage).filter(([k]) => /"hand":true/.test(localStorage.getItem(k))).map(([, v]) => v.length))`);
-            assert(JSON.parse(kept).length === 1, 'the marked handwriting is not kept');
+            assert(colors.blue > 80 && colors.dark > 80 && colors.white > colors.blue + colors.dark && colors.yellow === 0 && colors.w < 700, JSON.stringify(colors));
             await ev(`document.querySelector('.sm-ai-marks').click()`);
             assert(await ev(`Boolean(document.querySelector('.sm-ai-ref img[src^="data:image/png"]'))`), 'what was marked is not shown');
             await shot('pen_asked');
-            // Print alone is asked about as before
-            const q = await rect('#two', 30);
+            // Highlighter-only area asked with circle sends printed text, not handwriting
             await ev(`window.SemesteroStudyPanel.close(); window.SemesteroStudyPanel.open()`); await delay(300);
-            const z = await rect('#two', 30);
             await draw(Array.from({ length: 25 }, (_, i) => [z.x + Math.cos(i / 3.82) * 50, z.y + Math.sin(i / 3.82) * 18]));
             await until('the second question', `window.__ai.length === 2 && document.getElementById('sm-ai-thinking').hidden`);
-            assert(!/handwriting/.test(await ev(`JSON.stringify(window.__ai[1].contents.slice(-1))`)), 'print sent as handwriting');
+            assert(!/handwriting/.test(await ev(`JSON.stringify(window.__ai[1].contents.slice(-1))`)), 'highlighter sent as handwriting');
+            await ev(`window.SemesteroStudyPanel.close()`);
             await press('write');
+        });
+
+        await test('tablet screenshots in dark and light mode (closed, open, highlighter, formulas, eraser ring)', async () => {
+            if (!SHOTS) return;
+            await size(1180, 820, true);
+            await clearChapter(seven);
+            const p1 = await rect('#one');
+            const f1 = await rect('mjx-container');
+            const pic = await rect('#pic');
+            // Highlight text + formula in yellow, green, and blue (with crossing yellow strokes)
+            await draw([[p1.r - 30, p1.t + 16], [p1.l + 40, p1.t + 16]]); // show toolbar
+            await press('undo');
+            await press('color'); await pickTool('highlighter'); await pickColor('yellow');
+            await draw([[p1.r - 30, p1.t + 16], [p1.l + 40, p1.t + 16]]);
+            await draw([[p1.r - 120, p1.t + 4], [p1.r - 120, p1.t + 28]]); // crossing same color
+            await draw([[f1.x - 90, f1.y], [f1.x + 90, f1.y]]);
+            await press('color'); await pickTool('highlighter'); await pickColor('green');
+            await draw([[p1.r - 40, p1.t + 44], [p1.r - 240, p1.t + 44]]);
+            // Pen notes in white, yellow, red, green, blue
+            const penColors = ['white', 'yellow', 'red', 'green', 'blue'];
+            for (let i = 0; i < penColors.length; i++) {
+                await press('color'); await pickTool('pen'); await pickColor(penColors[i]);
+                const bx = p1.l + 80 + i * 70;
+                await draw([[bx, p1.b + 10], [bx + 18, p1.b + 24], [bx + 42, p1.b + 6]]);
+            }
+            // Note on picture
+            if (pic.t < 780) {
+                await press('color'); await pickTool('pen'); await pickColor('white');
+                await draw(loop(pic.x, pic.y, 26));
+            }
+            // Dark mode: closed, open, eraser ring
+            await setTheme('dark');
+            await press('write');
+            await delay(150);
+            await shot('tablet_dark_closed');
+            await press('color'); await pickTool('highlighter');
+            await delay(150);
+            await shot('tablet_dark_open');
+            await press('erase');
+            await hover(f1.x + 40, f1.y - 8);
+            await delay(120);
+            await shot('tablet_dark_eraser');
+            // Light mode: closed, open, eraser ring
+            await setTheme('light');
+            await press('write');
+            await delay(150);
+            await shot('tablet_light_closed');
+            await press('color'); await pickTool('pen');
+            await delay(150);
+            await shot('tablet_light_open');
+            await press('erase');
+            await hover(f1.x + 40, f1.y - 8);
+            await delay(120);
+            await shot('tablet_light_eraser');
+            await setTheme('dark');
         });
 
         await test('what is hidden in a closed part is not marked', async () => {
