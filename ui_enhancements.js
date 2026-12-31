@@ -688,6 +688,15 @@
         }
 
         const handleGlobalKeyDown = (e) => {
+            if (window.RequiredInstall && typeof window.RequiredInstall.isOpen === 'function' && window.RequiredInstall.isOpen()) {
+                const keyLow = (e.key || '').toLowerCase();
+                const cd = e.code || '';
+                if (e.key === 'Escape' || cd === 'Escape' || e.key === '/' || cd === 'Slash' || cd === 'NumpadDivide' || ((e.ctrlKey || e.metaKey) && (cd === 'KeyK' || keyLow === 'k' || e.key === 'ל' || cd === 'KeyS' || keyLow === 's' || e.key === 'ד'))) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                return;
+            }
             const activeEl = document.activeElement;
             const isTyping = activeEl && (
                 ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) || 
@@ -1784,6 +1793,9 @@
         },
 
         handleBack: function() {
+            if (window.RequiredInstall && typeof window.RequiredInstall.isOpen === 'function' && window.RequiredInstall.isOpen()) {
+                return true;
+            }
             // A. Check active onboarding / guided tour
             if (window.InteractiveTour && typeof window.InteractiveTour.isActive === 'function' && window.InteractiveTour.isActive()) {
                 window.InteractiveTour.endTour(true);
@@ -4312,7 +4324,7 @@ ${closeTag}`;
                                         const cx = padX + colIdx * colW + nodeW / 2;
                                         return `<g>
                                             <rect x="${cx - nodeW / 2}" y="12" width="${nodeW}" height="30" rx="8" fill="rgba(56,189,248,0.1)" stroke="rgba(56,189,248,0.28)" />
-                                            <text x="${cx}" y="31" text-anchor="middle" direction="rtl" fill="#38bdf8" font-size="12" font-weight="700">סמסטר ${sk}</text>
+                                            <text x="${cx}" y="31" text-anchor="middle" direction="rtl" fill="#38bdf8" font-size="12" font-weight="700">${window.semesterName(sk)}</text>
                                         </g>`;
                                     }).join('')}
                                     ${kEdges.map(e => {
@@ -5371,7 +5383,7 @@ ${closeTag}`;
                     setMeta('overview', c.status === 'active' ? 'פעיל' : (c.status === 'mastered' ? 'הושלם' : ''));
                     setMeta('grades', c.grade ? `ציון ${c.grade}` : 'מחשבון ומגן');
                     setMeta('tasks', `${Array.isArray(c.tasks) ? c.tasks.length : 0} משימות`);
-                    setMeta('schedule', c.semester ? `סמסטר ${c.semester}` : '');
+                    setMeta('schedule', c.semester ? window.semesterName(c.semester) : '');
                     const pBadge = document.getElementById('modal-prereqs-fulfillment-badge');
                     setMeta('prereqs', pBadge ? pBadge.textContent.trim() : '');
                 }

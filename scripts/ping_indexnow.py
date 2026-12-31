@@ -1,4 +1,6 @@
 import json
+import os
+import re
 import urllib.request
 import urllib.error
 import sys
@@ -7,18 +9,8 @@ def ping_indexnow():
     host = "semestero.me"
     key = "c8e4a92f1d7b460395a1e2f4b8c7d6e5"
     key_location = "https://semestero.me/Semestero-ME/c8e4a92f1d7b460395a1e2f4b8c7d6e5.txt"
-    urls = [
-        "https://semestero.me/Semestero-ME/",
-        "https://semestero.me/Semestero-ME/guide.html",
-        "https://semestero.me/Semestero-ME/?tab=curriculum",
-        "https://semestero.me/Semestero-ME/?tab=planner",
-        "https://semestero.me/Semestero-ME/?tab=tasks",
-        "https://semestero.me/Semestero-ME/?tab=calendar",
-        "https://semestero.me/Semestero-ME/?tab=timetable",
-        "https://semestero.me/Semestero-ME/?tab=settings",
-        "https://semestero.me/Semestero-ME/llms.txt",
-        "https://semestero.me/Semestero-ME/sitemap.xml"
-    ]
+    with open(os.path.join(os.path.dirname(__file__), "..", "sitemap.xml"), encoding="utf-8") as f:
+        urls = re.findall(r"<loc>(.*?)</loc>", f.read())
 
     payload = {
         "host": host,

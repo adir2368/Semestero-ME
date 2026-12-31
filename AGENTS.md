@@ -64,6 +64,7 @@ After a round of changes, prepare steps 1 and 2 without being asked, then stop a
 - **First number** (4.0.0): a big change to the whole app, and only when the owner decides.
 - Collect small fixes into one version instead of releasing each one, unless something is broken for students.
 - Always write three numbers. The update check and the release build read `x.y.z`.
+- **Required Android APK (`MIN_REQUIRED_NATIVE_APK_VERSION` in `app.js`)**: a release that changes native Android code which students need must raise this constant, and a release that changes only the site must not. When you raise it, also update the sentence in `#required-install-desc` (`index.html`) that says why the file is needed, and say in the release message that a new file must be installed.
 - Every version still needs the owner's yes, except one with only small bug fixes.
 
 ### CRITICAL Galaxy Watch 8 (`SM-L335F`) ADB Safety Rule (HARD BAN)
@@ -106,3 +107,4 @@ Since v3.5.1 (ADR-186) the app never touches the `user_states` table directly. I
 - Announcing a version to students: only when the owner says a version is worth it. Then replace `ANNOUNCEMENT` in `whats_new.js` with a short summary of everything since the last announcement, and `whats_new_picture.webp` with a picture of where the main change is. For every other version leave both alone: the window then stays closed.
 - The changelog line of a version is also what students see under "מה השתנה?" before they update (`version_window.js`). Write short sentences: each becomes one line, a sentence that starts with "תוקן" goes under "תוקן", and a start of up to 40 letters before a colon becomes its title.
 - Sync: a new top-level field in the saved state is merged by `mergeRemainingFields` in `auth_sync.js`. `tests/cloud_outage.test.js` checks that offline changes survive.
+- Pages for search engines and AI chats: `guide.html`, the `technion-*.html` pages, `sitemap.xml` and `llms.txt` are written by `scripts/build_search_pages.js`. Change the text there and run it; `bump_version.js` runs it too. They describe Semestero as an app first, for mechanical engineering at the Technion only, and promise no iPhone app. `semestero.me` itself (its page, `llms.txt`, `sitemap.xml`) is in the repository `adir2368.github.io`.

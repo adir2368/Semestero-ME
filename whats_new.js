@@ -73,6 +73,7 @@
     // Never on top of another window, the tour, the login prompt that is about to open, or something the student is typing
     function isBusy() {
         if (document.hidden) return true;
+        if (window.RequiredInstall && typeof window.RequiredInstall.isOpen === 'function' && window.RequiredInstall.isOpen()) return true;
         const auth = window.AuthSync;
         if (auth && !auth.isLoggedIn() && sessionStorage.getItem('ast_auth_prompt_dismissed') !== 'true') return true;
         if (window.InteractiveTour && typeof window.InteractiveTour.isActive === 'function' && window.InteractiveTour.isActive()) return true;

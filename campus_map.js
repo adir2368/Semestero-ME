@@ -425,8 +425,9 @@
     }
 
     // ---- The window ----
-    let modal = null, content = null, focusBefore = null, fromList = false, search = '', kind = '';
-    function close() { if (!modal) return; modal.classList.remove('active'); content.textContent = ''; if (focusBefore && focusBefore.isConnected) focusBefore.focus(); }
+    let modal = null, content = null, focusBefore = null, fromList = false, fullMap = null, // fullMap: the full map as it was left, while one of its buildings is shown
+        search = '', kind = '';
+    function close() { if (!modal) return; modal.classList.remove('active'); content.textContent = ''; fullMap = null; if (focusBefore && focusBefore.isConnected) focusBefore.focus(); }
     function openWindow() {
         if (!modal) {
             modal = el('div', 'modal-overlay'); modal.id = 'campus-map-modal'; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-labelledby', 'campus-map-title');
@@ -438,7 +439,12 @@
         modal.classList.add('active');
     }
     const isOpen = () => Boolean(modal && modal.classList.contains('active'));
-    function goBack() { if (fromList) showList(); else close(); }
+    function goBack() {
+        if (!fullMap) { if (fromList) showList(); else close(); return; }
+        const { parts, scrolled } = fullMap; fullMap = null; fromList = false; // the same map again: same place, zoom, search and list
+        content.className = 'modal-content campus-window is-list'; content.replaceChildren(...parts);
+        scrolled.forEach(([e, top, left]) => { e.scrollTop = top; e.scrollLeft = left; }); content.querySelector('h2').focus({ preventScroll: true });
+    }
     function head(title, under) {
         const top = el('div', 'campus-head'), words = el('div'), h = el('h2', '', title), x = el('button', 'campus-close modal-close'); h.id = 'campus-map-title'; h.tabIndex = -1;
         x.type = 'button'; x.setAttribute('aria-label', 'סגור'); x.append(icon('cross')); x.onclick = close;
@@ -448,21 +454,26 @@
 
     // lesson: { course, room, time }, all optional
     function showBuilding(building, lesson) {
-        fromList = isOpen(); openWindow();
+        fromList = isOpen(); if (fromList && content.classList.contains('is-list')) fullMap = { parts: [...content.childNodes], scrolled: [content, ...content.querySelectorAll('.campus-list, .campus-kinds')].map(e => [e, e.scrollTop, e.scrollLeft]) };
+        openWindow();
         const faculty = el('p', `campus-faculty ${colorClass(building)}`, building.faculty);
-        content.className = 'modal-content campus-window is-building'; content.replaceChildren(head(building.name, faculty));
+        content.className = 'modal-content campus-window is-building' + (fullMap ? ' is-large' : ''); content.replaceChildren(head(building.name, faculty));
+        if (fullMap) { // the arrow beside the X
+            const back = el('button', 'campus-close campus-back modal-close'), x = content.querySelector('.campus-close'), buttons = el('div', 'campus-head-buttons'); back.type = 'button'; back.title = 'חזרה למפה'; back.setAttribute('aria-label', back.title);
+            back.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16M13 5l7 7-7 7"/></svg>'; back.onclick = goBack; x.replaceWith(buttons); buttons.append(back, x);
+        }
         const about = lesson && [lesson.course, lesson.room && 'חדר ' + lesson.room, lesson.time].filter(Boolean);
         if (about && about.length) { const row = el('p', 'campus-lesson'); row.append(icon('place')); about.forEach((text, i) => { if (i) row.append(el('span', '', '•')); row.append(el('bdi', '', text)); }); content.append(row); }
         if (building.away) content.append(el('p', 'campus-away', building.away)); else content.append(mapBox(building));
         const go = wide('a', 'external', building.away ? 'הוראות הגעה בגוגל מפות' : 'הוראות הליכה בגוגל מפות'); go.classList.add('is-main');
         go.href = `https://www.google.com/maps/dir/?api=1&destination=${building.at.join(',')}${building.away ? '' : '&travelmode=walking'}`; go.target = '_blank'; go.rel = 'noopener noreferrer';
-        const all = wide('button', 'map', 'כל המקומות בקמפוס'); all.type = 'button'; all.onclick = () => { showList(); };
-        const actions = el('div', 'campus-actions'); actions.append(go, all); content.append(actions);
+        const actions = el('div', 'campus-actions'); actions.append(go); content.append(actions);
+        if (!fullMap) { const all = wide('button', 'map', 'כל המקומות בקמפוס'); all.type = 'button'; all.onclick = () => { showList(); }; actions.append(all); }
         content.scrollTop = 0; content.querySelector('h2').focus({ preventScroll: true });
     }
 
     function showList() {
-        const returning = fromList; fromList = false; if (!isOpen()) search = kind = ''; openWindow();
+        const returning = fromList; fromList = false; fullMap = null; if (!isOpen()) search = kind = ''; openWindow();
         content.className = 'modal-content campus-window is-list';
         const field = el('label', 'campus-search'), input = el('input'), list = el('div', 'campus-list'), kinds = el('div', 'campus-kinds'), map = mapBox(null, kind); field.append(icon('search'), input);
         input.type = 'search'; input.placeholder = 'חיפוש מקום או פקולטה'; input.setAttribute('aria-label', input.placeholder); input.value = returning ? search : ''; input.autocomplete = 'off';

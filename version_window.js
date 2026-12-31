@@ -165,6 +165,7 @@
 
     // text: the first line. onDetails: adds "מה השתנה?". button: { id, label, onTap }
     function showBanner({ version, text, onDetails, button }) {
+        if (window.RequiredInstall && typeof window.RequiredInstall.isOpen === 'function' && window.RequiredInstall.isOpen()) return;
         const shown = el('mobile-apk-update-pill');
         if (wasDismissed(version) || (shown && shown.dataset.version === version)) return;
         hideBanner();

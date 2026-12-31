@@ -1995,6 +1995,7 @@
                 if (!isQaTest && !dismissed && !this.isLoggedIn()) {
                     setTimeout(() => {
                         // The student may have been faster: opening again would redraw the window and clear what was typed
+                        if (window.RequiredInstall && typeof window.RequiredInstall.isOpen === 'function' && window.RequiredInstall.isOpen()) return;
                         const alreadyOpen = document.getElementById('auth-modal')?.classList.contains('active');
                         if (alreadyOpen || this.isLoggedIn() || sessionStorage.getItem('ast_auth_prompt_dismissed') === 'true') return;
                         this.openAuthModal('login');
@@ -2020,8 +2021,7 @@
                     id: 'guest', 
                     name: guestProfile.name || 'אורח', 
                     avatar: guestProfile.avatar || '🎓', 
-                    role: 'guest', 
-                    startingSemester: 1 
+                    role: 'guest'
                 };
             }
             const uid = localStorage.getItem(SESSION_USER_KEY);
@@ -2152,6 +2152,7 @@
             // Clean syllabus template for fresh student or guest
             if (typeof window.getCleanCurriculumState === 'function') {
                 const cleanState = window.getCleanCurriculumState(user.startingSemester || 1);
+                if (!user.startingSemester) cleanState.currentActiveSemester = null; // not chosen yet: app.js picks it
                 cleanState.student_name = user.name || (user.id === 'guest' ? 'אורח' : 'סטודנט');
                 cleanState.characterClass = 'סטודנט להנדסת מכונות - הטכניון';
                 return cleanState;
@@ -2666,6 +2667,7 @@
             // 3. Reset to clean empty syllabus
             if (typeof window.getCleanCurriculumState === 'function') {
                 const clean = window.getCleanCurriculumState(1);
+                clean.currentActiveSemester = null; // a guest did not choose one: app.js picks it
                 if (window.setGlobalGameState) {
                     window.setGlobalGameState(clean);
                 }
@@ -3071,6 +3073,7 @@
             // 4. Reset gameState to clean template
             if (typeof window.getCleanCurriculumState === 'function') {
                 const clean = window.getCleanCurriculumState();
+                clean.currentActiveSemester = null; // a guest did not choose one: app.js picks it
                 if (window.setGlobalGameState) {
                     window.setGlobalGameState(clean);
                 } else if (window.gameState) {
@@ -3429,7 +3432,7 @@
                         const header = document.createElement('div');
                         header.className = 'onboarding-sem-header';
                         header.style.cssText = 'font-size: 0.85rem; font-weight: 700; color: #38bdf8; margin-top: 6px;';
-                        header.innerText = `סמסטר ${['א׳','ב׳','ג׳','ד׳'][sem - 1]}`;
+                        header.innerText = `סמסטר ${sem}`;
                         container.appendChild(header);
 
                         const grid = document.createElement('div');
@@ -4126,7 +4129,7 @@
                                 <div>מזהה חשבון: <code style="color: #38bdf8; font-family: monospace;">${safeUserId}</code></div>
                                 <div>אימייל: <span style="color: #e2e8f0;">${safeUserEmail || 'לא הוגדר'}</span></div>
                                 <div>טלפון להתראות: <span style="color: #38bdf8; font-weight: 600;" dir="ltr">${safeUserPhone || '⚠️ לא הוגדר'}</span></div>
-                                <div>סמסטר נוכחי פעיל: <span style="color: #fbbf24; font-weight: bold;">סמסטר ${currentSem}</span></div>
+                                <div>סמסטר נוכחי פעיל: <span style="color: #fbbf24; font-weight: bold;">${window.semesterName(currentSem)}</span></div>
                                 <div>מעמד אקדמי: <span style="color: ${(window.gameState && window.gameState.isInternationalStudent) || user.isInternationalStudent ? '#38bdf8' : '#94a3b8'}; font-weight: 600;">${(window.gameState && window.gameState.isInternationalStudent) || user.isInternationalStudent ? '🌍 סטודנט בינלאומי' : '🇮🇱 סטודנט ישראלי'}</span></div>
                             </div>
                         </div>
@@ -4220,13 +4223,11 @@
                                                 ? window.gameState.degreePlan.map(s => Number(s && s.semester)).filter(n => Number.isInteger(n) && n >= 1)
                                                 : [];
                                             const maxOptSem = Math.min(12, Math.max(8, currentSem || 1, ...planSems));
-                                            const semNames = ['', 'א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
                                             const yearNames = ['', 'שנה א׳', 'שנה ב׳', 'שנה ג׳', 'שנה ד׳', 'שנה ה׳', 'שנה ו׳'];
                                             const opts = [];
                                             for (let s = 1; s <= maxOptSem; s++) {
                                                 const yLabel = yearNames[Math.ceil(s / 2)] || `שנה ${Math.ceil(s / 2)}`;
-                                                const sLabel = semNames[s] ? `סמסטר ${semNames[s]}` : `סמסטר ${s}`;
-                                                opts.push(`<option value="${s}" ${currentSem === s ? 'selected' : ''}>${sLabel} (${yLabel})</option>`);
+                                                opts.push(`<option value="${s}" ${currentSem === s ? 'selected' : ''}>${window.semesterName(s)} (${yLabel})</option>`);
                                             }
                                             return opts.join('');
                                         })()}
@@ -4375,14 +4376,14 @@
                                 <div class="form-group" style="margin-bottom: 10px;">
                                     <label style="display: block; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 4px;">איזה סמסטר אתה מתחיל עכשיו?</label>
                                     <select id="reg-sem-select" class="form-select" style="width: 100%; padding: 7px 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff;" onchange="AuthSync.onRegisterSemesterChanged(this.value)">
-                                        <option value="1">סמסטר א׳ (שנה א׳ - מתחיל מאפס)</option>
-                                        <option value="2">סמסטר ב׳ (שנה א׳)</option>
-                                        <option value="3">סמסטר ג׳ (שנה ב׳)</option>
-                                        <option value="4">סמסטר ד׳ (שנה ב׳)</option>
-                                        <option value="5">סמסטר ה׳ (שנה ג׳)</option>
-                                        <option value="6">סמסטר ו׳ (שנה ג׳)</option>
-                                        <option value="7">סמסטר ז׳ (שנה ד׳)</option>
-                                        <option value="8">סמסטר ח׳ (שנה ד׳)</option>
+                                        <option value="1">סמסטר 1 (שנה א׳ - מתחיל מאפס)</option>
+                                        <option value="2">סמסטר 2 (שנה א׳)</option>
+                                        <option value="3">סמסטר 3 (שנה ב׳)</option>
+                                        <option value="4">סמסטר 4 (שנה ב׳)</option>
+                                        <option value="5">סמסטר 5 (שנה ג׳)</option>
+                                        <option value="6">סמסטר 6 (שנה ג׳)</option>
+                                        <option value="7">סמסטר 7 (שנה ד׳)</option>
+                                        <option value="8">סמסטר 8 (שנה ד׳)</option>
                                     </select>
                                 </div>
 

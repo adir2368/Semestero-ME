@@ -47,9 +47,9 @@ const ACTIONS = ['btn-planner-exam-density', 'btn-planner-what-if', 'btn-planner
         return {
             ev, box, close: () => command('Target.closeTarget', { targetId }),
             // A finger on the middle of an element, or a little beside it
-            tap: async (s, dx = 0, dy = 0) => {
+            tap: async (s, dx = 0, dy = 0, held = 0) => {
                 const b = await box(s); assert(b, 'Not on the screen: ' + s); const x = b.left + b.width / 2 + dx, y = b.top + b.height / 2 + dy;
-                await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(500);
+                await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await wait(held); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(500);
             },
             shown: () => ev(`${JSON.stringify(ACTIONS)}.filter(id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return e.offsetWidth && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })`),
             picture: async name => { if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
@@ -89,12 +89,12 @@ const ACTIONS = ['btn-planner-exam-density', 'btn-planner-what-if', 'btn-planner
     await app.tap('#btn-planner-more'); await app.tap('#btn-toggle-planner-collapse-main'); assert((await app.box('#planner-header-banner')).height < 55, 'The slim bar');
     await app.tap('.planner-header-collapsed-bar .btn-toggle-planner-collapse'); assert(await app.box('#btn-planner-more'), 'The slim bar opens again');
 
-    // 4. A finger beside the small signs on a card still hits the right one, and one on the name opens the course
+    // 4. A slow finger (150 ms) beside the small signs on a card still hits the right one, also while the button presses in, and one on the name opens the course
     const card = await app.ev(`(b => { b.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); return b.dataset.code; })(document.querySelector('.planner-course-card .btn-card-move'))`), on = `.planner-course-card[data-code="${card}"] `; await wait(400);
-    await app.tap(on + '.btn-card-move', 0, 20); assert(await app.box('.planner-action-sheet-overlay.active'), 'Moving a course opens the list of semesters');
+    await app.tap(on + '.btn-card-move', 0, 20, 150); assert(await app.box('.planner-action-sheet-overlay.active'), 'Moving a course opens the list of semesters');
     await app.tap('#sheet-btn-cancel'); assert(await app.box(on + '.btn-card-remove'), 'Nothing moved');
     assert(await app.ev(`(e => { const r = e.getBoundingClientRect(); return !document.elementFromPoint(r.right - 20, r.top + r.height / 2).closest('button'); })(document.querySelector('${on}.course-card-title'))`), 'The name of the course is not covered by a button');
-    await app.tap(on + '.btn-card-remove', 0, 20); assert.strictEqual(await app.box(on), null, 'The course is out of the semesters'); await app.close();
+    await app.tap(on + '.btn-card-remove', 0, 20, 150); assert.strictEqual(await app.box(on), null, 'The course is out of the semesters'); await app.close();
 
     // 5. A tablet and a phone held sideways keep all actions in sight, without the menu
     for (const [width, height] of [[768, 1024], [844, 390]]) {

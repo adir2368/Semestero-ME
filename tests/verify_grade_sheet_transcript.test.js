@@ -92,7 +92,8 @@ vm.runInContext(preloadedCode, ctx);
 assert(ctx.window.PRELOADED_USER_STATE, 'PRELOADED_USER_STATE should be defined on window');
 ctx.window.gameState = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'sample_student_state.json'), 'utf8'));
 
-// 3. Load grade_sheet.js
+// 3. Load grade_sheet.js (the page loads utils.js first)
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'utils.js'), 'utf8'), ctx);
 const gradeSheetCode = fs.readFileSync(path.join(__dirname, '..', 'grade_sheet.js'), 'utf8');
 vm.runInContext(gradeSheetCode, ctx);
 

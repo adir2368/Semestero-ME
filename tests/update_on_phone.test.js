@@ -62,18 +62,33 @@ const stop = async code => { if (browser) browser.kill(); await wait(800); try {
     await ev(`document.getElementById('mobile-update-now').click()`);
     await started(NEXT); assert.equal(await ev(`localStorage.getItem('update_test')`), 'kept'); console.log('✓ the button in the banner loads the new version and keeps the data');
 
-    // The notice about an old Android app: only below the version that fixed the keyboard, and with the file of the same device
+    // The required-install screen for an old Android app: only below MIN_REQUIRED_NATIVE_APK_VERSION, returns on reopen, and uses the file of the same device
     next = false; await ev(`window.forceAppUpdate()`); await started(NOW); await wait(6000); await started(NOW);
-    const notice = (tablet, installed, keep) => ev(`(async () => { window.SemesteroWidgetBridge = { isTabletEdition: () => ${tablet}, getNativeApkVersion: ${installed} }; if (!${!!keep}) Object.keys(localStorage).filter(k => k.startsWith('semestero_apk_notice_opened_')).forEach(k => localStorage.removeItem(k)); window.openExternalUrlOrBrowser = url => { window.openedFile = url; };
-        window.VersionWindow.hideBanner(); window.openedFile = null; await window.checkRemoteAppVersion(false); const b = document.getElementById('mobile-apk-download'); if (b) b.click(); return window.openedFile; })()`);
+    const reqCheck = (tablet, installed, tapContinue = false) => ev(`(async () => {
+        window.SemesteroWidgetBridge = { isTabletEdition: () => ${tablet}, getNativeApkVersion: ${installed} };
+        const filename = ${tablet} ? 'Semestero-ME-Tablet-Clean.apk' : 'Semestero-ME.apk';
+        localStorage.setItem('semestero_required_apk_ready', JSON.stringify({ requiredVersion: '4.3.0', releaseVersion: '4.3.0', filename, verifiedAt: Date.now() }));
+        window.openExternalUrlOrBrowser = url => { window.openedFile = url; };
+        window.openedFile = null;
+        window.RequiredInstall.close({ allowForOpening: false });
+        const opened = window.RequiredInstall.checkAtStartup();
+        if (opened) {
+            document.getElementById('btn-required-install-download').click();
+            if (${Boolean(tapContinue)}) document.getElementById('btn-required-install-continue').click();
+        }
+        return window.openedFile;
+    })()`);
     const LATEST = 'https://github.com/adir2368/Semestero-ME/releases/latest/download/';
-    assert.equal(await notice(true, `() => '3.2.18'`), LATEST + 'Semestero-ME-Tablet-Clean.apk'); assert.equal(await notice(true, `() => '3.2.18'`, true), null, 'the notice came back after its file was opened');
-    assert.equal(await notice(false, `() => '3.2.18'`), LATEST + 'Semestero-ME.apk');
-    for (const fine of ['3.2.19', '3.10.0', NOW]) assert.equal(await notice(true, `() => '${fine}'`), null, 'the notice appears on ' + fine);
-    for (const silent of ['undefined', `() => ''`, `() => null`, `() => '0.0.0'`, `() => { throw new Error('x'); }`]) assert.equal(await notice(true, silent), null, 'the notice appears when the app says no version: ' + silent);
+    assert.equal(await reqCheck(false, `() => '4.2.1'`), LATEST + 'Semestero-ME.apk');
+    for (const fine of ['4.3.0', '4.4.0', NOW]) assert.equal(await reqCheck(true, `() => '${fine}'`), null, 'the screen appears on ' + fine);
+    for (const silent of ['undefined', `() => ''`, `() => null`, `() => '0.0.0'`, `() => { throw new Error('x'); }`]) assert.equal(await reqCheck(true, silent), null, 'the screen appears when the app says no version: ' + silent);
+    assert.equal(await reqCheck(true, `() => '4.2.1'`, true), LATEST + 'Semestero-ME-Tablet-Clean.apk');
+    assert.equal(await ev(`(() => { window.RequiredInstall.close({ allowForOpening: false }); return window.RequiredInstall.checkAtStartup(); })()`), false, 'continue for now did not last for this opening');
+    await ev(`window.forceAppUpdate()`); await started(NOW); await wait(1500);
+    assert.equal(await reqCheck(true, `() => '4.2.1'`), LATEST + 'Semestero-ME-Tablet-Clean.apk', 'the screen did not return on the next opening');
     const under = installed => ev(`(async () => { window.SemesteroWidgetBridge = { getNativeApkVersion: ${installed} }; await window.checkRemoteAppVersion(true); const t = document.getElementById('update-modal-current-text').textContent; window.VersionWindow.close(); return t; })()`);
     assert.equal(await under(`() => '3.5.25'`), `מותקנת ${NOW} · קובץ ההתקנה: 3.5.25`); assert.equal(await under('undefined'), `מותקנת ${NOW} · קובץ ההתקנה: ישן, לא מדווח גרסה`);
-    await ev(`delete window.SemesteroWidgetBridge`); console.log('✓ the notice about an old Android app appears only when the app says a version below 3.2.19, once, and leads to the file of the same device');
+    await ev(`localStorage.removeItem('semestero_required_apk_ready'); delete window.SemesteroWidgetBridge`); console.log('✓ the required-install screen appears only when the app says a version below 4.3.0, returns on reopen, and leads to the file of the same device');
 
     // Back to this version, then the next one arrives less than 5 seconds after a reload
     next = false; await ev(`window.forceAppUpdate()`); await started(NOW); await wait(6000); await started(NOW);

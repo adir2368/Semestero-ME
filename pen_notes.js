@@ -73,8 +73,10 @@
     const pages = new Map(); // key -> { key, url, title, notes, undo }, so that undo survives drawing the reader again
     const toast = (text, type) => { if (typeof global.showToastNotification === 'function') global.showToastNotification(text, type || 'info'); };
     const native = () => global.SemesteroPenButton;
+    const heldNow = (e) => Boolean(e.buttons & (2 | 32)) || e.button === 2 || e.button === 5; // the pen's button or its eraser
+    /** Only for a pen on the page: the Android app answers for the last stroke, and keeps that answer until the next one starts. */
     const held = (e) => {
-        if (e.buttons & (2 | 32) || e.button === 2 || e.button === 5) return true; // the pen's button or its eraser, on a computer
+        if (heldNow(e)) return true;
         try { return Boolean(native() && native().held()); } catch (_) { return false; }
     };
 
@@ -313,14 +315,17 @@
     const layoutSoon = (v) => { if (!v.soon) v.soon = v.doc.defaultView.requestAnimationFrame(() => { v.soon = 0; layout(v); }); };
 
     // ---------------- Eraser cursor ring ----------------
+    const RING_REST = 600; // ms without a movement in the air: the pen is gone, and Android does not always say so
     function moveEraser(v, x, y) {
         if (!v || !v.eraser) return;
         const er = v.eraser;
         er.x = x;
         er.y = y;
         er.visible = true;
-        if (er.raf) return;
         const win = v.doc.defaultView;
+        win.clearTimeout(er.rest);
+        er.rest = win.setTimeout(() => { if (!v.line) hideEraser(v); }, RING_REST);
+        if (er.raf) return;
         er.raf = win.requestAnimationFrame(() => {
             er.raf = 0;
             if (!er.visible) return;
@@ -1002,7 +1007,7 @@
         ring.setAttribute('aria-hidden', 'true');
         ring.hidden = true;
         doc.documentElement.appendChild(ring);
-        v.eraser = { el: ring, raf: 0, visible: false, x: 0, y: 0 };
+        v.eraser = { el: ring, raf: 0, rest: 0, visible: false, x: 0, y: 0 };
         pickInk(v);
         const win = doc.defaultView;
         if (win.MutationObserver) {
@@ -1038,7 +1043,7 @@
         });
         doc.addEventListener('pointerenter', (e) => {
             if (!isPen(e)) return;
-            if (mode === 'erase' || held(e)) moveEraser(v, e.clientX, e.clientY);
+            if (mode === 'erase' || heldNow(e)) moveEraser(v, e.clientX, e.clientY);
         });
         doc.addEventListener('pointermove', (e) => {
             if (v.line && e.pointerId === v.line.id) {
@@ -1048,12 +1053,12 @@
                 return;
             }
             if (!isPen(e)) return;
-            if (mode === 'erase' || held(e)) moveEraser(v, e.clientX, e.clientY);
+            if (mode === 'erase' || heldNow(e)) moveEraser(v, e.clientX, e.clientY);
             else hideEraser(v);
         });
         doc.addEventListener('pointerup', (e) => {
             if (v.line && e.pointerId === v.line.id) finish(v);
-            if (mode !== 'erase') hideEraser(v);
+            if (!v.line) hideEraser(v);
         });
         doc.addEventListener('pointercancel', (e) => {
             hideEraser(v);

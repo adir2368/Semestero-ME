@@ -911,7 +911,7 @@
         year_2026: {
             id: 'year_2026',
             title: 'תוכנית הלימודים הרשמית - הנדסת מכונות (תשפ״ה/תשפ״ו)',
-            description: 'קטלוג הלימודים הרשמי והעדכני של הפקולטה להנדסת מכונות (כולל שפת פייתון ופיזיקה 1 בסמסטר א׳, מעבדה בכימיה בסמסטר ב׳, פיזיקה 2 ויוגה בסמסטר ג׳)',
+            description: 'קטלוג הלימודים הרשמי והעדכני של הפקולטה להנדסת מכונות (כולל שפת פייתון ופיזיקה 1 בסמסטר 1, מעבדה בכימיה בסמסטר 2, פיזיקה 2 ויוגה בסמסטר 3)',
             syllabus: SUGGESTED_MANDATORY_SYLLABUS_2026,
             mandatoryCredits: 107.0
         },
@@ -1168,8 +1168,8 @@
         }
 
         // 2. Winter vs Spring
-        const isWinter = (semNum % 2 === 1);
-        const isSpring = (semNum % 2 === 0);
+        const isWinter = typeof global.semesterTerm === 'function' ? global.semesterTerm(semNum) === 'winter' : semNum % 2 === 1;
+        const isSpring = !isWinter;
 
         for (const k of keys) {
             if (COURSE_TERM_OFFERINGS[k]) {

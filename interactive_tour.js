@@ -833,6 +833,7 @@
         },
 
         showWelcomeTourPrompt() {
+            if (window.RequiredInstall && typeof window.RequiredInstall.isOpen === 'function' && window.RequiredInstall.isOpen()) return;
             if (document.getElementById('tour-welcome-prompt') || this.active) return;
             const onboardingModal = document.getElementById('onboarding-wizard-modal');
             if (onboardingModal && (
@@ -1506,6 +1507,7 @@
         },
 
         checkAndShowTipForTab(tabKey) {
+            if (window.RequiredInstall && typeof window.RequiredInstall.isOpen === 'function' && window.RequiredInstall.isOpen()) return;
             if (InteractiveTour && InteractiveTour.active) return;
             if (document.querySelector('.modal.active, .modal-backdrop.active, .modal-overlay.active, .a11y-modal-overlay.active, .privacy-modal-overlay.active, #tour-welcome-prompt')) return;
 

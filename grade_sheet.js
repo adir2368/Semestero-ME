@@ -363,22 +363,10 @@
                 const yearLabel = hebrewYears[yearNum - 1] || `${yearNum}`;
                 return `סמסטר קיץ ${yearLabel}`;
             }
-            const names = {
-                1: 'סמסטר 1 (חורף א׳)',
-                2: 'סמסטר 2 (אביב א׳)',
-                3: 'סמסטר 3 (חורף ב׳)',
-                4: 'סמסטר 4 (אביב ב׳)',
-                5: 'סמסטר 5 (חורף ג׳)',
-                6: 'סמסטר 6 (אביב ג׳)',
-                7: 'סמסטר 7 (חורף ד׳)',
-                8: 'סמסטר 8 (אביב ד׳)'
-            };
-            if (names[num]) return names[num];
             const yearNum = Math.ceil(num / 2);
             const hebrewYears = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
             const yearLabel = hebrewYears[yearNum - 1] || `${yearNum}`;
-            const season = num % 2 === 1 ? 'חורף' : 'אביב';
-            return `סמסטר ${num} (${season} ${yearLabel})`;
+            return `${window.semesterName(num)} (שנה ${yearLabel})`;
         },
 
         openModal(options = {}) {

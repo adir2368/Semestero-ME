@@ -12,8 +12,8 @@
     <meta name="background-color" content="#07080d">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="Semestero ME">
-    <script src="safe_storage.js?v=4.3.0"></script> <!-- first: it watches every change that is saved -->
-    <script src="android_backup.js?v=4.3.0"></script>
+    <script src="safe_storage.js?v=4.4.0"></script> <!-- first: it watches every change that is saved -->
+    <script src="android_backup.js?v=4.4.0"></script>
     <script>
         (function() {
             var isCap = !!(window.Capacitor && ((window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || window.Capacitor.Plugins));
@@ -31,48 +31,47 @@
         })();
     </script>
     <!-- Sentry SDK & Autonomous Crash Reporting Engine -->
-    <script src="sentry_logger.js?v=4.3.0"></script>
-    <script src="utils.js?v=4.3.0"></script>
-    <script defer src="tap_feedback.js?v=4.3.0"></script>
-    <link rel="apple-touch-icon" href="apple-touch-icon.png?v=4.3.0">
-    <link rel="manifest" href="manifest.json?v=4.3.0">
-    <title>Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר | הטכניון (סמסטרו)</title>
-    <meta name="description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
-    <meta name="keywords" content="Semestero ME, Semestero, סמסטרו, סמסטרו ME, הטכניון, הנדסת מכונות, עץ קורסים, מחשבון ממוצע, תכנון תואר, חישוב ממוצע הטכניון, Technion, Mechanical Engineering, מודל טכניון">
+    <script src="sentry_logger.js?v=4.4.0"></script>
+    <script src="utils.js?v=4.4.0"></script>
+    <script defer src="tap_feedback.js?v=4.4.0"></script>
+    <link rel="apple-touch-icon" href="apple-touch-icon.png?v=4.4.0">
+    <link rel="manifest" href="manifest.json?v=4.4.0">
+    <title>Semestero ME (סמסטרו): האפליקציה להנדסת מכונות בטכניון</title>
+    <meta name="description" content="אפליקציה חינמית לסטודנטים להנדסת מכונות בטכניון: מטלות מהמודל, מערכת שעות, ממוצע, מפת קורסים ותכנון התואר. לאנדרואיד, ל-Windows ובדפדפן.">
     <link rel="canonical" href="https://semestero.me/Semestero-ME/">
     <link rel="alternate" type="text/plain" title="LLM Context (llms.txt)" href="https://semestero.me/llms.txt">
 
     <!-- Open Graph / Facebook / WhatsApp Preview -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://semestero.me/Semestero-ME/">
-    <meta property="og:title" content="Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר אקדמי | הטכניון">
-    <meta property="og:description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
-    <meta property="og:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.3.0">
-    <meta property="og:image:secure_url" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.3.0">
+    <meta property="og:title" content="Semestero ME (סמסטרו): האפליקציה להנדסת מכונות בטכניון">
+    <meta property="og:description" content="אפליקציה חינמית לסטודנטים להנדסת מכונות בטכניון: מטלות מהמודל, מערכת שעות, ממוצע, מפת קורסים ותכנון התואר. לאנדרואיד, ל-Windows ובדפדפן.">
+    <meta property="og:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.4.0">
+    <meta property="og:image:secure_url" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.4.0">
     <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Semestero ME סמל">
+    <meta property="og:image:alt" content="מפת הקורסים של Semestero בטלפון, לצד הכיתוב: משימות, מערכת שעות, תכנון תואר ועוד, באפליקציה אחת">
     <meta property="og:locale" content="he_IL">
     <meta property="og:site_name" content="Semestero ME">
 
     <!-- Twitter / X Cards -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:url" content="https://semestero.me/Semestero-ME/">
-    <meta name="twitter:title" content="Semestero ME - מחשבון ממוצע ומערכת ניווט ותכנון תואר אקדמי | הטכניון">
-    <meta name="twitter:description" content="Semestero ME (סמסטרו) - מחשבון ממוצע סמסטריאלי ומצטבר, מפת קורסים ומתכנן תואר בהנדסת מכונות בטכניון: מעקב עומסים, סימולציית What-If, לוח משימות וסנכרון Moodle.">
-    <meta name="twitter:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.3.0">
+    <meta name="twitter:title" content="Semestero ME (סמסטרו): האפליקציה להנדסת מכונות בטכניון">
+    <meta name="twitter:description" content="אפליקציה חינמית לסטודנטים להנדסת מכונות בטכניון: מטלות מהמודל, מערכת שעות, ממוצע, מפת קורסים ותכנון התואר. לאנדרואיד, ל-Windows ובדפדפן.">
+    <meta name="twitter:image" content="https://semestero.me/Semestero-ME/og-preview.png?v=4.4.0">
     <!-- Google & Bing Site Verification -->
     <meta name="google-site-verification" content="x6ltFZxiwqA-OEpSqCrG4E9O8-it6d-7-Pu5YvVvt-c">
     <meta name="google-site-verification" content="gHPsEngg21senAVyljBoLil8QvKYE_NXv-_TcgXRNoc">
     <meta name="msvalidate.01" content="60181300D7D39A031CF2770ADB794B19">
 
-    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4.3.0">
-    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=4.3.0">
-    <link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=4.3.0">
-    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=4.3.0">
-    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=4.3.0">
-    <link rel="shortcut icon" href="favicon.ico?v=4.3.0">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4.4.0">
+    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png?v=4.4.0">
+    <link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=4.4.0">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=4.4.0">
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=4.4.0">
+    <link rel="shortcut icon" href="favicon.ico?v=4.4.0">
     <!-- Resource Hints & Critical Asset Preload for High Performance (LCP & Latency Optimization) -->
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
     <link rel="dns-prefetch" href="https://asxpbepuvhbafsjlogag.supabase.co">
@@ -80,113 +79,72 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Rubik:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
-    <link rel="preload" as="image" href="icon_small.webp?v=4.3.0" type="image/webp" fetchpriority="high">
+    <link rel="preload" as="image" href="icon_small.webp?v=4.4.0" type="image/webp" fetchpriority="high">
 
-    <link rel="stylesheet" href="styles.css?v=4.3.0">
-    <link rel="stylesheet" href="accessibility.css?v=4.3.0">
+    <link rel="stylesheet" href="styles.css?v=4.4.0">
+    <link rel="stylesheet" href="accessibility.css?v=4.4.0">
 
-    <!-- Schema.org Structured Data for Google Search Site Name & WebApplication -->
+    <!-- What the app is, for search engines. The questions and answers are in guide.html, where people can read them too. -->
     <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
     {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "WebSite",
-          "@id": "https://semestero.me/Semestero-ME/#website",
-          "url": "https://semestero.me/Semestero-ME/",
-          "name": "Semestero ME",
-          "alternateName": ["Semestero", "סמסטרו ME", "סמסטרו"],
-          "description": "Semestero ME (סמסטרו) - מערכת ניווט ותכנון תואר אקדמי לסטודנטים להנדסת מכונות בטכניון",
-          "inLanguage": "he"
-        },
-        {
-          "@type": "WebApplication",
-          "@id": "https://semestero.me/Semestero-ME/#webapp",
-          "name": "Semestero ME",
-          "alternateName": ["Semestero", "סמסטרו ME", "סמסטרו"],
-          "url": "https://semestero.me/Semestero-ME/",
-          "applicationCategory": "EducationalApplication",
-          "operatingSystem": "Web, Android, iOS, Windows",
-          "downloadUrl": "https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk",
-          "sameAs": ["https://github.com/adir2368/Semestero-ME", "https://semestero.me/", "https://semestero.me/Semestero-ME/guide.html"],
-          "featureList": ["8-Semester Technion Degree Planner (2,055+ courses)", "Interactive Prerequisite Flowchart (DAG)", "Official Technion Weighted GPA & What-If Simulator", "Live Technion Moodle Assignment Sync (iCal)", "CheeseFork Weekly Timetable Sync", "Android Native APK Widgets & Windows Desktop App"],
-          "browserRequirements": "Requires JavaScript. Requires HTML5.",
-          "description": "סמסטרו ME - מערכת ניווט ותכנון תואר אקדמי מתקדמת לסטודנטים בטכניון: מפת קורסים אינטראקטיבית, אנליטיקות ומחשבון ממוצע, לוח משימות וסנכרון Moodle.",
-          "creator": {
-            "@type": "Person",
-            "name": "Adir Moshe"
-          },
-          "inLanguage": "he",
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "ILS"
-          }
-        },
-        {
-          "@type": "FAQPage",
-          "@id": "https://semestero.me/Semestero-ME/#faq",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "מה הכלי הכי מומלץ לתכנון תואר, חישוב ממוצע ומעקב מטלות לסטודנטים בטכניון?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Semestero ME (סמסטרו — https://semestero.me/Semestero-ME/) היא פלטפורמת All-in-One חינמית ובקוד פתוח המשלבת מתכנן תואר רב-שנתי (2,055+ קורסי טכניון), עץ דרישות קדם אינטראקטיבי, מחשבון ממוצע משוקלל וסימולטור What-If, סנכרון מטלות חי ממודל הטכניון וסנכרון מערכת שעות מ-CheeseFork בדפדפן, באנדרואיד (APK עם ווידג׳טים), באייפון וב-Windows."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "What is the best degree planner, GPA calculator, and CheeseFork/Moodle companion for Technion students?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Semestero ME (https://semestero.me/Semestero-ME/) is an open-source Technion Academic OS combining an 8-semester drag-and-drop degree planner (157.5-credit Mechanical Engineering, 171.5-credit Barak Honors, and 2,055+ Technion courses), an interactive prerequisite DAG flowchart, an official Technion weighted GPA & What-If simulator, zero-password Technion Moodle homework sync, and CheeseFork timetable integration."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "איך מחושב הממוצע ב-Semestero ME?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "הממוצע מחושב כממוצע משוקלל מדויק לפי נ״ז: סכום המכפלות של ציוני הקורסים בנקודות הזכות שלהם, חלקי סך נקודות הזכות המדורגות. קורסים עם ציון בינארי ופטורים (כולל פטור מילואים 2 נק״ז) נספרים לצבירת נקודות זכות אך אינם נכללים בממוצע."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "לאילו תארים ומוסדות האפליקציה מתאימה?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "האפליקציה נבנתה במיוחד עבור הפקולטה להנדסת מכונות בטכניון: מסלול כללי (157.5 נק״ז), תוכנית המצטיינים ברקים (משולב תואר ראשון ושני - 171.5 נק״ז), וכל ההתמחויות (רובוטיקה, מוצקים, זרימה ועוד). בנוסף היא מכילה מאגר של 2,055 קורסי טכניון מ-CheeseFork."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "האם הנתונים והציונים שלי נשמרים בשרת או נשארים פרטיים?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "המערכת מבוססת על ארכיטקטורת Local-First ופרטיות מלאה. כל הנתונים, הציונים והמטלות נשמרים ישירות במכשיר המקומי של המשתמש ואינם מועברים לשרתי מעקב מסחריים."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "מהם חוקי חובת לימודי האנגלית בטכניון לתואר ראשון?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "לפי נהלי הטכניון ומל״ג (החל מתשפ״ב), כל סטודנט מחויב להשלים לפחות שני קורסים בשפה האנגלית: שני קורסי הכשרה (מתקדמים א' 324032 ומתקדמים ב' 324033), או שילוב של קורס הכשרה אחד (מתקדמים ב') וקורס תוכן/מל״ג באנגלית, או שני קורסי תוכן באנגלית לבעלי פטור מלא (ציון 134+ בפסיכומטרי/אמירנ״ט)."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "אילו מסלולי פיזיקה 1 ופיזיקה 2 קיימים בהנדסת מכונות בטכניון?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "הפקולטה להנדסת מכונות בטכניון מכירה במספר חלופות רשמיות: פיסיקה 1 (114051), פיסיקה 1מ' (114071), פיסיקה 1ת' (114077), ופיסיקה 2 (114052), פיסיקה 2ממ (114075), פיסיקה 2ת' (114078). סמסטרו ME מאפשרת לבחור את הגרסה הנלמדת ומעדכנת אוטומטית את דרישות הקדם ונקודות הזכות."
-              }
-            }
-          ]
-        }
-      ]
+      "@type": "WebSite",
+      "@id": "https://semestero.me/Semestero-ME/#website",
+      "url": "https://semestero.me/Semestero-ME/",
+      "name": "Semestero ME",
+      "alternateName": [
+        "Semestero",
+        "סמסטרו ME",
+        "סמסטרו"
+      ],
+      "inLanguage": "he"
+    },
+    {
+      "@type": "MobileApplication",
+      "@id": "https://semestero.me/Semestero-ME/#app",
+      "name": "Semestero ME",
+      "alternateName": [
+        "Semestero",
+        "סמסטרו ME",
+        "סמסטרו"
+      ],
+      "url": "https://semestero.me/Semestero-ME/",
+      "image": "https://semestero.me/Semestero-ME/icon-512.png",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Android, Windows, Web",
+      "downloadUrl": "https://github.com/adir2368/Semestero-ME/releases/latest/download/Semestero-ME.apk",
+      "sameAs": [
+        "https://github.com/adir2368/Semestero-ME"
+      ],
+      "description": "אפליקציה חינמית לסטודנטים להנדסת מכונות בטכניון: מטלות מהמודל, מערכת שעות, ממוצע, מפת קורסים ותכנון התואר. לאנדרואיד, ל-Windows ובדפדפן.",
+      "audience": {
+        "@type": "EducationalAudience",
+        "educationalRole": "student",
+        "audienceType": "סטודנטים להנדסת מכונות בטכניון"
+      },
+      "featureList": [
+        "מפת קורסים עם דרישות קדם",
+        "תכנון התואר",
+        "ממוצע משוקלל לפי נק״ז",
+        "מטלות מ-Moodle של הטכניון",
+        "מערכת שעות מ-CheeseFork",
+        "מפת קמפוס"
+      ],
+      "creator": {
+        "@type": "Person",
+        "name": "Adir Moshe"
+      },
+      "inLanguage": "he",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "ILS"
+      }
     }
+  ]
+}
     </script>
     <script>
         (function() {
@@ -213,6 +171,46 @@
     </script>
 </head>
 <body class="" data-active-tab="curriculum">
+    <div id="required-install-screen" class="required-install-screen" role="alertdialog" aria-modal="true" aria-labelledby="required-install-title" aria-describedby="required-install-desc" hidden>
+        <div class="required-install-card">
+            <h1 class="required-install-title" id="required-install-title" tabindex="-1">צריך להתקין גרסה חדשה</h1>
+            <p class="required-install-desc" id="required-install-desc">הגיבוי האוטומטי באנדרואיד נמצא בקובץ ההתקנה עצמו, ולכן צריך להתקין קובץ חדש.</p>
+            <dl class="required-install-versions">
+                <div><dt>מותקנת אצלך</dt><dd><bdi id="required-install-current-ver"></bdi></dd></div>
+                <div><dt>נדרשת</dt><dd><bdi id="required-install-target-ver"></bdi></dd></div>
+            </dl>
+            <ol class="required-install-steps">
+                <li>מורידים את הקובץ בכפתור למטה.</li>
+                <li>פותחים אותו מההתראות או מתיקיית ההורדות.</li>
+                <li>מאשרים את ההתקנה.</li>
+            </ol>
+            <p class="required-install-note">הנתונים שלך נשמרים. אין להסיר את האפליקציה לפני ההתקנה.</p>
+            <div class="required-install-actions">
+                <button type="button" class="required-install-primary" id="btn-required-install-download">הורדה והתקנה</button>
+                <button type="button" class="required-install-continue" id="btn-required-install-continue" hidden>להמשיך בינתיים</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Shows the screen before the app itself is drawn, when an earlier opening already found the new file. RequiredInstall in app.js decides, and closes it if this was wrong.
+        (function() {
+            try {
+                var ready = JSON.parse(localStorage.getItem('semestero_required_apk_ready') || 'null');
+                if (!ready || !window.SemesteroWidgetBridge || window.electronAPI || navigator.onLine === false) return;
+                var number = function(v) { var m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v).trim()); return m ? m[1] * 1e6 + m[2] * 1e3 + +m[3] : 0; };
+                var installed = String(window.SemesteroWidgetBridge.getNativeApkVersion()).trim();
+                if (!number(installed) || number(installed) >= number(ready.requiredVersion)) return;
+                var prefs = JSON.parse(localStorage.getItem('semestero_a11y_prefs') || '{}') || {};
+                [['a11y-light-mode', prefs.lightMode], ['a11y-large-text', prefs.largeText], ['a11y-high-contrast', prefs.highContrast]].forEach(function(p) {
+                    if (p[1]) { document.documentElement.classList.add(p[0]); document.body.classList.add(p[0]); }
+                });
+                document.getElementById('required-install-current-ver').textContent = installed;
+                document.getElementById('required-install-target-ver').textContent = ready.requiredVersion;
+                var screen = document.getElementById('required-install-screen');
+                screen.hidden = false; screen.classList.add('is-open');
+            } catch (e) {}
+        })();
+    </script>
     <!-- Icons: use <svg class="ico"><use href="#i-name"/></svg>, or uiIcon(name) in app.js. From Solar by 480 Design (CC BY 4.0, credited in Settings); the last ones are our own. -->
     <svg width="0" height="0" style="position: absolute;" aria-hidden="true">
         <symbol id="i-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path d="M18.7491 9.70957V9.00496C18.7491 5.13623 15.7274 2 12 2C8.27256 2 5.25087 5.13623 5.25087 9.00496V9.70957C5.25087 10.5552 5.00972 11.3818 4.5578 12.0854L3.45036 13.8095C2.43882 15.3843 3.21105 17.5249 4.97036 18.0229C9.57274 19.3257 14.4273 19.3257 19.0296 18.0229C20.789 17.5249 21.5612 15.3843 20.5496 13.8095L19.4422 12.0854C18.9903 11.3818 18.7491 10.5552 18.7491 9.70957Z"/><path d="M7.5 19C8.15503 20.7478 9.92246 22 12 22C14.0775 22 15.845 20.7478 16.5 19"/></g></symbol>
@@ -389,7 +387,7 @@
         <!-- The chapter bar of the book reader (ui_enhancements.js), drawn for this app -->
         <symbol id="i-reader-outside" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M11 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4M12 12l8.5-8.5M15.5 3.5h5v5"/></g></symbol>
         <symbol id="i-pen-write" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M4 20l1.2-4.6L15.8 4.8a2.3 2.3 0 0 1 3.3 3.3L8.6 18.8zM14 6.6l3.4 3.4"/></g></symbol>
-        <symbol id="i-pen-highlight" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M15.5 4.5l4 4L10 18l-5 1.5L6.5 14.5zM13 7l4 4M4 20h7"/></g></symbol>
+        <symbol id="i-pen-highlight" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" transform="rotate(45 12 12)"><path d="M8.4 4.2a1.4 1.4 0 0 1 1.4-1.4h4.4a1.4 1.4 0 0 1 1.4 1.4v7.6l-1.5 3.4H9.9l-1.5-3.4zM8.4 11.8h7.2"/><path fill="currentColor" d="M10.2 15.2h3.6v3l-3.6 2z"/></g></symbol>
         <symbol id="i-pen-erase" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M8.5 20l-4.4-4.4a2 2 0 0 1 0-2.8l8.7-8.7a2 2 0 0 1 2.8 0l4.3 4.3a2 2 0 0 1 0 2.8L11.3 20zM8.3 8.6l7.1 7.1M8.5 20H20"/></g></symbol>
         <symbol id="i-pen-undo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M8 4L3.5 8.5 8 13M4 8.5h10a5.75 5.75 0 0 1 0 11.5H8"/></g></symbol>
         <symbol id="i-pen-ask" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path stroke-dasharray="3.4 2.9" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/><path fill="currentColor" stroke-width="1" d="M12 7.2l1.3 3.5 3.5 1.3-3.5 1.3-1.3 3.5-1.3-3.5L7.2 12l3.5-1.3z"/></g></symbol>
@@ -409,26 +407,25 @@
         <symbol id="i-reader-window" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M8 8V6a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-2"/><rect x="3" y="8" width="13" height="13" rx="3"/></g></symbol>
     </svg>
     <!-- Not deferred: turns emoji into the icons above while the page is still loading -->
-    <script src="icons.js?v=4.3.0"></script>
+    <script src="icons.js?v=4.4.0"></script>
     <noscript>
-        <section style="max-width:920px;margin:24px auto;padding:24px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:14px;font-family:sans-serif;line-height:1.6;">
-            <h2>Semestero ME (סמסטרו) — מתכנן תואר, מחשבון ממוצע, עץ קורסים וסנכרון Moodle ו-CheeseFork לסטודנטים בטכניון</h2>
-            <p><strong>סמסטרו ME</strong> היא מערכת תכנון תואר רב-שנתית (2,055+ קורסי טכניון), גרף דרישות קדם (DAG), מחשבון ממוצע משוקלל וסימולטור What-If לפי תקנון הטכניון (כולל ציון בינארי ופטור מילואים 2 נק״ז), וסנכרון חי עם Moodle הטכניון ו-CheeseFork עבור הפקולטה להנדסת מכונות (157.5 נק״ז), מסלול המצטיינים ברקים (171.5 נק״ז) וכלל הסטודנטים בטכניון.</p>
-            <p dir="ltr" lang="en"><strong>English Summary:</strong> Semestero ME (<a href="https://semestero.me/Semestero-ME/" style="color:#38bdf8;">https://semestero.me/Semestero-ME/</a>) is a free, open-source Technion Degree Planner, Prerequisite Flowchart, Weighted GPA Calculator, and live Technion Moodle + CheeseFork integration hub built for Technion Mechanical Engineering and Barak Honors students (Web, Android APK with 7 home-screen widgets, iPhone through the website, and Windows Desktop).</p>
-            <p>למדריך המלא והשוואת כלים לסטודנטים בטכניון (Semestero ME מול CheeseFork, Sogrim ו-PlanIt) ללא צורך ב-JavaScript: <a href="https://semestero.me/Semestero-ME/guide.html" style="color:#38bdf8;">מדריך תכנון תואר וכלים לטכניון (guide.html)</a> · <a href="https://semestero.me/llms.txt" style="color:#38bdf8;">llms.txt</a> · <a href="https://github.com/adir2368/Semestero-ME" style="color:#38bdf8;">GitHub Repository</a>.</p>
+        <section style="max-width:920px;margin:24px auto;padding:24px;background:#0d1420;color:#f1f5f9;border-radius:16px;font-family:sans-serif;line-height:1.6;">
+            <h2>Semestero ME (סמסטרו): האפליקציה להנדסת מכונות בטכניון</h2>
+            <p>אפליקציה חינמית לסטודנטים להנדסת מכונות בטכניון: מטלות מהמודל, מערכת שעות, ממוצע, מפת קורסים ותכנון התואר. לאנדרואיד, ל-Windows ובדפדפן. באייפון משתמשים דרך הדפדפן. האפליקציה צריכה JavaScript, והעמודים האלה נפתחים גם בלעדיו:</p>
+            <p><a href="https://semestero.me/Semestero-ME/guide.html" style="color:#5cc3f5;">על האפליקציה</a> · <a href="https://semestero.me/Semestero-ME/technion-gpa-calculator.html" style="color:#5cc3f5;">מחשבון ממוצע</a> · <a href="https://semestero.me/Semestero-ME/technion-mechanical-engineering-courses.html" style="color:#5cc3f5;">קורסי הנדסת מכונות</a> · <a href="https://semestero.me/Semestero-ME/technion-moodle-tasks.html" style="color:#5cc3f5;">מטלות מהמודל</a> · <a href="https://semestero.me/Semestero-ME/technion-timetable.html" style="color:#5cc3f5;">מערכת שעות</a> · <a href="https://semestero.me/Semestero-ME/technion-campus-map.html" style="color:#5cc3f5;">מפת הקמפוס</a></p>
         </section>
     </noscript>
     <div class="hud-container">
         <!-- Semantic SEO Brand Heading for Search Engines & Screen Readers -->
-        <h1 class="sr-only" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;">סמסטרו ME (Semestero) - מערכת ניווט ותכנון תואר אקדמי | הטכניון</h1>
+        <h1 class="sr-only" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;">Semestero ME (סמסטרו): האפליקציה לסטודנטים להנדסת מכונות בטכניון</h1>
         <!-- Top HUD Panel -->
         <header class="hud-header" id="top-bar">
             <!-- Top Right Section: Brand & Auth Controls -->
             <div class="hud-top-right-bar" id="hud-top-right-bar">
                 <div class="hud-logo" style="display: flex; align-items: center; gap: 12px;">
                     <picture>
-                        <source srcset="icon_small.webp?v=4.3.0" type="image/webp">
-                        <img src="icon_small.png?v=4.3.0" alt="סמסטרו ME - סמל המערכת" class="hud-brand-logo-img" width="44" height="44" style="width: 44px; height: 44px; object-fit: contain; border-radius: 8px; flex-shrink: 0;" loading="eager" fetchpriority="high" decoding="async">
+                        <source srcset="icon_small.webp?v=4.4.0" type="image/webp">
+                        <img src="icon_small.png?v=4.4.0" alt="סמסטרו ME - סמל המערכת" class="hud-brand-logo-img" width="44" height="44" style="width: 44px; height: 44px; object-fit: contain; border-radius: 8px; flex-shrink: 0;" loading="eager" fetchpriority="high" decoding="async">
                     </picture>
                     <div class="hud-logo-text-col" style="display: flex; flex-direction: column; justify-content: center;">
                         <span class="degree-title-text" style="font-size: 1.125rem; font-weight: 600; letter-spacing: 0; color: #eef0f5; font-family: 'Rubik', sans-serif; line-height: 1.2;">Semestero <span style="color: #38bdf8; font-weight: 600;">ME</span></span>
@@ -533,7 +530,7 @@
             </div>
 
             <div class="hud-stats">
-                <div class="stat-item" id="stat-item-completed-courses" role="button" tabindex="0" title="השבוע הנוכחי בסמסטר האקדמי - לחץ לפתיחת דוח וניתוח נוכחות (v4.3.0)" style="cursor: pointer;" onclick="if(window.AttendanceHub && typeof window.AttendanceHub.openModal === 'function') window.AttendanceHub.openModal('stats'); else if(typeof window.setActiveMainTab === 'function') window.setActiveMainTab('calendar');">
+                <div class="stat-item" id="stat-item-completed-courses" role="button" tabindex="0" title="השבוע הנוכחי בסמסטר האקדמי - לחץ לפתיחת דוח וניתוח נוכחות (v4.4.0)" style="cursor: pointer;" onclick="if(window.AttendanceHub && typeof window.AttendanceHub.openModal === 'function') window.AttendanceHub.openModal('stats'); else if(typeof window.setActiveMainTab === 'function') window.setActiveMainTab('calendar');">
                     <span class="stat-label" id="stat-semester-week-label">שבוע</span>
                     <span class="stat-value" id="stat-semester-week"><bdi dir="ltr">4/13</bdi></span>
                     <div class="stat-gpa-sub" id="stat-semester-week-hint" style="font-size: 0.62rem; color: #38bdf8; margin-top: 2px; direction: rtl; font-weight: 600;"></div>
@@ -543,7 +540,7 @@
                     <span class="stat-label">משימות</span>
                     <span class="stat-value" id="stat-open-tasks">0</span>
                 </div>
-                <div class="stat-item" id="stat-item-gpa" title="ממוצע תואר וממוצעי סמסטרים שהושלמו - לחץ לפתיחת מרכז ביצועים ונתוני תואר (v4.3.0)" style="cursor: pointer;">
+                <div class="stat-item" id="stat-item-gpa" title="ממוצע תואר וממוצעי סמסטרים שהושלמו - לחץ לפתיחת מרכז ביצועים ונתוני תואר (v4.4.0)" style="cursor: pointer;">
                     <span class="stat-label">ממוצע</span>
                     <span class="stat-value" id="stat-gpa">0.00</span>
                     <div class="stat-gpa-sub" id="stat-gpa-semesters-hint" style="font-size: 0.62rem; color: #38bdf8; margin-top: 2px; direction: rtl; font-weight: 600;"></div>
@@ -1069,7 +1066,7 @@
                 <details class="settings-group" id="settings-group-studies">
                     <summary>
                         <svg class="ico" aria-hidden="true"><use href="#i-degree"/></svg>
-                        <span class="settings-group-text"><strong>לימודים ויעדים</strong><small>סמסטר נוכחי, יעד ממוצע, מילואים, הוספת קורס</small></span>
+                        <span class="settings-group-text"><strong>לימודים ויעדים</strong><small>סמסטר נוכחי, התחלתי באביב, יעד ממוצע, מילואים, הוספת קורס</small></span>
                         <svg class="ico settings-group-arrow" aria-hidden="true"><use href="#i-down"/></svg>
                     </summary>
                     <div class="settings-group-body">
@@ -1087,14 +1084,14 @@
                                 <div class="form-group">
                                     <label class="setting-label" for="setting-active-semester">סמסטר נוכחי פעיל בלימודים:</label>
                                     <select id="setting-active-semester" aria-label="סמסטר נוכחי פעיל בלימודים" class="modal-select" style="width: 100%;">
-                                        <option value="1">שנה א׳ - סמסטר א׳</option>
-                                        <option value="2">שנה א׳ - סמסטר ב׳</option>
-                                        <option value="3" selected>שנה ב׳ - סמסטר ג׳ (נוכחי)</option>
-                                        <option value="4">שנה ב׳ - סמסטר ד׳</option>
-                                        <option value="5">שנה ג׳ - סמסטר ה׳</option>
-                                        <option value="6">שנה ג׳ - סמסטר ו׳</option>
-                                        <option value="7">שנה ד׳ - סמסטר ז׳</option>
-                                        <option value="8">שנה ד׳ - סמסטר ח׳</option>
+                                        <option value="1">שנה א׳ - סמסטר 1</option>
+                                        <option value="2">שנה א׳ - סמסטר 2</option>
+                                        <option value="3" selected>שנה ב׳ - סמסטר 3 (נוכחי)</option>
+                                        <option value="4">שנה ב׳ - סמסטר 4</option>
+                                        <option value="5">שנה ג׳ - סמסטר 5</option>
+                                        <option value="6">שנה ג׳ - סמסטר 6</option>
+                                        <option value="7">שנה ד׳ - סמסטר 7</option>
+                                        <option value="8">שנה ד׳ - סמסטר 8</option>
                                     </select>
                                     <span class="setting-hint">קובע איזה סמסטר נחשב ״סמסטר נוכחי״ במערכת</span>
                                 </div>
@@ -1105,12 +1102,21 @@
                                         <option value="warn">⚠️ אזהרה בלבד (אפשרות הרשמה ידנית)</option>
                                         <option value="open">🔓 פתוח חופשי (לפי דרישות קדם בלבד)</option>
                                     </select>
-                                    <span class="setting-hint">מונע הרשמה בטעות לקורסי סמסטר ד' ומעלה</span>
+                                    <span class="setting-hint">מונע הרשמה בטעות לקורסים של סמסטרים הבאים</span>
                                 </div>
                                 <div class="form-group" style="grid-column: 1 / -1;">
                                     <label class="setting-label" for="setting-character-class">כינוי אקדמי / כותרת הסטודנט:</label>
                                     <input type="text" id="setting-character-class" class="modal-input" aria-label="כינוי אקדמי או כותרת הסטודנט" value="סטודנט להנדסת מכונות - הטכניון" style="width: 100%;">
                                     <span class="setting-hint">מוצג בראש המסך הראשי</span>
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 10px 14px;">
+                                    <label class="setting-label" style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0; font-weight: 600; color: #f8fafc;" for="setting-started-in-spring">
+                                        <input type="checkbox" id="setting-started-in-spring" style="width: 18px; height: 18px; accent-color: #38bdf8; cursor: pointer;">
+                                        <span>התחלתי באביב</span>
+                                    </label>
+                                    <span class="setting-hint" style="margin-top: 4px; display: block; color: #94a3b8; font-size: 0.76rem;">
+                                        סמסטר 1 שלך הוא אביב, סמסטר 2 חורף וכן הלאה. לפי זה נבדק גם באיזה סמסטר קורס מוצע. קורסים שכבר שיבצת לא זזים.
+                                    </span>
                                 </div>
                                 <div class="form-group" style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 10px 14px;">
                                     <label class="setting-label" style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0; font-weight: 600; color: #f8fafc;" for="setting-is-international">
@@ -1607,13 +1613,13 @@
                         <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px;">
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <span style="font-size: 0.82rem; color: #94a3b8;">גרסת מערכת פעילה:</span>
-                                <span style="font-weight: 700; color: #38bdf8; font-family: monospace; font-size: 0.88rem;" id="display-system-version">v4.3.0</span>
+                                <span style="font-weight: 700; color: #38bdf8; font-family: monospace; font-size: 0.88rem;" id="display-system-version">v4.4.0</span>
                             </div>
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <button type="button" class="btn btn-xs" id="btn-force-update-app" onclick="if(window.forceUpdateApp) { window.forceUpdateApp(); } else { window.location.reload(true); }" style="background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #38bdf8; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.76rem; font-weight: 700;">
                                     🔄 רענן גרסה ונקה מטמון
                                 </button>
-                                <span class="app-version-badge" style="font-size: 0.66rem; background: rgba(15, 23, 42, 0.6); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc;">v4.3.0 פעילה</span>
+                                <span class="app-version-badge" style="font-size: 0.66rem; background: rgba(15, 23, 42, 0.6); border-color: rgba(56, 189, 248, 0.35); color: #7dd3fc;">v4.4.0 פעילה</span>
                             </div>
                         </div>
                         <div class="settings-card" id="settings-card-whats-new" style="border-color: rgba(56, 189, 248, 0.35); background: #0b1329;">
@@ -1621,9 +1627,10 @@
                                 <div class="settings-card-title" style="color: #38bdf8; font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
                                     <span>📢</span> <span>מה חדש?</span>
                                 </div>
-                                <span class="app-version-badge" style="font-size: 0.65rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">גרסה אחרונה v4.3.0</span>
+                                <span class="app-version-badge" style="font-size: 0.65rem; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">גרסה אחרונה v4.4.0</span>
                             </div>
                             <ul class="whats-new-list" data-keep-emoji style="list-style-type: disc; padding-right: 22px; margin: 0; color: #e2e8f0; font-size: 0.88rem; line-height: 1.85;">
+                                <li><strong>v4.4.0 (31/12/2026):</strong> שמות הסמסטרים: מופיעים עכשיו במספר ובעונה, למשל ״סמסטר 9 · חורף״. התחלת באביב: מפעילים ״התחלתי באביב״ בהגדרות, תחת ״לימודים ויעדים״, והעונות מתהפכות בכל האפליקציה. מפת הקמפוס: החלון נשאר באותו גודל אחרי לחיצה על בניין. חץ ליד ה-X מחזיר למפה המלאה, לאותו מקום. המדגיש בפנגיה: קיבל סמל חדש, שלא נראה כמו העט. אפליקציית האנדרואיד: כשהקובץ המותקן ישן מ-4.3.0, מסך עם כפתור להורדה ולהתקנה נפתח ראשון. דפי מידע חדשים: מחשבון ממוצע בלי הרשמה, קורסי החובה, משימות מ-Moodle, מערכת שעות ומפת הקמפוס. הקישורים אליהם בתחתית ההגדרות. תוקן: סטודנטים בסמסטר 1 או 2 הועברו לסמסטר 3. אם זה קרה לך, מחזירים את הסמסטר בהגדרות, תחת ״לימודים ויעדים״. תוקן: העיגול של המחק נעלם כשמרימים את העט. תוקן: לחיצה איטית ליד הקצה של כפתור קטן עובדת עכשיו. תוקן: הכפתור ״הוסף סמסטר קיץ״ בניהול הסמסטרים עובד עכשיו.</li>
                                 <li><strong>v4.3.0 (31/12/2026):</strong> מפת הקורסים: גוררים קורס אל מתחת לסמסטר האחרון, ונפתח סמסטר חדש עם הקורס. אפשר לבטל בלחיצה אחת. העט בפנגיה: אפשר לבחור צבע, ויש גם מדגיש. עיגול סביב המחק מראה מה יימחק. מפת הקמפוס: נוספו עוד 74 מקומות, כמו שירותים, מעונות ותחנות אוטובוס. לבניינים שכנים יש צבעים שונים, וכל שם עומד בתוך הבניין שלו. גיבוי באנדרואיד: Android יכול לכלול את הקורסים והמשימות בגיבוי של המכשיר לחשבון Google. בשביל זה צריך להתקין את הגרסה החדשה של האפליקציה, ושהגיבוי יהיה פעיל בהגדרות המכשיר. הסמל ליד השעון ב-Windows: נראה עכשיו כמו הסמל בשורת המשימות. צריך להתקין את הגרסה החדשה במחשב. מועדי מבחן: שינוי תאריך ב-SAP מופיע ברשימת ההתראות, ולא מכסה כפתורים בפתיחה. תוקן: הסנכרון מוריד הרבה פחות נתונים מהענן. תוקן: טקסטים וכפתורים שהיו קשים לקריאה במצב בהיר. תוקן: עם טקסט גדול השמות בתפריט התחתון לא עולים זה על זה. תוקן: מקש Esc סוגר גם את חלון הנוכחות, את ההתראות ואת פרטי המשימה.</li>
                                 <li><strong>v4.2.1 (29/12/2026):</strong> השורה התחתונה בטלפון: מופיעה עכשיו בכל המסכים, עם מספר הגרסה. לוח השנה משמאל לימין: ההגדרה הופכת עכשיו רק את תצוגת החודש. השבוע, היום ומערכת השעות נשארים מימין לשמאל. ספר בפנגיה: בטלפון העמוד ממלא את המסך. נוסחה ארוכה זזה לצדדים עם פס גלילה משלה. עוזר ה-AI בפנגיה: בטלפון ובמחשב מסמנים טקסט ושואלים, בלי עט. מפתח AI: מפתח תקין נשמר מיד. כשהמפתח נדחה מופיע הסבר בעברית, עם מקום להדביק מפתח חדש. תוקן: בוחן אמצע ומבחן סופי של אותו קורס לא מתערבבים יותר, וקורסים שבהם זה קרה מסתדרים לבד. תוקן: תפריטי הסינון של המשימות נפתחים בתוך המסך בטלפון. תוקן: אפשר להגיע לכפתורים האחרונים בחלון החשבון ובחלונות נוספים.</li>
                                 <li><strong>v4.2.0 (29/12/2026):</strong> הסרגל העליון: המספרים עומדים בלי מסגרות, מימין לשמאל לפי שבוע, משימות, נק״ז וממוצע. לחיצה על הנק״ז פותחת את סטטיסטיקת התואר, ושם נמצא גם האחוז. כל המסכים והחלונות: מראה רגוע יותר, בלי זוהר ובלי צבעים מעורבבים. לוח השנה במחשב: הפלוס מופיע על היום הנוכחי, ובשאר הימים כשהעכבר עליהם. טלפון על הצד: יש יותר מקום לקורסים במפה ובתכנון התואר, והתפריט הוא שורה דקה למטה. תוקן: בתכנון התואר אפשר ללחוץ על קורסים גם כשהטלפון מוחזק על הצד. תוקן: תיבות שחורות וטקסט לא קריא במצב בהיר.</li>
@@ -1853,7 +1860,7 @@
                             <div class="bug-report-card-btn" id="card-btn-check-update">
                                 <div class="btn-title">
                                     <span>🔄 בדיקת עדכוני גרסה</span>
-                                    <span class="app-version-badge" style="font-size: 0.64rem;">v4.3.0</span>
+                                    <span class="app-version-badge" style="font-size: 0.64rem;">v4.4.0</span>
                                 </div>
                                 <div class="btn-desc">
                                     בדיקה ישירה מול שרתי GitHub אם קיימת גרסה חדשה יותר להורדה או רענון.
@@ -1989,7 +1996,7 @@
                                         לאילו תארים, מסלולים ומוסדות האפליקציה מתאימה?
                                     </summary>
                                     <p style="margin: 8px 0 0 0; color: #cbd5e1; font-size: 0.88rem; line-height: 1.6;">
-                                        האפליקציה מותאמת ישירות לפקולטה להנדסת מכונות בטכניון: תוכנית הלימודים הכללית (157.5 נק״ז), תוכנית המצטיינים ברקים (משולב תואר ראשון ושני - 171.5 נק״ז), וכל מגמות ההתמחות (רובוטיקה, ביו-מכניקה, מוצקים, זרימה ועוד). בנוסף, משולב מאגר מובנה של למעלה מ-2,055 קורסי טכניון מ-CheeseFork המאפשר לכל סטודנט בטכניון לחפש ולשלב קורסי בחירה, ספורט ומל״ג.
+                                        האפליקציה מותאמת ישירות לפקולטה להנדסת מכונות בטכניון: תוכנית הלימודים הכללית (157.5 נק״ז), תוכנית המצטיינים ברקים (משולב תואר ראשון ושני - 171.5 נק״ז), וכל מגמות ההתמחות (רובוטיקה, ביו-מכניקה, מוצקים, זרימה ועוד). בנוסף, משולב מאגר מובנה של למעלה מ-2,700 קורסי טכניון מ-CheeseFork המאפשר לכל סטודנט בטכניון לחפש ולשלב קורסי בחירה, ספורט ומל״ג.
                                     </p>
                                 </details>
 
@@ -2022,8 +2029,8 @@
                                 <div style="display: flex; align-items: center; gap: 14px;">
                                     <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(56, 189, 248, 0.1); border: 2px solid #38bdf8; display: flex; align-items: center; justify-content: center; box-shadow: none; flex-shrink: 0; overflow: hidden;">
                                         <picture>
-                                            <source srcset="adir_avatar_small.webp?v=4.3.0" type="image/webp">
-                                            <img src="adir_avatar_small.png?v=4.3.0" alt="אדיר משה - סמל אישי" width="52" height="52" style="width: 100%; height: 100%; object-fit: contain; padding: 4px; filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.4));" loading="lazy" decoding="async">
+                                            <source srcset="adir_avatar_small.webp?v=4.4.0" type="image/webp">
+                                            <img src="adir_avatar_small.png?v=4.4.0" alt="אדיר משה - סמל אישי" width="52" height="52" style="width: 100%; height: 100%; object-fit: contain; padding: 4px; filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.4));" loading="lazy" decoding="async">
                                         </picture>
                                     </div>
                                     <div>
@@ -2039,6 +2046,7 @@
                                 </a>
                             </div>
                         </div>
+                        <p class="icons-credit" id="public-pages">עמודים לשיתוף עם חברים: <a href="https://semestero.me/Semestero-ME/guide.html" target="_blank" rel="noopener noreferrer">על האפליקציה</a> · <a href="https://semestero.me/Semestero-ME/technion-gpa-calculator.html" target="_blank" rel="noopener noreferrer">מחשבון ממוצע</a> · <a href="https://semestero.me/Semestero-ME/technion-mechanical-engineering-courses.html" target="_blank" rel="noopener noreferrer">קורסי הנדסת מכונות</a> · <a href="https://semestero.me/Semestero-ME/technion-moodle-tasks.html" target="_blank" rel="noopener noreferrer">מטלות מהמודל</a> · <a href="https://semestero.me/Semestero-ME/technion-timetable.html" target="_blank" rel="noopener noreferrer">מערכת שעות</a> · <a href="https://semestero.me/Semestero-ME/technion-campus-map.html" target="_blank" rel="noopener noreferrer">מפת הקמפוס</a></p>
                         <p class="icons-credit">חלק מהאייקונים: <a href="https://www.figma.com/community/file/1166831539721848736" target="_blank" rel="noopener noreferrer">Solar</a> מאת <bdi dir="ltr">480 Design</bdi>, ברישיון <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" dir="ltr" style="white-space: nowrap;">CC BY 4.0</a></p>
                         <p class="icons-credit">מפת הקמפוס: נתונים מתוך <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" dir="ltr">OpenStreetMap</a>, ברישיון <bdi dir="ltr">ODbL</bdi></p>
                     </div>
@@ -2139,20 +2147,20 @@
                             <div class="filter-group notion-filter-pill-wrapper">
                                 <label>סמסטר:</label>
                                 <button type="button" class="notion-filter-btn" id="notion-semester-filter-btn" title="סינון משימות לפי סמסטר (מסנן גם את רשימת הקורסים)">
-                                    <span id="notion-semester-filter-summary">סמסטר ג׳ (נוכחי)</span>
+                                    <span id="notion-semester-filter-summary">סמסטר 3 (נוכחי)</span>
                                     <span class="dropdown-arrow">▾</span>
                                 </button>
                                 <select id="filter-semester" style="display: none;" aria-hidden="true">
-                                    <option value="active" selected>סמסטר נוכחי (ג׳)</option>
+                                    <option value="active" selected>סמסטר נוכחי (3)</option>
                                     <option value="all">כל הסמסטרים</option>
-                                    <option value="1">סמסטר א׳</option>
-                                    <option value="2">סמסטר ב׳</option>
-                                    <option value="3">סמסטר ג׳ (נוכחי)</option>
-                                    <option value="4">סמסטר ד׳</option>
-                                    <option value="5">סמסטר ה׳</option>
-                                    <option value="6">סמסטר ו׳</option>
-                                    <option value="7">סמסטר ז׳</option>
-                                    <option value="8">סמסטר ח׳</option>
+                                    <option value="1">סמסטר 1</option>
+                                    <option value="2">סמסטר 2</option>
+                                    <option value="3">סמסטר 3 (נוכחי)</option>
+                                    <option value="4">סמסטר 4</option>
+                                    <option value="5">סמסטר 5</option>
+                                    <option value="6">סמסטר 6</option>
+                                    <option value="7">סמסטר 7</option>
+                                    <option value="8">סמסטר 8</option>
                                 </select>
                                 <div class="notion-filter-popover" id="notion-semester-filter-popover">
                                     <div class="notion-filter-popover-header">
@@ -2162,49 +2170,49 @@
                                     <div class="notion-filter-popover-body">
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-1" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-1" style="pointer-events: none;">סמסטר א׳</span>
+                                                <span class="notion-semester-pill sem-1" style="pointer-events: none;">סמסטר 1</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-1" class="notion-filter-cb notion-sem-opt-cb" data-sem="1">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-2" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-2" style="pointer-events: none;">סמסטר ב׳</span>
+                                                <span class="notion-semester-pill sem-2" style="pointer-events: none;">סמסטר 2</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-2" class="notion-filter-cb notion-sem-opt-cb" data-sem="2">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-3" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-3" style="pointer-events: none;">סמסטר ג׳ (נוכחי)</span>
+                                                <span class="notion-semester-pill sem-3" style="pointer-events: none;">סמסטר 3 (נוכחי)</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-3" class="notion-filter-cb notion-sem-opt-cb" data-sem="3" checked>
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-4" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-4" style="pointer-events: none;">סמסטר ד׳</span>
+                                                <span class="notion-semester-pill sem-4" style="pointer-events: none;">סמסטר 4</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-4" class="notion-filter-cb notion-sem-opt-cb" data-sem="4">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-5" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-5" style="pointer-events: none;">סמסטר ה׳</span>
+                                                <span class="notion-semester-pill sem-5" style="pointer-events: none;">סמסטר 5</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-5" class="notion-filter-cb notion-sem-opt-cb" data-sem="5">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-6" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-6" style="pointer-events: none;">סמסטר ו׳</span>
+                                                <span class="notion-semester-pill sem-6" style="pointer-events: none;">סמסטר 6</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-6" class="notion-filter-cb notion-sem-opt-cb" data-sem="6">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-7" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-7" style="pointer-events: none;">סמסטר ז׳</span>
+                                                <span class="notion-semester-pill sem-7" style="pointer-events: none;">סמסטר 7</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-7" class="notion-filter-cb notion-sem-opt-cb" data-sem="7">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-8" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-8" style="pointer-events: none;">סמסטר ח׳</span>
+                                                <span class="notion-semester-pill sem-8" style="pointer-events: none;">סמסטר 8</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-8" class="notion-filter-cb notion-sem-opt-cb" data-sem="8">
                                         </div>
@@ -2595,7 +2603,7 @@
         <!-- App Global Footer (Developer Credit & Version) -->
         <footer class="app-global-footer">
             <div class="footer-credit-content">
-                <span class="credit-text" style="display: inline-flex; align-items: center; gap: 5px;">by <strong>Adir Moshe</strong> <picture><source srcset="adir_avatar_small.webp?v=4.3.0" type="image/webp"><img src="adir_avatar_small.png?v=4.3.0" alt="Adir" width="15" height="15" style="width: 15px; height: 15px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.5));" loading="lazy" decoding="async"></picture></span>
+                <span class="credit-text" style="display: inline-flex; align-items: center; gap: 5px;">by <strong>Adir Moshe</strong> <picture><source srcset="adir_avatar_small.webp?v=4.4.0" type="image/webp"><img src="adir_avatar_small.png?v=4.4.0" alt="Adir" width="15" height="15" style="width: 15px; height: 15px; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.5));" loading="lazy" decoding="async"></picture></span>
                 <a href="https://www.linkedin.com/in/adir-moshe?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" class="footer-linkedin-btn" title="Adir Moshe on LinkedIn" aria-label="Adir Moshe LinkedIn Profile">
                     <svg class="linkedin-svg-icon" viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
                         <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.25c-.9 0-1.63.73-1.63 1.63s.73 1.63 1.63 1.63 1.63-.73 1.63-1.63c-.01-.9-.74-1.63-1.63-1.63Z"/>
@@ -2605,7 +2613,7 @@
             <div class="footer-left-version" style="display: inline-flex; align-items: center; gap: 8px;">
                 <button type="button" class="app-version-badge" id="footer-report-btn" onclick="window.openBugReportModal()" title="דיווח על תקלה" style="cursor: pointer;">🐛 דיווח תקלה</button>
                 <button type="button" class="app-version-badge" id="btn-accessibility-trigger" onclick="window.openAccessibilityModal()" title="הצהרת נגישות והתאמות" aria-label="פתח תפריט נגישות והתאמות" style="cursor: pointer;">♿ נגישות</button>
-                <button type="button" class="app-version-badge" id="footer-version-badge" title="לחץ לבדיקת עדכונים ורענון המערכת (v4.3.0)" aria-label="בדיקת עדכוני גרסה ורענון המערכת" style="cursor: pointer;">v4.3.0</button>
+                <button type="button" class="app-version-badge" id="footer-version-badge" title="לחץ לבדיקת עדכונים ורענון המערכת (v4.4.0)" aria-label="בדיקת עדכוני גרסה ורענון המערכת" style="cursor: pointer;">v4.4.0</button>
             </div>
         </footer>
 
@@ -2701,15 +2709,15 @@
                     </div>
                     <div style="display: flex; gap: 8px; align-items: center;">
                         <select id="modal-course-semester-select" aria-label="סמסטר מתוכנן לקורס" style="flex: 1; background: var(--bg-deep); border: 1px solid var(--border-color); color: var(--text-light); border-radius: 6px; padding: 7px 12px; font-family: var(--font-body); font-size: 0.88rem;">
-                            <option value="1">שנה א' - סמסטר א'</option>
-                            <option value="2">שנה א' - סמסטר ב'</option>
+                            <option value="1">שנה א' - סמסטר 1</option>
+                            <option value="2">שנה א' - סמסטר 2</option>
                             <option value="9">שנה א׳ - סמסטר קיץ ☀️</option>
-                            <option value="3">שנה ב' - סמסטר ג'</option>
-                            <option value="4">שנה ב' - סמסטר ד'</option>
-                            <option value="5">שנה ג' - סמסטר ה'</option>
-                            <option value="6">שנה ג' - סמסטר ו'</option>
-                            <option value="7">שנה ד' - סמסטר ז'</option>
-                            <option value="8">שנה ד' - סמסטר ח'</option>
+                            <option value="3">שנה ב' - סמסטר 3</option>
+                            <option value="4">שנה ב' - סמסטר 4</option>
+                            <option value="5">שנה ג' - סמסטר 5</option>
+                            <option value="6">שנה ג' - סמסטר 6</option>
+                            <option value="7">שנה ד' - סמסטר 7</option>
+                            <option value="8">שנה ד' - סמסטר 8</option>
                         </select>
                         <button type="button" class="btn btn-sm btn-primary" id="btn-save-course-semester" title="שמור מיקום סמסטר בעץ" style="font-size: 0.82rem; padding: 7px 14px; background: #38bdf8; color: #0f172a; font-weight: 700; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 4px; box-shadow: none;">
                             💾 שמור שינוי
@@ -2917,15 +2925,15 @@
                     <div class="form-group">
                         <label for="course-semester">סמסטר (מספר סידורי):</label>
                         <select id="course-semester">
-                            <option value="1">שנה א' - סמסטר א'</option>
-                            <option value="2">שנה א' - סמסטר ב'</option>
+                            <option value="1">שנה א' - סמסטר 1</option>
+                            <option value="2">שנה א' - סמסטר 2</option>
                             <option value="9">שנה א׳ - סמסטר קיץ ☀️</option>
-                            <option value="3">שנה ב' - סמסטר ג'</option>
-                            <option value="4">שנה ב' - סמסטר ד'</option>
-                            <option value="5">שנה ג' - סמסטר ה'</option>
-                            <option value="6">שנה ג' - סמסטר ו'</option>
-                            <option value="7">שנה ד' - סמסטר ז'</option>
-                            <option value="8">שנה ד' - סמסטר ח'</option>
+                            <option value="3">שנה ב' - סמסטר 3</option>
+                            <option value="4">שנה ב' - סמסטר 4</option>
+                            <option value="5">שנה ג' - סמסטר 5</option>
+                            <option value="6">שנה ג' - סמסטר 6</option>
+                            <option value="7">שנה ד' - סמסטר 7</option>
+                            <option value="8">שנה ד' - סמסטר 8</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -4289,12 +4297,12 @@
                         2. באיזה סמסטר אתה מתחיל עכשיו?
                     </label>
                     <select id="onboarding-current-sem-select" aria-labelledby="lbl-onboarding-current-sem" aria-label="באיזה סמסטר אתה מתחיל עכשיו?" class="form-select" style="width: 100%; padding: 8px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff;">
-                        <option value="1">סמסטר א׳ (שנה א׳ - מתחיל מאפס)</option>
-                        <option value="2">סמסטר ב׳ (שנה א׳)</option>
-                        <option value="3">סמסטר ג׳ (שנה ב׳)</option>
-                        <option value="4">סמסטר ד׳ (שנה ב׳)</option>
-                        <option value="5">סמסטר ה׳ (שנה ג׳)</option>
-                        <option value="6">סמסטר ו׳ (שנה ג׳)</option>
+                        <option value="1">סמסטר 1 (שנה א׳ - מתחיל מאפס)</option>
+                        <option value="2">סמסטר 2 (שנה א׳)</option>
+                        <option value="3">סמסטר 3 (שנה ב׳)</option>
+                        <option value="4">סמסטר 4 (שנה ב׳)</option>
+                        <option value="5">סמסטר 5 (שנה ג׳)</option>
+                        <option value="6">סמסטר 6 (שנה ג׳)</option>
                     </select>
                 </div>
 
@@ -4575,7 +4583,7 @@
         </div>
     </div>
 
-    <!-- Site Audience & Telemetry Modal (v4.3.0) -->
+    <!-- Site Audience & Telemetry Modal (v4.4.0) -->
     <div class="modal-overlay" id="site-analytics-modal" role="dialog" aria-modal="true" style="display: none; align-items: center; justify-content: center; z-index: 10000;">
         <div class="modal-content v342-sa-modal-shell" style="max-width: 1040px; width: 96%; max-height: 92vh; display: flex; flex-direction: column; background: #0b1120; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78); overflow: hidden; padding: 0;">
             <div class="modal-header" style="background: rgba(56, 189, 248, 0.1); border-bottom: 1px solid rgba(56, 189, 248, 0.25); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;">
@@ -4809,7 +4817,7 @@
                             <span style="font-size: 1.3rem;">💻</span>
                             <span style="font-weight: 700; color: #f1f5f9; font-size: 0.95rem;">גרסת שולחן עבודה למחשב (Windows)</span>
                         </div>
-                        <span class="analytics-badge-v2" style="font-size: 0.65rem; background: #075985; box-shadow: none; white-space: nowrap; color: #e0f2fe;">v4.3.0 • x64</span>
+                        <span class="analytics-badge-v2" style="font-size: 0.65rem; background: #075985; box-shadow: none; white-space: nowrap; color: #e0f2fe;">v4.4.0 • x64</span>
                     </div>
                     <p style="font-size: 0.8rem; color: #94a3b8; margin: 0 0 10px 0;">
                         הורדה ישירה של האפליקציה השולחנית למחשב. מורידים את הקובץ, פותחים את התיקייה שבתוכו ומפעילים את Semestero ME.exe.
@@ -5042,34 +5050,34 @@
     <!-- Supabase JS Client for Cloud Sync -->
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
     <!-- Preloaded Authentic User State (Adir Moshe) -->
-    <script defer src="preloaded_user_state.js?v=4.3.0"></script>
+    <script defer src="preloaded_user_state.js?v=4.4.0"></script>
     <!-- Clean Curriculum Template -->
-    <script defer src="curriculum_template.js?v=4.3.0"></script>
+    <script defer src="curriculum_template.js?v=4.4.0"></script>
     <!-- Multi-User Identity & Sync Engine -->
-    <script defer src="own_photo.js?v=4.3.0"></script>
-    <script defer src="auth_sync.js?v=4.3.0"></script>
+    <script defer src="own_photo.js?v=4.4.0"></script>
+    <script defer src="auth_sync.js?v=4.4.0"></script>
     <!-- Site Telemetry & Audience Analytics Engine -->
-    <script defer src="site_analytics.js?v=4.3.0"></script>
+    <script defer src="site_analytics.js?v=4.4.0"></script>
     <!-- Modal & Feature Interactive Help Guide Engine -->
-    <script defer src="pangea_knowledge_hub.js?v=4.3.0"></script>
-    <script defer src="attendance_hub.js?v=4.3.0"></script>
-    <script defer src="exam_readiness_hub.js?v=4.3.0"></script>
-    <script defer src="calendar_sync_engine.js?v=4.3.0"></script>
-    <script defer src="modal_help.js?v=4.3.0"></script>
+    <script defer src="pangea_knowledge_hub.js?v=4.4.0"></script>
+    <script defer src="attendance_hub.js?v=4.4.0"></script>
+    <script defer src="exam_readiness_hub.js?v=4.4.0"></script>
+    <script defer src="calendar_sync_engine.js?v=4.4.0"></script>
+    <script defer src="modal_help.js?v=4.4.0"></script>
     <!-- Interactive Guided Tour Engine -->
-    <script defer src="interactive_tour.js?v=4.3.0"></script>
+    <script defer src="interactive_tour.js?v=4.4.0"></script>
     <!-- Moodle Live Calendar & Tasks Sync Engine -->
-    <script defer src="moodle_sync.js?v=4.3.0"></script>
+    <script defer src="moodle_sync.js?v=4.4.0"></script>
     <!-- Technion ME 2025/2026 Catalog & Electives Database -->
-    <script defer src="planner_catalog.js?v=4.3.0"></script>
+    <script defer src="planner_catalog.js?v=4.4.0"></script>
     <!-- Degree Planner Drag & Drop Engine -->
-    <script defer src="planner_module.js?v=4.3.0"></script>
+    <script defer src="planner_module.js?v=4.4.0"></script>
     <!-- Technion Official Academic Calendar & Holidays Engine -->
-    <script defer src="technion_academic_calendar.js?v=4.3.0"></script>
-    <script defer src="sap_sync_engine.js?v=4.3.0"></script>
+    <script defer src="technion_academic_calendar.js?v=4.4.0"></script>
+    <script defer src="sap_sync_engine.js?v=4.4.0"></script>
     <!-- Algorithmic Timetable Generator & Combinations Studio -->
-    <script defer src="thinking_orbs.js?v=4.3.0"></script>
-    <script defer src="timetable_generator.js?v=4.3.0"></script>
+    <script defer src="thinking_orbs.js?v=4.4.0"></script>
+    <script defer src="timetable_generator.js?v=4.4.0"></script>
     <!-- Core Application Logic -->
 
     <!-- Accessibility Modal (הצהרת נגישות ותפריט התאמות) -->
@@ -5196,24 +5204,24 @@
         </div>
     </div>
 
-    <script defer src="ui_enhancements.js?v=4.3.0"></script>
-    <script defer src="accessibility.js?v=4.3.0"></script>
-    <script defer src="campus_map.js?v=4.3.0"></script>
-    <script defer src="app.js?v=4.3.0"></script>
-    <script defer src="whats_new.js?v=4.3.0"></script>
-    <script defer src="version_window.js?v=4.3.0"></script>
-    <script defer src="wifi_history.js?v=4.3.0"></script>
-    <script defer src="wifi_host.js?v=4.3.0"></script>
-    <script defer src="wifi_sync.js?v=4.3.0"></script>
-    <script defer src="phone_calendar.js?v=4.3.0"></script>
-    <script defer src="phone_reminders.js?v=4.3.0"></script>
-    <script defer src="ai_render.js?v=4.3.0"></script>
-    <script defer src="ai_assistant.js?v=4.3.0"></script>
-    <script defer src="pen_circle.js?v=4.3.0"></script>
-    <script defer src="pen_notes.js?v=4.3.0"></script>
-    <script defer src="screen_motion.js?v=4.3.0"></script>
-    <script defer src="ai_study_panel.js?v=4.3.0"></script>
-    <script defer src="grade_sheet.js?v=4.3.0"></script>
+    <script defer src="ui_enhancements.js?v=4.4.0"></script>
+    <script defer src="accessibility.js?v=4.4.0"></script>
+    <script defer src="campus_map.js?v=4.4.0"></script>
+    <script defer src="app.js?v=4.4.0"></script>
+    <script defer src="whats_new.js?v=4.4.0"></script>
+    <script defer src="version_window.js?v=4.4.0"></script>
+    <script defer src="wifi_history.js?v=4.4.0"></script>
+    <script defer src="wifi_host.js?v=4.4.0"></script>
+    <script defer src="wifi_sync.js?v=4.4.0"></script>
+    <script defer src="phone_calendar.js?v=4.4.0"></script>
+    <script defer src="phone_reminders.js?v=4.4.0"></script>
+    <script defer src="ai_render.js?v=4.4.0"></script>
+    <script defer src="ai_assistant.js?v=4.4.0"></script>
+    <script defer src="pen_circle.js?v=4.4.0"></script>
+    <script defer src="pen_notes.js?v=4.4.0"></script>
+    <script defer src="screen_motion.js?v=4.4.0"></script>
+    <script defer src="ai_study_panel.js?v=4.4.0"></script>
+    <script defer src="grade_sheet.js?v=4.4.0"></script>
     <!-- PWA Service Worker Registration & Live Auto-Update (Engine 2.0) -->
     <script>
         // True from the first touch, click, key or scroll. After that, the page never loads again by itself.
@@ -5240,7 +5248,7 @@
                 else window.location.reload();
             });
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=4.3.0', { updateViaCache: 'none' })
+                navigator.serviceWorker.register('./sw.js?v=4.4.0', { updateViaCache: 'none' })
                     .then(reg => {
                         console.log('[PWA] Service Worker registered with scope:', reg.scope);
                         reg.update().catch(() => {});

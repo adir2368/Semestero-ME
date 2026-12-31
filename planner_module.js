@@ -2900,7 +2900,7 @@
             let moedBDate = parseExamDateObj(moedBStr);
             if (!moedADate) {
                 const baseYear = 2026 + Math.floor(activeSemNum / 2);
-                const baseMonth = (activeSemNum % 2 === 1) ? 1 : 6; // Feb or July
+                const baseMonth = global.semesterTerm(activeSemNum) === 'winter' ? 1 : 6; // Feb or July
                 moedADate = new Date(baseYear, baseMonth, 4 + idx * 4, 9, 0, 0);
             }
             if (!moedBDate) {
@@ -2966,13 +2966,19 @@
 
         return {
             semester: activeSemNum,
-            semesterTitle: semObj.title || `סמסטר ${activeSemNum}`,
+            semesterTitle: semesterTitle(semObj),
             allExams: examCourses,
             moedA: analyzedMoedA,
             moedB: analyzedMoedB,
             collisionsCount: collisions.length,
             recommendedSplit
         };
+    }
+
+    // Titles saved in a plan (and in the catalogs) still say "סמסטר ג׳", so only a summer keeps its saved title.
+    function semesterTitle(sem) {
+        const isSummer = sem.isSummer === true || sem.type === 'summer';
+        return isSummer ? (sem.title || `סמסטר קיץ ${sem.yearLabel || ''}`.trim()) : global.semesterName(sem.semester);
     }
 
     function openExamDensityModal(defaultSemNum) {
@@ -2989,7 +2995,7 @@
         modal.className = 'modal-backdrop active';
         modal.style.cssText = 'position: fixed; inset: 0; background: rgba(10, 15, 29, 0.9); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 100060; padding: 16px;';
 
-        const semOptionsHtml = plan.map(s => `<option value="${s.semester}" ${Number(s.semester) === analysis.semester ? 'selected' : ''}>סמסטר ${s.semester} (${(s.courses || []).length} קורסים)</option>`).join('');
+        const semOptionsHtml = plan.map(s => `<option value="${s.semester}" ${Number(s.semester) === analysis.semester ? 'selected' : ''}>${escapeHtml(semesterTitle(s))} (${(s.courses || []).length} קורסים)</option>`).join('');
 
         const renderExamRow = (item, isMoedBView) => {
             const dateStr = formatHebrewDateShort(isMoedBView ? item.moedBDate : item.moedADate);
@@ -3528,8 +3534,8 @@
             const semWorkload = calculateSemesterWorkload(sem.courses || []);
             const isSummer = sem.isSummer === true || sem.type === 'summer';
             const isActiveSem = !isSummer && Number(semNum) === activeSemNum;
-            const semTitle = isSummer ? (sem.title || `סמסטר קיץ ${sem.yearLabel || ''}`) : `סמסטר ${semNum}`;
-            const activeBadgeHtml = isActiveSem ? `<span class="planner-active-sem-badge" title="הסמסטר הפעיל הנוכחי">● פעיל</span>` : '';
+            const semTitle = semesterTitle(sem);
+            const activeBadgeHtml = isActiveSem ? `<span class="planner-active-sem-badge" role="img" aria-label="הסמסטר הפעיל הנוכחי" title="הסמסטר הפעיל הנוכחי"></span>` : '';
 
             chunks.push(`
                 <div class="planner-semester-col ${isSummer ? 'planner-summer-col' : ''}${isActiveSem ? ' planner-active-sem-col' : ''}" data-semester="${semNum}"${isActiveSem ? ' data-active-semester="1"' : ''}>
@@ -3697,8 +3703,8 @@
                 </div>
             `);
 
-            // After each Spring semester (even semesters like 2, 4, 6, 8), render "+ הוסף סמסטר קיץ" if none exists
-            if (currentMode === 'custom' && !isSummer && semNum % 2 === 0) {
+            // After each spring semester, render "+ הוסף סמסטר קיץ" if none exists
+            if (currentMode === 'custom' && !isSummer && global.semesterTerm(semNum) === 'spring') {
                 const nextSem = plan[idx + 1];
                 const hasSummerNext = nextSem && (nextSem.isSummer === true || nextSem.type === 'summer');
                 if (!hasSummerNext) {
@@ -5110,7 +5116,7 @@
             const semNum = s.semester;
             const isCurrent = semNum === currentSemester;
             const isSummer = s.isSummer === true || s.type === 'summer';
-            const semTitle = isSummer ? (s.title || (s.yearLabel ? `סמסטר קיץ ${s.yearLabel} ☀️` : 'סמסטר קיץ ☀️')) : `סמסטר ${semNum}`;
+            const semTitle = semesterTitle(s);
             semButtonsHtml += `
                 <button type="button" class="sheet-sem-btn ${isCurrent ? 'current' : ''}" data-target-sem="${semNum}">
                     ${escapeHtml(semTitle)} ${isCurrent ? '📍' : ''}
@@ -5289,7 +5295,7 @@
                 ctx.fillStyle = '#38bdf8';
                 ctx.font = 'bold 18px Arial, sans-serif';
                 ctx.textAlign = 'right';
-                ctx.fillText(`סמסטר ${sem.semester || (idx + 1)}`, x + colWidth - 15, y + 30);
+                ctx.fillText(semesterTitle(sem), x + colWidth - 15, y + 30);
 
                 let semCr = 0;
                 (sem.courses || []).forEach(c => semCr += Number(c.credits) || 0);
@@ -5511,8 +5517,8 @@
         // === PREREQUISITE & TERM OFFERING VALIDATION ===
         const prereqStatus = checkPrerequisites(courseObj, targetSemester, activeCourseMap);
         const dependentViolations = getDownstreamDependentViolations(courseObj, targetSemester, getPlan());
-        const isWinter = (targetSemester % 2 === 1 && !targetSemObj.isSummer);
-        const isSpring = (targetSemester % 2 === 0 && !targetSemObj.isSummer);
+        const isWinter = (global.semesterTerm(targetSemester) === 'winter' && !targetSemObj.isSummer);
+        const isSpring = (global.semesterTerm(targetSemester) === 'spring' && !targetSemObj.isSummer);
         const isSummer = targetSemObj.isSummer || targetSemObj.type === 'summer';
         const isIntl = !!(global.gameState && global.gameState.isInternationalStudent);
 
@@ -5941,7 +5947,7 @@
         const semButtons = getPlan().map(s => {
             const semNum = s.semester;
             const isSummer = s.isSummer === true || s.type === 'summer';
-            const semTitle = isSummer ? (s.title || (s.yearLabel ? `סמסטר קיץ ${s.yearLabel} ☀️` : 'סמסטר קיץ ☀️')) : `סמסטר ${semNum}`;
+            const semTitle = semesterTitle(s);
             const prereqCheck = checkPrerequisites(course, semNum, activeMap);
             const isValidPrereq = prereqCheck.valid;
             const depViolations = getDownstreamDependentViolations(course, semNum, getPlan());
@@ -6419,8 +6425,8 @@
         const entry = sm[course.code] || (course.altCode && sm[course.altCode]);
         if (!entry) return;
 
-        const isWinter = targetSemesterNum % 2 === 1 && !targetSemObj.isSummer;
-        const isSpring = targetSemesterNum % 2 === 0 && !targetSemObj.isSummer;
+        const isWinter = global.semesterTerm(targetSemesterNum) === 'winter' && !targetSemObj.isSummer;
+        const isSpring = global.semesterTerm(targetSemesterNum) === 'spring' && !targetSemObj.isSummer;
 
         if (isWinter && entry.winter && course.code !== entry.winter) {
             course.code = entry.winter;
@@ -6459,7 +6465,7 @@
             if (semObj && (semObj.isSummer || semObj.type === 'summer')) {
                 return semObj.title || `קיץ ${semObj.yearLabel || sNum}`;
             }
-            return `סמסטר ${sNum}`;
+            return global.semesterName(sNum);
         };
 
         const autoPlaceRowsHtml = canAutoPlace ? autoPlan.items.map(item => {
@@ -6647,7 +6653,7 @@
         if (semIdx === -1) return;
         const sem = getPlan()[semIdx];
         const isSummer = sem.isSummer === true || sem.type === 'summer';
-        const semTitle = sem.title || (isSummer ? `סמסטר קיץ ${sem.yearLabel || ''}` : `סמסטר ${semNum}`);
+        const semTitle = semesterTitle(sem);
         const courseCount = (sem.courses || []).length;
 
         if (getPlan().length <= 1) {
@@ -6797,7 +6803,7 @@
         });
         const nextSemNum = maxReg + 1;
         const nextLabelEl = document.getElementById('txt-mgr-next-sem-label');
-        if (nextLabelEl) nextLabelEl.textContent = `סמסטר ${nextSemNum} רגיל לתואר`;
+        if (nextLabelEl) nextLabelEl.textContent = global.semesterName(nextSemNum);
 
         // Populate removable list
         const listEl = document.getElementById('sem-mgr-removable-list');
@@ -6808,7 +6814,7 @@
             reversed.forEach(s => {
                 const semNum = s.semester;
                 const isSummer = s.isSummer === true || s.type === 'summer';
-                const semTitle = isSummer ? (s.title || (s.yearLabel ? `סמסטר קיץ ${s.yearLabel} ☀️` : 'סמסטר קיץ ☀️')) : `סמסטר ${semNum}`;
+                const semTitle = semesterTitle(s);
                 const courseCount = (s.courses || []).length;
                 let cr = 0;
                 (s.courses || []).forEach(c => cr += Number(c.credits) || 0);
@@ -6853,15 +6859,13 @@
             const btnAddSummer = document.getElementById('btn-mgr-add-summer-sem');
             if (btnAddSummer) {
                 btnAddSummer.onclick = () => {
-                    let highestEven = 2;
+                    let lastSpring = global.semesterTerm(1) === 'spring' ? 1 : 2;
                     (getPlan() || []).forEach(s => {
-                        if (!s.isSummer && s.type !== 'summer' && s.semester % 2 === 0 && s.semester > highestEven) {
-                            highestEven = s.semester;
+                        if (!s.isSummer && s.type !== 'summer' && global.semesterTerm(s.semester) === 'spring' && s.semester > lastSpring) {
+                            lastSpring = s.semester;
                         }
                     });
-                    if (typeof global.addNewSummerSemester === 'function') {
-                        global.addNewSummerSemester(highestEven);
-                    }
+                    global.addSummerSemesterAfter(lastSpring);
                     openSemesterManagerModal();
                 };
             }
