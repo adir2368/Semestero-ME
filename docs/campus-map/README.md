@@ -16,8 +16,17 @@ Code: `campus_map.js` (`BUILDINGS` are the course buildings, `MORE` has 74 other
 - Rubber and ceramics institute (32.7768, 35.02785): no Hebrew name found.
 - Wolfson microelectronics, Caster electro-optics, Institute of Metals, Mehoudar design center: no separate shape, or not on the 2024 map.
 - Kessel dormitories: in Bat Galim, not on this campus.
-- Course places מרכז קרסו, ביולוגיה אגף חדש, מרכז להנ' חקלאית, סמינר ב 60: still unconfirmed, stay plain text.
+- Course places ביולוגיה אגף חדש, מרכז להנ' חקלאית, סמינר ב 60: still unconfirmed, stay plain text.
 - Never guess a name, a faculty or a spot.
+
+## Which class locations open the map (2026-12-31)
+- Of the 5,500 meetings in the course list, 4,283 name a building and 4,239 of these open the map. The other 1,217 name no place at all.
+- `find` in `campus_map.js` also reads other spellings ("חדר 506 אולמן", "אולמן 506, קומה 5"). "טאוב" with one digit is computer science: the rooms in humanities are 10, 11 and 100.
+- "מרכז הספורט" opens the group of halls beside the pool, not one hall.
+- From the owner (2026-12-31): אולם קנדה is in the Canada community center beside the Canada dorms; מגרשי טניס are the courts beside the sports center; הנדסת מכונות is Kahn (6); a faculty with a number is that hall in the faculty's building; מרכז קרסו belongs to biotechnology and food.
+- מרכז קרסו: the Technion says it is an existing building of its own beside the food faculty (2021). OpenStreetMap has one such building there (32.77737, 35.02782), so that one is marked. No map names it directly.
+- A faculty name alone opens the map only when the faculty teaches in one building, so not for חשמל, הנדסה אזרחית, מדעי הנתונים and ביולוגיה.
+- Stays plain text by the owner's decision: ביולוגיה אגף חדש, מרכז להנ' חקלאית, סמינר ב 60, the studios, מגרשי טניס עליונים, אודיטוריום קנדה, קנדה 1, חוות מחשבים, the stadium.
 
 ## Left to do
 - The owner's yes to the look and to the version. No version bump was made.
