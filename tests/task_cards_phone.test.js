@@ -91,11 +91,17 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '×
     };
     const pulled = () => ev(`pulses.filter(Boolean).length`);
     if (await pull(220) !== 1) problems.push('pulling the screen down does not refresh once');
-    if (await pulled() !== 1) problems.push(`reaching "release to refresh" gives ${await pulled()} vibrations, not 1`);
-    await ev(`pulses.length = 0`); await touch('touchStart', 195, 260); for (const y of [320, 420, 380, 420, 470, 300]) { await touch('touchMove', 195, y); await wait(20); } await touch('touchEnd'); await wait(300);
-    if (await pulled() !== 1) problems.push(`moving back and forth in one pull gives ${await pulled()} vibrations, not 1`);
+    const all = await ev(`pulses.slice()`), rising = all.slice(0, all.indexOf(60)); // 60 is the first pulse at the far end
+    if (!all.includes(60) || rising.length < 3 || rising.some((p, i) => i && p <= rising[i - 1])) problems.push('the vibration does not grow with the pull: ' + all);
+    for (const [what, end] of [['pulling back', y => touch('touchMove', 195, y + 60)], ['letting go', () => touch('touchEnd')], ['a redrawn list', () => ev(`renderNotionTasksTable()`)]]) {
+        const y = await ev(`(() => { document.getElementById('notion-tasks-workspace').scrollTop = 0; const r = document.querySelector('tr[data-task-id]').getBoundingClientRect(); return r.top + r.height / 2; })()`);
+        await touch('touchStart', 195, y); for (const dy of [40, 90, 140, 190]) { await touch('touchMove', 195, y + dy); await wait(20); }
+        const held = await pulsesIn(900); if (held < 6) problems.push(`holding the pull at its end gives only ${held} pulses`);
+        await end(y); await wait(150); const after = await pulsesIn(500); if (after) problems.push(`the pull still vibrates after ${what}`);
+        await touch('touchEnd'); await wait(300);
+    }
     await ev(`localStorage.setItem('semestero_swipe_vibration', 'off')`); if (await pull(220) !== 1 || await pulled()) problems.push('with the setting off, pulling vibrates or does not refresh'); await ev(`localStorage.removeItem('semestero_swipe_vibration')`);
-    if (await pull(70) || await pulled()) problems.push('a short pull refreshes or vibrates');
+    if (await pull(70)) problems.push('a short pull refreshes');
     if (await pull(120, { scroll: 150 })) problems.push('scrolling back up refreshes');
     if (await pull(20, { dx: 60 })) problems.push('a sideways swipe refreshes');
     await size(768, 1024); if (await pull(220)) problems.push('pulling refreshes on a tablet'); await size(390, 844);
