@@ -2253,6 +2253,9 @@ window.applySavedUserTaskOverrides = applySavedUserTaskOverrides;
 
 window.setGlobalGameState = function(newState) {
     gameState = newState;
+    if (typeof window !== 'undefined' && typeof window.normalizeLegacySummerNine === 'function') {
+        window.normalizeLegacySummerNine(gameState);
+    }
     window.gameState = gameState;
     applySavedUserTaskOverrides(gameState);
     if (window.AttendanceHub && newState && newState.attendance) {
@@ -2305,13 +2308,14 @@ function getXpNeeded(level) {
 const SEMESTER_LABELS = {
     1: "שנה א' - סמסטר א'",
     2: "שנה א' - סמסטר ב'",
-    9: "שנה א׳ - סמסטר קיץ ☀️",
+    2.5: "שנה א׳ - סמסטר קיץ ☀️",
     3: "שנה ב' - סמסטר ג'",
     4: "שנה ב' - סמסטר ד'",
     5: "שנה ג' - סמסטר ה'",
     6: "שנה ג' - סמסטר ו'",
     7: "שנה ד' - סמסטר ז'",
-    8: "שנה ד' - סמסטר ח'"
+    8: "שנה ד' - סמסטר ח'",
+    9: "שנה ה׳ - סמסטר 9"
 };
 
 // Course Status Labels
@@ -4117,6 +4121,11 @@ function _loadSavedStateImpl() {
     if (gameState && gameState.characterClass === 'סטודנט למדעי המחשב') {
         gameState.characterClass = 'סטודנט להנדסת מכונות - הטכניון';
     }
+    // Normalize legacy summer-9 entries and matching courses to 2.5 before anything draws or syncs
+    if (typeof window !== 'undefined' && typeof window.normalizeLegacySummerNine === 'function') {
+        window.normalizeLegacySummerNine(gameState);
+    }
+
     // v3.4.0 Re-apply saved manual task Type/Course overrides after load/recovery
     if (typeof applySavedUserTaskOverrides === 'function') {
         applySavedUserTaskOverrides(gameState);
@@ -25054,6 +25063,9 @@ function switchToState(newState) {
         newState.degreePlanUnassigned = gameState.degreePlanUnassigned;
     }
     gameState = newState;
+    if (typeof window !== 'undefined' && typeof window.normalizeLegacySummerNine === 'function') {
+        window.normalizeLegacySummerNine(gameState);
+    }
     window.gameState = gameState;
     if (window.DegreePlanner && typeof window.DegreePlanner.adoptRestoredState === 'function') {
         window.DegreePlanner.adoptRestoredState();
@@ -25250,6 +25262,10 @@ function validateAndSanitizeImportedRevision(rawText, fileMeta = {}) {
                     credits: Number.isFinite(Number(rev.credits)) ? Math.min(300, Math.max(0, Number(rev.credits))) : undefined
                 }));
         }
+    }
+
+    if (typeof window !== 'undefined' && typeof window.normalizeLegacySummerNine === 'function') {
+        window.normalizeLegacySummerNine(sanitized);
     }
 
     return sanitized;

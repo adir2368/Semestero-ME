@@ -1289,9 +1289,108 @@
         return remoteState;
     }
 
+    // Delegates to utils.js when loaded; includes a minimal self-contained fallback for isolated Node VM tests.
+    function normalizeLegacySummerNine(state) {
+        if (!state || typeof state !== 'object') return false;
+        if (typeof window !== 'undefined' && typeof window.normalizeLegacySummerNine === 'function') {
+            return window.normalizeLegacySummerNine(state);
+        }
+        let changed = false;
+        const isSummerEntry = s => Boolean(s && (s.isSummer === true || s.type === 'summer'));
+        const keysOf = (code, altCode, extraId) => {
+            const set = new Set();
+            const add = (val) => {
+                if (val === undefined || val === null || val === '') return;
+                const clean = String(val).trim().replace(/[-\s]/g, '');
+                if (!clean) return;
+                set.add(clean);
+                set.add(clean.replace(/^0+/, ''));
+                if (/^\d{8}$/.test(clean) && clean.startsWith('0') && clean[4] === '0') {
+                    const c6 = clean.slice(1, 4) + clean.slice(5);
+                    set.add(c6);
+                    set.add(c6.replace(/^0+/, ''));
+                } else if (/^\d{6}$/.test(clean)) {
+                    const c8 = '0' + clean.slice(0, 3) + '0' + clean.slice(3);
+                    set.add(c8);
+                    set.add(c8.replace(/^0+/, ''));
+                }
+            };
+            add(code); add(altCode); add(extraId);
+            return Array.from(set);
+        };
+        const regNineKeys = new Set(), legSumKeys = new Set();
+        if (Array.isArray(state.degreePlan)) {
+            let summerChanged = false, target25 = null;
+            const legacyEntries = [];
+            state.degreePlan.forEach(s => {
+                if (!s || typeof s !== 'object') return;
+                const semNum = Number(s.semester);
+                if (semNum === 9) {
+                    if (isSummerEntry(s)) {
+                        (s.courses || []).forEach(c => c && keysOf(c.code, c.altCode, c.id).forEach(k => legSumKeys.add(k)));
+                        legacyEntries.push(s);
+                    } else {
+                        (s.courses || []).forEach(c => c && keysOf(c.code, c.altCode, c.id).forEach(k => regNineKeys.add(k)));
+                    }
+                } else if (semNum === 2.5 && isSummerEntry(s) && !target25) {
+                    target25 = s;
+                }
+            });
+            if (legacyEntries.length > 0) {
+                summerChanged = true; changed = true;
+                const kept = [];
+                state.degreePlan.forEach(s => {
+                    if (!s || typeof s !== 'object') return;
+                    if (legacyEntries.includes(s)) {
+                        if (target25) {
+                            target25.courses = Array.isArray(target25.courses) ? target25.courses : [];
+                            const existing = new Set();
+                            target25.courses.forEach(ec => ec && keysOf(ec.code, ec.altCode, ec.id).forEach(k => existing.add(k)));
+                            (s.courses || []).forEach(c => {
+                                if (!c) return;
+                                const ck = keysOf(c.code, c.altCode, c.id);
+                                if (!ck.some(k => existing.has(k))) { target25.courses.push(c); ck.forEach(k => existing.add(k)); }
+                            });
+                            return;
+                        }
+                        s.semester = 2.5; s.isSummer = true; s.yearLabel = 'א׳';
+                        if (!s.title || s.title === 'סמסטר 9' || s.title === 'סמסטר קיץ ב׳') s.title = 'סמסטר קיץ א׳';
+                        target25 = s;
+                    }
+                    kept.push(s);
+                });
+                state.degreePlan = kept;
+            }
+            if (target25 && isSummerEntry(target25)) {
+                if (target25.yearLabel === 'ב׳' || !target25.yearLabel) {
+                    if (target25.yearLabel !== 'א׳') { target25.yearLabel = 'א׳'; changed = true; }
+                }
+                if (!target25.title || target25.title === 'סמסטר 9' || target25.title === 'סמסטר קיץ ב׳') {
+                    target25.title = 'סמסטר קיץ א׳'; changed = true;
+                }
+            }
+            if (summerChanged) state.degreePlan.sort((a, b) => (Number(a && a.semester) || 1) - (Number(b && b.semester) || 1));
+        }
+        if (state.courses && typeof state.courses === 'object' && !Array.isArray(state.courses)) {
+            Object.entries(state.courses).forEach(([key, course]) => {
+                if (!course || typeof course !== 'object') return;
+                const ck = keysOf(course.code || key, course.altCode, key);
+                if (course.id) keysOf(course.id).forEach(k => ck.push(k));
+                const inReg = ck.some(k => regNineKeys.has(k));
+                const inLeg = ck.some(k => legSumKeys.has(k));
+                if ((inLeg && !inReg && Number(course.semester) !== 2.5) || (Number(course.semester) === 9 && !inReg)) {
+                    course.semester = 2.5; changed = true;
+                }
+            });
+        }
+        return changed;
+    }
+
     // Joins this device's copy with another copy of the same account: the cloud's, or another device's over Wi-Fi.
     // localFirst: this device's copy is the newer one. otherWins: the other copy replaces fields that can't be joined.
     function mergeTwoCopies(localState, remoteState, { base = null, cloudUnchanged = false, localFirst = false, otherWins = false } = {}) {
+        if (localState) normalizeLegacySummerNine(localState);
+        if (remoteState) normalizeLegacySummerNine(remoteState);
         if (!localFirst || !localState) {
             if (!otherWins) mergeRemainingFields(localState, Object.assign({}, remoteState), remoteState, cloudUnchanged, base);
             return applyMergedSyncMetadata(localState, remoteState);
@@ -1328,6 +1427,7 @@
 
     function sanitizeInboundState(state, targetUid) {
         if (!state) return state;
+        normalizeLegacySummerNine(state);
         const effectiveUid = targetUid || (typeof localStorage !== 'undefined' ? localStorage.getItem(SESSION_USER_KEY) : 'guest') || 'guest';
         const isAdirTarget = (effectiveUid === 'adir_moshe' && hasValidSessionProof('adir_moshe'));
 
@@ -1901,6 +2001,7 @@
                 try {
                     const parsed = JSON.parse(saved);
                     if (parsed && parsed.courses && Object.keys(parsed.courses).length > 0) {
+                        normalizeLegacySummerNine(parsed);
                         if (user.id === 'adir_moshe') {
                             const isAdirCorrupted = !parsed.gpa || parsed.gpa === 0 || !parsed.courses['104041'] || !parsed.courses['104041'].grade;
                             if (isAdirCorrupted) {
@@ -4198,6 +4299,7 @@
                 let localState = null;
                 try {
                     localState = localRaw ? JSON.parse(localRaw) : null;
+                    if (localState) normalizeLegacySummerNine(localState);
                 } catch (e) {}
 
                 const lastSyncedAt = getCachedRemoteUpdatedAt(user.id);
@@ -4322,9 +4424,13 @@
         getSavedCopy() {
             const uid = this.getActiveUser().id;
             let state = null;
-            try { state = JSON.parse(localStorage.getItem(this.getUserStorageKey(uid)) || 'null'); } catch (e) {}
+            try {
+                state = JSON.parse(localStorage.getItem(this.getUserStorageKey(uid)) || 'null');
+                if (state) normalizeLegacySummerNine(state);
+            } catch (e) {}
             return { uid, state };
         },
+        normalizeLegacySummerNine,
         fingerprintsOf(state) { return stateFingerprints(state); },
 
         // Joins another device's copy of this account into this device. fields: fingerprints of what both devices last had in common, or null.

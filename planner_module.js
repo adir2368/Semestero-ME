@@ -837,12 +837,12 @@
             // Keep user exclusions intact
         }
 
-        // 1. Purge removed/exempt courses & normalize legacy summer semester === 9 -> 2.5 (never touch regular semester 9)
+        // 1. Normalize legacy summer semester === 9 -> 2.5 across BOTH plan & courses (never touch regular semester 9)
+        if (typeof global.normalizeLegacySummerNine === 'function') {
+            global.normalizeLegacySummerNine(global.gameState);
+        }
         if (getPlan()) {
             getPlan().forEach(sem => {
-                if (sem && Number(sem.semester) === 9 && (sem.isSummer === true || sem.type === 'summer')) {
-                    sem.semester = 2.5;
-                }
                 sem.courses = (sem.courses || []).filter(c => !isPurgedCourse(c.code, c.altCode));
             });
         }
@@ -1343,12 +1343,13 @@
                     let targetSemObj = getPlan().find(s => Number(s.semester) === Number(semNumber));
                     if (!targetSemObj) {
                         const isSummer = semNumber % 1 !== 0;
-                        const yearNum = Math.ceil(semNumber / 2);
+                        const yearNum = Math.ceil(Math.floor(semNumber) / 2);
                         const hebrewYears = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
                         const yearLabel = hebrewYears[yearNum - 1] || `${yearNum}`;
                         targetSemObj = {
                             semester: semNumber,
                             isSummer: isSummer,
+                            ...(isSummer ? { yearLabel } : {}),
                             title: isSummer ? `סמסטר קיץ ${yearLabel}` : `סמסטר ${semNumber}`,
                             targetCredits: isSummer ? 10.0 : 20.0,
                             courses: []
@@ -6073,6 +6074,9 @@
             if (Array.isArray(plan) && plan.length > 0) {
                 setPlan(JSON.parse(JSON.stringify(plan)));
                 setUnassigned(Array.isArray(unassigned) ? JSON.parse(JSON.stringify(unassigned)) : []);
+                if (typeof global.normalizeLegacySummerNine === 'function') {
+                    global.normalizeLegacySummerNine(global.gameState);
+                }
                 if (getPlan()) {
                     getPlan().forEach(sem => {
                         sem.courses = (sem.courses || []).filter(c => !isPurgedCourse(c.code, c.altCode));
@@ -6221,11 +6225,12 @@
             let targetSemObj = getPlan().find(s => Number(s.semester) === Number(semNum));
             if (!targetSemObj) {
                 const isSummer = semNum % 1 !== 0;
-                const yearNum = Math.ceil(semNum / 2);
+                const yearNum = Math.ceil(Math.floor(semNum) / 2);
                 const hebrewYears = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
                 const yearLabel = hebrewYears[yearNum - 1] || `${yearNum}`;
                 targetSemObj = {
                     semester: semNum,
+                    ...(isSummer ? { yearLabel } : {}),
                     label: isSummer ? `שנה ${yearLabel} - סמסטר קיץ ☀️` : `סמסטר ${semNum}`,
                     title: isSummer ? `סמסטר קיץ ${yearLabel}` : `סמסטר ${semNum}`,
                     isSummer: isSummer,
@@ -6340,11 +6345,12 @@
                 let prevSemObj = getPlan().find(s => Number(s.semester) === prevSemNum);
                 if (!prevSemObj) {
                     const isSummer = prevSemNum % 1 !== 0;
-                    const yearNum = Math.ceil(prevSemNum / 2);
+                    const yearNum = Math.ceil(Math.floor(prevSemNum) / 2);
                     const hebrewYears = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
                     const yearLabel = hebrewYears[yearNum - 1] || `${yearNum}`;
                     prevSemObj = {
                         semester: prevSemNum,
+                        ...(isSummer ? { yearLabel } : {}),
                         label: isSummer ? `שנה ${yearLabel} - סמסטר קיץ ☀️` : `סמסטר ${prevSemNum}`,
                         title: isSummer ? `סמסטר קיץ ${yearLabel}` : `סמסטר ${prevSemNum}`,
                         isSummer: isSummer,
@@ -6597,7 +6603,7 @@
             return;
         }
 
-        const yearNumber = Math.ceil(afterSemesterNum / 2);
+        const yearNumber = Math.ceil(Math.floor(afterSemesterNum) / 2);
         const hebrewLetters = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'];
         const yearLabel = hebrewLetters[yearNumber - 1] || `${yearNumber}`;
 

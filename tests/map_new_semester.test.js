@@ -108,7 +108,7 @@ async function withPage(site, port, opts, fn) {
         } else {
             await send('Emulation.setTouchEmulationEnabled', { enabled: false });
         }
-        await send('Page.addScriptToEvaluateOnNewDocument', { source: SETUP });
+        await send('Page.addScriptToEvaluateOnNewDocument', { source: SETUP + (opts.initScript || '') });
         const openMap = async () => {
             await send('Page.navigate', { url: `${site}/index.html?qa_map_new_sem=${port}` });
             await until(
@@ -300,6 +300,270 @@ async function runSyncCheck() {
     server.close();
     fs.rmSync(folder, { recursive: true, force: true });
     console.log('✓ two-device sync (Wi-Fi + cloud): Semester 9 creation, flag, and undo propagate cleanly');
+}
+
+async function runLegacySummerAndTitleChecks(site) {
+    const sample = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/sample_student_state.json'), 'utf8'));
+    const buildOldSummerState = (includeRegularNine = false) => {
+        const s = JSON.parse(JSON.stringify(sample));
+        // Remove 104041 from any existing semester and place in legacy summer semester: 9
+        let c104 = null;
+        s.degreePlan.forEach(sem => {
+            const idx = (sem.courses || []).findIndex(c => c && (c.code === '104041' || c.code === '01040041' || c.altCode === '104041'));
+            if (idx !== -1) c104 = sem.courses.splice(idx, 1)[0];
+        });
+        if (!c104) c104 = { code: '01040041', altCode: '104041', name: 'חדו״א 1מ׳', credits: 5, type: 'mandatory', prereqs: [] };
+        s.degreePlan.push({ semester: 9, isSummer: true, type: 'summer', courses: [c104] });
+        if (!s.courses['104041']) s.courses['104041'] = { id: '104041', code: '104041', altCode: '01040041', name: 'חדו״א 1מ׳', credits: 5, tasks: [] };
+        s.courses['104041'].semester = 9;
+        s.courses['104041'].status = 'mastered';
+        s.courses['104041'].grade = 92;
+
+        if (includeRegularNine) {
+            let c034 = null;
+            s.degreePlan.forEach(sem => {
+                if (sem.isSummer) return;
+                const idx = (sem.courses || []).findIndex(c => c && (c.code === '034383' || c.code === '00340383' || c.altCode === '034383'));
+                if (idx !== -1) c034 = sem.courses.splice(idx, 1)[0];
+            });
+            if (!c034) c034 = { code: '00340383', altCode: '034383', name: 'מתודולוגיות פיתוח הנדסי 2', credits: 0.5, type: 'mandatory', prereqs: [] };
+            s.degreePlan.push({ semester: 9, isSummer: false, title: 'סמסטר 9', targetCredits: 20, courses: [c034] });
+            if (!s.courses['034383']) s.courses['034383'] = { id: '034383', code: '034383', altCode: '00340383', name: 'מתודולוגיות פיתוח הנדסי 2', credits: 0.5, tasks: [] };
+            s.courses['034383'].semester = 9;
+            s.courses['034383'].status = 'available';
+        }
+        return s;
+    };
+
+    const seedScript = (stateObj) => `
+        if (!localStorage.getItem('__seeded_legacy_summer')) {
+            localStorage.setItem('ast_user_state_guest', ${JSON.stringify(JSON.stringify(stateObj))});
+            localStorage.setItem('__seeded_legacy_summer', '1');
+        }
+    `;
+
+    // A. Old summer data at start (real Chrome)
+    const oldSummerState = buildOldSummerState(false);
+    await withPage(site, BASE_PORT + 2, { width: 1280, height: 800, mobile: false, touch: false, initScript: seedScript(oldSummerState) }, async ({ ev }) => {
+        const atStart = await ev(`(() => {
+            const c = gameState.courses['104041'];
+            const plan25 = (gameState.degreePlan || []).find(s => Number(s.semester) === 2.5 && s.isSummer);
+            const plan9 = (gameState.degreePlan || []).find(s => Number(s.semester) === 9);
+            return {
+                courseSem: Number(c && c.semester),
+                hasPlan25With104041: Boolean(plan25 && (plan25.courses || []).some(x => x.code === '104041' || x.code === '01040041' || x.altCode === '104041')),
+                hasPlan9: Boolean(plan9),
+                plan25Title: plan25 ? (plan25.title || '') : '',
+                mapHas25: Boolean(document.querySelector('.fc-semester-band[data-sem="2.5"]')),
+                mapHas9: Boolean(document.querySelector('.fc-semester-band[data-sem="9"]')),
+                stats25: getSemesterStats(2.5).gpa,
+                stats9: getSemesterStats(9).gpa
+            };
+        })()`);
+        assert.equal(atStart.courseSem, 2.5, `old summer at start: course 104041 must move to 2.5, got ${JSON.stringify(atStart)}`);
+        assert.equal(atStart.hasPlan25With104041, true, `old summer at start: plan entry 2.5 must hold 104041, got ${JSON.stringify(atStart)}`);
+        assert.equal(atStart.hasPlan9, false, `old summer at start: no semester 9 entry should remain, got ${JSON.stringify(atStart)}`);
+        assert.equal(atStart.mapHas25, true, 'old summer at start: map must show semester 2.5');
+        assert.equal(atStart.mapHas9, false, 'old summer at start: map must NOT show semester 9');
+        assert.equal(atStart.stats25, 92, 'old summer at start: getSemesterStats(2.5) must include 104041 (92)');
+        assert.equal(atStart.stats9, 0, 'old summer at start: getSemesterStats(9) must be 0');
+
+        // Planner shows 2.5 (year א׳, NOT ב׳) and no 9
+        await ev(`switchTab('planner');`);
+        await wait(250);
+        const plannerCheck = await ev(`(() => {
+            const col25 = document.querySelector('.planner-semester-col[data-semester="2.5"]');
+            const col9 = document.querySelector('.planner-semester-col[data-semester="9"]');
+            return { has25: Boolean(col25), has9: Boolean(col9), title25: col25 ? (col25.querySelector('.semester-col-title')?.textContent || '') : '' };
+        })()`);
+        assert.equal(plannerCheck.has25, true, 'planner must show 2.5 column for legacy summer');
+        assert.equal(plannerCheck.has9, false, 'planner must NOT show 9 column for legacy summer');
+        assert.ok(plannerCheck.title25.includes('א׳') && !plannerCheck.title25.includes('ב׳'), `summer 2.5 title must be year א׳, got: "${plannerCheck.title25}"`);
+
+        // Task semester filter must not show 9
+        await ev(`switchTab('tasks');`);
+        await wait(200);
+        assert.equal(await ev(`Boolean(document.querySelector('#notion-semester-filter-popover .notion-sem-opt-cb[data-sem="9"]'))`), false, 'task filter must NOT show semester 9 for legacy summer');
+
+        // GradeSheet places 104041 in 2.5 (סמסטר קיץ א׳), not 9
+        const gs = await ev(`(() => {
+            const d = GradeSheet.getTranscriptData();
+            return {
+                s25: d.semesters.find(s => Number(s.semester) === 2.5),
+                s9: d.semesters.find(s => Number(s.semester) === 9)
+            };
+        })()`);
+        assert.ok(gs.s25 && gs.s25.courses.some(c => c.code === '104041'), `GradeSheet must list 104041 under 2.5, got: ${JSON.stringify(gs)}`);
+        assert.ok(gs.s25.name.includes('קיץ א׳'), `GradeSheet 2.5 name must include קיץ א׳, got: ${gs.s25.name}`);
+        assert.ok(!gs.s9 || !gs.s9.courses.some(c => c.code === '104041'), 'GradeSheet must NOT list 104041 under semester 9');
+
+        // B. Old summer from a backup file (with plan), backup without plan, and adoptPlanFromState
+        const backupJson = JSON.stringify(oldSummerState);
+        const afterBackup = await ev(`(() => {
+            replaceStateFromBackup(validateAndSanitizeImportedRevision(${JSON.stringify(backupJson)}));
+            const c = gameState.courses['104041'];
+            const p25 = (gameState.degreePlan || []).find(s => Number(s.semester) === 2.5 && s.isSummer);
+            const p9 = (gameState.degreePlan || []).find(s => Number(s.semester) === 9);
+            return { courseSem: Number(c.semester), has25: Boolean(p25), has9: Boolean(p9) };
+        })()`);
+        assert.deepEqual(afterBackup, { courseSem: 2.5, has25: true, has9: false }, `backup restore failed to normalize legacy summer: ${JSON.stringify(afterBackup)}`);
+
+        const backupNoPlan = JSON.parse(JSON.stringify(oldSummerState));
+        delete backupNoPlan.degreePlan;
+        delete backupNoPlan.degreePlanUnassigned;
+        const afterNoPlanBackup = await ev(`(() => {
+            replaceStateFromBackup(validateAndSanitizeImportedRevision(${JSON.stringify(JSON.stringify(backupNoPlan))}));
+            return Number(gameState.courses['104041'].semester);
+        })()`);
+        assert.equal(afterNoPlanBackup, 2.5, 'backup without degreePlan must normalize lone course semester 9 to 2.5');
+
+        const afterAdopt = await ev(`(() => {
+            const p = ${JSON.stringify(oldSummerState.degreePlan)};
+            gameState.courses['104041'].semester = 9;
+            DegreePlanner.adoptPlanFromState(p, []);
+            return {
+                courseSem: Number(gameState.courses['104041'].semester),
+                has25: Boolean(DegreePlanner.getCustomPlan().find(s => Number(s.semester) === 2.5 && s.isSummer)),
+                has9: Boolean(DegreePlanner.getCustomPlan().find(s => Number(s.semester) === 9))
+            };
+        })()`);
+        assert.deepEqual(afterAdopt, { courseSem: 2.5, has25: true, has9: false }, `adoptPlanFromState failed to normalize legacy summer: ${JSON.stringify(afterAdopt)}`);
+
+        // E. Summer semester titles use Math.ceil(Math.floor(sem) / 2) everywhere
+        const summerTitles = await ev(`(() => {
+            const out = {};
+            for (const s of [2.5, 4.5, 6.5, 8.5]) {
+                out[s] = {
+                    meta: getHebrewSemesterMeta(s).fullLabel,
+                    gs: GradeSheet.getSemesterName(s)
+                };
+            }
+            // Verify planner's setCourseSemester creates right year label for 4.5 (year ב׳, NOT ג׳)
+            DegreePlanner.setCourseSemester('104041', 4.5);
+            const p45 = DegreePlanner.getCustomPlan().find(x => Number(x.semester) === 4.5);
+            out.planner45 = p45 ? p45.title : '';
+            // Verify syncAllCoursesFromGameState creates right year label for 6.5 (year ג׳, NOT ד׳)
+            gameState.courses['104041'].semester = 6.5;
+            DegreePlanner.syncTreeToPlanner();
+            const p65 = DegreePlanner.getCustomPlan().find(x => Number(x.semester) === 6.5);
+            out.planner65 = p65 ? p65.title : '';
+            // Verify undoMoveToNewSemester creates right year label for 2.5 (year א׳, NOT ב׳)
+            DegreePlanner.undoMoveToNewSemester('104041', 2.5, 9);
+            const p25 = DegreePlanner.getCustomPlan().find(x => Number(x.semester) === 2.5);
+            out.planner25 = p25 ? p25.title : '';
+            return out;
+        })()`);
+        const expectedYears = { '2.5': 'א׳', '4.5': 'ב׳', '6.5': 'ג׳', '8.5': 'ד׳' };
+        for (const [sem, yr] of Object.entries(expectedYears)) {
+            assert.ok(summerTitles[sem].meta.includes(`שנה ${yr}`), `getHebrewSemesterMeta(${sem}) wrong year: ${summerTitles[sem].meta}`);
+            assert.ok(summerTitles[sem].gs.includes(`קיץ ${yr}`), `GradeSheet.getSemesterName(${sem}) wrong year: ${summerTitles[sem].gs}`);
+        }
+        assert.ok(summerTitles.planner25.includes('א׳') && !summerTitles.planner25.includes('ב׳'), `undoMoveToNewSemester 2.5 title wrong: ${summerTitles.planner25}`);
+        assert.ok(summerTitles.planner45.includes('ב׳') && !summerTitles.planner45.includes('ג׳'), `setCourseSemester 4.5 title wrong: ${summerTitles.planner45}`);
+        assert.ok(summerTitles.planner65.includes('ג׳') && !summerTitles.planner65.includes('ד׳'), `syncTreeToPlanner 6.5 title wrong: ${summerTitles.planner65}`);
+    });
+
+    // C. Real regular semester 9 AND legacy summer 9 in the SAME record + idempotency
+    const bothState = buildOldSummerState(true);
+    await withPage(site, BASE_PORT + 3, { width: 1280, height: 800, mobile: false, touch: false, initScript: seedScript(bothState) }, async ({ ev }) => {
+        const bothRes = await ev(`(() => {
+            const p25 = (gameState.degreePlan || []).find(s => Number(s.semester) === 2.5 && s.isSummer);
+            const p9 = (gameState.degreePlan || []).find(s => Number(s.semester) === 9 && !s.isSummer);
+            const before2 = JSON.stringify(gameState);
+            const secondChanged = typeof normalizeLegacySummerNine === 'function' ? normalizeLegacySummerNine(gameState) : 'MISSING_FN';
+            const after2 = JSON.stringify(gameState);
+            return {
+                c104Sem: Number(gameState.courses['104041'].semester),
+                c034Sem: Number(gameState.courses['034383'].semester),
+                p25Has104: Boolean(p25 && (p25.courses || []).some(x => x.code === '104041' || x.code === '01040041' || x.altCode === '104041')),
+                p9Has034: Boolean(p9 && (p9.courses || []).some(x => x.code === '034383' || x.code === '00340383' || x.altCode === '034383')),
+                p9Has104: Boolean(p9 && (p9.courses || []).some(x => x.code === '104041' || x.code === '01040041' || x.altCode === '104041')),
+                secondChanged,
+                identical: before2 === after2
+            };
+        })()`);
+        assert.deepEqual(bothRes, {
+            c104Sem: 2.5,
+            c034Sem: 9,
+            p25Has104: true,
+            p9Has034: true,
+            p9Has104: false,
+            secondChanged: false,
+            identical: true
+        }, `dual summer-9 + regular-9 record or idempotency failed: ${JSON.stringify(bothRes)}`);
+    });
+
+    // D. Cloud pull + two devices settling without repeated uploads (Cloud + Wi-Fi)
+    const cloudSeed = buildOldSummerState(false);
+    const cloud = await createCloudDb({ students: [{ id: 'st_leg9', name: 'leg9', email: 'leg9@x.com', password: 'pass-leg9', state: JSON.parse(JSON.stringify(cloudSeed)) }] });
+    await cloud.close();
+    const login = async () => {
+        const d = device(cloud);
+        assert.equal(await d.A.loginWithPassword('leg9@x.com', 'pass-leg9'), true);
+        return d;
+    };
+    const dev1 = await login(), dev2 = await login();
+    assert.equal(Number(dev1.win.gameState.courses['104041'].semester), 2.5, 'cloud login dev1 must normalize 104041 to 2.5');
+    assert.ok(dev1.win.gameState.degreePlan.some(s => Number(s.semester) === 2.5 && s.isSummer), 'cloud login dev1 must normalize plan entry to 2.5');
+    assert.ok(!dev1.win.gameState.degreePlan.some(s => Number(s.semester) === 9), 'cloud login dev1 must not keep plan entry 9');
+    assert.equal(Number(dev2.win.gameState.courses['104041'].semester), 2.5, 'cloud login dev2 must normalize 104041 to 2.5');
+
+    const saves1Before = dev1.count('sem_save'), saves2Before = dev2.count('sem_save');
+    for (let i = 0; i < 3; i++) {
+        await dev1.A.pullLatestStateFromCloud(false);
+        await dev2.A.pullLatestStateFromCloud(false);
+    }
+    assert.equal(dev1.count('sem_save'), saves1Before, 'dev1 must NOT repeatedly upload legacy-summer normalization');
+    assert.equal(dev2.count('sem_save'), saves2Before, 'dev2 must NOT repeatedly upload legacy-summer normalization');
+
+    // Wi-Fi settle check between dev1 and dev2
+    const wifiSrc = ['wifi_history', 'wifi_host', 'wifi_sync'].map(f => fs.readFileSync(path.join(ROOT, f + '.js'), 'utf8')).join('\n');
+    const loadWifi = (d, extra) => {
+        Object.assign(d.win, { TextEncoder, TextDecoder, Uint8Array, DataView, Blob, btoa, atob, CustomEvent: class {}, setInterval: () => 0 }, extra);
+        d.win.document.dispatchEvent = () => {};
+        d.win.document.addEventListener = () => {};
+        d.win.document.activeElement = { matches: () => false };
+        vm.runInContext(wifiSrc, d.win);
+    };
+    const probe = net.createServer();
+    const port = await new Promise(r => probe.listen(0, () => { const p = probe.address().port; probe.close(() => r(p)); }));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'sem-leg9-wifi-'));
+    const server = createWifiServer({ file: path.join(folder, 'wifi.dat'), port, account: async () => dev1.win.WifiSync.account(), onSync: async q => JSON.parse(JSON.stringify(dev1.win.WifiSync.receive(JSON.parse(JSON.stringify(q))))) });
+    loadWifi(dev1, { electronAPI: { wifiStatus: async () => server.status(), wifiChanged: async () => server.tellDevices() } });
+    server.start();
+    const line = (text) => new Promise((done, fail) => {
+        const s = net.connect(port, '127.0.0.1'); let got = '', sent = false;
+        s.on('error', fail);
+        s.on('data', d => { got += d; if (!got.endsWith('\n')) return; if (!text || sent) { done(got.trim()); s.destroy(); } else { sent = true; got = ''; s.write(text + '\n'); } });
+    });
+    const results = {};
+    loadWifi(dev2, {
+        SemesteroWidgetBridge: {
+            wifiTake: id => results[id],
+            wifiAsk: async (id, host, text) => {
+                try { results[id] = !host ? JSON.stringify([{ host: '127.0.0.1', hello: JSON.parse(await line('')) }]) : await line(text); } catch { results[id] = ''; }
+                dev2.win.WifiSync.nativeDone(id);
+            }
+        }
+    });
+    const input = { value: '' }; let pairBtn = null;
+    const boxes = { 'settings-card-wifi': {}, 'wifi-sync-content': { replaceChildren(...c) { pairBtn = c.find(x => x && ['חבר', 'סנכרן עכשיו'].includes(x.textContent)) || pairBtn; } }, 'wifi-code-input': input };
+    const origGetEl = dev2.win.document.getElementById;
+    dev2.win.document.getElementById = id => boxes[id] || origGetEl(id);
+    dev2.win.document.createElement = () => ({ append(...c) { pairBtn = c.find(x => x && x.textContent === 'חבר') || pairBtn; }, setAttribute() {}, classList: { toggle() {} } });
+    const pairCode = server.startPairing().code;
+    await dev2.win.WifiSync.render();
+    input.value = pairCode;
+    await dev2.win.WifiSync.render();
+    await pairBtn.onclick();
+    dev1.net.status = 402; dev2.net.status = 402;
+    const lmBefore = dev1.win.gameState.lastModified;
+    for (let i = 0; i < 3; i++) await dev2.win.WifiSync.sync(false);
+    assert.equal(dev1.win.gameState.lastModified, lmBefore, 'Wi-Fi sync must settle without advancing lastModified');
+    server.close();
+    fs.rmSync(folder, { recursive: true, force: true });
+
+    console.log('✓ legacy summer 9: start, backup, adoptPlan, dual summer+regular 9, idempotency, cloud/Wi-Fi settle, and summer titles');
 }
 
 (async () => {
@@ -529,6 +793,9 @@ async function runSyncCheck() {
 
         // 3. Two-device sync check (Wi-Fi + cloud)
         await runSyncCheck();
+
+        // 4. Legacy summer 9 migration, dual sem-9, idempotency, sync settle, and summer year titles
+        await runLegacySummerAndTitleChecks(site);
     } finally {
         server.close();
     }
