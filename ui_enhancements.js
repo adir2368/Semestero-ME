@@ -5023,6 +5023,7 @@ ${closeTag}`;
                         notify('סומן כהושלם ✓', 'success');
                     }
                     saveStudyState(st);
+                    if (isNowDone && window.vibrateForDone) window.vibrateForDone();
                     if (st.subTab === 'tracker' && st.viewMode === 'reader' && document.getElementById('v331-study-iframe')) {
                         paintDoneButton(markDoneBtn, isNowDone);
                         const cb = document.querySelector(`#v340-reader-side-checklist input[data-v331-lec-done="${n}"]`);
@@ -5172,6 +5173,7 @@ ${closeTag}`;
                     return;
                 }
                 if (t.dataset && t.dataset.v331LecDone !== undefined) {
+                    if (t.checked && window.vibrateForDone) window.vibrateForDone();
                     const st = loadStudyState();
                     const arr = (st.progress[st.courseCode] = st.progress[st.courseCode] || { resume: 1, done: [], pangea: [], review: [] }).done;
                     const n = Number(t.dataset.v331LecDone);

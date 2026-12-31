@@ -10750,6 +10750,7 @@ function renderModalTaskList(course) {
                 // XP changes
                 if (isDone && !wasCompleted) {
                     addXp(task.xp);
+                    vibrateForDone();
                 } else if (wasCompleted && !isDone) {
                     addXp(-task.xp);
                 }
@@ -13751,6 +13752,7 @@ function bulkSetTasksStatus(newStatus) {
     items.forEach(({ courseCode, taskId }) => {
         toggleTaskStatusInState(courseCode, taskId, newStatus, true);
     });
+    if (newStatus === 'done' || newStatus === 'submitted') vibrateForDone(); // once for all of them
 
     window.selectedTasksMap.clear();
     saveState();
@@ -14134,6 +14136,9 @@ function vibrateForSwipe(strength, ms = Math.round(8 + strength * 22)) {
     } catch (e) {}
 }
 
+// One light vibration when a task or a chapter is marked as done, under the same setting. Never for removing the mark.
+function vibrateForDone() { vibrateForSwipe(0.45, 18); }
+
 // Past the point where letting go does something, it buzzes wildly until the finger lifts or goes back.
 // It also stops by itself once isHeld says no: a list redrawn under the finger never reports that the finger lifted.
 function makeEndBuzz(isHeld) {
@@ -14226,7 +14231,7 @@ function initPhoneTaskSwipe(tableBody) {
         const task = taskOf(row);
         if (!task) return;
         const before = task.status || 'not_started';
-        toggleTaskStatusInState(courseCode, taskId, action.status);
+        toggleTaskStatusInState(courseCode, taskId, action.status, false, false, true);
         notifyStateChanged({ tab: 'tasks' });
         offerUndo(`${task.title}: ${action.label}`, () => toggleTaskStatusInState(courseCode, taskId, before, true), 'הסטטוס הוחזר');
     }, { passive: true });
@@ -15363,7 +15368,8 @@ function showTaskCompletionVerificationModal(courseCode, task, newStatus) {
 window.showTaskCompletionVerificationModal = showTaskCompletionVerificationModal;
 
 // Modify status inside our global game state and handle XP triggers
-function toggleTaskStatusInState(courseCode, taskId, newStatus, skipRecalcAndSave = false, forceConfirmed = false) {
+// alreadyFelt: the finger felt this change already, as in a swipe, so marking as done doesn't vibrate again
+function toggleTaskStatusInState(courseCode, taskId, newStatus, skipRecalcAndSave = false, forceConfirmed = false, alreadyFelt = false) {
     const course = (typeof resolveCourseForTask === 'function' ? resolveCourseForTask(courseCode) : null) || (gameState && gameState.courses && gameState.courses[courseCode]);
     if (!course || !Array.isArray(course.tasks)) return;
     const task = course.tasks.find(t => t.id === taskId);
@@ -15398,6 +15404,7 @@ function toggleTaskStatusInState(courseCode, taskId, newStatus, skipRecalcAndSav
     // Add/remove XP
     if (!wasComplete && isComplete) {
         addXp(task.xp);
+        if (!skipRecalcAndSave && !alreadyFelt) vibrateForDone();
     } else if (wasComplete && !isComplete) {
         addXp(-task.xp);
     }
@@ -29579,6 +29586,7 @@ function completeTaskFromNotification(courseCode, taskId) {
         showToastNotification(`משימה הושלמה בהצלחה: "${task.title}" [${course.name}]`, 'success');
     }
 
+    vibrateForDone();
     notifyStateChanged();
     renderInAppNotificationHub();
 }
@@ -32193,6 +32201,7 @@ function setHomeworkComponentLifecycle(courseCode, sheetIndex, compType, newStat
         }
     }
     reviveSheetTaskFromTombstones(course.code, targetTask, nowTs);
+    if (targetTask.completed) vibrateForDone();
 
     if (typeof saveState === 'function') saveState();
 
@@ -32264,6 +32273,7 @@ function setHomeworkSheetLifecycle(courseCode, sheetIndex, newStatus) {
         }
     }
     reviveSheetTaskFromTombstones(course.code, targetTask, nowTs);
+    if (targetTask.completed) vibrateForDone();
 
     if (typeof saveState === 'function') saveState();
 
@@ -32339,6 +32349,7 @@ function toggleHomeworkSheetComponent(courseCode, sheetIndex, compType) {
         }
     }
     reviveSheetTaskFromTombstones(course.code, targetTask, nowTs);
+    if (targetTask.completed) vibrateForDone();
 
     if (typeof saveState === 'function') saveState();
 

@@ -80,6 +80,19 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '×
     }
     await ev(`localStorage.setItem('semestero_swipe_vibration', 'off')`); if ((await swipe('c1', 180)).filter(Boolean).length) problems.push('it vibrates although the setting is off'); await undo(); await ev(`localStorage.removeItem('semestero_swipe_vibration')`);
 
+    // Marking a task as done without a swipe gives one light vibration. Removing the mark, or the setting off, gives none. A swipe adds none of its own.
+    const felt = async action => { await ev(`pulses.length = 0; ${action}; 0`); await wait(150); return (await ev(`pulses.slice()`)).filter(Boolean).length; };
+    const mark = to => `toggleTaskStatusInState('034035', 'c1', '${to}')`;
+    for (const [what, action, want] of [['starting a task', mark('in_progress'), 0], ['marking a task as done', mark('done'), 1], ['removing the mark', mark('not_started'), 0],
+        ['marking several tasks as done', `window.selectedTasksMap = new Map([['a', { courseCode: '034035', taskId: 'c1' }], ['b', { courseCode: '034035', taskId: 'c4' }]]); bulkSetTasksStatus('done')`, 1],
+        ['removing several marks', `for (const id of ['c1', 'c4']) toggleTaskStatusInState('034035', id, 'not_started')`, 0], ['marking with the setting off', `localStorage.setItem('semestero_swipe_vibration', 'off'); ${mark('done')}`, 0]]) {
+        const got = await felt(action); if (got !== want) problems.push(`${what} gives ${got} vibrations, not ${want}`);
+    }
+    await ev(`localStorage.removeItem('semestero_swipe_vibration'); ${mark('not_started')}; notifyStateChanged({ tab: 'tasks' }); 0`); await wait(300);
+    await ev(`window.realDone = window.vibrateForDone; window.dones = 0; window.vibrateForDone = () => { dones++; }; 0`); await swipe('c1', 180);
+    if (await ev(`dones`)) problems.push('a swipe to done vibrates a second time'); await undo(); await ev(`window.vibrateForDone = window.realDone; 0`);
+    if (await tasks() !== before) problems.push('the vibration checks left the tasks changed');
+
     // Pulling the screen down from its top refreshes once. A short pull, a scroll from lower down, a swipe or a larger screen doesn't.
     await ev(`window.refreshes = 0; window.realRefresh = window.refreshTasks; window.refreshTasks = () => { refreshes++; }; 0`);
     const pull = async (dy, { scroll = 0, dx = 0 } = {}) => {
