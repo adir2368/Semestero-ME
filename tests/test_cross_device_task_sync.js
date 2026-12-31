@@ -477,6 +477,7 @@ console.log('  ✅ PASS: L-07 regex & PRELOADED_USER_STATE hygiene verified.\n')
     localBeforePush.courses['034053'].tasks.find(t => t.id === '034053_hw2').completed = false;
     localBeforePush.courses['034053'].tasks.find(t => t.id === '034053_hw2').statusUpdatedAt = 45000;
     localBeforePush.lastModified = 45000;
+    localStorage.setItem(adirStorageKey, JSON.stringify(localBeforePush));
     global.window.gameState = localBeforePush;
 
     await AuthSync.syncToCloud(localBeforePush);

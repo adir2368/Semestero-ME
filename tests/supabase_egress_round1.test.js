@@ -133,7 +133,7 @@ const stop = async code => {
 };
 
 (async () => {
-    const baseStudents = ['two', 'mix', 'both', 'kill', 'start', 'outage', 'owner_check'].map(k => {
+    const baseStudents = ['two', 'mix', 'both', 'kill', 'start', 'outage', 'owner_check', 'race_start', 'race_pre', 'race_save', 'race_wait', 'cont'].map(k => {
         const s = clone(STUDENT_SAMPLE);
         s.student_name = 'Student ' + k;
         s.lastModified = 1798620000000;
@@ -218,10 +218,21 @@ const stop = async code => {
     const row = async uid => (await cloud.db.query('select state_json, updated_at from public.user_states where user_id = $1', [uid])).rows[0];
 
     let globalNow = 1798620000000;
-    const openDevice = async ({ name, old = false, storage = null, initialNow = globalNow, net = null } = {}) => {
+    const openDevice = async ({ name, old = false, storage = null, initialNow = globalNow, net = null, pauseStartupRpc = null } = {}) => {
         const stateNet = net || { status: 0, online: true };
         const rpcLog = [];
         let inFlight = 0;
+        let pausedCount = 0;
+        const pausedGates = [];
+        const pauseNextRpc = fnName => {
+            let onStart, onRelease;
+            const started = new Promise(r => { onStart = r; });
+            const released = new Promise(r => { onRelease = r; });
+            const gate = { fn: fnName, started, onStart, released, release: () => onRelease() };
+            pausedGates.push(gate);
+            return gate;
+        };
+        const startupGate = pauseStartupRpc ? pauseNextRpc(pauseStartupRpc) : null;
         const { browserContextId } = await command('Target.createBrowserContext');
         const { targetId } = await command('Target.createTarget', { url: 'about:blank', browserContextId });
         const { sessionId } = await command('Target.attachToTarget', { targetId, flatten: true });
@@ -256,6 +267,13 @@ const stop = async code => {
             const args = JSON.parse(rawBody);
             inFlight++;
             try {
+                const gateIdx = pausedGates.findIndex(g => g.fn === fn);
+                if (gateIdx !== -1) {
+                    const gate = pausedGates.splice(gateIdx, 1)[0];
+                    pausedCount++;
+                    gate.onStart(args);
+                    try { await gate.released; } finally { pausedCount--; }
+                }
                 if (!stateNet.online) {
                     rpcLog.push({ device: name, fn, args, status: 0, reqBytes: Buffer.byteLength(rawBody), resBytes: 0, unchanged: false });
                     await send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' });
@@ -295,9 +313,9 @@ const stop = async code => {
             return r.result.value;
         };
         const waitIdle = async (extraMs = 120) => {
-            for (let i = 0; i < 60 && inFlight > 0; i++) await wait(50);
+            for (let i = 0; i < 60 && inFlight > pausedCount; i++) await wait(50);
             await wait(extraMs);
-            for (let i = 0; i < 60 && inFlight > 0; i++) await wait(50);
+            for (let i = 0; i < 60 && inFlight > pausedCount; i++) await wait(50);
         };
         const pageUrl = site + (old ? '/old/index.html' : '/index.html');
         if (storage) {
@@ -313,7 +331,7 @@ const stop = async code => {
         }
         assert(ready, name + ' did not finish loading');
         await ev(`localStorage.setItem('ast_onboarding_shown', 'true'); localStorage.setItem('ast_whats_new_seen', '99'); document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active')); true`);
-        await waitIdle(250);
+        if (!startupGate) await waitIdle(250);
 
         return {
             name,
@@ -322,10 +340,13 @@ const stop = async code => {
             net: stateNet,
             rpcLog,
             waitIdle,
+            pauseNextRpc,
+            startupGate,
             dumpStorage: () => ev(`Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))`),
             count: fn => rpcLog.filter(x => x.fn === fn).length,
             clearLog: () => { rpcLog.length = 0; },
             close: async () => {
+                while (pausedGates.length) pausedGates.pop().release();
                 handlers.delete(sessionId);
                 await command('Target.disposeBrowserContext', { browserContextId });
             }
@@ -638,6 +659,237 @@ const stop = async code => {
             }
         } finally {
             try { await owner.close(); } catch {}
+        }
+    });
+
+    // 8. Slow fake cloud: edit during startup download + other device change + user-switch guard
+    await ok('slow cloud: edit during startup download keeps both changes and guards logout', async () => {
+        const d1Seed = await openDevice({ name: 'rs1_seed' });
+        const d2 = await openDevice({ name: 'rs2' });
+        try {
+            assert.equal(await d1Seed.ev(`AuthSync.loginWithPassword('race_start@example.com', 'strong-password-1')`), true);
+            assert.equal(await d2.ev(`AuthSync.loginWithPassword('race_start@example.com', 'strong-password-1')`), true);
+            await d1Seed.waitIdle(200); await d2.waitIdle(200);
+            const d1Disk = await d1Seed.dumpStorage();
+            await d1Seed.close();
+
+            // Device 2 uploads Change B while Device 1 is closed
+            await d2.ev(`(() => { gameState.courses['104032'].grade = 87; gameState.courses['104032'].gradeUpdatedAt = Date.now(); gameState.courses['104032'].tasks.push({ id: 'from_d2_start', title: 'D2 Start', completed: false, status: 'not_started', source: 'manual', statusUpdatedAt: Date.now() }); gameState.userSettings = Object.assign({}, gameState.userSettings, { fromD2Start: true }); saveState(true); })()`);
+            await advance([d2], 31000);
+            assert.equal((await row('st_race_start')).state_json.courses['104032'].grade, 87);
+
+            // Device 1 restarts with startup sem_load paused in flight
+            const d1 = await openDevice({ name: 'rs1', storage: d1Disk, pauseStartupRpc: 'sem_load' });
+            try {
+                await d1.startupGate.started;
+                // User edits Device 1 WHILE startup sem_load is in flight
+                await d1.ev(`(() => { gameState.courses['104031'].grade = 96; gameState.courses['104031'].gradeUpdatedAt = Date.now(); gameState.courses['104031'].tasks.push({ id: 'from_d1_start', title: 'D1 Start', completed: false, status: 'not_started', source: 'manual', statusUpdatedAt: Date.now() }); gameState.userSettings = Object.assign({}, gameState.userSettings, { fromD1Start: true }); saveState(true); })()`);
+                d1.startupGate.release();
+                await d1.waitIdle(300);
+                await advance([d1, d2], 35000);
+                await d2.ev(`AuthSync.pullLatestStateFromCloud(false)`);
+                await d2.waitIdle(200);
+
+                const cloudS = (await row('st_race_start')).state_json;
+                for (const [who, s] of [['cloud', cloudS], ['d1', await d1.ev('gameState')], ['d2', await d2.ev('gameState')]]) {
+                    assert.equal(s.courses['104031'].grade, 96, who + ' lost D1 startup-race grade');
+                    assert.equal(s.courses['104032'].grade, 87, who + ' lost D2 grade');
+                    assert(s.courses['104031'].tasks.some(t => t.id === 'from_d1_start'), who + ' lost D1 startup-race task');
+                    assert(s.courses['104032'].tasks.some(t => t.id === 'from_d2_start'), who + ' lost D2 task');
+                    assert.equal(s.userSettings && s.userSettings.fromD1Start, true, who + ' lost D1 startup-race setting');
+                    assert.equal(s.userSettings && s.userSettings.fromD2Start, true, who + ' lost D2 setting');
+                }
+
+                // User logs out while a slow sem_load is in flight: response must not overwrite guest/new user
+                await cloud.db.query(`update public.user_states set updated_at = updated_at + interval '5 seconds' where user_id = 'st_race_start'`);
+                const tsBeforeLogout = await d1.ev(`localStorage.getItem('ast_cloud_updated_at_st_race_start')`);
+                const logoutGate = d1.pauseNextRpc('sem_load');
+                const pullP = d1.ev(`AuthSync.pullLatestStateFromCloud(false)`);
+                await logoutGate.started;
+                await d1.ev(`AuthSync.logout(true)`);
+                logoutGate.release();
+                await pullP;
+                await d1.waitIdle(150);
+                assert.equal(await d1.ev(`AuthSync.isLoggedIn()`), false, 'logout during slow pull must stay logged out');
+                assert.equal(await d1.ev(`localStorage.getItem('ast_cloud_updated_at_st_race_start')`), tsBeforeLogout, 'slow pull after logout must not advance old user timestamp');
+            } finally {
+                await d1.close();
+            }
+        } finally {
+            await d2.close();
+        }
+    });
+
+    // 9. Slow fake cloud: edit during pre-upload download in syncToCloud + other device change
+    await ok('slow cloud: edit during pre-upload download keeps all changes on both devices and cloud', async () => {
+        const d1 = await openDevice({ name: 'rp1' });
+        const d2 = await openDevice({ name: 'rp2' });
+        try {
+            assert.equal(await d1.ev(`AuthSync.loginWithPassword('race_pre@example.com', 'strong-password-1')`), true);
+            assert.equal(await d2.ev(`AuthSync.loginWithPassword('race_pre@example.com', 'strong-password-1')`), true);
+            await d1.waitIdle(200); await d2.waitIdle(200);
+
+            // Device 2 uploads Change B
+            await d2.ev(`(() => { gameState.courses['104032'].grade = 86; gameState.courses['104032'].gradeUpdatedAt = Date.now(); gameState.userSettings = Object.assign({}, gameState.userSettings, { preD2: true }); saveState(true); })()`);
+            await advance([d2], 31000);
+            assert.equal((await row('st_race_pre')).state_json.courses['104032'].grade, 86);
+
+            // Device 1 makes Change A1, pauses inside syncToCloud's pre-upload sem_load, and makes Change A2 while paused
+            await d1.ev(`(() => { gameState.courses['104031'].grade = 93; gameState.courses['104031'].gradeUpdatedAt = Date.now(); saveState(true); })()`);
+            const preGate = d1.pauseNextRpc('sem_load');
+            await advance([d1], 31000);
+            await preGate.started;
+
+            await d1.ev(`(() => { gameState.courses['104031'].tasks.push({ id: 'during_pre_load', title: 'During Pre-Load', completed: false, status: 'not_started', source: 'manual', statusUpdatedAt: Date.now() }); gameState.userSettings = Object.assign({}, gameState.userSettings, { preD1: true }); saveState(true); })()`);
+            preGate.release();
+            await d1.waitIdle(300);
+            await advance([d1, d2], 35000);
+            await d2.ev(`AuthSync.pullLatestStateFromCloud(false)`);
+            await d2.waitIdle(200);
+
+            const cloudS = (await row('st_race_pre')).state_json;
+            for (const [who, s] of [['cloud', cloudS], ['d1', await d1.ev('gameState')], ['d2', await d2.ev('gameState')]]) {
+                assert.equal(s.courses['104031'].grade, 93, who + ' lost A1 grade');
+                assert.equal(s.courses['104032'].grade, 86, who + ' lost B grade');
+                assert(s.courses['104031'].tasks.some(t => t.id === 'during_pre_load'), who + ' lost A2 task edited during pre-upload download');
+                assert.equal(s.userSettings && s.userSettings.preD1, true, who + ' lost A2 setting edited during pre-upload download');
+                assert.equal(s.userSettings && s.userSettings.preD2, true, who + ' lost B setting');
+            }
+        } finally {
+            await d1.close();
+            await d2.close();
+        }
+    });
+
+    // 10. Slow fake cloud: edit during sem_save (normal + concurrent other-device change causing conflict)
+    await ok('slow cloud: edit during sem_save survives both normal save and server conflict', async () => {
+        const d1 = await openDevice({ name: 'rsv1' });
+        const d2 = await openDevice({ name: 'rsv2' });
+        try {
+            assert.equal(await d1.ev(`AuthSync.loginWithPassword('race_save@example.com', 'strong-password-1')`), true);
+            assert.equal(await d2.ev(`AuthSync.loginWithPassword('race_save@example.com', 'strong-password-1')`), true);
+            await d1.waitIdle(200); await d2.waitIdle(200);
+
+            // 10a: Edit during normal sem_save
+            await d1.ev(`(() => { gameState.courses['104031'].grade = 91; gameState.courses['104031'].gradeUpdatedAt = Date.now(); saveState(true); })()`);
+            const saveGate1 = d1.pauseNextRpc('sem_save');
+            await advance([d1], 31000);
+            await saveGate1.started;
+            await d1.ev(`(() => { gameState.courses['104031'].tasks.push({ id: 'during_save_task', title: 'During Save', completed: false, status: 'not_started', source: 'manual', statusUpdatedAt: Date.now() }); gameState.userSettings = Object.assign({}, gameState.userSettings, { duringSaveD1: true }); saveState(true); })()`);
+            saveGate1.release();
+            await d1.waitIdle(300);
+            await advance([d1, d2], 35000);
+            await d2.ev(`AuthSync.pullLatestStateFromCloud(false)`);
+            await d2.waitIdle(200);
+
+            let cloudS = (await row('st_race_save')).state_json;
+            for (const [who, s] of [['cloud', cloudS], ['d1', await d1.ev('gameState')], ['d2', await d2.ev('gameState')]]) {
+                assert.equal(s.courses['104031'].grade, 91, who + ' lost 10a grade');
+                assert(s.courses['104031'].tasks.some(t => t.id === 'during_save_task'), who + ' lost 10a task edited during sem_save');
+                assert.equal(s.userSettings && s.userSettings.duringSaveD1, true, who + ' lost 10a setting edited during sem_save');
+            }
+
+            // 10b: Concurrent Device 2 save + local Device 1 edit while Device 1's sem_save is in flight (server conflict)
+            await d1.ev(`(() => { gameState.courses['104031'].grade = 92; gameState.courses['104031'].gradeUpdatedAt = Date.now(); saveState(true); })()`);
+            const saveGate2 = d1.pauseNextRpc('sem_save');
+            await advance([d1], 31000);
+            await saveGate2.started;
+
+            // Device 2 saves Change B to cloud first -> makes Device 1's in-flight sem_save return { conflict: true }
+            await d2.ev(`(() => { gameState.courses['104032'].grade = 89; gameState.courses['104032'].gradeUpdatedAt = Date.now(); gameState.userSettings = Object.assign({}, gameState.userSettings, { duringSaveD2: true }); saveState(true); })()`);
+            await advance([d2], 31000);
+            assert.equal((await row('st_race_save')).state_json.courses['104032'].grade, 89);
+
+            // Meanwhile user makes Change A2 on Device 1 while sem_save is still in flight
+            await d1.ev(`(() => { gameState.courses['104031'].tasks.push({ id: 'during_conflict_task', title: 'During Conflict Save', completed: false, status: 'not_started', source: 'manual', statusUpdatedAt: Date.now() }); gameState.userSettings = Object.assign({}, gameState.userSettings, { duringConflictD1: true }); saveState(true); })()`);
+            saveGate2.release();
+            await d1.waitIdle(300);
+            await advance([d1, d2], 60000);
+            await d2.ev(`AuthSync.pullLatestStateFromCloud(false)`);
+            await d2.waitIdle(200);
+
+            cloudS = (await row('st_race_save')).state_json;
+            for (const [who, s] of [['cloud', cloudS], ['d1', await d1.ev('gameState')], ['d2', await d2.ev('gameState')]]) {
+                assert.equal(s.courses['104031'].grade, 92, who + ' lost 10b A1 grade');
+                assert.equal(s.courses['104032'].grade, 89, who + ' lost 10b B grade');
+                assert(s.courses['104031'].tasks.some(t => t.id === 'during_conflict_task'), who + ' lost 10b A2 task edited during conflicting sem_save');
+                assert.equal(s.userSettings && s.userSettings.duringConflictD1, true, who + ' lost 10b A2 setting edited during conflicting sem_save');
+                assert.equal(s.userSettings && s.userSettings.duringSaveD2, true, who + ' lost 10b B setting');
+            }
+        } finally {
+            await d1.close();
+            await d2.close();
+        }
+    });
+
+    // 11. Stale pre-merge copy passed to syncToCloud cannot overwrite another device's merged change
+    await ok('stale pre-merge upload copy cannot overwrite another device change after merge', async () => {
+        const d1 = await openDevice({ name: 'rw1' });
+        const d2 = await openDevice({ name: 'rw2' });
+        try {
+            assert.equal(await d1.ev(`AuthSync.loginWithPassword('race_wait@example.com', 'strong-password-1')`), true);
+            assert.equal(await d2.ev(`AuthSync.loginWithPassword('race_wait@example.com', 'strong-password-1')`), true);
+            await d1.waitIdle(200); await d2.waitIdle(200);
+
+            // Device 1 captures a pre-merge snapshot (no fromD2Wait, theme: 'old')
+            await d1.ev(`(() => { gameState.userSettings = Object.assign({}, gameState.userSettings, { theme: 'old' }); saveState(true); window.__stalePreMerge = JSON.parse(JSON.stringify(gameState)); })()`);
+            await advance([d1], 31000);
+
+            // Device 2 sees 'old', then changes theme to 'd2-wins' and adds fromD2Wait + grade 82
+            await d2.ev(`AuthSync.pullLatestStateFromCloud(false)`);
+            await d2.waitIdle(200);
+            await d2.ev(`(() => { gameState.courses['104032'].grade = 82; gameState.courses['104032'].gradeUpdatedAt = Date.now(); gameState.userSettings = Object.assign({}, gameState.userSettings, { theme: 'd2-wins', fromD2Wait: true }); saveState(true); })()`);
+            await advance([d2], 31000);
+
+            // Device 1 pulls & merges Device 2's change (advancing ast_cloud_updated_at to d2's timestamp)
+            await d1.ev(`AuthSync.pullLatestStateFromCloud(false)`);
+            await d1.waitIdle(250);
+            assert.equal(await d1.ev(`gameState.userSettings.theme`), 'd2-wins');
+
+            // Old pre-merge copy (with a newer local tweak) handed to syncToCloud must NOT overwrite Device 2's merged change
+            await d1.ev(`(() => { window.__stalePreMerge.lastModified = Date.now(); window.__stalePreMerge.courses['104031'].grade = 94; window.__stalePreMerge.courses['104031'].gradeUpdatedAt = Date.now(); return AuthSync.syncToCloud(window.__stalePreMerge); })()`);
+            await d1.waitIdle(250);
+            await advance([d1, d2], 35000);
+            await d2.ev(`AuthSync.pullLatestStateFromCloud(false)`);
+            await d2.waitIdle(200);
+
+            const cloudS = (await row('st_race_wait')).state_json;
+            for (const [who, s] of [['cloud', cloudS], ['d1', await d1.ev('gameState')], ['d2', await d2.ev('gameState')]]) {
+                assert.equal(s.courses['104032'].grade, 82, who + ' lost D2 grade to stale pre-merge copy');
+                assert.equal(s.userSettings && s.userSettings.theme, 'd2-wins', who + ' lost D2 theme to stale pre-merge copy');
+                assert.equal(s.userSettings && s.userSettings.fromD2Wait, true, who + ' lost D2 setting to stale pre-merge copy');
+            }
+        } finally {
+            await d1.close();
+            await d2.close();
+        }
+    });
+
+    // 12. Continuous editing without a 30-second pause uploads at least once every 3 minutes
+    await ok('continuous editing without a 30-second pause uploads at least once every 3 minutes', async () => {
+        const d1 = await openDevice({ name: 'cont1' });
+        try {
+            assert.equal(await d1.ev(`AuthSync.loginWithPassword('cont@example.com', 'strong-password-1')`), true);
+            await d1.waitIdle(200);
+            d1.clearLog();
+
+            // 12 edits spaced 20 seconds apart (240 seconds total, never a 30s pause)
+            let savesAt3Min = 0;
+            for (let i = 1; i <= 12; i++) {
+                await d1.ev(`(() => { gameState.courses['104031'].grade = ${70 + i}; gameState.courses['104031'].gradeUpdatedAt = Date.now(); gameState.courses['104031'].tasks.push({ id: 'cont_${i}', title: 'Cont ${i}', completed: false, status: 'not_started', source: 'manual', statusUpdatedAt: Date.now() }); saveState(true); })()`);
+                await advance([d1], 20000);
+                if (i === 10) savesAt3Min = d1.count('sem_save'); // t = 200s (> 180s)
+            }
+            assert(savesAt3Min >= 1, 'must upload at least once within 3 minutes of continuous editing (got ' + savesAt3Min + ')');
+            const cloudDuring = (await row('st_cont')).state_json;
+            assert(cloudDuring.courses['104031'].tasks.some(t => t.id === 'cont_1'), 'early continuous edit must already be in cloud by 3 min');
+
+            await advance([d1], 31000);
+            const cloudAfter = (await row('st_cont')).state_json;
+            assert.equal(cloudAfter.courses['104031'].grade, 82);
+            assert(cloudAfter.courses['104031'].tasks.some(t => t.id === 'cont_12'), 'final continuous edit must reach cloud after pause');
+        } finally {
+            await d1.close();
         }
     });
 
