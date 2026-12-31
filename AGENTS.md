@@ -64,7 +64,7 @@ After a round of changes, prepare steps 1 and 2 without being asked, then stop a
 - **First number** (4.0.0): a big change to the whole app, and only when the owner decides.
 - Collect small fixes into one version instead of releasing each one, unless something is broken for students.
 - Always write three numbers. The update check and the release build read `x.y.z`.
-- **Required Android APK (`MIN_REQUIRED_NATIVE_APK_VERSION` in `app.js`)**: a release that changes native Android code which students need must raise this constant, and a release that changes only the site must not.
+- **Required Android APK (`MIN_REQUIRED_NATIVE_APK_VERSION` in `app.js`)**: a release that changes native Android code which students need must raise this constant, and a release that changes only the site must not. When you raise it, also update the sentence in `#required-install-desc` (`index.html`) that says why the file is needed, and say in the release message that a new file must be installed.
 - Every version still needs the owner's yes, except one with only small bug fixes.
 
 ### CRITICAL Galaxy Watch 8 (`SM-L335F`) ADB Safety Rule (HARD BAN)

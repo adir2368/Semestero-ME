@@ -24369,12 +24369,13 @@ window.RequiredInstall = (function() {
     const REQUIRED_APK_READY_KEY = 'semestero_required_apk_ready';
     const LATEST_RELEASE_URL = 'https://api.github.com/repos/adir2368/Semestero-ME/releases/latest';
     const RELEASE_FETCH_TIMEOUT_MS = 8000;
-    const A11Y_PREFS_KEY = 'semestero_a11y_prefs';
+    const NEW_OPENING_AFTER_MS = 30 * 60 * 1000; // Android keeps the app alive for days, so coming back after this long counts as an opening
 
     let dismissedForThisOpening = false;
     let inFlightCheck = null;
     let wired = false;
     let returnListenersWired = false;
+    let hiddenSince = 0;
 
     const getEl = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
 
@@ -24434,30 +24435,6 @@ window.RequiredInstall = (function() {
         ));
     }
 
-    function applySavedA11yClassesEarly() {
-        try {
-            const raw = localStorage.getItem(A11Y_PREFS_KEY);
-            if (!raw) return;
-            const prefs = JSON.parse(raw);
-            if (!prefs || typeof prefs !== 'object') return;
-            const root = document.documentElement;
-            const body = document.body;
-            const pairs = [
-                ['a11y-light-mode', prefs.lightMode],
-                ['a11y-large-text', prefs.largeText],
-                ['a11y-high-contrast', prefs.highContrast],
-                ['a11y-readable-font', prefs.readableFont],
-                ['a11y-stop-animations', prefs.stopAnimations]
-            ];
-            pairs.forEach(([cls, on]) => {
-                if (on) {
-                    if (root) root.classList.add(cls);
-                    if (body) body.classList.add(cls);
-                }
-            });
-        } catch (_) {}
-    }
-
     function isOpen() {
         const screen = getEl('required-install-screen');
         return Boolean(screen && !screen.hidden && screen.classList.contains('is-open'));
@@ -24483,7 +24460,6 @@ window.RequiredInstall = (function() {
 
         wireUi();
         wireReturnListeners();
-        applySavedA11yClassesEarly();
 
         const currentEl = getEl('required-install-current-ver');
         const targetEl = getEl('required-install-target-ver');
@@ -24577,7 +24553,14 @@ window.RequiredInstall = (function() {
         returnListenersWired = true;
 
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') checkVersionOnReturn();
+            if (document.visibilityState !== 'visible') { hiddenSince = Date.now(); return; }
+            const wasAway = hiddenSince && Date.now() - hiddenSince >= NEW_OPENING_AFTER_MS;
+            hiddenSince = 0;
+            if (isOpen()) checkVersionOnReturn();
+            else if (wasAway && needsNativeApkUpgrade() && isOnlineNow() && hasCachedReady()) {
+                dismissedForThisOpening = false;
+                open(getInstalledApkVersion());
+            }
         });
         window.addEventListener('focus', () => checkVersionOnReturn());
         window.addEventListener('pageshow', () => checkVersionOnReturn());
@@ -24635,13 +24618,14 @@ window.RequiredInstall = (function() {
     }
 
     function checkAtStartup() {
-        if (!needsNativeApkUpgrade()) return false;
-        wireUi();
-        wireReturnListeners();
-        if (!isOnlineNow()) return false;
-        if (hasCachedReady(MIN_REQUIRED_NATIVE_APK_VERSION, getSemesteroApkFilename())) {
-            return open(getInstalledApkVersion());
+        const required = needsNativeApkUpgrade();
+        if (required) {
+            wireUi();
+            wireReturnListeners();
+            if (isOnlineNow() && hasCachedReady()) return open(getInstalledApkVersion());
         }
+        if (isOpen()) close(); // index.html showed it by an answer that no longer fits
+        if (!required || !isOnlineNow()) return false;
         verifyReleaseInBackground();
         return false;
     }

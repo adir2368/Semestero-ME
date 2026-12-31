@@ -62,6 +62,8 @@ function makeSetup(opts = {}) {
 
     const lines = [
         `window.__reqTest = { openedUrls: [], releaseCalls: 0, deferred: null, resolveRelease: null };`,
+        // 'interactive' comes before app.js and the other deferred files run
+        `document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive') { const s = document.getElementById('required-install-screen'); window.__reqTest.early = Boolean(s) && !s.hidden && s.offsetHeight > 0 && document.getElementById('required-install-current-ver').textContent; } });`,
         `navigator.serviceWorker && (navigator.serviceWorker.register = () => new Promise(() => {}));`,
         suppressAuth ? `sessionStorage.setItem('ast_auth_prompt_dismissed', 'true');` : '',
         suppressWhatsNew ? `localStorage.setItem('ast_whats_new_seen', '99.0.0');` : '',
@@ -353,8 +355,9 @@ function makeSetup(opts = {}) {
 
     // Reopen with cached positive and NO network call -> opens immediately at startup
     await visit({ bridge: { version: '4.2.1', tablet: false }, release: null, resetStorage: false });
-    const reopened = await ev(`({ open: window.RequiredInstall.isOpen(), calls: window.__reqTest.releaseCalls })`);
+    const reopened = await ev(`({ open: window.RequiredInstall.isOpen(), calls: window.__reqTest.releaseCalls, early: window.__reqTest.early })`);
     assert.equal(reopened.open, true, 'cached positive must show screen immediately on reopen without waiting for network');
+    assert.equal(reopened.early, '4.2.1', 'the screen must be there before the app files run');
     assert.equal(reopened.calls, 0, 'cached positive should not fetch GitHub release at startup');
     console.log('✓ old phone APK shows screen, blocks back/Esc/outside tap, reveals continue after tap, and returns on reopen');
 
@@ -369,6 +372,7 @@ function makeSetup(opts = {}) {
     for (const ver of ['4.3.0', '4.4.0']) {
         await visit({ bridge: { version: ver, tablet: false }, release: BOTH_RELEASE, cached: CACHED_PHONE });
         assert.equal(await isOpen(), false, `screen opened for up-to-date APK ${ver}`);
+        assert.equal(await ev(`window.__reqTest.early`), false, `screen flashed for up-to-date APK ${ver}`);
         assert.equal(await ev(`window.__reqTest.releaseCalls`), 0, `unexpected GitHub call for ${ver}`);
     }
     console.log('✓ current and newer APKs never show the screen or wait on GitHub');
@@ -384,6 +388,7 @@ function makeSetup(opts = {}) {
     for (const b of unknownCases) {
         await visit({ bridge: { ...b, tablet: false }, release: BOTH_RELEASE, cached: CACHED_PHONE });
         assert.equal(await isOpen(), false, 'screen opened for unknown version: ' + JSON.stringify(b));
+        assert.equal(await ev(`window.__reqTest.early`), false, 'screen flashed for unknown version: ' + JSON.stringify(b));
     }
     console.log('✓ unknown APK versions never show the screen');
 
@@ -440,6 +445,19 @@ function makeSetup(opts = {}) {
     assert.equal(await isOpen(), true, 'screen did not open on the next opening after caching during use');
     console.log('✓ first answer during use does not interrupt and shows on next opening');
 
+    // Coming back after a short time keeps "continue for now"; after half an hour it is a new opening
+    const comeBack = minutes => ev(`(() => { const real = Date.now, set = v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); };
+        set('hidden'); Date.now = () => real() + ${minutes} * 60000; set('visible'); Date.now = real; return window.RequiredInstall.isOpen(); })()`);
+    await ev(`document.getElementById('btn-required-install-download').click(); document.getElementById('btn-required-install-continue').click()`);
+    assert.equal(await comeBack(5), false, 'screen returned after a short break');
+    assert.equal(await comeBack(31), true, 'screen did not return after a long break');
+    console.log('✓ "continue for now" holds for a short break, and the screen returns after a long one');
+
+    // An answer kept for an older required version is not enough: the early screen closes and the app opens
+    await visit({ bridge: { version: '4.0.0', tablet: false }, release: null, cached: { ...CACHED_PHONE, requiredVersion: '4.1.0' } });
+    assert.equal(await isOpen(), false, 'an answer for another version kept the screen open');
+    await visit({ bridge: { version: '4.2.1', tablet: false }, release: null, cached: CACHED_PHONE });
+
     // 10. Version updated on return closes the screen automatically
     await ev(`window.__reqBridgeState.version = '4.3.0'; document.dispatchEvent(new Event('visibilitychange'));`);
     assert.equal(await isOpen(), false, 'screen did not close automatically when installed version became 4.3.0 on return');
@@ -454,6 +472,7 @@ function makeSetup(opts = {}) {
         { name: 'tablet_portrait_dark', vp: { width: 768, height: 1024, mobile: false, scale: 2 }, a11y: { lightMode: false, largeText: false }, tablet: true },
         { name: 'tablet_portrait_light', vp: { width: 768, height: 1024, mobile: false, scale: 2 }, a11y: { lightMode: true, largeText: false }, tablet: true },
         { name: 'tablet_landscape_dark', vp: { width: 1024, height: 768, mobile: false, scale: 2 }, a11y: { lightMode: false, largeText: false }, tablet: true },
+        { name: 'phone_small_large_text_dark', vp: { width: 340, height: 600, mobile: true, scale: 2 }, a11y: { lightMode: false, largeText: true }, tablet: false },
         { name: 'phone_large_text_light', vp: { width: 390, height: 844, mobile: true, scale: 2 }, a11y: { lightMode: true, largeText: true }, tablet: false }
     ];
     for (const l of layouts) {
@@ -474,7 +493,7 @@ function makeSetup(opts = {}) {
                 horizOverflow: s.scrollWidth > s.clientWidth + 1,
                 cardW: Math.round(cr.width),
                 btnH: Math.round(br.height),
-                btnInside: br.left >= 0 && br.right <= innerWidth + 1,
+                btnInside: br.left >= 0 && br.right <= innerWidth + 1 && br.top >= 0 && br.bottom <= innerHeight && document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2) === b,
                 noEmoji: !/[\\u{1F300}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/u.test(s.innerText),
                 bg: getComputedStyle(s).backgroundColor,
                 cardBg: getComputedStyle(c).backgroundColor
