@@ -14247,7 +14247,7 @@ function initPhonePullToRefresh() {
         close();
         if (e.touches.length !== 1 || screen.scrollTop > 0 || !isPhoneTaskList()) return;
         if (e.target.closest('input, select, textarea, .notion-filter-popover, .tasks-more-menu') || document.getElementById('btn-refresh-tasks').disabled) return;
-        pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, open: 0 };
+        pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, open: 0, buzzed: false };
     }, { passive: true });
 
     screen.addEventListener('touchmove', e => {
@@ -14261,6 +14261,7 @@ function initPhonePullToRefresh() {
         hint.style.height = `${pull.open}px`;
         hint.classList.add('is-pulled');
         hint.classList.toggle('is-ready', pull.open >= ENOUGH);
+        if (pull.open >= ENOUGH && !pull.buzzed) { pull.buzzed = true; vibrateForSwipe(0.65, 22); } // once in each pull, not on every move
         hint.querySelector('span').textContent = pull.open >= ENOUGH ? 'שחרר לרענון' : 'משוך לרענון';
     }, { passive: false });
 

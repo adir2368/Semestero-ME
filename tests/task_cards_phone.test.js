@@ -83,14 +83,19 @@ Object.assign(state.courses['034035'], { status: 'active', tasks: [task('c1', '×
     // Pulling the screen down from its top refreshes once. A short pull, a scroll from lower down, a swipe or a larger screen doesn't.
     await ev(`window.refreshes = 0; window.realRefresh = window.refreshTasks; window.refreshTasks = () => { refreshes++; }; 0`);
     const pull = async (dy, { scroll = 0, dx = 0 } = {}) => {
-        await ev(`refreshes = 0; document.getElementById('notion-tasks-workspace').style.maxHeight = '500px'; document.getElementById('notion-tasks-workspace').scrollTo({ top: ${scroll}, behavior: 'instant' })`); await wait(100);
+        await ev(`refreshes = 0; pulses.length = 0; document.getElementById('notion-tasks-workspace').style.maxHeight = '500px'; document.getElementById('notion-tasks-workspace').scrollTo({ top: ${scroll}, behavior: 'instant' })`); await wait(100);
         await touch('touchStart', 195, 260); for (let i = 1; i <= 10; i++) { await touch('touchMove', 195 + dx * i / 10, 260 + dy * i / 10); await wait(20); }
         await picture(`pull-${dy}-${scroll}-${dx}`); await touch('touchEnd'); await wait(400);
         if (await ev(`document.querySelector('.phone-pull-hint').offsetHeight`)) problems.push('the refresh hint stays open');
         const count = await ev(`refreshes`); await ev(`document.getElementById('notion-tasks-workspace').style.maxHeight = ''`); return count;
     };
+    const pulled = () => ev(`pulses.filter(Boolean).length`);
     if (await pull(220) !== 1) problems.push('pulling the screen down does not refresh once');
-    if (await pull(70)) problems.push('a short pull refreshes');
+    if (await pulled() !== 1) problems.push(`reaching "release to refresh" gives ${await pulled()} vibrations, not 1`);
+    await ev(`pulses.length = 0`); await touch('touchStart', 195, 260); for (const y of [320, 420, 380, 420, 470, 300]) { await touch('touchMove', 195, y); await wait(20); } await touch('touchEnd'); await wait(300);
+    if (await pulled() !== 1) problems.push(`moving back and forth in one pull gives ${await pulled()} vibrations, not 1`);
+    await ev(`localStorage.setItem('semestero_swipe_vibration', 'off')`); if (await pull(220) !== 1 || await pulled()) problems.push('with the setting off, pulling vibrates or does not refresh'); await ev(`localStorage.removeItem('semestero_swipe_vibration')`);
+    if (await pull(70) || await pulled()) problems.push('a short pull refreshes or vibrates');
     if (await pull(120, { scroll: 150 })) problems.push('scrolling back up refreshes');
     if (await pull(20, { dx: 60 })) problems.push('a sideways swipe refreshes');
     await size(768, 1024); if (await pull(220)) problems.push('pulling refreshes on a tablet'); await size(390, 844);
