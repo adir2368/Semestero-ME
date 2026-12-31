@@ -24201,19 +24201,19 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
 .campus-path { stroke: var(--map-path); stroke-width: 1px; }
 .campus-other { fill: var(--map-other); stroke: var(--map-other-line); stroke-width: 0.6px; vector-effect: non-scaling-stroke; }
 .campus-building { fill: var(--campus); fill-opacity: 0.38; stroke: var(--campus); stroke-width: 1.2px; vector-effect: non-scaling-stroke; cursor: pointer; }
-.campus-building.campus-shade-1 { fill-opacity: 0.24; }
-.campus-building.campus-shade-2 { fill-opacity: 0.38; }
-.campus-building.campus-shade-3 { fill-opacity: 0.54; }
+.campus-building.campus-shade-1 { fill-opacity: 0.32; }
+.campus-building.campus-shade-2 { fill-opacity: 0.46; }
+.campus-building.campus-shade-3 { fill-opacity: 0.62; }
 .campus-building:hover { fill-opacity: 0.68; }
 .campus-building.is-chosen { fill: var(--campus); fill-opacity: 0.85; stroke: var(--map-text); stroke-width: 2.2px; cursor: inherit; }
-.campus-area { fill: var(--campus); fill-opacity: 0.26; stroke: var(--campus); stroke-opacity: 0.6; stroke-width: 1px; vector-effect: non-scaling-stroke; cursor: pointer; }
-.campus-area.campus-shade-1 { fill-opacity: 0.14; }
-.campus-area.campus-shade-2 { fill-opacity: 0.26; }
-.campus-area.campus-shade-3 { fill-opacity: 0.40; }
-.campus-area[data-kind="gardens"] { fill: var(--campus); stroke: var(--campus); stroke-opacity: 0.55; stroke-width: 1px; }
-.campus-area[data-kind="gardens"].campus-shade-1 { fill-opacity: 0.18; }
-.campus-area[data-kind="gardens"].campus-shade-2 { fill-opacity: 0.28; }
-.campus-area[data-kind="gardens"].campus-shade-3 { fill-opacity: 0.40; }
+.campus-area { fill: var(--campus); fill-opacity: 0.32; stroke: var(--campus); stroke-opacity: 0.6; stroke-width: 1px; vector-effect: non-scaling-stroke; cursor: pointer; }
+.campus-area.campus-shade-1 { fill-opacity: 0.20; }
+.campus-area.campus-shade-2 { fill-opacity: 0.32; }
+.campus-area.campus-shade-3 { fill-opacity: 0.46; }
+.campus-area[data-kind="gardens"] { fill: var(--campus); stroke: var(--campus); stroke-opacity: 0.45; stroke-width: 1px; }
+.campus-area[data-kind="gardens"].campus-shade-1 { fill-opacity: 0.24; }
+.campus-area[data-kind="gardens"].campus-shade-2 { fill-opacity: 0.32; }
+.campus-area[data-kind="gardens"].campus-shade-3 { fill-opacity: 0.42; }
 .campus-area:hover { stroke-opacity: 1; }
 .campus-area.is-chosen { fill: var(--campus); fill-opacity: 0.48; stroke: var(--map-text); stroke-opacity: 1; stroke-width: 2.2px; }
 .campus-sign { cursor: pointer; }
@@ -24251,18 +24251,18 @@ span.timetable-card-room-bar.opens-map::after { margin-inline-start: 4px; }
 .campus-dot { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--campus); }
 .campus-empty { padding: 20px 16px; text-align: center; color: var(--quiet); }
 /* 8 faculty colors (study) + 4 dedicated non-faculty kind colors (teal=services, bronze=dorms, lime=gardens, indigo=transport), 3 shades each */
-.campus-color-gray { --campus: #94a3b8; } .campus-color-gray.campus-shade-1 { --campus: #f1f5f9; } .campus-color-gray.campus-shade-3 { --campus: #64748b; }
-.campus-color-orange { --campus: #f59e0b; } .campus-color-orange.campus-shade-1 { --campus: #fed7aa; } .campus-color-orange.campus-shade-3 { --campus: #c26a08; }
-.campus-color-purple { --campus: #c084fc; } .campus-color-purple.campus-shade-1 { --campus: #ede9fe; } .campus-color-purple.campus-shade-3 { --campus: #9061f9; }
-.campus-color-sky { --campus: #38bdf8; } .campus-color-sky.campus-shade-1 { --campus: #bae6fd; } .campus-color-sky.campus-shade-3 { --campus: #0284c7; }
-.campus-color-pink { --campus: #f472b6; } .campus-color-pink.campus-shade-1 { --campus: #fce7f3; } .campus-color-pink.campus-shade-3 { --campus: #db2777; }
-.campus-color-green { --campus: #4ade80; } .campus-color-green.campus-shade-1 { --campus: #bbf7d0; } .campus-color-green.campus-shade-3 { --campus: #16a34a; }
-.campus-color-red { --campus: #f87171; } .campus-color-red.campus-shade-1 { --campus: #fca5a5; } .campus-color-red.campus-shade-3 { --campus: #e03131; }
-.campus-color-yellow { --campus: #facc15; } .campus-color-yellow.campus-shade-1 { --campus: #fef9c3; } .campus-color-yellow.campus-shade-3 { --campus: #ca8a04; }
-.campus-color-teal { --campus: #2dd4bf; } .campus-color-teal.campus-shade-1 { --campus: #ccfbf1; } .campus-color-teal.campus-shade-3 { --campus: #0d9488; }
-.campus-color-bronze { --campus: #d69564; } .campus-color-bronze.campus-shade-1 { --campus: #fae0c3; } .campus-color-bronze.campus-shade-3 { --campus: #b06e42; }
-.campus-color-lime { --campus: #a3e635; } .campus-color-lime.campus-shade-1 { --campus: #ecfccb; } .campus-color-lime.campus-shade-3 { --campus: #65a30d; }
-.campus-color-indigo { --campus: #818cf8; } .campus-color-indigo.campus-shade-1 { --campus: #e0e7ff; } .campus-color-indigo.campus-shade-3 { --campus: #6366f1; }
+.campus-color-gray { --campus: #8a9bb0; } .campus-color-gray.campus-shade-1 { --campus: #b8c4d4; } .campus-color-gray.campus-shade-3 { --campus: #5b6b80; }
+.campus-color-orange { --campus: #e67300; } .campus-color-orange.campus-shade-1 { --campus: #fbad37; } .campus-color-orange.campus-shade-3 { --campus: #a84b00; }
+.campus-color-purple { --campus: #9333ea; } .campus-color-purple.campus-shade-1 { --campus: #c084fc; } .campus-color-purple.campus-shade-3 { --campus: #6b21a8; }
+.campus-color-sky { --campus: #2596e6; } .campus-color-sky.campus-shade-1 { --campus: #5cc8ff; } .campus-color-sky.campus-shade-3 { --campus: #0369a1; }
+.campus-color-pink { --campus: #db2777; } .campus-color-pink.campus-shade-1 { --campus: #f472b6; } .campus-color-pink.campus-shade-3 { --campus: #9d174d; }
+.campus-color-green { --campus: #16a34a; } .campus-color-green.campus-shade-1 { --campus: #4ade80; } .campus-color-green.campus-shade-3 { --campus: #156932; }
+.campus-color-red { --campus: #ef4444; } .campus-color-red.campus-shade-1 { --campus: #fb7185; } .campus-color-red.campus-shade-3 { --campus: #b91c1c; }
+.campus-color-yellow { --campus: #eab308; } .campus-color-yellow.campus-shade-1 { --campus: #fde047; } .campus-color-yellow.campus-shade-3 { --campus: #a16207; }
+.campus-color-teal { --campus: #14b8a6; } .campus-color-teal.campus-shade-1 { --campus: #5eead4; } .campus-color-teal.campus-shade-3 { --campus: #0f766e; }
+.campus-color-bronze { --campus: #c87f47; } .campus-color-bronze.campus-shade-1 { --campus: #e6a972; } .campus-color-bronze.campus-shade-3 { --campus: #925225; }
+.campus-color-lime { --campus: #316336; } .campus-color-lime.campus-shade-1 { --campus: #458249; } .campus-color-lime.campus-shade-3 { --campus: #214826; }
+.campus-color-indigo { --campus: #6366f1; } .campus-color-indigo.campus-shade-1 { --campus: #8a9df9; } .campus-color-indigo.campus-shade-3 { --campus: #4338ca; }
 @media (min-width: 760px) {
     /* The map beside the list */
     .campus-window.is-list { display: grid; grid-template: auto auto auto minmax(0, 1fr) / 330px minmax(0, 1fr); overflow: hidden; }

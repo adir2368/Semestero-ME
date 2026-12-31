@@ -105,7 +105,7 @@ for (let i = 0; i < shapedItems.length; i++) {
 }
 assert.deepEqual(sameColorShadeNeighbors, [], 'Neighbors within 25m share color and shade');
 
-// Verify orange and red are clearly distinct in both dark (styles.css) and light (accessibility.css) palettes
+// Verify orange and red are clearly distinct, every non-gray shade keeps a clear color, adjacent shades differ, and gardens stay quieter than green buildings
 const hexToLab = hex => {
     const n = parseInt(hex.slice(1), 16), rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; });
     const [r, g, b] = rgb;
@@ -113,15 +113,40 @@ const hexToLab = hex => {
     const x = f((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047), y = f(r * 0.2126 + g * 0.7152 + b * 0.0722), z = f((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883);
     return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
 };
+const hexToHsl = hex => {
+    const n = parseInt(hex.slice(1), 16), r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    return [d === 0 ? 0 : (d / (1 - Math.abs(2 * l - 1))) * 100, l * 100];
+};
 const deltaE = (h1, h2) => { const a = hexToLab(h1), b = hexToLab(h2); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
-for (const [cssFile, reOrange, reRed] of [
-    ['styles.css', /\.campus-color-orange\s*\{\s*--campus:\s*(#[0-9a-fA-F]{6})/, /\.campus-color-red\s*\{\s*--campus:\s*(#[0-9a-fA-F]{6})/],
-    ['accessibility.css', /html\.a11y-light-mode\s+\.campus-color-orange\s*\{\s*--campus:\s*(#[0-9a-fA-F]{6})/, /html\.a11y-light-mode\s+\.campus-color-red\s*\{\s*--campus:\s*(#[0-9a-fA-F]{6})/]
+const colorNames = ['gray', 'orange', 'purple', 'sky', 'pink', 'green', 'red', 'yellow', 'teal', 'bronze', 'lime', 'indigo'];
+for (const [cssFile, prefix, isLight] of [
+    ['styles.css', '', false],
+    ['accessibility.css', 'html\\.a11y-light-mode\\s+', true]
 ]) {
     const css = fs.readFileSync(path.join(ROOT, cssFile), 'utf8');
-    const o = css.match(reOrange), r = css.match(reRed);
-    assert(o && r, `${cssFile} missing orange or red definition`);
-    assert(deltaE(o[1], r[1]) >= 25, `${cssFile} orange (${o[1]}) and red (${r[1]}) are too similar`);
+    const shades = {};
+    for (const name of colorNames) {
+        const s1 = css.match(new RegExp(`${prefix}\\.campus-color-${name}\\.campus-shade-1\\s*\\{\\s*--campus:\\s*(#[0-9a-fA-F]{6})`));
+        const s2 = css.match(new RegExp(`${prefix}\\.campus-color-${name}\\s*\\{\\s*--campus:\\s*(#[0-9a-fA-F]{6})`));
+        const s3 = css.match(new RegExp(`${prefix}\\.campus-color-${name}\\.campus-shade-3\\s*\\{\\s*--campus:\\s*(#[0-9a-fA-F]{6})`));
+        assert(s1 && s2 && s3, `${cssFile} missing shade(s) for ${name}`);
+        shades[name] = [s1[1], s2[1], s3[1]];
+        assert(deltaE(s1[1], s2[1]) >= 11, `${cssFile} ${name} shades 1 (${s1[1]}) and 2 (${s2[1]}) are too close`);
+        assert(deltaE(s2[1], s3[1]) >= 11, `${cssFile} ${name} shades 2 (${s2[1]}) and 3 (${s3[1]}) are too close`);
+        if (name !== 'gray') {
+            shades[name].forEach((hex, idx) => {
+                const [, a, b] = hexToLab(hex), chroma = Math.hypot(a, b);
+                const [sat, light] = hexToHsl(hex);
+                assert(chroma >= 24, `${cssFile} ${name} shade ${idx + 1} (${hex}) looks gray (chroma=${chroma.toFixed(1)})`);
+                assert(sat >= 28 && light >= 18 && light <= 78, `${cssFile} ${name} shade ${idx + 1} (${hex}) is washed out or too dark (S=${sat.toFixed(0)}%, L=${light.toFixed(0)}%)`);
+            });
+        }
+    }
+    assert(deltaE(shades.orange[1], shades.red[1]) >= 25, `${cssFile} orange (${shades.orange[1]}) and red (${shades.red[1]}) are too similar`);
+    const limeL = hexToLab(shades.lime[1])[0], greenL = hexToLab(shades.green[1])[0];
+    if (isLight) assert(limeL > greenL + 10, `${cssFile} gardens lime (${shades.lime[1]}) should be paler than green buildings (${shades.green[1]})`);
+    else assert(limeL < greenL - 10, `${cssFile} gardens lime (${shades.lime[1]}) should be quieter/darker than green buildings (${shades.green[1]})`);
 }
 
 // 2. In the app
