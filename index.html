@@ -1069,7 +1069,7 @@
                 <details class="settings-group" id="settings-group-studies">
                     <summary>
                         <svg class="ico" aria-hidden="true"><use href="#i-degree"/></svg>
-                        <span class="settings-group-text"><strong>לימודים ויעדים</strong><small>סמסטר נוכחי, יעד ממוצע, מילואים, הוספת קורס</small></span>
+                        <span class="settings-group-text"><strong>לימודים ויעדים</strong><small>סמסטר נוכחי, התחלתי באביב, יעד ממוצע, מילואים, הוספת קורס</small></span>
                         <svg class="ico settings-group-arrow" aria-hidden="true"><use href="#i-down"/></svg>
                     </summary>
                     <div class="settings-group-body">
@@ -1087,14 +1087,14 @@
                                 <div class="form-group">
                                     <label class="setting-label" for="setting-active-semester">סמסטר נוכחי פעיל בלימודים:</label>
                                     <select id="setting-active-semester" aria-label="סמסטר נוכחי פעיל בלימודים" class="modal-select" style="width: 100%;">
-                                        <option value="1">שנה א׳ - סמסטר א׳</option>
-                                        <option value="2">שנה א׳ - סמסטר ב׳</option>
-                                        <option value="3" selected>שנה ב׳ - סמסטר ג׳ (נוכחי)</option>
-                                        <option value="4">שנה ב׳ - סמסטר ד׳</option>
-                                        <option value="5">שנה ג׳ - סמסטר ה׳</option>
-                                        <option value="6">שנה ג׳ - סמסטר ו׳</option>
-                                        <option value="7">שנה ד׳ - סמסטר ז׳</option>
-                                        <option value="8">שנה ד׳ - סמסטר ח׳</option>
+                                        <option value="1">שנה א׳ - סמסטר 1</option>
+                                        <option value="2">שנה א׳ - סמסטר 2</option>
+                                        <option value="3" selected>שנה ב׳ - סמסטר 3 (נוכחי)</option>
+                                        <option value="4">שנה ב׳ - סמסטר 4</option>
+                                        <option value="5">שנה ג׳ - סמסטר 5</option>
+                                        <option value="6">שנה ג׳ - סמסטר 6</option>
+                                        <option value="7">שנה ד׳ - סמסטר 7</option>
+                                        <option value="8">שנה ד׳ - סמסטר 8</option>
                                     </select>
                                     <span class="setting-hint">קובע איזה סמסטר נחשב ״סמסטר נוכחי״ במערכת</span>
                                 </div>
@@ -1105,12 +1105,21 @@
                                         <option value="warn">⚠️ אזהרה בלבד (אפשרות הרשמה ידנית)</option>
                                         <option value="open">🔓 פתוח חופשי (לפי דרישות קדם בלבד)</option>
                                     </select>
-                                    <span class="setting-hint">מונע הרשמה בטעות לקורסי סמסטר ד' ומעלה</span>
+                                    <span class="setting-hint">מונע הרשמה בטעות לקורסים של סמסטרים הבאים</span>
                                 </div>
                                 <div class="form-group" style="grid-column: 1 / -1;">
                                     <label class="setting-label" for="setting-character-class">כינוי אקדמי / כותרת הסטודנט:</label>
                                     <input type="text" id="setting-character-class" class="modal-input" aria-label="כינוי אקדמי או כותרת הסטודנט" value="סטודנט להנדסת מכונות - הטכניון" style="width: 100%;">
                                     <span class="setting-hint">מוצג בראש המסך הראשי</span>
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 10px 14px;">
+                                    <label class="setting-label" style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0; font-weight: 600; color: #f8fafc;" for="setting-started-in-spring">
+                                        <input type="checkbox" id="setting-started-in-spring" style="width: 18px; height: 18px; accent-color: #38bdf8; cursor: pointer;">
+                                        <span>התחלתי באביב</span>
+                                    </label>
+                                    <span class="setting-hint" style="margin-top: 4px; display: block; color: #94a3b8; font-size: 0.76rem;">
+                                        סמסטר 1 שלך הוא אביב, סמסטר 2 חורף וכן הלאה. לפי זה נבדק גם באיזה סמסטר קורס מוצע. קורסים שכבר שיבצת לא זזים.
+                                    </span>
                                 </div>
                                 <div class="form-group" style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 10px 14px;">
                                     <label class="setting-label" style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0; font-weight: 600; color: #f8fafc;" for="setting-is-international">
@@ -2139,20 +2148,20 @@
                             <div class="filter-group notion-filter-pill-wrapper">
                                 <label>סמסטר:</label>
                                 <button type="button" class="notion-filter-btn" id="notion-semester-filter-btn" title="סינון משימות לפי סמסטר (מסנן גם את רשימת הקורסים)">
-                                    <span id="notion-semester-filter-summary">סמסטר ג׳ (נוכחי)</span>
+                                    <span id="notion-semester-filter-summary">סמסטר 3 (נוכחי)</span>
                                     <span class="dropdown-arrow">▾</span>
                                 </button>
                                 <select id="filter-semester" style="display: none;" aria-hidden="true">
-                                    <option value="active" selected>סמסטר נוכחי (ג׳)</option>
+                                    <option value="active" selected>סמסטר נוכחי (3)</option>
                                     <option value="all">כל הסמסטרים</option>
-                                    <option value="1">סמסטר א׳</option>
-                                    <option value="2">סמסטר ב׳</option>
-                                    <option value="3">סמסטר ג׳ (נוכחי)</option>
-                                    <option value="4">סמסטר ד׳</option>
-                                    <option value="5">סמסטר ה׳</option>
-                                    <option value="6">סמסטר ו׳</option>
-                                    <option value="7">סמסטר ז׳</option>
-                                    <option value="8">סמסטר ח׳</option>
+                                    <option value="1">סמסטר 1</option>
+                                    <option value="2">סמסטר 2</option>
+                                    <option value="3">סמסטר 3 (נוכחי)</option>
+                                    <option value="4">סמסטר 4</option>
+                                    <option value="5">סמסטר 5</option>
+                                    <option value="6">סמסטר 6</option>
+                                    <option value="7">סמסטר 7</option>
+                                    <option value="8">סמסטר 8</option>
                                 </select>
                                 <div class="notion-filter-popover" id="notion-semester-filter-popover">
                                     <div class="notion-filter-popover-header">
@@ -2162,49 +2171,49 @@
                                     <div class="notion-filter-popover-body">
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-1" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-1" style="pointer-events: none;">סמסטר א׳</span>
+                                                <span class="notion-semester-pill sem-1" style="pointer-events: none;">סמסטר 1</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-1" class="notion-filter-cb notion-sem-opt-cb" data-sem="1">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-2" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-2" style="pointer-events: none;">סמסטר ב׳</span>
+                                                <span class="notion-semester-pill sem-2" style="pointer-events: none;">סמסטר 2</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-2" class="notion-filter-cb notion-sem-opt-cb" data-sem="2">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-3" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-3" style="pointer-events: none;">סמסטר ג׳ (נוכחי)</span>
+                                                <span class="notion-semester-pill sem-3" style="pointer-events: none;">סמסטר 3 (נוכחי)</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-3" class="notion-filter-cb notion-sem-opt-cb" data-sem="3" checked>
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-4" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-4" style="pointer-events: none;">סמסטר ד׳</span>
+                                                <span class="notion-semester-pill sem-4" style="pointer-events: none;">סמסטר 4</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-4" class="notion-filter-cb notion-sem-opt-cb" data-sem="4">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-5" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-5" style="pointer-events: none;">סמסטר ה׳</span>
+                                                <span class="notion-semester-pill sem-5" style="pointer-events: none;">סמסטר 5</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-5" class="notion-filter-cb notion-sem-opt-cb" data-sem="5">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-6" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-6" style="pointer-events: none;">סמסטר ו׳</span>
+                                                <span class="notion-semester-pill sem-6" style="pointer-events: none;">סמסטר 6</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-6" class="notion-filter-cb notion-sem-opt-cb" data-sem="6">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-7" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-7" style="pointer-events: none;">סמסטר ז׳</span>
+                                                <span class="notion-semester-pill sem-7" style="pointer-events: none;">סמסטר 7</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-7" class="notion-filter-cb notion-sem-opt-cb" data-sem="7">
                                         </div>
                                         <div class="notion-filter-item-row flat">
                                             <label for="filter-sem-8" style="cursor: pointer; display: flex; align-items: center; gap: 8px; flex: 1;">
-                                                <span class="notion-semester-pill sem-8" style="pointer-events: none;">סמסטר ח׳</span>
+                                                <span class="notion-semester-pill sem-8" style="pointer-events: none;">סמסטר 8</span>
                                             </label>
                                             <input type="checkbox" id="filter-sem-8" class="notion-filter-cb notion-sem-opt-cb" data-sem="8">
                                         </div>
@@ -2701,15 +2710,15 @@
                     </div>
                     <div style="display: flex; gap: 8px; align-items: center;">
                         <select id="modal-course-semester-select" aria-label="סמסטר מתוכנן לקורס" style="flex: 1; background: var(--bg-deep); border: 1px solid var(--border-color); color: var(--text-light); border-radius: 6px; padding: 7px 12px; font-family: var(--font-body); font-size: 0.88rem;">
-                            <option value="1">שנה א' - סמסטר א'</option>
-                            <option value="2">שנה א' - סמסטר ב'</option>
+                            <option value="1">שנה א' - סמסטר 1</option>
+                            <option value="2">שנה א' - סמסטר 2</option>
                             <option value="9">שנה א׳ - סמסטר קיץ ☀️</option>
-                            <option value="3">שנה ב' - סמסטר ג'</option>
-                            <option value="4">שנה ב' - סמסטר ד'</option>
-                            <option value="5">שנה ג' - סמסטר ה'</option>
-                            <option value="6">שנה ג' - סמסטר ו'</option>
-                            <option value="7">שנה ד' - סמסטר ז'</option>
-                            <option value="8">שנה ד' - סמסטר ח'</option>
+                            <option value="3">שנה ב' - סמסטר 3</option>
+                            <option value="4">שנה ב' - סמסטר 4</option>
+                            <option value="5">שנה ג' - סמסטר 5</option>
+                            <option value="6">שנה ג' - סמסטר 6</option>
+                            <option value="7">שנה ד' - סמסטר 7</option>
+                            <option value="8">שנה ד' - סמסטר 8</option>
                         </select>
                         <button type="button" class="btn btn-sm btn-primary" id="btn-save-course-semester" title="שמור מיקום סמסטר בעץ" style="font-size: 0.82rem; padding: 7px 14px; background: #38bdf8; color: #0f172a; font-weight: 700; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 4px; box-shadow: none;">
                             💾 שמור שינוי
@@ -2917,15 +2926,15 @@
                     <div class="form-group">
                         <label for="course-semester">סמסטר (מספר סידורי):</label>
                         <select id="course-semester">
-                            <option value="1">שנה א' - סמסטר א'</option>
-                            <option value="2">שנה א' - סמסטר ב'</option>
+                            <option value="1">שנה א' - סמסטר 1</option>
+                            <option value="2">שנה א' - סמסטר 2</option>
                             <option value="9">שנה א׳ - סמסטר קיץ ☀️</option>
-                            <option value="3">שנה ב' - סמסטר ג'</option>
-                            <option value="4">שנה ב' - סמסטר ד'</option>
-                            <option value="5">שנה ג' - סמסטר ה'</option>
-                            <option value="6">שנה ג' - סמסטר ו'</option>
-                            <option value="7">שנה ד' - סמסטר ז'</option>
-                            <option value="8">שנה ד' - סמסטר ח'</option>
+                            <option value="3">שנה ב' - סמסטר 3</option>
+                            <option value="4">שנה ב' - סמסטר 4</option>
+                            <option value="5">שנה ג' - סמסטר 5</option>
+                            <option value="6">שנה ג' - סמסטר 6</option>
+                            <option value="7">שנה ד' - סמסטר 7</option>
+                            <option value="8">שנה ד' - סמסטר 8</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -4289,12 +4298,12 @@
                         2. באיזה סמסטר אתה מתחיל עכשיו?
                     </label>
                     <select id="onboarding-current-sem-select" aria-labelledby="lbl-onboarding-current-sem" aria-label="באיזה סמסטר אתה מתחיל עכשיו?" class="form-select" style="width: 100%; padding: 8px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff;">
-                        <option value="1">סמסטר א׳ (שנה א׳ - מתחיל מאפס)</option>
-                        <option value="2">סמסטר ב׳ (שנה א׳)</option>
-                        <option value="3">סמסטר ג׳ (שנה ב׳)</option>
-                        <option value="4">סמסטר ד׳ (שנה ב׳)</option>
-                        <option value="5">סמסטר ה׳ (שנה ג׳)</option>
-                        <option value="6">סמסטר ו׳ (שנה ג׳)</option>
+                        <option value="1">סמסטר 1 (שנה א׳ - מתחיל מאפס)</option>
+                        <option value="2">סמסטר 2 (שנה א׳)</option>
+                        <option value="3">סמסטר 3 (שנה ב׳)</option>
+                        <option value="4">סמסטר 4 (שנה ב׳)</option>
+                        <option value="5">סמסטר 5 (שנה ג׳)</option>
+                        <option value="6">סמסטר 6 (שנה ג׳)</option>
                     </select>
                 </div>
 

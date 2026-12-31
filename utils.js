@@ -271,7 +271,32 @@
         return changed;
     }
 
+    // How a semester is called on the screen. Its number in the saved data never changes; "started in the spring" only turns the seasons around.
+    function semesterTerm(sem) {
+        const n = Number(sem);
+        if (n % 1 !== 0) return 'summer';
+        const startedInSpring = Boolean(root && root.gameState && root.gameState.startedInSpring);
+        return (n % 2 === 1) !== startedInSpring ? 'winter' : 'spring';
+    }
+
+    const SEASON_NAMES = { winter: 'חורף', spring: 'אביב', summer: 'קיץ' };
+    const semesterSeason = sem => SEASON_NAMES[semesterTerm(sem)];
+
+    // "סמסטר 9 · חורף" for titles and lists. Sentences and small places write only "סמסטר 9".
+    function semesterName(sem) {
+        const n = Number(sem);
+        if (!Number.isFinite(n) || n < 1) return `סמסטר ${sem}`;
+        if (n % 1 !== 0) {
+            const year = Math.ceil(Math.floor(n) / 2);
+            return `סמסטר קיץ ${['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ז׳', 'ח׳'][year - 1] || year}`;
+        }
+        return `סמסטר ${n} · ${semesterSeason(n)}`;
+    }
+
     if (root) {
+        root.semesterTerm = semesterTerm;
+        root.semesterSeason = semesterSeason;
+        root.semesterName = semesterName;
         root.isMidtermTask = isMidtermTask;
         root.normalizeLegacySummerNine = normalizeLegacySummerNine;
         root.__semesteroUtils = { escapeHtml, normalizeTechnionCourseCode, getTechnionCourseCodeVariants, setButtonLoading, getPanoptoCourseUrl, normalizeLegacySummerNine };
@@ -289,6 +314,6 @@
     }
 
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { isMidtermTask, escapeHtml, normalizeTechnionCourseCode, getTechnionCourseCodeVariants, setButtonLoading, getPanoptoCourseUrl, normalizeLegacySummerNine };
+        module.exports = { semesterTerm, semesterSeason, semesterName, isMidtermTask, escapeHtml, normalizeTechnionCourseCode, getTechnionCourseCodeVariants, setButtonLoading, getPanoptoCourseUrl, normalizeLegacySummerNine };
     }
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null));

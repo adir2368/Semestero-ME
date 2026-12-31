@@ -45,6 +45,7 @@ global.window.gameState = {
 };
 
 require('../preloaded_user_state.js');
+require('../utils.js'); // the page loads it before the other files
 require('../auth_sync.js');
 
 const AuthSync = global.window.AuthSync;

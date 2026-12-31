@@ -1692,7 +1692,7 @@
                     return `
                         <div class="v343-draft-sem-card ${over ? 'overloaded' : ''}">
                             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-weight:800; color:${over ? '#fbbf24' : '#38bdf8'};">
-                                <span>${esc(s.title || `סמסטר ${s.semester}`)}</span>
+                                <span>${esc(!s.title || /^סמסטר \d+$/.test(s.title.trim()) ? window.semesterName(s.semester) : s.title)}</span>
                                 <span style="font-family:monospace; font-size:0.8rem;">${cr.toFixed(1)} נק״ז ${over ? '⚠️' : ''}</span>
                             </div>
                             ${s.rationale ? `<div style="font-size:0.71rem; color:#94a3b8;">${esc(s.rationale)}</div>` : ''}
