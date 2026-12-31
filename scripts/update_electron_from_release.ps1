@@ -1,5 +1,5 @@
 # Updates the desktop app in dist/ to the latest release. The app is replaced only once the new one is downloaded, checked and unpacked.
-# If something fails before that, the installed app stays as it is. The replaced version stays next to it as "<folder>.old".
+# If something fails before that, the installed app stays as it is. An app that was running is opened again at the end: in a window, or as the icon by the clock. The replaced version stays next to it as "<folder>.old".
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue" # the progress bar makes downloads very slow in Windows PowerShell
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -39,6 +39,7 @@ function Get-LatestRelease {
 if (-not (Test-Path $DistDir)) { New-Item -ItemType Directory -Path $DistDir | Out-Null }
 $WorkDir = Join-Path $DistDir ("new-" + [Guid]::NewGuid().ToString("N").Substring(0, 6)) # on the same drive as the app, so the swap is only a rename. Short, because Windows limits the length of a path
 New-Item -ItemType Directory -Path $WorkDir | Out-Null
+$OpenAgain = $null # "window" or "clock", once this script closes a running app
 
 try {
     $Release = Get-LatestRelease
@@ -61,6 +62,7 @@ try {
     $Running = Get-Process -Name $Names -ErrorAction SilentlyContinue | Where-Object { $_.Path } | Select-Object -First 1
     if ($Running) {
         Write-Host "Closing Semestero ME..." -ForegroundColor Cyan
+        $OpenAgain = if (Get-Process -Name $Names -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }) { "window" } else { "clock" }
         $Quit = Start-Process -FilePath $Running.Path -ArgumentList "--quit" -PassThru
         [void]$Quit.WaitForExit(25000)
         # Versions up to 4.0.0 don't know --quit: they show the window, and closing that one closes them
@@ -68,7 +70,7 @@ try {
         $Until = (Get-Date).AddSeconds(10)
         while ((Get-Process -Name $Names -ErrorAction SilentlyContinue) -and (Get-Date) -lt $Until) { Start-Sleep -Milliseconds 300 }
     }
-    if (Get-Process -Name $Names -ErrorAction SilentlyContinue) { throw "Semestero ME is still open. Close it with a right click on its icon by the clock, then run this again." }
+    if (Get-Process -Name $Names -ErrorAction SilentlyContinue) { throw "Semestero ME is still running. Open it and close it completely, or, if no window or icon by the clock shows, end it in the Task Manager. Then run this again." }
 
     if (Test-Path $TargetDir) {
         if (Test-Path $OldDir) { Remove-Item -Path $OldDir -Recurse -Force }
@@ -87,5 +89,9 @@ try {
     exit 1
 } finally {
     Remove-Item -Path $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
+    $Exe = Join-Path $TargetDir "Semestero ME.exe"
+    if ($OpenAgain -and (Test-Path $Exe) -and -not (Get-Process -Name $Names -ErrorAction SilentlyContinue)) {
+        try { if ($OpenAgain -eq "clock") { Start-Process -FilePath $Exe -ArgumentList "--by-the-clock" } else { Start-Process -FilePath $Exe } } catch { Write-Host "Semestero ME was not opened again: $($_.Exception.Message)" }
+    }
 }
 exit 0 # otherwise the last answer of gh would be the result

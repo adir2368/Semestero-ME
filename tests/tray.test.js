@@ -60,9 +60,9 @@ function decodeRgbaPng(png, label) {
 const wait = ms => new Promise(r => setTimeout(r, ms)), load = Module._load;
 
 async function start({ devices, first = true, locks = [first], args = [] }) {
-    const seen = { quit: 0, windows: [], trays: [] }, folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tray-'));
+    const seen = { quit: 0, asked: [], windows: [], trays: [] }, folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tray-'));
     class Window extends EventEmitter {
-        constructor(options) { super(); this.shown = options.show !== false; this.gone = false; seen.windows.push(this); this.webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, isDestroyed: () => false, invalidate() {}, executeJavaScript: async () => true, reloadIgnoringCache() {} }); }
+        constructor(options) { super(); this.shown = options.show !== false; this.gone = false; seen.windows.push(this); this.webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, isDestroyed: () => false, invalidate() {}, executeJavaScript: async code => { seen.asked.push(code); return true; }, reloadIgnoringCache() {} }); }
         close() { let stay = false; this.emit('close', { preventDefault() { stay = true; } }); if (!stay) this.gone = true; } // the X button
         loadFile() {} isDestroyed() { return this.gone; } isVisible() { return this.shown; } isMinimized() { return false; } isFocused() { return this.shown; } hide() { this.shown = false; } show() { this.shown = true; } focus() {} destroy() { this.gone = true; }
         static getAllWindows() { return seen.windows; }
@@ -71,7 +71,7 @@ async function start({ devices, first = true, locks = [first], args = [] }) {
     const app = Object.assign(new EventEmitter(), { setName() {}, setAppUserModelId() {}, commandLine: { appendSwitch() {} }, getPath: () => folder, whenReady: async () => {}, requestSingleInstanceLock: () => locks.length > 1 ? locks.shift() : locks[0], quit() { seen.quit++; }, exit(code) { seen.exit = code; } });
     const powerMonitor = Object.assign(new EventEmitter(), { getSystemIdleTime: () => 0 });
     const electron = { app, BrowserWindow: Window, Tray, Menu: { setApplicationMenu() {}, buildFromTemplate: items => items }, Notification: null, ipcMain: { handle() {} }, shell: {}, powerMonitor, safeStorage: null };
-    const server = { start() {}, status: () => ({ devices }), syncAll: async () => [], tellDevices() {} };
+    const server = { start() {}, status: () => ({ devices }), syncAll: async () => [], tellDevices() {}, close() { seen.closed = true; } };
     Module._load = (name, ...rest) => name === 'electron' ? electron : name === './wifi_server' ? { createWifiServer: () => server } : load(name, ...rest);
     const argv = process.argv; process.argv = [...argv, ...args]; delete require.cache[require.resolve('../main.js')]; require('../main.js'); process.argv = argv; Module._load = load; await wait(20);
     return { ...seen, seen, app, powerMonitor };
@@ -95,6 +95,10 @@ async function start({ devices, first = true, locks = [first], args = [] }) {
     a = await start({ devices: [{ kind: '' }] }); const asked = []; a.windows[0].webContents.executeJavaScript = async code => { asked.push(code); return true; }; a.windows[0].close(); await wait(20); asked.length = 0;
     a.app.emit('second-instance', {}, ['app', '--quit']); a.app.emit('second-instance', {}, ['app', '--quit']); await wait(50); assert.equal(a.seen.quit, 1); assert.equal(a.windows[0].shown, false); assert.equal(a.windows.length, 1); assert(asked.some(c => c.includes('__flushBeforeElectronIdleQuit'))); assert.equal(a.trays[0].gone, true);
     a.app.emit('second-instance', {}, ['app']); assert.equal(a.windows.length, 1, 'opening it while it closes must not bring the window back');
+    assert.equal(a.seen.closed, true, 'the sync must stop too'); assert.equal(a.seen.exit, undefined); await wait(3200); assert.equal(a.seen.exit, 0, 'a program that is stuck while closing must end');
+    // After an update it opens as the icon by the clock: no window, and nothing is saved before the page has its data
+    a = await start({ devices: [{ kind: '' }], args: ['--by-the-clock'] }); assert.equal(a.windows.length, 1); assert.equal(a.windows[0].shown, false); assert.equal(a.trays.length, 1); assert.equal(a.seen.quit, 0); assert.equal(a.seen.asked.length, 0);
+    a.app.emit('second-instance', {}, ['app', '--by-the-clock']); assert.equal(a.windows[0].shown, false); a.trays[0].emit('click'); assert.equal(a.windows[0].shown, true);
     // The command itself opens nothing, and ends only once the running app is gone
     a = await start({ devices: [], args: ['--quit'], locks: [false, false, true] }); assert.equal(a.seen.exit, undefined); await wait(400); assert.equal(a.seen.exit, 0); assert.equal(a.windows.length, 0);
     a = await start({ devices: [], args: ['--quit'] }); assert.equal(a.seen.exit, 0); assert.equal(a.windows.length, 0);

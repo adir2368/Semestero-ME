@@ -15,7 +15,7 @@ if (app && app.commandLine && typeof app.commandLine.appendSwitch === 'function'
     app.commandLine.appendSwitch('disable-gpu-process-crash-limit');
 }
 
-const DEFAULT_IDLE_CLOSE_MINUTES = 30;
+const DEFAULT_IDLE_CLOSE_MINUTES = 30, QUIT_STUCK_MS = 3000;
 let mainWindow = null;
 let idleCloseMinutes = DEFAULT_IDLE_CLOSE_MINUTES;
 let lastAppActivityAt = Date.now();
@@ -107,7 +107,10 @@ async function gracefulIdleQuit(reason) {
             }
             if (tray) { tray.destroy(); tray = null; }
         } catch (_) {}
+        try { if (wifiServer) wifiServer.close(); } catch (_) {}
         if (app && typeof app.quit === 'function') {
+            // 2026-12-31: after the window and the icon were gone, the program stayed and kept Semestero from opening. All is saved by now, so it may not wait longer
+            setTimeout(() => app.exit(0), QUIT_STUCK_MS);
             app.quit();
         }
     }
@@ -115,7 +118,7 @@ async function gracefulIdleQuit(reason) {
 
 // While a phone or a tablet syncs with this computer, the X button or a long pause hides the window instead of closing the app, and the sync goes on.
 // Without one, the app closes as before: a window left open for long could turn black, and it holds memory.
-function restAfterIdle(reason) {
+function restAfterIdle(reason, justOpened) {
     if (isQuittingOnIdle || tray) return;
     if (!mainWindow || mainWindow.isDestroyed() || !wifiServer || !wifiServer.status().devices.some((d) => d.kind !== 'watch')) { gracefulIdleQuit(reason); return; }
     try {
@@ -129,7 +132,7 @@ function restAfterIdle(reason) {
         { label: 'סגור לגמרי (הסנכרון ייעצר)', click: () => gracefulIdleQuit('tray') }
     ]));
     tray.on('click', showFromTray);
-    askPage('(window.__flushBeforeElectronIdleQuit && window.__flushBeforeElectronIdleQuit(), true)');
+    if (!justOpened) askPage('(window.__flushBeforeElectronIdleQuit && window.__flushBeforeElectronIdleQuit(), true)');
     mainWindow.hide();
     if (!trayExplained) {
         trayExplained = true; saveElectronSettings();
@@ -215,7 +218,7 @@ function createWindow() {
         height: 900,
         minWidth: 1024,
         minHeight: 700,
-        show: !tray,
+        show: !tray && !startsByTheClock,
         backgroundColor: '#0b0f19',
         icon: path.join(__dirname, 'icon.ico'),
         title: "Semestero ME",
@@ -442,10 +445,13 @@ ipcMain.handle('wifi-forget', (_event, id) => wifiServer.forget(String(id)));
 // and ends only once the running one is gone: with 0, or with 1 if that took longer than 20 seconds.
 const QUIT = '--quit', QUIT_WAIT_MS = 20000;
 const isQuitCommand = process.argv.includes(QUIT);
+// --by-the-clock opens it as the icon by the clock, without a window: after an update, if it was there before
+const BY_THE_CLOCK = '--by-the-clock';
+let startsByTheClock = process.argv.includes(BY_THE_CLOCK);
 const getLock = () => typeof app.requestSingleInstanceLock !== 'function' || app.requestSingleInstanceLock();
 const isOnlyInstance = getLock() && !isQuitCommand;
 if (isOnlyInstance) {
-    app.on('second-instance', (_event, argv) => { if (Array.isArray(argv) && argv.includes(QUIT)) gracefulIdleQuit('quit-command'); else if (!isQuittingOnIdle) showFromTray(); });
+    app.on('second-instance', (_event, argv) => { if (Array.isArray(argv) && argv.includes(QUIT)) gracefulIdleQuit('quit-command'); else if (!isQuittingOnIdle && !(Array.isArray(argv) && argv.includes(BY_THE_CLOCK))) showFromTray(); });
     app.on('before-quit', () => { isAppQuitting = true; });
 } else if (isQuitCommand) {
     const from = Date.now(), check = () => { if (getLock()) app.exit(0); else if (Date.now() - from > QUIT_WAIT_MS) app.exit(1); else setTimeout(check, 300); };
@@ -458,6 +464,7 @@ app.whenReady().then(() => {
     loadElectronSettings();
     startWifiServer();
     createWindow();
+    if (startsByTheClock) { startsByTheClock = false; restAfterIdle('started-by-the-clock', true); }
 
     app.on('child-process-gone', (_event, details) => {
         if (!isQuittingOnIdle && details && details.type === 'GPU' && details.reason !== 'clean-exit') {
