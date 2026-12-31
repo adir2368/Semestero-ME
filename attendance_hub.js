@@ -1241,6 +1241,8 @@
             modal = document.createElement('div');
             modal.id = 'modal-attendance-hub';
             modal.className = 'modal-backdrop active';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
             modal.style.cssText = "position: fixed; inset: 0; background: rgba(10, 15, 29, 0.88); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 100000; padding: 16px;";
             document.body.appendChild(modal);
 
@@ -1257,7 +1259,7 @@
                         </div>
                         <div class="attendance-header-actions" style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
                             <button type="button" onclick="window.AttendanceHub.goBack()" class="btn-back-attendance-modal" aria-label="חזרה" title="${hasTabBack ? 'חזרה ללשונית הקודמת' : 'חזרה'}" style="background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.45); color: #6ee7b7; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; padding: 5px 10px; white-space: nowrap;">→ חזרה</button>
-                            <button type="button" class="modal-close btn-close-attendance-modal" aria-label="סגור חלון" style="position: static; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; cursor: pointer; font-size: 1.25rem; line-height: 1;">✕</button>
+                            <button type="button" class="modal-close btn-close-attendance-modal" aria-label="סגור חלון" style="position: static; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; cursor: pointer; font-size: 1.25rem; line-height: 1;">✕</button>
                         </div>
                     </div>
 

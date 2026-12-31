@@ -1578,6 +1578,7 @@ body.a11y-light-mode :is(.notion-status-pill.not_started, .quest-status-select.n
     transform: translateX(0);
     visibility: visible;
     pointer-events: auto;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s;
 }
 .peek-content {
     padding: 20px 24px;
@@ -3888,6 +3889,7 @@ label[for="new-task-xp-input"],
 
 .reminder-chip {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     background: rgba(15, 23, 42, 0.85);
@@ -3976,6 +3978,9 @@ label[for="new-task-xp-input"],
 
 .reminder-task-title {
     max-width: 180px;
+    min-width: min(100%, 140px);
+    flex: 1 1 140px;
+    word-break: break-word;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -5109,6 +5114,7 @@ html.is-iphone .ast-toast {
     .reminder-chip {
         width: 100% !important;
         display: flex !important;
+        flex-wrap: wrap !important;
         align-items: center !important;
         padding: 6px 8px !important;
         gap: 8px !important;
@@ -5118,12 +5124,13 @@ html.is-iphone .ast-toast {
 
     .reminder-task-title {
         max-width: none !important;
+        min-width: min(100%, 140px) !important;
         white-space: normal !important;
         font-size: 0.78rem !important;
         line-height: 1.25 !important;
         overflow: visible !important;
         text-overflow: unset !important;
-        flex: 1 !important;
+        flex: 1 1 140px !important;
         word-break: break-word !important;
     }
 
@@ -7083,15 +7090,25 @@ html.is-iphone .app-global-footer {
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.15);
     color: #94a3b8;
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 0.95rem;
+    font-size: 1.15rem;
     transition: all 0.15s;
+}
+@media (pointer: coarse), (max-width: 768px) {
+    .notif-close-btn {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+    }
 }
 
 .notif-close-btn:hover {
@@ -11060,8 +11077,8 @@ body.a11y-light-mode .cloud-status-pill.is-offline { color: #334155; }
     .peek-close-btn {
         top: max(calc(env(safe-area-inset-top, 0px) + 38px), 52px) !important;
         left: 16px !important;
-        width: 36px !important;
-        height: 36px !important;
+        width: 44px !important;
+        height: 44px !important;
         font-size: 1.5rem !important;
     }
     .peek-property-row {
@@ -23867,7 +23884,7 @@ body.a11y-light-mode #auth-form-message[data-type="info"] { color: #334155; }
     #task-side-peek { top: auto; bottom: 0; height: auto; max-height: 88dvh; transform: translateY(100%); padding-bottom: 0 !important; border: 1px solid var(--border-color); border-width: 1px 0 0; border-radius: 22px 22px 0 0; overflow: hidden; }
     #task-side-peek.active { transform: none; }
     #task-side-peek .peek-content { padding-top: 18px !important; padding-bottom: 20px !important; }
-    #task-side-peek .peek-close-btn { top: 14px !important; width: 44px; height: 44px; }
+    #task-side-peek .peek-close-btn { top: 14px !important; width: 44px !important; height: 44px !important; }
     #task-side-peek .peek-header { min-height: 44px; }
     #task-side-peek .peek-icon { display: none; }
     #task-side-peek .peek-title-input { font-size: 1.2rem !important; }
@@ -24423,3 +24440,61 @@ html.a11y-light-mode body.a11y-light-mode .hw-dot.locked { background: #cfd6e0 !
 html.a11y-light-mode body.a11y-light-mode .hw-strip-hint { background: transparent !important; }
 html.a11y-light-mode body.a11y-light-mode .notion-focus-toggle-btn:not(.active) { background: #ffffff !important; border-color: rgba(15, 23, 42, 0.2) !important; color: #334155 !important; }
 html.a11y-light-mode body.a11y-light-mode :is(#tasks-reminders-banner, #notion-hw-policy-strip) { box-shadow: none !important; }
+
+[role="dialog"][tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+
+/* SAP exam date changes card inside notification drawer (#30) */
+.notif-sap-exams-card {
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+.notif-sap-exams-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.notif-sap-exams-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text-light);
+}
+.notif-sap-exams-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.notif-sap-exam-row {
+    width: 100%;
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(148, 163, 184, 0.08);
+    border: 1px solid var(--border-color);
+    color: var(--text-light);
+    font-family: inherit;
+    cursor: pointer;
+}
+.notif-sap-exam-row:hover {
+    border-color: #0369a1;
+}
+.notif-sap-exam-course {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-light);
+}
+.notif-sap-exam-date {
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}

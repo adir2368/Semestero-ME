@@ -1,5 +1,7 @@
 // Service Worker for Academic Skill Tree (Semestero ME) - v4.2.1
 const CACHE_NAME = 'semestero-me-v4.2.1';
+const ASSET_VERSION = CACHE_NAME.replace('semestero-me-v', '');
+const toPrecacheUrl = (asset) => (/\.(js|css)$/.test(asset) ? `${asset}?v=${ASSET_VERSION}` : asset);
 
 const STATIC_ASSETS = [
     './',
@@ -87,7 +89,7 @@ self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
             console.log('[SW] Pre-caching static assets for offline use');
-            return cache.addAll(STATIC_ASSETS);
+            return cache.addAll(STATIC_ASSETS.map(toPrecacheUrl));
         }).then(() => self.skipWaiting())
     );
 });
