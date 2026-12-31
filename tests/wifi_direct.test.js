@@ -116,7 +116,9 @@ function checkRule() {
     assert(!/OLD-|NEW-1/.test(traffic.join('')), 'the AI key is readable on the network'); console.log('ok: one AI key on all three');
 
     // An older version on the computer can't tell old values from new ones, so it is left out until it is updated
-    oldComputer = true; await phone.win.WifiSync.sync(false); assert.match(onPhone.text(), /גרסה ישנה/); oldComputer = false; await phone.win.WifiSync.sync(false); assert.doesNotMatch(onPhone.text(), /גרסה ישנה/);
+    // A sync that is still running from the steps above has already greeted the computer, and sync() then only waits for that one. So the test asks again
+    const syncUntil = async right => { for (let i = 0; i < 5 && !right(); i++) await phone.win.WifiSync.sync(false); }, old = () => /גרסה ישנה/.test(onPhone.text());
+    oldComputer = true; await syncUntil(old); assert.match(onPhone.text(), /גרסה ישנה/); oldComputer = false; await syncUntil(() => !old()); assert.doesNotMatch(onPhone.text(), /גרסה ישנה/);
 
     // Many random changes and syncs in pairs. For each field the last change wins, on every device
     let seed = 7; const random = n => (seed = (seed * 48271) % 2147483647) % n, last = {}, links = JSON.parse(phone.mem.get('semestero_wifi_pair')); assert.equal(links.length, 2);
